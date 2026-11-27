@@ -5,6 +5,7 @@ import com.kos.clients.ClientError
 import com.kos.clients.NotFound
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
+import com.kos.clients.wowhead.WowheadClient
 import com.kos.datacache.DataCache
 import com.kos.datacache.domain.Data
 import com.kos.datacache.domain.WowForeverData
@@ -47,7 +48,9 @@ class WowForeverEntitySynchronizerTest {
     private val blizzardClient = mock(BlizzardClient::class.java)
     private val dataCacheRepository = DataCacheInMemoryRepository()
     private val mediaRepository = WowForeverMediaInMemoryRepository()
-    private val synchronizer = WowForeverEntitySynchronizer(dataCacheRepository, blizzardClient, mediaRepository)
+    private val wowheadClient = mock(WowheadClient::class.java)
+    private val synchronizer =
+        WowForeverEntitySynchronizer(dataCacheRepository, blizzardClient, wowheadClient, mediaRepository)
 
     private val beltIcon = "https://render.worldofwarcraft.com/forever-eu/icons/56/belt.jpg"
     private val rendIcon = "https://render.worldofwarcraft.com/forever-eu/icons/56/rend.jpg"
@@ -129,6 +132,90 @@ class WowForeverEntitySynchronizerTest {
         synchronizer.json.decodeFromString<Data>(
             dataCacheRepository.get(entityId).maxBy { it.inserted }.data
         ) as WowForeverData
+
+    private val characterWithoutItemLevel = foreverCharacter.copy(averageItemLevel = null, equippedItemLevel = null)
+
+    @Test
+    fun `when blizzard doesn't send item levels they are fetched from wowhead and the equipped item level is computed`() {
+        runBlocking {
+            mediaRepository.withState(listOf(storedBoots))
+            givenProfile()
+            `when`(blizzardClient.getForeverProfile("eu", basicWowForeverEntity.name, basicWowForeverEntity.surname))
+                .thenReturn(Either.Right(characterWithoutItemLevel))
+            givenEquipment(Either.Right(listOf(boots.withLevel(0), belt.withLevel(0))))
+            `when`(blizzardClient.getForeverItemMedia("eu", belt.details.id)).thenReturn(Either.Right(beltIcon))
+            `when`(wowheadClient.getForeverItemLevel(boots.details.id)).thenReturn(Either.Right(20))
+            `when`(wowheadClient.getForeverItemLevel(belt.details.id)).thenReturn(Either.Right(28))
+
+            val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            assertEquals(listOf(), errors)
+            val data = cachedData()
+            assertEquals(listOf(20, 28), data.items?.map { it.level })
+            assertEquals(3, data.equippedItemLevel)
+            assertEquals(3, data.averageItemLevel)
+        }
+    }
+
+    @Test
+    fun `item levels sent by blizzard are not fetched from wowhead`() {
+        runBlocking {
+            givenProfile()
+            givenEquipment(Either.Right(listOf(boots)))
+            `when`(blizzardClient.getForeverItemMedia("eu", boots.details.id)).thenReturn(Either.Right(bootsIcon))
+
+            synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            verifyNoInteractions(wowheadClient)
+            assertEquals(foreverCharacter.equippedItemLevel, cachedData().equippedItemLevel)
+        }
+    }
+
+    @Test
+    fun `an item level shared by several characters of the same sync is fetched only once`() {
+        runBlocking {
+            givenProfile()
+            givenProfile(otherEntity)
+            givenEquipment(Either.Right(listOf(belt.withLevel(0))))
+            givenEquipment(Either.Right(listOf(belt.withLevel(0))), otherEntity)
+            `when`(blizzardClient.getForeverItemMedia("eu", belt.details.id)).thenReturn(Either.Right(beltIcon))
+            `when`(wowheadClient.getForeverItemLevel(belt.details.id)).thenReturn(Either.Right(28))
+
+            synchronizer.synchronize(listOf(basicWowForeverEntity, otherEntity))
+
+            verify(wowheadClient, times(1)).getForeverItemLevel(belt.details.id)
+        }
+    }
+
+    @Test
+    fun `an item level that could not be fetched from wowhead is not a failure`() {
+        runBlocking {
+            givenProfile()
+            givenEquipment(Either.Right(listOf(belt.withLevel(0))))
+            `when`(blizzardClient.getForeverItemMedia("eu", belt.details.id)).thenReturn(Either.Right(beltIcon))
+            `when`(wowheadClient.getForeverItemLevel(belt.details.id)).thenReturn(Either.Left(TimeoutError("timeout")))
+
+            val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            assertEquals(listOf(), errors)
+            assertEquals(listOf(0), cachedData().items?.map { it.level })
+        }
+    }
+
+    @Test
+    fun `a character without item levels that has not logged out since the last sync keeps its cached item levels`() {
+        runBlocking {
+            givenPreviousData(foreverData.copy(averageItemLevel = 25, equippedItemLevel = 22))
+            givenProfile()
+            `when`(blizzardClient.getForeverProfile("eu", basicWowForeverEntity.name, basicWowForeverEntity.surname))
+                .thenReturn(Either.Right(characterWithoutItemLevel))
+
+            synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            assertEquals(25, cachedData().averageItemLevel)
+            assertEquals(22, cachedData().equippedItemLevel)
+        }
+    }
 
     @Test
     fun `caches the equipment using stored icons and fetching and storing the missing ones`() {

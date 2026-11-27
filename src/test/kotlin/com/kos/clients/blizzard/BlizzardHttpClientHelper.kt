@@ -36,6 +36,18 @@ object BlizzardHttpClientHelper {
             .bufferedReader(Charsets.UTF_8)
             .use { it.readText() }
 
+    private val foreverCharacterWithoutItemLevelResponse: String =
+        BlizzardHttpClientHelper::class.java.classLoader
+            .getResourceAsStream("unit/wow/blizzard-forever-character-without-item-level-response.json")!!
+            .bufferedReader()
+            .use { it.readText() }
+
+    private val foreverEquipmentWithoutItemLevelResponse: String =
+        BlizzardHttpClientHelper::class.java.classLoader
+            .getResourceAsStream("unit/wow/blizzard-forever-equipment-without-item-level-response.json")!!
+            .bufferedReader()
+            .use { it.readText() }
+
     private val foreverEquipmentResponse: String =
         object {}.javaClass.classLoader
             .getResourceAsStream("unit/wow/blizzard-forever-equipment-response.json")!!
@@ -98,6 +110,12 @@ object BlizzardHttpClientHelper {
                         if (request.headers["Battlenet-Namespace"] == "profile-forever-eu")
                             respond(foreverCharacterResponse, HttpStatusCode.OK)
                         else respond(NOT_FOUND, HttpStatusCode.NotFound)
+
+                    "/profile/wow/character/fatniss-everbean" ->
+                        respond(foreverCharacterWithoutItemLevelResponse, HttpStatusCode.OK)
+
+                    "/profile/wow/character/fatniss-everbean/equipment" ->
+                        respond(foreverEquipmentWithoutItemLevelResponse, HttpStatusCode.OK)
 
                     "/profile/wow/character/siempre-tarde/character-media" ->
                         if (request.headers["Battlenet-Namespace"] == "profile-forever-eu")

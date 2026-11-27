@@ -90,7 +90,7 @@ object WowForeverTestHelper {
         professions = noProfessions
     )
 
-    private fun equippedItem(id: Long, slot: String, name: String) = WowForeverEquippedItem(
+    private fun equippedItem(id: Long, slot: String, name: String, slotType: String) = WowForeverEquippedItem(
         WowEquippedItemRef(id, slot, listOf()),
         WowItemDetails(
             id = id,
@@ -106,11 +106,13 @@ object WowForeverTestHelper {
             sellPrice = WowPrice("Sell Price:", "0", "2", "95"),
             durability = null,
             weaponStats = null
-        )
+        ),
+        slotType = slotType,
+        inventoryType = slotType
     )
 
-    val boots = equippedItem(6350, "Feet", "Rough Bronze Boots")
-    val belt = equippedItem(2857, "Waist", "Runed Copper Belt")
+    val boots = equippedItem(6350, "Feet", "Rough Bronze Boots", "FEET")
+    val belt = equippedItem(2857, "Waist", "Runed Copper Belt", "WAIST")
 
     const val bootsIcon = "https://render.worldofwarcraft.com/forever-eu/icons/56/boots.jpg"
 

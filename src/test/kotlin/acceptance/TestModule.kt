@@ -14,9 +14,11 @@ import com.kos.clients.config.RetryConfig
 import com.kos.clients.config.blizzardHttpClientConfig
 import com.kos.clients.config.raiderIoHttpClientConfig
 import com.kos.clients.config.riotHttpClientConfig
+import com.kos.clients.config.wowheadHttpClientConfig
 import com.kos.clients.domain.BlizzardCredentials
 import com.kos.clients.raiderio.RaiderIoHttpClient
 import com.kos.clients.riot.RiotHttpClient
+import com.kos.clients.wowhead.WowheadHttpClient
 import com.kos.common.JWTConfig
 import com.kos.credentials.CredentialsController
 import com.kos.credentials.CredentialsService
@@ -163,7 +165,12 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         WowEntitySynchronizer(dataCacheRepository, raiderIoHttpClient, blizzardClient, seasonRepository)
     val wowForeverMediaRepository = WowForeverMediaDatabaseRepository(db)
     val wowForeverEntitySynchronizer =
-        WowForeverEntitySynchronizer(dataCacheRepository, blizzardClient, wowForeverMediaRepository)
+        WowForeverEntitySynchronizer(
+            dataCacheRepository,
+            blizzardClient,
+            WowheadHttpClient(HttpClient(mockHttpClient.engine) { wowheadHttpClientConfig(retryConfig) }),
+            wowForeverMediaRepository
+        )
     val entitySynchronizerProvider =
         EntitySynchronizerProvider(
             wowSynchronizer = wowEntitySynchronizer,

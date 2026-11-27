@@ -89,7 +89,7 @@ fun GetWowForeverEquipmentResponse.toWowForeverEquippedItems() =
                 equipped.item.id,
                 equipped.quality,
                 equipped.name,
-                equipped.level.value,
+                equipped.level?.value ?: 0,
                 equipped.binding,
                 equipped.requirements?.level?.value ?: 0,
                 equipped.itemSubclass,
@@ -99,7 +99,9 @@ fun GetWowForeverEquipmentResponse.toWowForeverEquippedItems() =
                 equipped.sellPrice?.let { WowPrice(it.header, it.gold, it.silver, it.copper) },
                 equipped.durability,
                 equipped.weapon?.let { WowWeaponDisplayableStats(it.damage, it.dps, it.attackSpeed) }
-            )
+            ),
+            equipped.slot.type,
+            equipped.inventoryType.type
         )
     }
 

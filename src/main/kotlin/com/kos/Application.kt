@@ -14,9 +14,11 @@ import com.kos.clients.config.RetryConfig
 import com.kos.clients.config.blizzardHttpClientConfig
 import com.kos.clients.config.raiderIoHttpClientConfig
 import com.kos.clients.config.riotHttpClientConfig
+import com.kos.clients.config.wowheadHttpClientConfig
 import com.kos.clients.domain.BlizzardCredentials
 import com.kos.clients.raiderio.RaiderIoHttpClient
 import com.kos.clients.riot.RiotHttpClient
+import com.kos.clients.wowhead.WowheadHttpClient
 import com.kos.common.DatabaseFactory
 import com.kos.common.JWTConfig
 import com.kos.common.launchSubscription
@@ -120,6 +122,7 @@ fun Application.module() {
     val blizzardAuthClient = BlizzardHttpAuthClient(HttpClient(CIO), blizzardCredentials)
     val blizzardClient =
         BlizzardHttpClient(HttpClient(CIO) { blizzardHttpClientConfig(defaultRetryConfig, blizzardAuthClient) })
+    val wowheadClient = WowheadHttpClient(HttpClient(CIO) { wowheadHttpClientConfig(defaultRetryConfig) })
 
     val eventStore = EventStoreDatabase(db)
 
@@ -191,6 +194,7 @@ fun Application.module() {
     val wowForeverEntitySynchronizer = WowForeverEntitySynchronizer(
         dataCacheRepository,
         blizzardClient,
+        wowheadClient,
         wowForeverMediaRepository,
         System.getenv("WOW_FOREVER_SYNC_CONCURRENCY")?.toInt() ?: 10,
     )

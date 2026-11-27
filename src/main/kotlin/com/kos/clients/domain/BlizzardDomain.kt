@@ -152,9 +152,9 @@ data class GetWowForeverCharacterResponse(
     val surname: String,
     val level: Int,
     @SerialName("average_item_level")
-    val averageItemLevel: Int,
+    val averageItemLevel: Int? = null,
     @SerialName("equipped_item_level")
-    val equippedItemLevel: Int,
+    val equippedItemLevel: Int? = null,
     @Serializable(with = NameExtractorSerializer::class)
     @SerialName("character_class")
     val characterClass: String,
@@ -376,15 +376,23 @@ data class WowItemLevelValue(val value: Int)
 data class WowItemRequirements(val level: WowItemLevelValue? = null)
 
 @Serializable
+data class WowForeverItemSlot(val type: String, val name: String)
+
+@Serializable
+data class WowInventoryType(val type: String)
+
+@Serializable
 data class WowForeverEquippedItemResponse(
     val item: WowItemId,
-    val slot: WowItemSlot,
+    val slot: WowForeverItemSlot,
+    @SerialName("inventory_type")
+    val inventoryType: WowInventoryType,
     @Serializable(with = DisplayStringListSerializer::class)
     val enchantments: List<String> = listOf(),
     @Serializable(with = NameExtractorSerializer::class)
     val quality: String,
     val name: String,
-    val level: WowItemLevelValue,
+    val level: WowItemLevelValue? = null,
     val requirements: WowItemRequirements? = null,
     @SerialName("item_subclass")
     @Serializable(with = NameExtractorSerializer::class)

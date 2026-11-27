@@ -1,0 +1,287 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/equipment?namespace=profile-forever-eu"
+    }
+  },
+  "character": {
+    "key": {
+      "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean?namespace=profile-forever-eu"
+    },
+    "name": "Fatniss",
+    "id": 56184506,
+    "surname": "Everbean",
+    "slug": "fatniss-everbean"
+  },
+  "equipped_items": [
+    {
+      "item": {
+        "key": {
+          "href": "https://eu.api.blizzard.com/data/wow/item/9624?namespace=static-1.60.1_70399-forever-eu"
+        },
+        "id": 9624
+      },
+      "enchantments": [
+        {
+          "display_string": "Enchanted: Attack Power +6 and Armor +24",
+          "source_item": {
+            "key": {
+              "href": "https://eu.api.blizzard.com/data/wow/item/252453?namespace=static-1.60.1_70399-forever-eu"
+            },
+            "name": "Forceful Heavy Armor Kit",
+            "id": 252453
+          },
+          "enchantment_id": 8486,
+          "enchantment_slot": {
+            "id": 0,
+            "type": "PERMANENT"
+          }
+        }
+      ],
+      "slot": {
+        "type": "LEGS",
+        "name": "Legs"
+      },
+      "quantity": 1,
+      "context": 11,
+      "quality": {
+        "type": "RARE",
+        "name": "Rare"
+      },
+      "name": "Triprunner Dungarees",
+      "media": {
+        "key": {
+          "href": "https://eu.api.blizzard.com/data/wow/media/item/9624?namespace=static-1.60.1_70399-forever-eu"
+        },
+        "id": 9624
+      },
+      "item_class": {
+        "key": {
+          "href": "https://eu.api.blizzard.com/data/wow/item-class/4?namespace=static-1.60.1_70399-forever-eu"
+        },
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "key": {
+          "href": "https://eu.api.blizzard.com/data/wow/item-class/4/item-subclass/2?namespace=static-1.60.1_70399-forever-eu"
+        },
+        "name": "Leather",
+        "id": 2
+      },
+      "inventory_type": {
+        "type": "LEGS",
+        "name": "Legs"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "armor": {
+        "value": 101,
+        "display": {
+          "display_string": "101 Armor",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 1.0
+          }
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "AGILITY",
+            "name": "Agility"
+          },
+          "value": 18,
+          "display": {
+            "display_string": "+18 Agility",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "STRENGTH",
+            "name": "Strength"
+          },
+          "value": 3,
+          "display": {
+            "display_string": "+3 Strength",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 6,
+          "display": {
+            "display_string": "+6 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 5252,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "0",
+          "silver": "52",
+          "copper": "52"
+        }
+      },
+      "durability": {
+        "value": 69,
+        "display_string": "Durability 69 / 75"
+      }
+    },
+    {
+      "item": {
+        "key": {
+          "href": "https://eu.api.blizzard.com/data/wow/item/250605?namespace=static-1.60.1_70399-forever-eu"
+        },
+        "id": 250605
+      },
+      "slot": {
+        "type": "MAIN_HAND",
+        "name": "Main Hand"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "UNCOMMON",
+        "name": "Uncommon"
+      },
+      "name": "Steel Spear",
+      "media": {
+        "key": {
+          "href": "https://eu.api.blizzard.com/data/wow/media/item/250605?namespace=static-1.60.1_70399-forever-eu"
+        },
+        "id": 250605
+      },
+      "item_class": {
+        "key": {
+          "href": "https://eu.api.blizzard.com/data/wow/item-class/2?namespace=static-1.60.1_70399-forever-eu"
+        },
+        "name": "Weapon",
+        "id": 2
+      },
+      "item_subclass": {
+        "key": {
+          "href": "https://eu.api.blizzard.com/data/wow/item-class/2/item-subclass/6?namespace=static-1.60.1_70399-forever-eu"
+        },
+        "name": "Polearm",
+        "id": 6
+      },
+      "inventory_type": {
+        "type": "TWOHWEAPON",
+        "name": "Two-Hand"
+      },
+      "binding": {
+        "type": "ON_EQUIP",
+        "name": "Binds when equipped"
+      },
+      "weapon": {
+        "damage": {
+          "min_value": 67,
+          "max_value": 102,
+          "display_string": "67 - 102 Damage",
+          "damage_class": {
+            "type": "PHYSICAL",
+            "name": "Physical"
+          }
+        },
+        "attack_speed": {
+          "value": 3300,
+          "display_string": "Speed 3.30"
+        },
+        "dps": {
+          "value": 25.60606,
+          "display_string": "(25.6 damage per second)"
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "AGILITY",
+            "name": "Agility"
+          },
+          "value": 13,
+          "display": {
+            "display_string": "+13 Agility",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "ATTACK_POWER",
+            "name": "Attack Power"
+          },
+          "value": 10,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "+10 Attack Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 2501,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "0",
+          "silver": "25",
+          "copper": "1"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 32,
+          "display_string": "Requires Level 32"
+        }
+      },
+      "transmog": {
+        "item": {
+          "key": {
+            "href": "https://eu.api.blizzard.com/data/wow/item/1818?namespace=static-1.60.1_70399-forever-eu"
+          },
+          "name": "Standard Claymore",
+          "id": 1818
+        },
+        "display_string": "Transmogrified to:\nStandard Claymore",
+        "item_modified_appearance_id": 156472
+      },
+      "durability": {
+        "value": 83,
+        "display_string": "Durability 83 / 85"
+      }
+    }
+  ]
+}

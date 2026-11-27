@@ -364,7 +364,9 @@ class BlizzardHttpClientTest {
                     sellPrice = WowPrice("Sell Price:", "0", "0", "1"),
                     durability = null,
                     weaponStats = null
-                )
+                ),
+                slotType = "SHIRT",
+                inventoryType = "BODY"
             ),
             WowForeverEquippedItem(
                 WowEquippedItemRef(15487, "Chest", listOf()),
@@ -382,7 +384,9 @@ class BlizzardHttpClientTest {
                     sellPrice = WowPrice("Sell Price:", "0", "4", "79"),
                     durability = "Durability 50 / 75",
                     weaponStats = null
-                )
+                ),
+                slotType = "CHEST",
+                inventoryType = "CHEST"
             ),
             WowForeverEquippedItem(
                 WowEquippedItemRef(6350, "Feet", listOf("Enchanted: Stamina +1 and Armor +8")),
@@ -400,7 +404,9 @@ class BlizzardHttpClientTest {
                     sellPrice = WowPrice("Sell Price:", "0", "2", "95"),
                     durability = "Durability 30 / 40",
                     weaponStats = null
-                )
+                ),
+                slotType = "FEET",
+                inventoryType = "FEET"
             ),
             WowForeverEquippedItem(
                 WowEquippedItemRef(15424, "Main Hand", listOf()),
@@ -418,12 +424,75 @@ class BlizzardHttpClientTest {
                     sellPrice = WowPrice("Sell Price:", "0", "16", "14"),
                     durability = "Durability 54 / 70",
                     weaponStats = WowWeaponDisplayableStats("42 - 64 Damage", "(16.1 damage per second)", "Speed 3.30")
-                )
+                ),
+                slotType = "MAIN_HAND",
+                inventoryType = "TWOHWEAPON"
             )
         )
 
         assertEquals(Either.Right(expected), blizzardClient.getForeverEquipment("eu", "Siempre", "Tarde"))
     }
+
+    @Test
+    fun `getForeverProfile accepts characters without item levels`() = runBlocking {
+        givenAValidToken()
+
+        val result = blizzardClient.getForeverProfile("eu", "Fatniss", "Everbean")
+
+        assertEquals(Pair(null, null), result.map { it.averageItemLevel to it.equippedItemLevel }.getOrNull())
+        assertEquals(52, result.getOrNull()?.level)
+    }
+
+    @Test
+    fun `getForeverEquipment maps items without item level to level 0 keeping their slot and inventory types`() =
+        runBlocking {
+            givenAValidToken()
+
+            val expected = listOf(
+                WowForeverEquippedItem(
+                    WowEquippedItemRef(9624, "Legs", listOf("Enchanted: Attack Power +6 and Armor +24")),
+                    WowItemDetails(
+                        id = 9624,
+                        quality = "Rare",
+                        name = "Triprunner Dungarees",
+                        level = 0,
+                        binding = "Binds when picked up",
+                        requiredLevel = 0,
+                        itemSubclass = "Leather",
+                        armor = "101 Armor",
+                        stats = listOf("+18 Agility", "+3 Strength", "+6 Stamina"),
+                        spells = listOf(),
+                        sellPrice = WowPrice("Sell Price:", "0", "52", "52"),
+                        durability = "Durability 69 / 75",
+                        weaponStats = null
+                    ),
+                    slotType = "LEGS",
+                    inventoryType = "LEGS"
+                ),
+                WowForeverEquippedItem(
+                    WowEquippedItemRef(250605, "Main Hand", listOf()),
+                    WowItemDetails(
+                        id = 250605,
+                        quality = "Uncommon",
+                        name = "Steel Spear",
+                        level = 0,
+                        binding = "Binds when equipped",
+                        requiredLevel = 32,
+                        itemSubclass = "Polearm",
+                        armor = null,
+                        stats = listOf("+13 Agility", "+10 Attack Power"),
+                        spells = listOf(),
+                        sellPrice = WowPrice("Sell Price:", "0", "25", "1"),
+                        durability = "Durability 83 / 85",
+                        weaponStats = WowWeaponDisplayableStats("67 - 102 Damage", "(25.6 damage per second)", "Speed 3.30")
+                    ),
+                    slotType = "MAIN_HAND",
+                    inventoryType = "TWOHWEAPON"
+                )
+            )
+
+            assertEquals(Either.Right(expected), blizzardClient.getForeverEquipment("eu", "Fatniss", "Everbean"))
+        }
 
     @Test
     fun `getForeverEquipment returns not found when blizzard doesn't find the character`() = runBlocking {

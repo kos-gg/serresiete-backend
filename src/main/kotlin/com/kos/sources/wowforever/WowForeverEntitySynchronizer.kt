@@ -7,6 +7,7 @@ import arrow.fx.coroutines.parMapUnordered
 import com.kos.clients.ClientError
 import com.kos.clients.NotFound
 import com.kos.clients.blizzard.BlizzardClient
+import com.kos.clients.wowhead.WowheadClient
 import com.kos.common.DynamicCache
 import com.kos.common.WithLogger
 import com.kos.datacache.DataCache
@@ -39,6 +40,7 @@ import java.time.OffsetDateTime
 class WowForeverEntitySynchronizer(
     private val dataCacheRepository: DataCacheRepository,
     private val blizzardClient: BlizzardClient,
+    private val wowheadClient: WowheadClient,
     private val mediaRepository: WowForeverMediaRepository,
     private val concurrency: Int = 10,
 ) : EntitySynchronizer, WithLogger("WowForeverEntitySynchronizer") {
@@ -61,6 +63,7 @@ class WowForeverEntitySynchronizer(
 
             val dataChannel = Channel<DataCache>()
             val iconCache = DynamicCache<Either<ClientError, String?>>()
+            val itemLevelCache = DynamicCache<Either<ClientError, Int>>()
             val errorChannel = Channel<PartialFailure>()
 
             val errorsCollector = async {
@@ -81,7 +84,7 @@ class WowForeverEntitySynchronizer(
             val start = OffsetDateTime.now()
             wowForeverEntities.asFlow()
                 .parMapUnordered(concurrency) { entity ->
-                    synchronizeEntity(entity, iconCache).mapLeft { ThirdPartyCallFailed(entity.id, it) }
+                    synchronizeEntity(entity, iconCache, itemLevelCache).mapLeft { ThirdPartyCallFailed(entity.id, it) }
                 }
                 .collect { result ->
                     result.fold(
@@ -107,7 +110,8 @@ class WowForeverEntitySynchronizer(
 
     private suspend fun synchronizeEntity(
         entity: WowForeverEntity,
-        iconCache: DynamicCache<Either<ClientError, String?>>
+        iconCache: DynamicCache<Either<ClientError, String?>>,
+        itemLevelCache: DynamicCache<Either<ClientError, Int>>
     ): Either<ClientError, DataCache> = either {
         val profile = blizzardClient.getForeverProfile(entity.region, entity.name, entity.surname).bind()
         val cachedData = getCachedData(entity.id)
@@ -117,6 +121,8 @@ class WowForeverEntitySynchronizer(
             ?.let {
                 profile.toWowForeverData(
                     entity.region,
+                    profile.averageItemLevel ?: it.averageItemLevel,
+                    profile.equippedItemLevel ?: it.equippedItemLevel,
                     it.items,
                     it.talents,
                     it.stats,
@@ -125,7 +131,7 @@ class WowForeverEntitySynchronizer(
                     it.professions
                 )
             }
-            ?: fetchDetails(entity, profile, cachedData)
+            ?: fetchDetails(entity, profile, cachedData, itemLevelCache)
 
         DataCache(
             entity.id,
@@ -244,17 +250,25 @@ class WowForeverEntitySynchronizer(
     private suspend fun fetchDetails(
         entity: WowForeverEntity,
         profile: WowForeverCharacter,
-        cachedData: WowForeverData?
+        cachedData: WowForeverData?,
+        itemLevelCache: DynamicCache<Either<ClientError, Int>>
     ): WowForeverData {
-        val equipment = getEquipment(entity)
+        val equipment = getEquipment(entity).map { withItemLevels(it, itemLevelCache) }
         val specializations = getSpecializations(entity)
         val statistics = getStats(entity)
         val avatar = getAvatar(entity)
         val pvp = getPvp(entity)
         val professions = getProfessions(entity)
 
+        val equippedItemLevel = profile.equippedItemLevel
+            ?: equipment.getOrNull()?.equippedItemLevel()
+            ?: cachedData?.equippedItemLevel
+            ?: 0
+
         val foreverData = profile.toWowForeverData(
             entity.region,
+            averageIlvl = profile.averageItemLevel ?: equippedItemLevel,
+            equippedIlvl = equippedItemLevel,
             items = equipment.getOrNull()?.map { it.toWowItem(null) },
             talents = specializations.getOrNull(),
             stats = statistics.getOrNull(),
@@ -269,6 +283,21 @@ class WowForeverEntitySynchronizer(
         else foreverData.copy(lastLogin = cachedData?.lastLogin ?: foreverData.lastLogin)
     }
 
+    private suspend fun withItemLevels(
+        equipment: List<WowForeverEquippedItem>?,
+        itemLevelCache: DynamicCache<Either<ClientError, Int>>
+    ): List<WowForeverEquippedItem>? =
+        equipment?.map { item ->
+            if (item.hasUnknownLevel) fetchItemLevel(item.details.id, itemLevelCache)?.let { item.withLevel(it) } ?: item
+            else item
+        }
+
+    private suspend fun fetchItemLevel(id: Long, itemLevelCache: DynamicCache<Either<ClientError, Int>>): Int? =
+        itemLevelCache.get("$id") {
+            wowheadClient.getForeverItemLevel(id)
+                .onLeft { logger.warn("Couldn't fetch item level of wow forever item $id: $it") }
+        }.getOrNull()
+
     private suspend fun getCachedData(entityId: Long): WowForeverData? =
         dataCacheRepository.getLatest(entityId, game)
             ?.let {
@@ -282,6 +311,8 @@ class WowForeverEntitySynchronizer(
 
     private fun WowForeverCharacter.toWowForeverData(
         region: String,
+        averageIlvl: Int,
+        equippedIlvl: Int,
         items: List<WowItem>?,
         talents: List<WowForeverSpecialization>?,
         stats: WowStats?,
@@ -294,8 +325,8 @@ class WowForeverEntitySynchronizer(
         surname = surname,
         region = region,
         level = level,
-        averageItemLevel = averageItemLevel,
-        equippedItemLevel = equippedItemLevel,
+        averageItemLevel = averageIlvl,
+        equippedItemLevel = equippedIlvl,
         characterClass = characterClass,
         race = race,
         gender = gender,

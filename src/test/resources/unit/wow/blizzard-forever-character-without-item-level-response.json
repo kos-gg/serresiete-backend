@@ -1,0 +1,105 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean?namespace=profile-forever-eu"
+    }
+  },
+  "id": 56184506,
+  "name": "Fatniss",
+  "gender": {
+    "type": "FEMALE",
+    "name": "Female"
+  },
+  "faction": {
+    "type": "HORDE",
+    "name": "Horde"
+  },
+  "race": {
+    "key": {
+      "href": "https://eu.api.blizzard.com/data/wow/playable-race/96?namespace=static-1.60.1_70399-forever-eu"
+    },
+    "name": "Windshaper Skyborne",
+    "id": 96
+  },
+  "character_class": {
+    "key": {
+      "href": "https://eu.api.blizzard.com/data/wow/playable-class/3?namespace=static-1.60.1_70399-forever-eu"
+    },
+    "name": "Hunter",
+    "id": 3
+  },
+  "guild": {
+    "key": {
+      "href": "https://eu.api.blizzard.com/data/wow/guild/tsalab?namespace=profile-forever-eu"
+    },
+    "name": "TSALAB",
+    "id": 104078,
+    "faction": {
+      "type": "HORDE",
+      "name": "Horde"
+    },
+    "slug": "tsalab"
+  },
+  "level": 52,
+  "experience": 117808,
+  "achievement_points": 0,
+  "achievements": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/achievements?namespace=profile-forever-eu"
+  },
+  "titles": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/titles?namespace=profile-forever-eu"
+  },
+  "pvp_summary": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/pvp-summary?namespace=profile-forever-eu"
+  },
+  "encounters": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/encounters?namespace=profile-forever-eu"
+  },
+  "media": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/character-media?namespace=profile-forever-eu"
+  },
+  "hunter_pets": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/hunter-pets?namespace=profile-forever-eu"
+  },
+  "last_login_timestamp": 1795741058000,
+  "specializations": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/specializations?namespace=profile-forever-eu"
+  },
+  "statistics": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/statistics?namespace=profile-forever-eu"
+  },
+  "mythic_keystone_profile": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/mythic-keystone-profile?namespace=profile-forever-eu"
+  },
+  "equipment": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/equipment?namespace=profile-forever-eu"
+  },
+  "appearance": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/appearance?namespace=profile-forever-eu"
+  },
+  "collections": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/collections?namespace=profile-forever-eu"
+  },
+  "reputations": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/reputations?namespace=profile-forever-eu"
+  },
+  "quests": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/quests?namespace=profile-forever-eu"
+  },
+  "achievements_statistics": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/achievements/statistics?namespace=profile-forever-eu"
+  },
+  "professions": {
+    "href": "https://eu.api.blizzard.com/profile/wow/character/fatniss-everbean/professions?namespace=profile-forever-eu"
+  },
+  "is_remix": false,
+  "surname": "Everbean",
+  "ruleset": {
+    "key": {
+      "href": "https://eu.api.blizzard.com/data/wow/ruleset/1?namespace=dynamic-forever-eu"
+    },
+    "name": "PvP",
+    "id": 1
+  },
+  "name_search": "Fatniss Everbean"
+}
