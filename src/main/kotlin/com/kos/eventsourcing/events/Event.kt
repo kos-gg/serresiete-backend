@@ -227,7 +227,8 @@ data class EventError(
     val eventType: EventType,
     val version: Long,
     val payload: EventData,
-    val stackTrace: String
+    val stackTrace: String,
+    val message: String? = null
 )
 
 @Serializable

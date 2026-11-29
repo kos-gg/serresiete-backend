@@ -14,14 +14,14 @@ interface EventStore : WithState<List<EventWithVersion>, EventStore> {
     suspend fun getEventsByOperationId(operationId: String): List<EventWithVersion>
     suspend fun deleteEventsOlderThan(timestamp: OffsetDateTime, upToVersion: Long): Int
 
-    suspend fun saveFailedEvent(failed: EventWithVersion, stackTrace: String): Operation =
+    suspend fun saveFailedEvent(failed: EventWithVersion, stackTrace: String, message: String? = null): Operation =
         save(
             Event(
                 failed.event.aggregateRoot,
                 failed.event.operationId,
                 OperationFailedEvent(
                     failed.event.operationId,
-                    EventError(failed.event.eventData.eventType, failed.version, failed.event.eventData, stackTrace)
+                    EventError(failed.event.eventData.eventType, failed.version, failed.event.eventData, stackTrace, message)
                 )
             )
         )

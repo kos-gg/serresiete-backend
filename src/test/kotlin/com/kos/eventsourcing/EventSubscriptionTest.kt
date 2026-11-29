@@ -284,6 +284,7 @@ class EventSubscriptionTest {
             assertEquals(eventData, failed.error?.payload)
             assertTrue(failed.error?.stackTrace?.startsWith("java.lang.IllegalStateException: Simulated error") == true)
             assertTrue(failed.error?.stackTrace?.contains("\tat ") == true)
+            assertEquals("Simulated error", failed.error?.message)
         }
     }
 
@@ -294,7 +295,7 @@ class EventSubscriptionTest {
             val eventWithVersion = EventWithVersion(1, Event("root", "id", eventData))
 
             val eventStore = spyk(EventStoreInMemory().withState(listOf(eventWithVersion)))
-            coEvery { eventStore.saveFailedEvent(any(), any()) } throws IllegalStateException("database is down")
+            coEvery { eventStore.saveFailedEvent(any(), any(), any()) } throws IllegalStateException("database is down")
 
             val subscriptionState =
                 SubscriptionState(SubscriptionStatus.WAITING, version = 0, time = OffsetDateTime.now())
