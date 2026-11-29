@@ -1,5 +1,22 @@
 # Changelog
 
+## [7.5.0] - 29-11-2026
+
+### Added
+
+- **Users can read the status of their own operations**: the `user` role can call `GET /operations/{id}`, so the
+  backoffice shows view create/edit/patch/delete progress in real time.
+- `FAILED` operations include `error` with the failure message. The stack trace stays internal.
+
+### Changed
+
+- `GET /operations/{id}` only returns operations started by the caller. Operations started by someone else answer
+  `404 NOT_FOUND`, also for admins.
+
+### Deploy notes
+
+- Migration `V1794300000__User_get_operation_status.sql` grants `get operation status` to `user`.
+
 ## [7.4.0] - 15-11-2026
 
 ### Added
