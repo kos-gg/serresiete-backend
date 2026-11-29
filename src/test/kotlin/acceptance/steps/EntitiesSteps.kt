@@ -11,6 +11,7 @@ import com.kos.entities.repository.EntitiesDatabaseRepository
 import com.kos.eventsourcing.events.RequestToBeSynced
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
 import com.kos.views.Game
+import com.kos.views.repository.ViewsDatabaseRepository
 import io.cucumber.datatable.DataTable
 import io.cucumber.java.en.And
 import io.cucumber.java.en.Given
@@ -21,6 +22,7 @@ import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import java.time.OffsetDateTime
+import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -255,6 +257,36 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
             }
         }
     }
+
+    @Given("the {string} entity {string} is used by a view")
+    fun entityIsUsedByAView(game: String, name: String) {
+        val resolvedGame = game.toGame()
+        runBlocking {
+            ViewsDatabaseRepository(db).create(
+                UUID.randomUUID().toString(),
+                "My View",
+                "sanxei",
+                listOf(storedEntityId(resolvedGame, name) to null),
+                resolvedGame,
+                false,
+                null
+            )
+        }
+    }
+
+    @When("they delete the {string} entity {string}")
+    fun deleteEntity(game: String, name: String) {
+        val resolvedGame = game.toGame()
+        val id = storedEntityId(resolvedGame, name)
+        scenarioVariables.response = runBlocking {
+            client.delete("/api/entities/$resolvedGame/$id") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+            }
+        }
+    }
+
+    private fun storedEntityId(game: Game, name: String): Long =
+        runBlocking { EntitiesDatabaseRepository(db).get(game) }.first { it.name.equals(name, ignoreCase = true) }.id
 
     @And("the tracked entities are {string}")
     fun trackedEntitiesAre(names: String) {

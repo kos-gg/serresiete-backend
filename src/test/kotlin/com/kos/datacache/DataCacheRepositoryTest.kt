@@ -105,6 +105,19 @@ abstract class DataCacheRepositoryTestCommon {
     }
 
     @Test
+    open fun `given a repository with cached data i can delete the records of an entity for a game`() {
+        runBlocking {
+            val older = wowDataCache.copy(inserted = wowDataCache.inserted.minusHours(1))
+            val otherGame = wowHardcoreDataCache
+            val otherEntity = wowDataCache.copy(entityId = 2)
+            val repositoryWithState = repository.withState(listOf(wowDataCache, older, otherGame, otherEntity))
+
+            assertEquals(2, repositoryWithState.deleteByEntity(1, Game.WOW))
+            assertEquals(listOf(otherGame, otherEntity), repositoryWithState.state())
+        }
+    }
+
+    @Test
     open fun `given a repository random`() {
         runBlocking {
             val repositoryWithState = repository.withState(listOf(outdatedDataCache))

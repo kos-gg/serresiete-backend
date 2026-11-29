@@ -10,4 +10,5 @@ interface DataCacheRepository : WithState<List<DataCache>, DataCacheRepository> 
     suspend fun getLatest(entityId: Long, game: Game): DataCache?
     suspend fun deleteExpiredRecord(ttl: Long, game: Game?, keepLastRecord: Boolean): Int
     suspend fun clearRecords(game: Game?): Int
+    suspend fun deleteByEntity(entityId: Long, game: Game): Int
 }

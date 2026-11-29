@@ -105,6 +105,11 @@ class DataCacheDatabaseRepository(private val db: Database) : DataCacheRepositor
         }
     }
 
+    override suspend fun deleteByEntity(entityId: Long, game: Game): Int =
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            DataCaches.deleteWhere { (DataCaches.entityId eq entityId) and (DataCaches.game eq game.toString()) }
+        }
+
     override suspend fun state(): List<DataCache> =
         newSuspendedTransaction(Dispatchers.IO, db) { DataCaches.selectAll().map { resultRowToDataCache(it) } }
 }

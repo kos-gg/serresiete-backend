@@ -99,3 +99,27 @@ Feature: Entities
     When they list tracked entities with query "include=metadata"
     Then the response status is 400
     And the response error code is "INVALID_QUERY_PARAMETER"
+
+  Scenario: Deleting a tracked entity that no view uses removes it from the tracked entities
+    Given "sanxei" has a valid token with activities "delete any entity, get any entities"
+    And a "WOW" entity "Sanxei" on realm "Silvermoon" region "eu" exists with cached data "wowEntity"
+    And a "WOW" entity "Kakarona" on realm "Silvermoon" region "eu" exists in the database
+    When they delete the "WOW" entity "sanxei"
+    Then the response status is 204
+    When they list tracked entities with query "game=wow"
+    Then the response status is 200
+    And the tracked entities are "kakarona"
+
+  Scenario: Deleting a tracked entity used by a view is a conflict
+    Given "sanxei" has a valid token with activities "delete any entity"
+    And a "WOW" entity "Sanxei" on realm "Silvermoon" region "eu" exists in the database
+    And the "WOW" entity "sanxei" is used by a view
+    When they delete the "WOW" entity "sanxei"
+    Then the response status is 409
+    And the response error code is "ENTITY_IN_USE"
+
+  Scenario: Deleting a tracked entity without the activity is forbidden
+    Given a "WOW" entity "Sanxei" on realm "Silvermoon" region "eu" exists in the database
+    When they delete the "WOW" entity "sanxei"
+    Then the response status is 403
+    And the response error code is "FORBIDDEN"

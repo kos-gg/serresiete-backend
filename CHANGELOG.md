@@ -1,5 +1,20 @@
 # Changelog
 
+## [7.7.0] - 29-11-2026
+
+### Added
+
+- **Admins can delete tracked entities**: `DELETE /entities/{game}/{id}` deletes an entity no view uses, together with
+  its cached data for that game, and answers `204 No Content`.
+- An entity used by at least one view answers `409 ENTITY_IN_USE` with detail `used by N view(s)`. An unknown `game`
+  answers `400 INVALID_QUERY_PARAMETER`; a non numeric `id` or an entity that doesn't exist for that game answers
+  `404 NOT_FOUND`.
+- New activity `delete any entity` (granted to `admin`). Without it the endpoint answers `403 FORBIDDEN`.
+
+### Deploy notes
+
+- Migration `V1794500000__Delete_any_entity.sql` creates `delete any entity` and grants it to `admin`.
+
 ## [7.6.0] - 29-11-2026
 
 ### Added
