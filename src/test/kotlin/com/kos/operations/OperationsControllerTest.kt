@@ -62,6 +62,19 @@ class OperationsControllerTest {
     }
 
     @Test
+    fun `returns not found when the operation belongs to another user`() {
+        runBlocking {
+            eventStore.save(Event(aggregateRoot, operationId, OperationFailedEvent(operationId)))
+
+            assertEquals(
+                NotFound(operationId),
+                controller.getOperationStatus("another-user", operationId, setOf(Activities.getOperationStatus))
+                    .getLeftOrNull()
+            )
+        }
+    }
+
+    @Test
     fun `returns pending status for an in-progress operation`() {
         runBlocking {
             eventStore.save(

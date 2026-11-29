@@ -26,7 +26,7 @@ class OperationsServiceTest {
     @Test
     fun `returns null when no events exist for the operation`() {
         runBlocking {
-            assertNull(service.getOperationStatus("unknown-op"))
+            assertNull(service.getOperationStatus("unknown-op", "sanxei"))
         }
     }
 
@@ -40,7 +40,7 @@ class OperationsServiceTest {
 
             assertEquals(
                 OperationStatus(operationId, OperationStatusType.PENDING),
-                service.getOperationStatus(operationId)
+                service.getOperationStatus(operationId, "sanxei")
             )
         }
     }
@@ -60,7 +60,7 @@ class OperationsServiceTest {
 
             assertEquals(
                 OperationStatus(operationId, OperationStatusType.COMPLETED),
-                service.getOperationStatus(operationId)
+                service.getOperationStatus(operationId, "sanxei")
             )
         }
     }
@@ -79,7 +79,7 @@ class OperationsServiceTest {
 
             assertEquals(
                 OperationStatus(operationId, OperationStatusType.COMPLETED),
-                service.getOperationStatus(operationId)
+                service.getOperationStatus(operationId, "sanxei")
             )
         }
     }
@@ -91,8 +91,41 @@ class OperationsServiceTest {
 
             assertEquals(
                 OperationStatus(operationId, OperationStatusType.FAILED),
-                service.getOperationStatus(operationId)
+                service.getOperationStatus(operationId, "sanxei")
             )
+        }
+    }
+
+    @Test
+    fun `returns the failure message when the operation failed`() {
+        runBlocking {
+            val payload = ViewToBeCreatedEvent(
+                UUID.randomUUID().toString(), "view-name", false, listOf(), Game.WOW, "sanxei", false, null
+            )
+            eventStore.save(
+                Event(
+                    aggregateRoot,
+                    operationId,
+                    OperationFailedEvent(
+                        operationId,
+                        EventError(EventType.VIEW_TO_BE_CREATED, 1, payload, "stack", "Character not found")
+                    )
+                )
+            )
+
+            assertEquals(
+                OperationStatus(operationId, OperationStatusType.FAILED, error = "Character not found"),
+                service.getOperationStatus(operationId, "sanxei")
+            )
+        }
+    }
+
+    @Test
+    fun `returns null when the operation belongs to another user`() {
+        runBlocking {
+            eventStore.save(Event(aggregateRoot, operationId, OperationFailedEvent(operationId)))
+
+            assertNull(service.getOperationStatus(operationId, "another-user"))
         }
     }
 
@@ -105,7 +138,7 @@ class OperationsServiceTest {
 
             assertEquals(
                 OperationStatus(operationId, OperationStatusType.COMPLETED),
-                service.getOperationStatus(operationId)
+                service.getOperationStatus(operationId, "sanxei")
             )
         }
     }
@@ -119,7 +152,7 @@ class OperationsServiceTest {
 
             assertEquals(
                 OperationStatus(operationId, OperationStatusType.COMPLETED),
-                service.getOperationStatus(operationId)
+                service.getOperationStatus(operationId, "sanxei")
             )
         }
     }

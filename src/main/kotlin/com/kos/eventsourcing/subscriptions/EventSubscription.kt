@@ -84,8 +84,9 @@ class EventSubscription(
 
     private suspend fun saveFailedEvent(event: EventWithVersion, throwable: Throwable): String {
         logger.error("processing event ${event.version} has failed, skipping it", throwable)
-        eventStore.saveFailedEvent(event, throwable.stackTraceToString())
-        return throwable.message ?: throwable.javaClass.simpleName
+        val message = throwable.message ?: throwable.javaClass.simpleName
+        eventStore.saveFailedEvent(event, throwable.stackTraceToString(), message)
+        return message
     }
 }
 

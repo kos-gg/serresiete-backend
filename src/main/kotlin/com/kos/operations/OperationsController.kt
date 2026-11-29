@@ -20,7 +20,7 @@ class OperationsController(private val operationsService: OperationsService) {
             else -> {
                 if (!activities.contains(Activities.getOperationStatus))
                     return Either.Left(NotEnoughPermissions(client))
-                when (val status = operationsService.getOperationStatus(operationId)) {
+                when (val status = operationsService.getOperationStatus(operationId, client)) {
                     null -> Either.Left(NotFound(operationId))
                     else -> Either.Right(status)
                 }
