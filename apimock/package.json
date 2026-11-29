@@ -1,11 +1,13 @@
 {
   "name": "apimock",
   "version": "1.0.0",
-  "description": "",
+  "description": "Mock of the serresiete backend API for frontend development",
   "main": "index.js",
   "scripts": {
     "start": "nodemon index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "serve": "node index.js",
+    "test": "node --test test/*.test.js",
+    "sync-roles": "node scripts/sync-roles.js"
   },
   "keywords": [],
   "author": "",

@@ -1,64 +1,124 @@
-# Mock Server for API
+# API mock
 
-This mock server is built with Express to simulate backend responses, allowing frontend developers to test the API
-without connecting to the real server. The server runs on the same port as the production server (port 8080), so ensure
-the real server is not running simultaneously when using this mock.
+An in-memory mock of the backend API for frontend development. It implements every endpoint under `/api` with
+the same contract as the backend: request validation, permissions per role, `application/problem+json` errors,
+asynchronous operations and tasks, and per-game data payloads. It doesn't call Blizzard, Raider.IO or Riot.
 
-## Table of Contents
+It listens on port 8080 like the backend, so don't run both at the same time.
 
-- [Installation](#installation)
-- [Running the Server](#running-the-server)
-- [Available Endpoints](#available-endpoints)
-
----
-
-## Installation
-
-1. Clone this repository or download the mock server code.
-2. Open a terminal in the `apimock` directory.
-3. Initialize the project dependencies:
+## Running
 
 ```bash
 npm install
- ```
-
-## Running the Server
-
-To start the mock server, use the following command:
-
-```bash
-npm start
+npm start          # with nodemon, restarts on changes
+npm run serve      # plain node
+npm test           # contract tests
 ```
 
-## Available Endpoints
+Point a frontend at it with `REACT_APP_API_HOST=http://localhost:8080`.
 
-### 1. `GET /api/views/:id/data`
+State lives in memory and is rebuilt from `resources/seed` on every start. `POST /mock/reset` (outside `/api`)
+restores the seed without restarting.
 
-- **Description**: Returns data for a specific view.
-- **Path Parameter**:
-    - `id` (string): The ID of the view.
-- **Response**: Sends the contents of `resources/data.json`.
-- **Example Request**:
-   ```bash
-   curl http://localhost:8080/api/views/123/data
-   ```
+### Configuration
 
-### 2. `GET /api/views/:id/cached-data`
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PORT` | `8080` | Port to listen on. |
+| `MOCK_OPERATION_DELAY_MS` | `3000` | Time an operation stays `PENDING`. Halfway through, the change is visible (e.g. the new view exists). At the end, data is synced and the operation is `COMPLETED`. |
+| `MOCK_TASK_DELAY_MS` | `2000` | Time a task stays `PENDING`. |
+| `MOCK_ACCESS_TOKEN_MINUTES` | `15` | Access token lifetime, like the backend. Lower it to test the refresh flow. |
+| `VIEW_SYNC_COOLDOWN_SECONDS` | `300` | Cooldown of `CACHE_GAME_VIEW_DATA_TASK`, like the backend. |
+| `MOCK_JWT_SECRET` | `apimock-secret` | Secret used to sign tokens. |
 
-- **Description**: Returns cached data for a specific view.
-- **Path Parameter**:
-    - `id` (string): The ID of the view.
-- **Response**: Sends the contents of `resources/cached-data.json`.
-- **Example Request**:
-   ```bash
-   curl http://localhost:8080/api/views/123/cached-data
-   ```
+## Users
 
-### 3. `GET /api/views`
+| User | Password | Role |
+| --- | --- | --- |
+| `weewee` | `1234` | `ADMIN` |
+| `eric` | `1234` | `USER` |
+| `kakoshi` | `1234` | `USER` |
+| `service` | `1234` | `SERVICE` |
 
-- **Description**: Returns a list of available views.
-- **Response**: Sends the contents of `resources/views.json`.
-- **Example Request**:
-   ```bash
-   curl http://localhost:8080/api/views
-   ```
+Login (`POST /api/auth` with Basic auth) returns real JWTs with the backend's claims (`username`, `mode`,
+`activities`). Access tokens expire after 15 minutes and refresh tokens after 30 days. Service users get an access
+token that never expires and no refresh token.
+
+Two fixed tokens skip the login: `mock-access-token` (as `weewee`) and `mock-service-token` (as `service`).
+
+Each role's activities come from the backend's prod migrations (`resources/seed/roles.json`). After adding a
+migration that changes activities, roles or subscriptions, regenerate the file with `npm run sync-roles`.
+
+The role limits are the backend's: a `USER` can have 2 views per game with 10 entities each, an `ADMIN` has no
+limits and a `SERVICE` can't create views.
+
+## Seed data
+
+| View | Game | Owner | Notes |
+| --- | --- | --- | --- |
+| `wow-hardcore-view` | WOW_HC | eric | Real Blizzard data for 5 Soulseeker characters. |
+| `lol-view` | LOL | weewee | LEC players, real Riot-derived data, featured. |
+| `4aec2617-…` | LOL | kakoshi | 2 summoners, one with an alias. |
+| `685567f7-…` | WOW | kakoshi | 6 characters, one with an alias, featured. |
+| `cf73f057-…` | WOW_HC | kakoshi | Synced 3 hours ago. |
+| `9b1f3c2e-…` | WOW_FOREVER | eric | 3 characters. |
+| `0c8e7a6b-…` | WOW_FOREVER | weewee | Guild view of `TSALAB`. |
+| `3d2c1b0a-…` | WOW | eric | Unpublished, never synced. |
+
+WoW Hardcore and League of Legends data come from `resources/wow-hc-data.json`, `resources/lol-data.json` and
+`resources/lol-cached-data.json` (an older snapshot, served by `/cached-data`). Other characters get generated
+data that stays the same between syncs.
+
+## Simulating failures
+
+Names in requests drive the paths that depend on third parties:
+
+| The name contains | Effect |
+| --- | --- |
+| `fail` | The operation processing it ends `FAILED`, with the reason in `error`. |
+| `notfound` | The character or guild doesn't exist: it's skipped in views, listed in `nonExisting` by `/entities/exists`, and `/entities/exists/guild` returns `{ "guild": null }`. |
+| `unchecked` | `/entities/exists` lists it in `unchecked`. |
+| `unavailable` | `/entities/exists/guild` answers `503 THIRD_PARTY_UNAVAILABLE`. |
+
+## Endpoints
+
+All of them are under `/api` and need `Authorization: Bearer <access token>`, except `POST /auth` (Basic) and
+`POST /auth/refresh` (Bearer refresh token). Without a valid token they answer `401` with an empty body.
+
+| Method | Path | Activity |
+| --- | --- | --- |
+| POST | `/auth` | Basic auth |
+| DELETE | `/auth` | `logout` |
+| POST | `/auth/refresh` | refresh token |
+| GET | `/views?game=&featured=&page=&limit=&include=metadata` | `get any views` or `get own views` |
+| GET | `/views/{id}` | `get any view` or `get own view` |
+| GET | `/views/{id}/data`, `/views/{id}/cached-data` | `get view data`, `get view cached data` |
+| POST | `/views` | `create a view` (+ `feature view` to create it featured) |
+| PUT, PATCH | `/views/{id}` | `edit any view` or `edit own view` (+ `feature view` to change `featured`) |
+| DELETE | `/views/{id}` | `delete any view` or `delete own view` |
+| GET | `/operations/{id}` | `get any operation status`, or `get operation status` for your own |
+| GET | `/entities?game=&name=&...` | `search entity` |
+| POST | `/entities/exists`, `/entities/exists/guild` | `check entities exist` |
+| POST | `/tasks` | `run task` |
+| GET | `/tasks?type=`, `/tasks/{id}` | `get tasks`, `get task` |
+| GET, POST | `/credentials` | `get any credentials`, `create credentials` |
+| GET | `/credentials/{user}` | `get any credentials roles`, or `get own credentials roles` for yourself |
+| PUT, PATCH, DELETE | `/credentials/{user}` | `edit credentials`, `patch credentials`, `delete credentials` |
+| GET | `/roles`, `/roles/{role}` | `get any roles` |
+| PUT | `/roles/{role}` | `add activity to role` |
+| GET | `/activities` | `get any activities` |
+| GET | `/subscriptions` | `get event subscriptions` |
+| GET | `/sources/wow/static` | `get wow static data` |
+
+Things that behave like the backend and can surprise:
+
+- **Strict bodies:** unknown fields, missing fields, wrong types and unknown `type` discriminators answer
+  `400 BAD_REQUEST`. A body without `Content-Type: application/json` answers `415`.
+- **Asynchronous writes:** creating, editing, patching and deleting a view returns an operation
+  (`{ id, type, resourceId? }`), not the view. Only creation has `resourceId`, which is the new view's id. Poll
+  `GET /operations/{id}` until the status is `COMPLETED` or `FAILED`.
+- **Omitted fields:** optional fields that are `null` are left out of responses, e.g. `lastSyncedAt` and
+  `extraArguments` on views, `retryAfter` on tasks, `error` on operations.
+- **Normalized names:** WoW and WoW Forever names (and surnames) are lowercased.
+- **Stale entity data:** `GET /entities` returns cached data. If the data is older than 15 minutes, or missing, it
+  also returns a sync operation.

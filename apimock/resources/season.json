@@ -1,0 +1,26 @@
+{
+  "isCurrentSeason": true,
+  "name": "Mythic+ Season 3",
+  "slug": "mythic-plus-season-3",
+  "blizzardSeasonId": 12,
+  "dungeons": [
+    {
+      "name": "The Nokhud Offensive",
+      "shortName": "NO",
+      "dungeonId": 2516,
+      "icon": "https://cdn.raiderio.net/images/wow/icons/large/inv_achievement_dungeon_thenokhudoffensive.jpg"
+    },
+    {
+      "name": "Algeth'ar Academy",
+      "shortName": "AA",
+      "dungeonId": 2520,
+      "icon": "https://cdn.raiderio.net/images/wow/icons/large/inv_achievement_dungeon_algetharacademy.jpg"
+    },
+    {
+      "name": "Ruby Life Pools",
+      "shortName": "RLP",
+      "dungeonId": 2521,
+      "icon": "https://cdn.raiderio.net/images/wow/icons/large/inv_achievement_dungeon_rubylifepools.jpg"
+    }
+  ]
+}

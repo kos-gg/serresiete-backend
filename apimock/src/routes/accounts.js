@@ -1,0 +1,104 @@
+// /auth, /credentials, /roles, /activities
+const express = require('express');
+const A = require('../activities');
+const { login, refresh, requireAccessToken, requireRefreshToken, requireBasic, can, ensure } = require('../auth');
+const { Problems } = require('../problems');
+const { receive, required, optional } = require('../schema');
+const { ROLE_NAMES } = require('../games');
+
+const role = { enum: ROLE_NAMES };
+const createCredentialRequest = {
+  object: { userName: required('string'), password: required('string'), roles: required({ array: role }) },
+};
+const editCredentialRequest = { object: { password: required('string'), roles: required({ array: role }) } };
+const patchCredentialRequest = { object: { password: optional('string'), roles: optional({ array: role }) } };
+const activitiesRequest = { object: { activities: required({ array: 'string' }) } };
+
+// Role path params use Role.fromString ("admin"); anything else throws in the backend (500).
+const roleFromPath = (value) => {
+  const name = value.toUpperCase();
+  if (value !== value.toLowerCase() || !ROLE_NAMES.includes(name)) throw Problems.internal();
+  return name;
+};
+
+const credentialsWithRoles = (user) => ({ userName: user.userName, roles: [...user.roles] });
+const uniq = (list) => [...new Set(list)];
+
+module.exports = (store) => {
+  const router = express.Router();
+  const jwt = requireAccessToken(store);
+
+  router.post('/auth', requireBasic(store), (req, res) => res.json(login(store, req.user.name)));
+  router.delete('/auth', jwt, (req, res) => {
+    ensure(req, A.logout);
+    res.status(200).end();
+  });
+  router.post('/auth/refresh', requireRefreshToken(), (req, res) => res.json(refresh(store, req.user.name)));
+
+  router.post('/credentials', jwt, (req, res) => {
+    const body = receive(req, createCredentialRequest);
+    ensure(req, A.createCredentials);
+    if (store.users.has(body.userName)) throw Problems.userAlreadyExists();
+    store.users.set(body.userName, { userName: body.userName, password: body.password, roles: uniq(body.roles) });
+    res.status(201).end();
+  });
+  router.get('/credentials', jwt, (req, res) => {
+    ensure(req, A.getAnyCredentials);
+    res.json([...store.users.values()].map(credentialsWithRoles));
+  });
+  router.get('/credentials/:user', jwt, (req, res) => {
+    const { user } = req.params;
+    const allowed = can(req, A.getAnyCredentialsRoles) || (req.user.name === user && can(req, A.getOwnCredentialsRoles));
+    if (!allowed) throw Problems.forbidden();
+    const found = store.users.get(user);
+    if (!found) throw Problems.notFound(user);
+    res.json(credentialsWithRoles(found));
+  });
+  router.put('/credentials/:user', jwt, (req, res) => {
+    const body = receive(req, editCredentialRequest);
+    ensure(req, A.editCredentials);
+    const user = store.users.get(req.params.user);
+    if (user) Object.assign(user, { password: body.password, roles: uniq(body.roles) });
+    res.status(204).end();
+  });
+  router.patch('/credentials/:user', jwt, (req, res) => {
+    const body = receive(req, patchCredentialRequest);
+    ensure(req, A.patchCredentials);
+    const user = store.users.get(req.params.user);
+    if (user && body.password != null) user.password = body.password;
+    if (user && body.roles != null) user.roles = uniq(body.roles);
+    res.status(204).end();
+  });
+  router.delete('/credentials/:user', jwt, (req, res) => {
+    ensure(req, A.deleteCredentials);
+    if (req.user.name === req.params.user) throw Problems.cantDeleteYourself();
+    store.users.delete(req.params.user);
+    res.status(204).end();
+  });
+
+  router.get('/roles', jwt, (req, res) => {
+    ensure(req, A.getAnyRoles);
+    res.json(ROLE_NAMES);
+  });
+  router.get('/roles/:role', jwt, (req, res) => {
+    const name = roleFromPath(req.params.role);
+    ensure(req, A.getAnyRoles);
+    // Pair<Role, Set<Activity>>
+    res.json({ first: name, second: [...(store.roleActivities[name] ?? [])] });
+  });
+  router.put('/roles/:role', jwt, (req, res) => {
+    const name = roleFromPath(req.params.role);
+    const body = receive(req, activitiesRequest);
+    ensure(req, A.addActivityToRole);
+    store.roleActivities[name] = new Set(body.activities);
+    body.activities.forEach((a) => store.activities.add(a));
+    res.status(204).end();
+  });
+
+  router.get('/activities', jwt, (req, res) => {
+    ensure(req, A.getAnyActivities);
+    res.json([...store.activities]);
+  });
+
+  return router;
+};

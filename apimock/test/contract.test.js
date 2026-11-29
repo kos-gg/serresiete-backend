@@ -1,0 +1,420 @@
+// Contract tests: the mock must answer like the backend (status codes, problem codes, JSON shapes).
+process.env.MOCK_OPERATION_DELAY_MS = '60';
+process.env.MOCK_TASK_DELAY_MS = '40';
+
+const { test, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const { createApp } = require('../src/app');
+
+let server;
+let base;
+const store = { app: null };
+
+before(async () => {
+  store.app = createApp();
+  server = store.app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  base = `http://localhost:${server.address().port}`;
+});
+after(() => server.close());
+beforeEach(() => store.app.locals.store.reset());
+
+const call = async (method, path, { token, body, basic, contentType = 'application/json' } = {}) => {
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (basic) headers.Authorization = `Basic ${Buffer.from(basic).toString('base64')}`;
+  if (body !== undefined) headers['Content-Type'] = contentType;
+  const res = await fetch(`${base}/api${path}`, {
+    method, headers, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+  });
+  const text = await res.text();
+  return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : undefined };
+};
+const login = async (user) => (await call('POST', '/auth', { basic: `${user}:1234` })).body.accessToken;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const settle = async (token, opId) => {
+  for (let i = 0; i < 50; i++) {
+    const { body } = await call('GET', `/operations/${opId}`, { token });
+    if (body.status !== 'PENDING') return body;
+    await sleep(20);
+  }
+  throw new Error('operation never settled');
+};
+const problem = (res, status, code) => {
+  assert.equal(res.status, status, JSON.stringify(res.body));
+  assert.equal(res.body.code, code);
+  assert.equal(res.headers.get('content-type').split(';')[0], 'application/problem+json');
+};
+
+const wowView = (overrides = {}) => ({
+  name: 'New view', published: true, featured: false, game: 'WOW',
+  entities: [{ type: 'wow', name: 'Thrall', region: 'eu', realm: 'zuljin' }],
+  ...overrides,
+});
+
+// --- Auth ------------------------------------------------------------------------------------
+
+test('login returns access and refresh tokens; service users get no refresh token', async () => {
+  const user = await call('POST', '/auth', { basic: 'eric:1234' });
+  assert.equal(user.status, 200);
+  assert.match(user.body.accessToken, /^[\w-]+\.[\w-]+\.[\w-]+$/);
+  assert.match(user.body.refreshToken, /^[\w-]+\.[\w-]+\.[\w-]+$/);
+
+  const service = await call('POST', '/auth', { basic: 'service:1234' });
+  assert.equal(service.body.refreshToken, null);
+});
+
+test('wrong credentials answer 401 with a Basic challenge and no body', async () => {
+  const res = await call('POST', '/auth', { basic: 'eric:nope' });
+  assert.equal(res.status, 401);
+  assert.equal(res.body, undefined);
+  assert.match(res.headers.get('www-authenticate'), /^Basic/);
+});
+
+test('refresh needs a refresh token and returns a new access token', async () => {
+  const { refreshToken, accessToken } = (await call('POST', '/auth', { basic: 'eric:1234' })).body;
+  assert.equal((await call('POST', '/auth/refresh', { token: accessToken })).status, 401);
+  const res = await call('POST', '/auth/refresh', { token: refreshToken });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.refreshToken, null);
+  assert.equal((await call('GET', '/views', { token: res.body.accessToken })).status, 200);
+});
+
+test('requests without a valid access token get 401', async () => {
+  assert.equal((await call('GET', '/views')).status, 401);
+  assert.equal((await call('GET', '/views', { token: 'garbage' })).status, 401);
+});
+
+test('static dev tokens from the seed work', async () => {
+  assert.equal((await call('GET', '/credentials', { token: 'mock-access-token' })).status, 200);
+  assert.equal((await call('GET', '/sources/wow/static', { token: 'mock-service-token' })).status, 200);
+});
+
+test('logout answers 200 with no body', async () => {
+  const res = await call('DELETE', '/auth', { token: await login('eric') });
+  assert.equal(res.status, 200);
+  assert.equal(res.body, undefined);
+});
+
+// --- Views -----------------------------------------------------------------------------------
+
+test('admins list every view, users only their own', async () => {
+  const all = await call('GET', '/views', { token: await login('weewee') });
+  const own = await call('GET', '/views', { token: await login('eric') });
+  assert.ok(all.body.records.length > own.body.records.length);
+  assert.ok(own.body.records.every((v) => v.owner === 'eric'));
+  assert.equal('metadata' in all.body, false);
+});
+
+test('views support game filter, featured, pagination and metadata', async () => {
+  const token = await login('weewee');
+  const page = await call('GET', '/views?page=2&limit=2&include=metadata', { token });
+  assert.equal(page.body.records.length, 2);
+  assert.equal(page.body.metadata.totalCount, 8);
+  const lol = await call('GET', '/views?game=lol', { token });
+  assert.ok(lol.body.records.every((v) => v.game === 'LOL'));
+  const featured = await call('GET', '/views?featured=true', { token });
+  assert.ok(featured.body.records.every((v) => v.featured));
+});
+
+test('invalid query params answer INVALID_QUERY_PARAMETER with the allowed values', async () => {
+  const token = await login('weewee');
+  const game = await call('GET', '/views?game=WOW', { token });
+  problem(game, 400, 'INVALID_QUERY_PARAMETER');
+  assert.equal(game.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  problem(await call('GET', '/views?limit=0', { token }), 400, 'INVALID_QUERY_PARAMETER');
+});
+
+test('simple views omit null fields and use entitiesIds', async () => {
+  const { body } = await call('GET', '/views', { token: await login('weewee') });
+  const draft = body.records.find((v) => v.name === 'Draft');
+  assert.ok(Array.isArray(draft.entitiesIds));
+  assert.equal('lastSyncedAt' in draft, false);
+  assert.equal('extraArguments' in draft, false);
+  const guild = body.records.find((v) => v.name === 'TSALAB');
+  assert.deepEqual(guild.extraArguments, { type: 'wow', isGuild: true });
+});
+
+test('view detail has typed entities with alias; others get 403, unknown 404', async () => {
+  const kakoshi = await login('kakoshi');
+  const view = await call('GET', '/views/685567f7-e991-4674-baf4-086f26944bee', { token: kakoshi });
+  const jing = view.body.entities.find((e) => e.name === 'jing');
+  assert.deepEqual(Object.keys(jing), ['type', 'id', 'name', 'region', 'realm', 'blizzardId', 'alias']);
+  assert.equal(jing.alias, 'Jing (main)');
+  problem(await call('GET', '/views/685567f7-e991-4674-baf4-086f26944bee', { token: await login('eric') }), 403, 'FORBIDDEN');
+  const missing = await call('GET', '/views/nope', { token: kakoshi });
+  problem(missing, 404, 'NOT_FOUND');
+  assert.equal(missing.body.detail, 'nope');
+});
+
+test('creating a view is async: operation pending, then the view exists and is synced', async () => {
+  const token = await login('eric');
+  const res = await call('POST', '/views', { token, body: wowView() });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.type, 'VIEW_TO_BE_CREATED');
+  assert.ok(res.body.resourceId);
+  assert.equal((await call('GET', `/operations/${res.body.id}`, { token })).body.status, 'PENDING');
+
+  assert.deepEqual(await settle(token, res.body.id), { id: res.body.id, status: 'COMPLETED' });
+  const view = await call('GET', `/views/${res.body.resourceId}`, { token });
+  assert.equal(view.body.entities[0].name, 'thrall'); // normalized
+  assert.ok(view.body.lastSyncedAt);
+});
+
+test('a failing operation reports FAILED with the reason', async () => {
+  const token = await login('eric');
+  const res = await call('POST', '/views', {
+    token, body: wowView({ entities: [{ type: 'wow', name: 'failure', region: 'eu', realm: 'zuljin' }] }),
+  });
+  const status = await settle(token, res.body.id);
+  assert.equal(status.status, 'FAILED');
+  assert.match(status.error, /failure/);
+  assert.equal((await call('GET', `/views/${res.body.resourceId}`, { token })).status, 404);
+});
+
+test('request bodies are decoded strictly', async () => {
+  const token = await login('eric');
+  const oldDiscriminator = wowView({ entities: [{ type: 'com.kos.entities.domain.WowEntityRequest', name: 'a', region: 'eu', realm: 'r' }] });
+  problem(await call('POST', '/views', { token, body: oldDiscriminator }), 400, 'BAD_REQUEST');
+  problem(await call('POST', '/views', { token, body: { ...wowView(), unknown: 1 } }), 400, 'BAD_REQUEST');
+  const { featured, ...missingField } = wowView();
+  problem(await call('POST', '/views', { token, body: missingField }), 400, 'BAD_REQUEST');
+  problem(await call('POST', '/views', { token, body: '{not json' }), 400, 'BAD_REQUEST');
+  problem(await call('POST', '/views', { token, body: wowView(), contentType: 'text/plain' }), 415, 'UNSUPPORTED_MEDIA_TYPE');
+});
+
+test('view validations answer the backend problem codes', async () => {
+  const token = await login('eric');
+  const forever = (entities, extra = {}) => wowView({ game: 'WOW_FOREVER', entities, ...extra });
+  problem(await call('POST', '/views', { token, body: wowView({ game: 'LOL' }) }), 400, 'ENTITIES_DO_NOT_MATCH_GAME');
+  problem(await call('POST', '/views', {
+    token, body: wowView({ entities: [{ type: 'wow', name: 'a', region: 'cn', realm: 'r' }] }),
+  }), 400, 'INVALID_REGION');
+  problem(await call('POST', '/views', {
+    token, body: forever([{ type: 'wow_forever', name: 'a', region: 'eu' }]),
+  }), 400, 'MISSING_SURNAME');
+  problem(await call('POST', '/views', {
+    token,
+    body: forever([{ type: 'wow_forever', name: 'g', region: 'eu' }, { type: 'wow_forever', name: 'h', region: 'eu' }],
+      { extraArguments: { type: 'wow', isGuild: true } }),
+  }), 400, 'GUILD_VIEW_MORE_THAN_ONE_ENTITY');
+  problem(await call('POST', '/views', {
+    token,
+    body: forever([{ type: 'wow_forever', name: 'g', surname: 's', region: 'eu' }], { extraArguments: { type: 'wow', isGuild: true } }),
+  }), 400, 'GUILD_SURNAME_NOT_ALLOWED');
+  problem(await call('POST', '/views', { token, body: wowView({ featured: true }) }), 403, 'CANT_FEATURE_VIEW');
+  const eleven = Array.from({ length: 11 }, (_, i) => ({ type: 'wow', name: `c${i}`, region: 'eu', realm: 'r' }));
+  problem(await call('POST', '/views', { token, body: wowView({ entities: eleven }) }), 400, 'TOO_MANY_ENTITIES');
+});
+
+test('users can have at most 2 views per game', async () => {
+  const token = await login('eric'); // already owns one WOW view
+  const first = await call('POST', '/views', { token, body: wowView() });
+  await settle(token, first.body.id);
+  problem(await call('POST', '/views', { token, body: wowView() }), 400, 'TOO_MANY_VIEWS');
+});
+
+test('guild views track the whole roster', async () => {
+  const token = await login('weewee');
+  const res = await call('POST', '/views', {
+    token,
+    body: wowView({ game: 'WOW_FOREVER', entities: [{ type: 'wow_forever', name: 'TSALAB', region: 'eu' }], extraArguments: { type: 'wow', isGuild: true } }),
+  });
+  await settle(token, res.body.id);
+  const view = await call('GET', `/views/${res.body.resourceId}`, { token });
+  assert.ok(view.body.entities.length > 1);
+  assert.deepEqual(view.body.extraArguments, { type: 'wow', isGuild: true });
+});
+
+test('edit, patch and delete go through operations', async () => {
+  const token = await login('kakoshi');
+  const id = '685567f7-e991-4674-baf4-086f26944bee';
+  const edit = await call('PUT', `/views/${id}`, {
+    token,
+    body: wowView({ name: 'Renamed', featured: true, entities: [{ type: 'wow', name: 'jing', region: 'eu', realm: 'zuljin', alias: 'J' }] }),
+  });
+  assert.equal(edit.body.type, 'VIEW_TO_BE_EDITED');
+  assert.equal('resourceId' in edit.body, false);
+  await settle(token, edit.body.id);
+  const edited = (await call('GET', `/views/${id}`, { token })).body;
+  assert.equal(edited.name, 'Renamed');
+  assert.deepEqual(edited.entities.map((e) => [e.name, e.alias]), [['jing', 'J']]);
+
+  problem(await call('PATCH', `/views/${id}`, { token, body: { featured: false, game: 'WOW' } }), 403, 'CANT_FEATURE_VIEW');
+  const patch = await call('PATCH', `/views/${id}`, { token, body: { published: false, game: 'WOW' } });
+  await settle(token, patch.body.id);
+  assert.equal((await call('GET', `/views/${id}`, { token })).body.published, false);
+
+  const del = await call('DELETE', `/views/${id}`, { token });
+  assert.equal(del.body.type, 'VIEW_TO_BE_DELETED');
+  await settle(token, del.body.id);
+  assert.equal((await call('GET', `/views/${id}`, { token })).status, 404);
+});
+
+test('users cannot edit or delete views of others', async () => {
+  const token = await login('eric');
+  const id = '685567f7-e991-4674-baf4-086f26944bee';
+  problem(await call('PUT', `/views/${id}`, { token, body: wowView() }), 403, 'FORBIDDEN');
+  problem(await call('DELETE', `/views/${id}`, { token }), 403, 'FORBIDDEN');
+});
+
+test('view data: typed payload per game, unpublished views and missing activity', async () => {
+  const service = await login('service');
+  const games = {
+    'wow-hardcore-view': 'wow_hc',
+    'lol-view': 'lol',
+    '685567f7-e991-4674-baf4-086f26944bee': 'wow',
+    '9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d': 'wow_forever',
+  };
+  for (const [id, type] of Object.entries(games)) {
+    const data = await call('GET', `/views/${id}/data`, { token: service });
+    assert.equal(data.status, 200);
+    assert.ok(data.body.data.length > 0);
+    assert.ok(data.body.data.every((d) => d.type === type), id);
+    assert.equal((await call('GET', `/views/${id}/cached-data`, { token: service })).status, 200);
+  }
+  const lol = (await call('GET', '/views/lol-view/data', { token: service })).body.data[0];
+  assert.ok(Object.keys(lol.leagues).every((k) => ['SOLO_Q', 'FLEX_Q'].includes(k)));
+  problem(await call('GET', '/views/3d2c1b0a-9f8e-4d7c-6b5a-4f3e2d1c0b9a/data', { token: service }), 400, 'VIEW_NOT_PUBLISHED');
+  problem(await call('GET', '/views/lol-view/data', { token: await login('eric') }), 403, 'FORBIDDEN');
+});
+
+// --- Operations ------------------------------------------------------------------------------
+
+test('operations are visible to their owner and to whoever can see any', async () => {
+  const eric = await login('eric');
+  const { body } = await call('POST', '/views', { token: eric, body: wowView() });
+  problem(await call('GET', `/operations/${body.id}`, { token: await login('kakoshi') }), 404, 'NOT_FOUND');
+  assert.equal((await call('GET', `/operations/${body.id}`, { token: await login('weewee') })).status, 200);
+});
+
+// --- Entities --------------------------------------------------------------------------------
+
+test('entity search returns cached data or a sync operation', async () => {
+  const token = await login('service');
+  const unknown = await call('GET', '/entities?game=wow&name=Newchar&region=eu&realm=zuljin', { token });
+  assert.equal(unknown.body.data, null);
+  assert.equal(unknown.body.operation.type, 'REQUEST_TO_BE_SYNCED');
+  await settle(token, unknown.body.operation.id);
+  const known = await call('GET', '/entities?game=wow&name=newchar&region=eu&realm=zuljin', { token });
+  assert.equal(known.body.data.type, 'wow');
+  assert.equal(known.body.operation, null);
+
+  const missing = await call('GET', '/entities?game=lol&name=x', { token });
+  problem(missing, 400, 'BAD_REQUEST');
+  assert.equal(missing.body.detail, 'Incorrect search parameters for lol entity: name: x, tag: null');
+  problem(await call('GET', '/entities?game=wow&name=a&region=cn&realm=r', { token }), 400, 'BAD_REQUEST');
+  problem(await call('GET', '/entities?game=wow&name=a&region=eu&realm=r', { token: await login('eric') }), 403, 'FORBIDDEN');
+});
+
+test('exists splits entities into exist, nonExisting and unchecked', async () => {
+  const token = await login('service');
+  const res = await call('POST', '/entities/exists', {
+    token,
+    body: {
+      game: 'WOW_FOREVER',
+      entities: [
+        { type: 'wow_forever', name: 'Sanxei', surname: 'Tarde', region: 'eu' },
+        { type: 'wow_forever', name: 'notfound', surname: 'x', region: 'eu' },
+        { type: 'wow_forever', name: 'unchecked', surname: 'x', region: 'eu' },
+      ],
+    },
+  });
+  assert.deepEqual(res.body, {
+    exist: [{ name: 'sanxei', surname: 'tarde', region: 'eu' }],
+    nonExisting: [{ name: 'notfound', surname: 'x', region: 'eu' }],
+    unchecked: [{ name: 'unchecked', surname: 'x', region: 'eu' }],
+  });
+});
+
+test('guild exists follows the per-game rules', async () => {
+  const token = await login('service');
+  const wow = await call('POST', '/entities/exists/guild', { token, body: { name: 'Method', region: 'eu', realm: 'tarren-mill' } });
+  assert.equal(wow.body.guild.type, 'wow');
+  const forever = await call('POST', '/entities/exists/guild', { token, body: { name: 'TSALAB', region: 'eu', game: 'WOW_FOREVER' } });
+  assert.deepEqual(Object.keys(forever.body.guild), ['type', 'name', 'region', 'blizzardId']);
+  assert.deepEqual((await call('POST', '/entities/exists/guild', { token, body: { name: 'notfound', region: 'eu', realm: 'r' } })).body, { guild: null });
+  problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'x', region: 'eu' } }), 400, 'BAD_REQUEST');
+  problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'x', region: 'eu', game: 'LOL' } }), 400, 'BAD_REQUEST');
+  problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'unavailable', region: 'eu', realm: 'r' } }), 503, 'THIRD_PARTY_UNAVAILABLE');
+});
+
+// --- Tasks -----------------------------------------------------------------------------------
+
+test('tasks run asynchronously and can be listed by type', async () => {
+  const token = await login('weewee');
+  const res = await call('POST', '/tasks', { token, body: { type: 'CACHE_WOW_DATA_TASK' } });
+  assert.equal(res.status, 201);
+  assert.equal(res.headers.get('location'), `/tasks/${res.body.id}`);
+  assert.equal((await call('GET', `/tasks/${res.body.id}`, { token })).body.taskStatus.status, 'PENDING');
+  await sleep(80);
+  const task = (await call('GET', `/tasks/${res.body.id}`, { token })).body;
+  assert.deepEqual(Object.keys(task), ['id', 'type', 'taskStatus', 'inserted']);
+  assert.deepEqual(task.taskStatus, { status: 'SUCCESSFUL' });
+
+  const listed = await call('GET', '/tasks?type=cacheWowDataTask', { token });
+  assert.ok(listed.body.length >= 2 && listed.body.every((t) => t.type === 'CACHE_WOW_DATA_TASK'));
+  problem(await call('GET', '/tasks?type=CACHE_WOW_DATA_TASK', { token }), 400, 'INVALID_QUERY_PARAMETER');
+  problem(await call('GET', '/tasks/nope', { token }), 404, 'NOT_FOUND');
+  problem(await call('POST', '/tasks', { token: await login('eric'), body: { type: 'CACHE_WOW_DATA_TASK' } }), 403, 'FORBIDDEN');
+});
+
+test('cacheGameViewDataTask needs a viewId and respects the cooldown', async () => {
+  const token = await login('weewee');
+  const noArgs = await call('POST', '/tasks', { token, body: { type: 'CACHE_GAME_VIEW_DATA_TASK' } });
+  const recent = await call('POST', '/tasks', {
+    token, body: { type: 'CACHE_GAME_VIEW_DATA_TASK', arguments: { viewId: '9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d' } },
+  });
+  await sleep(80);
+  assert.equal((await call('GET', `/tasks/${noArgs.body.id}`, { token })).body.taskStatus.status, 'ERROR');
+  const status = (await call('GET', `/tasks/${recent.body.id}`, { token })).body.taskStatus;
+  assert.equal(status.status, 'ERROR');
+  assert.ok(status.retryAfter);
+});
+
+// --- Credentials, roles, activities, subscriptions, sources ---------------------------------
+
+test('credentials CRUD', async () => {
+  const token = await login('weewee');
+  assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw', roles: ['USER'] } })).status, 201);
+  problem(await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw', roles: ['USER'] } }), 409, 'USER_ALREADY_EXISTS');
+  assert.deepEqual((await call('GET', '/credentials/new', { token })).body, { userName: 'new', roles: ['USER'] });
+  assert.equal((await call('PATCH', '/credentials/new', { token, body: { roles: ['ADMIN'] } })).status, 204);
+  assert.equal((await call('PUT', '/credentials/new', { token, body: { password: 'x', roles: ['USER'] } })).status, 204);
+  assert.equal((await call('POST', '/auth', { basic: 'new:x' })).status, 200);
+  problem(await call('DELETE', '/credentials/weewee', { token }), 400, 'CANT_DELETE_YOURSELF');
+  assert.equal((await call('DELETE', '/credentials/new', { token })).status, 204);
+  problem(await call('GET', '/credentials/new', { token }), 404, 'NOT_FOUND');
+
+  const eric = await login('eric');
+  assert.deepEqual((await call('GET', '/credentials/eric', { token: eric })).body, { userName: 'eric', roles: ['USER'] });
+  problem(await call('GET', '/credentials/kakoshi', { token: eric }), 403, 'FORBIDDEN');
+});
+
+test('roles and activities', async () => {
+  const token = await login('weewee');
+  assert.deepEqual((await call('GET', '/roles', { token })).body, ['ADMIN', 'USER', 'SERVICE']);
+  const user = (await call('GET', '/roles/user', { token })).body;
+  assert.equal(user.first, 'USER');
+  assert.ok(user.second.includes('get operation status'));
+  assert.equal((await call('GET', '/roles/nope', { token })).status, 500);
+  assert.equal((await call('PUT', '/roles/user', { token, body: { activities: ['login'] } })).status, 204);
+  assert.deepEqual((await call('GET', '/roles/user', { token })).body.second, ['login']);
+  assert.ok((await call('GET', '/activities', { token })).body.includes('get any operation status'));
+});
+
+test('subscriptions and static data', async () => {
+  const token = await login('weewee');
+  const subs = (await call('GET', '/subscriptions', { token })).body;
+  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-hc', 'entities', 'sync-wow-forever']);
+  assert.deepEqual(Object.keys(subs.views), ['status', 'version', 'time']);
+  const season = (await call('GET', '/sources/wow/static', { token })).body;
+  assert.ok(season.dungeons.length > 0);
+  problem(await call('GET', '/subscriptions', { token: await login('eric') }), 403, 'FORBIDDEN');
+});
+
+test('unknown routes answer 404 with no body', async () => {
+  const res = await call('GET', '/nope', { token: await login('weewee') });
+  assert.equal(res.status, 404);
+  assert.equal(res.body, undefined);
+});

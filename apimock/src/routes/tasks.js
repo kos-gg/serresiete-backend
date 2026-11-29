@@ -1,0 +1,114 @@
+// /tasks, mirroring tasks/TasksRoutes.kt, TasksController.kt and TasksService.kt.
+const crypto = require('crypto');
+const express = require('express');
+const config = require('../config');
+const A = require('../activities');
+const { requireAccessToken, ensure } = require('../auth');
+const { Problems } = require('../problems');
+const { receive, required, optional } = require('../schema');
+
+// TaskType enum name -> toString() (used by the ?type= query param), in enum order.
+const TASK_TYPES = {
+  CACHE_WOW_DATA_TASK: 'cacheWowDataTask',
+  CACHE_WOW_HC_DATA_TASK: 'cacheWowHcDataTask',
+  CACHE_WOW_FOREVER_DATA_TASK: 'cacheWowForeverDataTask',
+  CACHE_LOL_DATA_TASK: 'cacheLolDataTask',
+  TOKEN_CLEANUP_TASK: 'tokenCleanupTask',
+  TASK_CLEANUP_TASK: 'taskCleanupTask',
+  UPDATE_LOL_ENTITIES_TASK: 'updateLolEntitiesTask',
+  CACHE_CLEAR_TASK: 'cacheClearTask',
+  UPDATE_WOW_HARDCORE_GUILDS: 'updateWowHardcoreGuilds',
+  UPDATE_MYTHIC_PLUS_SEASON: 'updateMythicPlusSeason',
+  CACHE_GAME_VIEW_DATA_TASK: 'cacheGameViewDataTask',
+  UPDATE_WOW_GUILDS: 'updateWowGuilds',
+  UPDATE_WOW_FOREVER_GUILDS: 'updateWowForeverGuilds',
+  EVENT_CLEANUP_TASK: 'eventCleanupTask',
+};
+const CACHE_TASK_GAME = {
+  CACHE_WOW_DATA_TASK: 'WOW',
+  CACHE_WOW_HC_DATA_TASK: 'WOW_HC',
+  CACHE_WOW_FOREVER_DATA_TASK: 'WOW_FOREVER',
+  CACHE_LOL_DATA_TASK: 'LOL',
+};
+
+const taskRequest = {
+  object: { type: required({ enum: Object.keys(TASK_TYPES) }), arguments: optional({ map: 'string' }) },
+};
+
+// Task JSON: `error` is @Transient and retryAfter is omitted when null.
+const taskJson = (t) => {
+  const taskStatus = { status: t.status };
+  if (t.retryAfter) taskStatus.retryAfter = t.retryAfter.toISOString();
+  return { id: t.id, type: t.type, taskStatus, inserted: t.inserted.toISOString() };
+};
+
+module.exports = (store) => {
+  const router = express.Router();
+  router.use('/tasks', requireAccessToken(store));
+
+  // What the runner does. Returns { retryAfter? } or throws an Error with the failure detail.
+  const runTask = (type, args) => {
+    const game = CACHE_TASK_GAME[type];
+    if (game) {
+      const now = new Date();
+      store.entities[game].forEach((entity) => store.syncEntity(game, entity, now));
+      return {};
+    }
+    if (type === 'CACHE_GAME_VIEW_DATA_TASK') {
+      const viewId = args?.viewId;
+      if (!viewId) throw new Error('viewId argument is required');
+      const view = store.views.get(viewId);
+      if (!view) throw new Error(`view ${viewId} not found`);
+      const cooldownMs = config.viewSyncCooldownSeconds * 1000;
+      if (view.lastSyncedAt && Date.now() <= view.lastSyncedAt.getTime() + cooldownMs) {
+        const error = new Error(`view ${view.id} was synced recently`);
+        error.retryAfter = new Date(view.lastSyncedAt.getTime() + cooldownMs);
+        throw error;
+      }
+      const now = new Date();
+      view.entities.forEach(({ id }) => {
+        const entity = store.entities[view.game].get(id);
+        if (entity) store.syncEntity(view.game, entity, now);
+      });
+      view.lastSyncedAt = now;
+      return { retryAfter: new Date(now.getTime() + cooldownMs) };
+    }
+    return {}; // Other tasks have no visible effect in the mock.
+  };
+
+  router.post('/tasks', (req, res) => {
+    const body = receive(req, taskRequest);
+    ensure(req, A.runTask);
+    const id = crypto.randomUUID();
+    const task = { id, type: body.type, status: 'PENDING', inserted: new Date() };
+    store.tasks.set(id, task);
+    store.schedule(() => {
+      try {
+        const { retryAfter } = runTask(body.type, body.arguments);
+        Object.assign(task, { status: 'SUCCESSFUL', retryAfter, inserted: new Date() });
+      } catch (e) {
+        Object.assign(task, { status: 'ERROR', retryAfter: e.retryAfter, inserted: new Date(), error: e.message });
+      }
+    }, config.taskDelayMs);
+    res.status(201).set('Location', `/tasks/${id}`).json({ id });
+  });
+
+  router.get('/tasks', (req, res) => {
+    let type = null;
+    if (req.query.type !== undefined) {
+      type = Object.keys(TASK_TYPES).find((k) => TASK_TYPES[k] === req.query.type);
+      if (!type) throw Problems.invalidQueryParameter('type', req.query.type, Object.values(TASK_TYPES));
+    }
+    ensure(req, A.getTasks);
+    res.json([...store.tasks.values()].filter((t) => !type || t.type === type).map(taskJson));
+  });
+
+  router.get('/tasks/:id', (req, res) => {
+    const task = store.tasks.get(req.params.id);
+    if (!task) throw Problems.notFound(req.params.id);
+    ensure(req, A.getTask);
+    res.json(taskJson(task));
+  });
+
+  return router;
+};

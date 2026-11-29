@@ -1,0 +1,48 @@
+// Errors answered as application/problem+json, mirroring ControllerError.toProblem() and StatusPages.
+class ProblemError extends Error {
+  constructor(status, code, title, detail) {
+    super(title);
+    this.status = status;
+    this.code = code;
+    this.title = title;
+    this.detail = detail;
+  }
+}
+
+const p = (status, code, title) => (detail) => new ProblemError(status, code, title, detail);
+
+const Problems = {
+  notFound: (id) => new ProblemError(404, 'NOT_FOUND', 'Resource not found', id),
+  notAuthenticated: p(401, 'NOT_AUTHENTICATED', 'Not authenticated'),
+  forbidden: p(403, 'FORBIDDEN', 'Not enough permissions'),
+  notPublished: p(400, 'VIEW_NOT_PUBLISHED', 'View not published'),
+  tooManyViews: p(400, 'TOO_MANY_VIEWS', 'Too many views'),
+  extraArgumentsWrongType: p(400, 'EXTRA_ARGUMENTS_WRONG_TYPE', 'Wrong extra arguments type'),
+  tooManyEntities: p(400, 'TOO_MANY_ENTITIES', 'Too many entities in a view'),
+  badRequest: (detail) => new ProblemError(400, 'BAD_REQUEST', 'Bad request', detail),
+  guildViewMoreThanOneEntity: p(400, 'GUILD_VIEW_MORE_THAN_ONE_ENTITY', 'Guild views must have only 1 entity'),
+  guildSurnameNotAllowed: p(400, 'GUILD_SURNAME_NOT_ALLOWED', 'Guilds are identified by name only, surname is not allowed'),
+  entitiesDoNotMatchGame: p(400, 'ENTITIES_DO_NOT_MATCH_GAME', "Entities don't match the view's game"),
+  invalidRegion: p(400, 'INVALID_REGION', 'Region must be one of eu, us, kr, tw'),
+  missingSurname: p(400, 'MISSING_SURNAME', 'WoW Forever characters must have a surname'),
+  invalidQueryParameter: (param, value, allowed) =>
+    new ProblemError(400, 'INVALID_QUERY_PARAMETER', 'Invalid query parameter',
+      `invalid query param[${param}]: ${value}` + (allowed ? `\nallowed values: [${allowed.join(', ')}]` : '')),
+  cantDeleteYourself: p(400, 'CANT_DELETE_YOURSELF', "Can't delete your own credentials"),
+  cantFeatureView: p(403, 'CANT_FEATURE_VIEW', 'Not enough permissions to feature a view'),
+  userWithoutRoles: p(403, 'USER_WITHOUT_ROLES', 'User does not have sufficient roles'),
+  userAlreadyExists: p(409, 'USER_ALREADY_EXISTS', 'User already exists'),
+  thirdPartyUnavailable: p(503, 'THIRD_PARTY_UNAVAILABLE', 'A third party service is unavailable'),
+  // Exceptions mapped by StatusPages (e.g. a body that can't be deserialized).
+  malformedBody: p(400, 'BAD_REQUEST', 'Bad Request'),
+  unsupportedMediaType: p(415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported Media Type'),
+  internal: p(500, 'INTERNAL_ERROR', 'Internal error'),
+};
+
+const sendProblem = (res, error) => {
+  const body = { status: error.status, code: error.code, title: error.title };
+  if (error.detail !== undefined && error.detail !== null) body.detail = error.detail;
+  res.status(error.status).type('application/problem+json').send(JSON.stringify(body));
+};
+
+module.exports = { ProblemError, Problems, sendProblem };

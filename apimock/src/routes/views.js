@@ -1,0 +1,265 @@
+// /views, mirroring views/ViewsRoutes.kt, ViewsController.kt and ViewsService.kt.
+const crypto = require('crypto');
+const express = require('express');
+const A = require('../activities');
+const { requireAccessToken, can, ensure } = require('../auth');
+const { Problems } = require('../problems');
+const { receive } = require('../schema');
+const { startOperation, failIfRequested } = require('../operations');
+const { syncSubscription } = require('../store');
+const { guildRoster } = require('../generators');
+const {
+  GAMES, GAME_NAMES, gameFromParam, ROLE_LIMITS, schemas, normalize, belongsTo, hasValidRegion,
+  missesSurname, hasSurname, entityJson,
+} = require('../games');
+
+const positiveInt = (param, value) => {
+  if (value === undefined) return null;
+  const n = /^[+-]?\d+$/.test(value) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(n) || n < 1) throw Problems.invalidQueryParameter(param, value, ['a positive integer']);
+  return n;
+};
+
+// SimpleView JSON (field order and omitted nulls as the backend).
+const simpleViewJson = (v) => {
+  const json = {
+    id: v.id,
+    name: v.name,
+    owner: v.owner,
+    published: v.published,
+    entitiesIds: v.entities.map((e) => e.id),
+    game: v.game,
+    featured: v.featured,
+  };
+  if (v.extraArguments) json.extraArguments = v.extraArguments;
+  if (v.lastSyncedAt) json.lastSyncedAt = v.lastSyncedAt.toISOString();
+  return json;
+};
+
+module.exports = (store) => {
+  const router = express.Router();
+  router.use('/views', requireAccessToken(store));
+
+  const getView = (id) => {
+    const view = store.views.get(id);
+    if (!view) throw Problems.notFound(id);
+    return view;
+  };
+
+  const viewJson = (v) => {
+    const { entitiesIds, ...simple } = simpleViewJson(v);
+    const entities = v.entities
+      .map(({ id, alias }) => {
+        const entity = store.entities[v.game].get(id);
+        return entity ? { ...entityJson(entity), alias } : null;
+      })
+      .filter(Boolean);
+    const { id, name, owner, published, game, featured, ...rest } = simple;
+    return { id, name, owner, published, entities, game, featured, ...rest };
+  };
+
+  // --- Limits and validations (ViewsService) --------------------------------------------------
+
+  const maxFor = (owner, key) => {
+    const roles = store.users.get(owner)?.roles ?? [];
+    if (roles.length === 0) throw Problems.userWithoutRoles();
+    return Math.max(...roles.map((r) => ROLE_LIMITS[r][key]));
+  };
+  const ensureMaxViews = (owner, game) => {
+    const own = [...store.views.values()].filter((v) => v.owner === owner && v.game === game).length;
+    if (own >= maxFor(owner, 'maxViews')) throw Problems.tooManyViews();
+  };
+  const ensureMaxEntities = (owner, entities) => {
+    const max = maxFor(owner, 'maxEntities');
+    if (entities && entities.length > max) throw Problems.tooManyEntities();
+  };
+  const ensureEntities = (entities, game) => {
+    if (!(entities ?? []).every((e) => belongsTo(e, game))) throw Problems.entitiesDoNotMatchGame();
+    if (!(entities ?? []).every(hasValidRegion)) throw Problems.invalidRegion();
+  };
+  const ensureSurnames = (entities) => {
+    if ((entities ?? []).some(missesSurname)) throw Problems.missingSurname();
+  };
+  const ensureRequest = (request) => {
+    const extra = request.extraArguments;
+    if (extra && request.game !== 'LOL' && extra.isGuild && request.entities.length !== 1) {
+      throw Problems.guildViewMoreThanOneEntity();
+    }
+    if (extra?.isGuild) {
+      if (request.entities.some(hasSurname)) throw Problems.guildSurnameNotAllowed();
+    } else ensureSurnames(request.entities);
+  };
+
+  // Resolves requests into view entities (unknown characters are skipped, like the backend).
+  // A guild view tracks every member of the guild's roster.
+  const resolveViewEntities = (game, requests, isGuild) => {
+    failIfRequested(requests.map((r) => r.name));
+    const expanded = isGuild ? guildRoster(game, requests[0]) : requests;
+    return expanded
+      .map((req) => ({ entity: store.resolveEntity(game, req), alias: req.alias ?? null }))
+      .filter(({ entity }) => entity)
+      .map(({ entity, alias }) => ({ id: entity.id, alias }));
+  };
+
+  const syncView = (viewId) => {
+    const view = store.views.get(viewId);
+    if (!view) return;
+    const now = new Date();
+    view.entities.forEach(({ id }) => {
+      const entity = store.entities[view.game].get(id);
+      if (entity) store.syncEntity(view.game, entity, now);
+    });
+    view.lastSyncedAt = now;
+  };
+
+  // --- Routes ---------------------------------------------------------------------------------
+
+  router.get('/views', (req, res) => {
+    const q = req.query;
+    let game = null;
+    if (q.game !== undefined) {
+      game = gameFromParam(q.game);
+      if (!game) throw Problems.invalidQueryParameter('game', q.game, GAME_NAMES.map((g) => GAMES[g].param));
+    }
+    const featured = typeof q.featured === 'string' && q.featured.toLowerCase() === 'true';
+    const page = positiveInt('page', q.page);
+    const limit = positiveInt('limit', q.limit);
+    const includeMetadata = q.include === 'metadata';
+
+    let owner = null;
+    if (!can(req, A.getAnyViews)) {
+      ensure(req, A.getOwnViews);
+      owner = req.user.name;
+    }
+    const all = [...store.views.values()].filter(
+      (v) => (!featured || v.featured) && (!game || v.game === game) && (!owner || v.owner === owner)
+    );
+    const records = limit ? all.slice(((page ?? 1) - 1) * limit, (page ?? 1) * limit) : all;
+    const body = { records: records.map(simpleViewJson) };
+    if (includeMetadata) return res.json({ metadata: { totalCount: all.length }, ...body });
+    return res.json(body);
+  });
+
+  router.get('/views/:id', (req, res) => {
+    const view = getView(req.params.id);
+    if (!((view.owner === req.user.name && can(req, A.getOwnView)) || can(req, A.getAnyView))) throw Problems.forbidden();
+    res.json(viewJson(view));
+  });
+
+  const dataRoute = (activity, pickSnapshot) => (req, res) => {
+    const view = getView(req.params.id);
+    if (can(req, activity) && view.published) {
+      const data = view.entities
+        .map(({ id }) => pickSnapshot(view.game, id))
+        .filter(Boolean)
+        .map((s) => s.data);
+      return res.json({ viewName: view.name, data });
+    }
+    if (!view.published) throw Problems.notPublished();
+    throw Problems.forbidden();
+  };
+  router.get('/views/:id/data', dataRoute(A.getViewData, (g, id) => store.latestData(g, id)));
+  router.get('/views/:id/cached-data', dataRoute(A.getViewCachedData, (g, id) => store.oldestData(g, id)));
+
+  router.post('/views', (req, res) => {
+    const request = receive(req, schemas.viewRequest);
+    request.entities = request.entities.map(normalize);
+    ensure(req, A.createViews);
+    if (request.featured && !can(req, A.featureView)) throw Problems.cantFeatureView();
+    const owner = req.user.name;
+    ensureMaxViews(owner, request.game);
+    ensureMaxEntities(owner, request.entities);
+    ensureEntities(request.entities, request.game);
+    ensureRequest(request);
+
+    const viewId = crypto.randomUUID();
+    const isGuild = request.game !== 'LOL' && !!request.extraArguments?.isGuild;
+    res.json(startOperation(store, {
+      type: 'VIEW_TO_BE_CREATED',
+      aggregateRoot: `/credentials/${owner}`,
+      resourceId: viewId,
+      apply: () => {
+        store.views.set(viewId, {
+          id: viewId,
+          name: request.name,
+          owner,
+          published: request.published,
+          featured: request.featured,
+          game: request.game,
+          entities: resolveViewEntities(request.game, request.entities, isGuild),
+          extraArguments: request.extraArguments ?? null,
+          lastSyncedAt: null,
+        });
+      },
+      sync: () => syncView(viewId),
+      syncSubscription: syncSubscription(request.game),
+    }));
+  });
+
+  const canEdit = (req, view) =>
+    (view.owner === req.user.name && can(req, A.editOwnView)) || can(req, A.editAnyView);
+
+  router.put('/views/:id', (req, res) => {
+    const request = receive(req, schemas.viewRequest);
+    request.entities = request.entities.map(normalize);
+    const view = getView(req.params.id);
+    if (!canEdit(req, view)) throw Problems.forbidden();
+    if (view.featured !== request.featured && !can(req, A.featureView)) throw Problems.cantFeatureView();
+    ensureMaxEntities(req.user.name, request.entities);
+    ensureEntities(request.entities, request.game);
+    ensureSurnames(request.entities);
+
+    res.json(startOperation(store, {
+      type: 'VIEW_TO_BE_EDITED',
+      aggregateRoot: `/credentials/${req.user.name}`,
+      apply: () => {
+        // extraArguments are not editable: a guild view keeps tracking its guild.
+        const entities = resolveViewEntities(request.game, request.entities, false);
+        Object.assign(getView(view.id), {
+          name: request.name, published: request.published, featured: request.featured, game: request.game, entities,
+        });
+      },
+      sync: () => syncView(view.id),
+      syncSubscription: syncSubscription(request.game),
+    }));
+  });
+
+  router.patch('/views/:id', (req, res) => {
+    const request = receive(req, schemas.viewPatchRequest);
+    if (request.entities) request.entities = request.entities.map(normalize);
+    const view = getView(req.params.id);
+    if (!canEdit(req, view)) throw Problems.forbidden();
+    if (request.featured != null && !can(req, A.featureView)) throw Problems.cantFeatureView();
+    ensureMaxEntities(req.user.name, request.entities);
+    ensureEntities(request.entities, request.game);
+    ensureSurnames(request.entities);
+
+    res.json(startOperation(store, {
+      type: 'VIEW_TO_BE_PATCHED',
+      aggregateRoot: `/credentials/${req.user.name}`,
+      apply: () => {
+        const current = getView(view.id);
+        if (request.entities) current.entities = resolveViewEntities(current.game, request.entities, false);
+        if (request.name != null) current.name = request.name;
+        if (request.published != null) current.published = request.published;
+        if (request.featured != null) current.featured = request.featured;
+      },
+      sync: () => syncView(view.id),
+      syncSubscription: syncSubscription(view.game),
+    }));
+  });
+
+  router.delete('/views/:id', (req, res) => {
+    const view = getView(req.params.id);
+    const allowed = (view.owner === req.user.name && can(req, A.deleteOwnView)) || can(req, A.deleteAnyView);
+    if (!allowed) throw Problems.forbidden();
+    res.json(startOperation(store, {
+      type: 'VIEW_TO_BE_DELETED',
+      aggregateRoot: `/credentials/${req.user.name}`,
+      // VIEW_DELETED completes the operation; entities stay tracked, like the backend.
+      apply: () => store.views.delete(view.id),
+    }));
+  });
+
+  return router;
+};
