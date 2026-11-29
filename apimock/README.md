@@ -99,6 +99,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | GET | `/operations/{id}` | `get any operation status`, or `get operation status` for your own |
 | GET | `/entities?game=&name=&...` | `search entity` |
 | GET | `/entities/tracked?game=&name=&page=&limit=&include=metadata` | `get any entities` |
+| DELETE | `/entities/{game}/{id}` | `delete any entity` |
 | POST | `/entities/exists`, `/entities/exists/guild` | `check entities exist` |
 | POST | `/tasks` | `run task` |
 | GET | `/tasks?type=`, `/tasks/{id}` | `get tasks`, `get task` |
