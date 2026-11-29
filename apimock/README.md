@@ -63,7 +63,7 @@ limits and a `SERVICE` can't create views.
 | `cf73f057-…` | WOW_HC | kakoshi | Synced 3 hours ago. |
 | `9b1f3c2e-…` | WOW_FOREVER | eric | 3 characters. |
 | `0c8e7a6b-…` | WOW_FOREVER | weewee | Guild view of `TSALAB`. |
-| `3d2c1b0a-…` | WOW | eric | Unpublished, never synced. |
+| `3d2c1b0a-…` | WOW | eric | Unpublished, never synced. `tarjador` is only here, so it's never cached. |
 
 WoW Hardcore and League of Legends data come from `resources/wow-hc-data.json`, `resources/lol-data.json` and
 `resources/lol-cached-data.json` (an older snapshot, served by `/cached-data`). Other characters get generated
@@ -98,6 +98,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | DELETE | `/views/{id}` | `delete any view` or `delete own view` |
 | GET | `/operations/{id}` | `get any operation status`, or `get operation status` for your own |
 | GET | `/entities?game=&name=&...` | `search entity` |
+| GET | `/entities/tracked?game=&name=&page=&limit=&include=metadata` | `get any entities` |
 | POST | `/entities/exists`, `/entities/exists/guild` | `check entities exist` |
 | POST | `/tasks` | `run task` |
 | GET | `/tasks?type=`, `/tasks/{id}` | `get tasks`, `get task` |

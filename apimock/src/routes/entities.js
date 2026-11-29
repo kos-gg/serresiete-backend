@@ -9,8 +9,10 @@ const { startOperation, failIfRequested } = require('../operations');
 const { isNotFound, syncSubscription } = require('../store');
 const { blizzardId } = require('../generators');
 const {
-  gameFromParam, isBlizzardRegion, schemas, normalize, belongsTo, hasValidRegion, missesSurname, toEntityResponse,
+  GAMES, GAME_NAMES, gameFromParam, isBlizzardRegion, schemas, normalize, belongsTo, hasValidRegion, missesSurname,
+  toEntityResponse, entityJson,
 } = require('../games');
+const { positiveInt } = require('../query');
 
 // parametersToEntityRequest: messages print Kotlin's "null" for missing params.
 const str = (v) => (v === undefined ? 'null' : v);
@@ -69,6 +71,40 @@ module.exports = (store) => {
         })
       : null;
     res.json({ data: snapshot ? snapshot.data : null, operation });
+  });
+
+  // Every tracked entity of a game with its last cache time and how many views include it.
+  // Never cached first, then the oldest cache first, ties by id.
+  router.get('/entities/tracked', (req, res) => {
+    const q = req.query;
+    const game = gameFromParam(q.game);
+    if (!game) throw Problems.invalidQueryParameter('game', str(q.game), GAME_NAMES.map((g) => GAMES[g].param));
+    const page = positiveInt('page', q.page);
+    const limit = positiveInt('limit', q.limit);
+    const includeMetadata = q.include === 'metadata';
+    const name = q.name === undefined ? null : String(q.name).toLowerCase();
+    ensure(req, A.getAnyEntities);
+
+    const views = [...store.views.values()].filter((v) => v.game === game);
+    const all = [...store.entities[game].values()]
+      .filter((e) => name === null || e.name.toLowerCase().includes(name))
+      .map((e) => ({
+        entity: e,
+        lastCachedAt: store.latestData(game, e.id)?.inserted ?? null,
+        views: views.filter((v) => v.entities.some(({ id }) => id === e.id)).length,
+      }))
+      .sort((a, b) => (a.lastCachedAt?.getTime() ?? -Infinity) - (b.lastCachedAt?.getTime() ?? -Infinity)
+        || a.entity.id - b.entity.id);
+    const records = limit ? all.slice(((page ?? 1) - 1) * limit, (page ?? 1) * limit) : all;
+    const body = {
+      records: records.map(({ entity, lastCachedAt, views: count }) => ({
+        entity: entityJson(entity),
+        ...(lastCachedAt && { lastCachedAt: lastCachedAt.toISOString() }),
+        views: count,
+      })),
+    };
+    if (includeMetadata) return res.json({ metadata: { totalCount: all.length }, ...body });
+    return res.json(body);
   });
 
   router.post('/entities/exists', (req, res) => {

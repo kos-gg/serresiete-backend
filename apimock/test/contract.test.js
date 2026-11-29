@@ -307,6 +307,68 @@ test('entity search returns cached data or a sync operation', async () => {
   problem(await call('GET', '/entities?game=wow&name=a&region=eu&realm=r', { token: await login('eric') }), 403, 'FORBIDDEN');
 });
 
+test('tracked entities need get any entities and validate query params first', async () => {
+  problem(await call('GET', '/entities/tracked?game=wow', { token: await login('eric') }), 403, 'FORBIDDEN');
+  const eric = await login('eric');
+  const missing = await call('GET', '/entities/tracked', { token: eric });
+  problem(missing, 400, 'INVALID_QUERY_PARAMETER');
+  assert.equal(missing.body.detail, 'invalid query param[game]: null\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  const invalid = await call('GET', '/entities/tracked?game=WOW', { token: eric });
+  problem(invalid, 400, 'INVALID_QUERY_PARAMETER');
+  assert.equal(invalid.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  problem(await call('GET', '/entities/tracked?game=wow&limit=0', { token: eric }), 400, 'INVALID_QUERY_PARAMETER');
+  problem(await call('GET', '/entities/tracked?game=wow&page=x', { token: eric }), 400, 'INVALID_QUERY_PARAMETER');
+});
+
+test('tracked entities: shape, never cached first, then oldest cache, ties by id', async () => {
+  const token = await login('weewee');
+  const { status, body } = await call('GET', '/entities/tracked?game=wow', { token });
+  assert.equal(status, 200);
+  assert.equal('metadata' in body, false);
+  assert.equal(body.records.length, 7);
+  const [never, ...cached] = body.records;
+  assert.equal(never.entity.name, 'tarjador');
+  assert.deepEqual(Object.keys(never), ['entity', 'views']);
+  assert.deepEqual(Object.keys(never.entity), ['type', 'id', 'name', 'region', 'realm', 'blizzardId']);
+  assert.deepEqual(Object.keys(cached[0]), ['entity', 'lastCachedAt', 'views']);
+  assert.ok(!Number.isNaN(Date.parse(cached[0].lastCachedAt)));
+  const ids = cached.map((r) => r.entity.id);
+  assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
+
+  const hc = (await call('GET', '/entities/tracked?game=wow_hc', { token })).body.records;
+  assert.equal(hc[0].entity.name, 'omero');
+  const times = hc.map((r) => Date.parse(r.lastCachedAt));
+  assert.deepEqual(times, [...times].sort((a, b) => a - b));
+  assert.ok(times[0] < times[times.length - 1]);
+});
+
+test('tracked entities count the views of the game that include them', async () => {
+  const token = await login('weewee');
+  const { records } = (await call('GET', '/entities/tracked?game=wow', { token })).body;
+  const views = Object.fromEntries(records.map((r) => [r.entity.name, r.views]));
+  assert.equal(views.osbornetank, 2);
+  assert.equal(views.tarjador, 1);
+  assert.equal(views.jing, 1);
+});
+
+test('tracked entities filter by name and paginate with metadata', async () => {
+  const token = await login('weewee');
+  const filtered = (await call('GET', '/entities/tracked?game=wow&name=RAUX', { token })).body.records;
+  assert.deepEqual(filtered.map((r) => r.entity.name), ['rauxiwr', 'rauxeta']);
+
+  const all = (await call('GET', '/entities/tracked?game=wow', { token })).body.records;
+  const page = await call('GET', '/entities/tracked?game=wow&page=2&limit=3&include=metadata', { token });
+  assert.deepEqual(Object.keys(page.body), ['metadata', 'records']);
+  assert.deepEqual(page.body.metadata, { totalCount: 7 });
+  assert.deepEqual(page.body.records, all.slice(3, 6));
+  const first = await call('GET', '/entities/tracked?game=wow&limit=2', { token });
+  assert.deepEqual(first.body.records, all.slice(0, 2));
+
+  const filteredPage = await call('GET', '/entities/tracked?game=wow&name=raux&limit=1&include=metadata', { token });
+  assert.equal(filteredPage.body.metadata.totalCount, 2);
+  assert.equal(filteredPage.body.records.length, 1);
+});
+
 test('exists splits entities into exist, nonExisting and unchecked', async () => {
   const token = await login('service');
   const res = await call('POST', '/entities/exists', {

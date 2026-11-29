@@ -41,4 +41,5 @@ module.exports = {
   getOperationStatus: 'get operation status',
   getAnyOperationStatus: 'get any operation status',
   checkEntitiesExist: 'check entities exist',
+  getAnyEntities: 'get any entities',
 };
