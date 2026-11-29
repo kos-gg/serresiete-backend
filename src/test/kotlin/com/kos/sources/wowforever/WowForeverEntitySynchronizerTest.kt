@@ -188,6 +188,23 @@ class WowForeverEntitySynchronizerTest {
     }
 
     @Test
+    fun `item levels of items the character already wore are reused and only new items are fetched from wowhead`() {
+        runBlocking {
+            givenPreviousData(previousData.copy(items = listOf(boots.withLevel(20).toWowItem(bootsIcon))))
+            givenProfile()
+            givenEquipment(Either.Right(listOf(boots.withLevel(0), belt.withLevel(0))))
+            `when`(blizzardClient.getForeverItemMedia("eu", boots.details.id)).thenReturn(Either.Right(bootsIcon))
+            `when`(blizzardClient.getForeverItemMedia("eu", belt.details.id)).thenReturn(Either.Right(beltIcon))
+            `when`(wowheadClient.getForeverItemLevel(belt.details.id)).thenReturn(Either.Right(28))
+
+            synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            verify(wowheadClient, never()).getForeverItemLevel(boots.details.id)
+            assertEquals(listOf(20, 28), cachedData().items?.map { it.level })
+        }
+    }
+
+    @Test
     fun `an item level that could not be fetched from wowhead is not a failure`() {
         runBlocking {
             givenProfile()
