@@ -11,14 +11,24 @@ import com.kos.common.error.InvalidRegion
 import com.kos.common.error.MissingSurname
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
+import com.kos.common.error.toProblem
 import com.kos.datacache.DataCacheService
+import com.kos.entities.EntitiesTestHelper.basicWowEntity
+import com.kos.entities.EntitiesTestHelper.basicWowEntity2
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
 import com.kos.entities.domain.EntitiesExistResponse
+import com.kos.entities.domain.GetTrackedEntitiesQuery
+import com.kos.entities.domain.GetTrackedEntitiesResponse
+import com.kos.entities.domain.TrackedEntitiesMetadata
+import com.kos.entities.domain.TrackedEntity
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.views.Game
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.mockito.Mockito.*
+import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -154,6 +164,110 @@ class EntitiesControllerTest {
 
             assertEquals(Either.Right(response), result)
         }
+    }
+
+    private val trackedQuery = GetTrackedEntitiesQuery(Game.WOW, null, null, null, false)
+
+    @Test
+    fun `getTrackedEntities returns not authorized for an anonymous client`() {
+        runBlocking {
+            val result = controller.getTrackedEntities(null, setOf(Activities.getAnyEntities), trackedQuery)
+            assertEquals(Either.Left(NotAuthorized), result)
+        }
+    }
+
+    @Test
+    fun `getTrackedEntities returns not enough permissions when the client lacks the activity`() {
+        runBlocking {
+            val result = controller.getTrackedEntities("client", setOf(Activities.searchEntity), trackedQuery)
+            assertEquals(Either.Left(NotEnoughPermissions("client")), result)
+            assertEquals(HttpStatusCode.Forbidden.value, result.leftOrNull()?.toProblem()?.status)
+            verifyNoInteractions(entitiesService)
+        }
+    }
+
+    @Test
+    fun `getTrackedEntities delegates to the service and returns its result`() {
+        runBlocking {
+            val response = GetTrackedEntitiesResponse(null, listOf(TrackedEntity(basicWowEntity, null, 0)))
+            `when`(entitiesService.getTracked(trackedQuery)).thenReturn(response)
+
+            val result = controller.getTrackedEntities("client", setOf(Activities.getAnyEntities), trackedQuery)
+
+            assertEquals(Either.Right(response), result)
+        }
+    }
+
+    @Test
+    fun `tracked entities query params are parsed`() {
+        val result = parametersToTrackedEntitiesQuery(
+            parametersOf(
+                "game" to listOf("wow_forever"),
+                "name" to listOf("Sanx"),
+                "page" to listOf("2"),
+                "limit" to listOf("10"),
+                "include" to listOf("metadata")
+            )
+        )
+
+        assertEquals(Either.Right(GetTrackedEntitiesQuery(Game.WOW_FOREVER, "Sanx", 2, 10, true)), result)
+    }
+
+    @Test
+    fun `tracked entities without optional query params returns everything without metadata`() {
+        val result = parametersToTrackedEntitiesQuery(parametersOf("game" to listOf("lol")))
+
+        assertEquals(Either.Right(GetTrackedEntitiesQuery(Game.LOL, null, null, null, false)), result)
+    }
+
+    @Test
+    fun `tracked entities without game is an invalid query param`() {
+        val problem = parametersToTrackedEntitiesQuery(parametersOf()).leftOrNull()?.toProblem()
+
+        assertEquals(HttpStatusCode.BadRequest.value, problem?.status)
+        assertEquals("INVALID_QUERY_PARAMETER", problem?.code)
+        assertEquals("invalid query param[game]: null\nallowed values: [wow, lol, wow_hc, wow_forever]", problem?.detail)
+    }
+
+    @Test
+    fun `tracked entities with an unknown game is an invalid query param`() {
+        val problem = parametersToTrackedEntitiesQuery(parametersOf("game" to listOf("WOW"))).leftOrNull()?.toProblem()
+
+        assertEquals("INVALID_QUERY_PARAMETER", problem?.code)
+        assertEquals("invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]", problem?.detail)
+    }
+
+    @Test
+    fun `tracked entities with a non positive limit is an invalid query param`() {
+        val problem = parametersToTrackedEntitiesQuery(
+            parametersOf("game" to listOf("wow"), "limit" to listOf("0"))
+        ).leftOrNull()?.toProblem()
+
+        assertEquals("invalid query param[limit]: 0\nallowed values: [a positive integer]", problem?.detail)
+    }
+
+    @Test
+    fun `tracked entities omit lastCachedAt when never cached and metadata when not requested`() {
+        val json = Json { classDiscriminator = "type" }
+        val response = GetTrackedEntitiesResponse(
+            null,
+            listOf(
+                TrackedEntity(basicWowEntity, null, 0),
+                TrackedEntity(basicWowEntity2, OffsetDateTime.parse("2026-11-29T10:00:00Z"), 2)
+            )
+        )
+
+        assertEquals(
+            """{"records":[""" +
+                    """{"entity":{"type":"wow","id":1,"name":"kakarona","region":"eu","realm":"zuljin","blizzardId":12345},"views":0},""" +
+                    """{"entity":{"type":"wow","id":2,"name":"layser","region":"eu","realm":"zuljin","blizzardId":67890},"lastCachedAt":"2026-11-29T10:00Z","views":2}""" +
+                    """]}""",
+            json.encodeToString(response)
+        )
+        assertEquals(
+            """{"metadata":{"totalCount":5},"records":[]}""",
+            json.encodeToString(GetTrackedEntitiesResponse(TrackedEntitiesMetadata(5), listOf()))
+        )
     }
 
     @Test

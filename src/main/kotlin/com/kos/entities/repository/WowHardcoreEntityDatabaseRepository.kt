@@ -111,6 +111,11 @@ class WowHardcoreEntityDatabaseRepository(private val db: Database) :
             )
         }
 
+    suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse =
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            trackedEntitiesQuery(WowHardcoreEntities.id, WowHardcoreEntities.name, query, ::resultRowToEntity)
+        }
+
     override suspend fun state(): List<WowEntity> = newSuspendedTransaction(Dispatchers.IO, db) {
         WowHardcoreEntities.selectAll().map { resultRowToEntity(it) }
     }

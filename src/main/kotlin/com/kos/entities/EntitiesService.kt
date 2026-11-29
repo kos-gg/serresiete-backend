@@ -51,6 +51,9 @@ data class EntitiesService(
         )
     }
 
+    suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse =
+        entitiesRepository.getTracked(query)
+
     suspend fun wowGuildExists(name: String, region: String, realm: String): Either<ThirdPartyUnavailable, GuildExistsResponse> =
         guildExists(Game.WOW, name, realm, region) {
             wowGuildResolver.exists(WowEntityRequest(name, region, realm))

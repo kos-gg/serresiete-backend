@@ -1,9 +1,7 @@
 package com.kos.entities.repository
 
 import com.kos.datacache.repository.DataCacheDatabaseRepository
-import com.kos.entities.domain.Entity
-import com.kos.entities.domain.EntityRequest
-import com.kos.entities.domain.InsertEntityRequest
+import com.kos.entities.domain.*
 import com.kos.views.Game
 import com.kos.views.repository.ViewsDatabaseRepository
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +71,13 @@ class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository 
         }
     }
 
+    override suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse = when (query.game) {
+        Game.WOW -> wowEntityRepository.getTracked(query)
+        Game.WOW_HC -> wowHardcoreEntityRepository.getTracked(query)
+        Game.LOL -> lolEntityRepository.getTracked(query)
+        Game.WOW_FOREVER -> wowForeverEntityRepository.getTracked(query)
+    }
+
     override suspend fun delete(id: Long) {
         return newSuspendedTransaction(Dispatchers.IO, db) {
             Entities.deleteWhere { Entities.id.eq(id) }
@@ -119,4 +124,59 @@ internal fun entitiesOlderThanQuery(
         .orderBy(subQueryAliased[caches.inserted], SortOrder.ASC_NULLS_FIRST)
         .limit(limit)
         .map(mapper)
+}
+
+internal fun trackedEntitiesQuery(
+    entityIdColumn: Column<Long>,
+    nameColumn: Column<String>,
+    query: GetTrackedEntitiesQuery,
+    mapper: (ResultRow) -> Entity
+): GetTrackedEntitiesResponse {
+    val caches = DataCacheDatabaseRepository.DataCaches
+    val lastCachedAt = caches.inserted.max().alias("last_cached_at")
+    val cachesByEntity = caches
+        .select(caches.entityId, lastCachedAt)
+        .where { caches.game eq query.game.toString() }
+        .groupBy(caches.entityId)
+        .alias("dc")
+
+    val viewEntities = ViewsDatabaseRepository.ViewEntities
+    val views = ViewsDatabaseRepository.Views
+    val viewsCount = viewEntities.viewId.count().alias("views_count")
+    val viewsByEntity = viewEntities
+        .join(views, JoinType.INNER, viewEntities.viewId, views.id)
+        .select(viewEntities.entityId, viewsCount)
+        .where { views.game eq query.game.toString() }
+        .groupBy(viewEntities.entityId)
+        .alias("ve")
+
+    val lastCachedAtField = cachesByEntity[lastCachedAt]
+    val viewsCountField = viewsByEntity[viewsCount]
+    val filtered = entityIdColumn.table
+        .leftJoin(cachesByEntity, { entityIdColumn }, { cachesByEntity[caches.entityId] })
+        .leftJoin(viewsByEntity, { entityIdColumn }, { viewsByEntity[viewEntities.entityId] })
+        .select(entityIdColumn.table.columns + lastCachedAtField + viewsCountField)
+        .where {
+            query.name?.let { name ->
+                val literal = LikePattern.ofLiteral(name.lowercase())
+                nameColumn.lowerCase() like literal.copy(pattern = "%${literal.pattern}%")
+            } ?: Op.TRUE
+        }
+
+    val totalCount = if (query.includeMetadata) filtered.count().toInt() else null
+
+    val ordered = filtered.orderBy(
+        lastCachedAtField to SortOrder.ASC_NULLS_FIRST,
+        entityIdColumn to SortOrder.ASC
+    )
+    val records = (query.limit?.let { ordered.limit(it, offset = ((query.page ?: 1) - 1).toLong() * it) } ?: ordered)
+        .map { row ->
+            TrackedEntity(
+                mapper(row),
+                row.getOrNull(lastCachedAtField)?.let { OffsetDateTime.parse(it) },
+                row.getOrNull(viewsCountField)?.toInt() ?: 0
+            )
+        }
+
+    return GetTrackedEntitiesResponse(totalCount?.let { TrackedEntitiesMetadata(it) }, records)
 }

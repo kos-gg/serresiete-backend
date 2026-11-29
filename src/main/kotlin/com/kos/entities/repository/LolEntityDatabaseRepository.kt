@@ -101,6 +101,11 @@ class LolEntityDatabaseRepository(private val db: Database) :
             entitiesOlderThanQuery(LolEntities.id, Game.LOL, olderThanMinutes, ::resultRowToEntity, maxEntities)
         }
 
+    suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse =
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            trackedEntitiesQuery(LolEntities.id, LolEntities.name, query, ::resultRowToEntity)
+        }
+
     override suspend fun state(): List<LolEntity> = newSuspendedTransaction(Dispatchers.IO, db) {
         LolEntities.selectAll().map { resultRowToEntity(it) }
     }

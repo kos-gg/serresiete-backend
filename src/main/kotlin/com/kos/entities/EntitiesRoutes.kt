@@ -3,13 +3,16 @@ package com.kos.entities
 import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
 import com.kos.common.error.BadRequest
+import com.kos.common.error.InvalidQueryParameter
 import com.kos.common.error.respondWithHandledError
 import com.kos.entities.domain.*
 import com.kos.entities.guilds.GuildExistsRequest
 import com.kos.entities.guilds.normalized
 import com.kos.plugins.UserWithActivities
 import com.kos.views.Game
+import com.kos.views.parsePositiveIntQueryParam
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
@@ -38,6 +41,22 @@ fun Route.entitiesRouting(
                         })
                     }
                 )
+            }
+
+            get("/tracked") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                either {
+                    val query = parametersToTrackedEntitiesQuery(call.request.queryParameters).bind()
+                    entitiesController.getTrackedEntities(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        query
+                    ).bind()
+                }.fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(HttpStatusCode.OK, it)
+                })
             }
 
             post("/exists") {
@@ -76,6 +95,20 @@ fun Route.entitiesRouting(
         }
     }
 }
+
+fun parametersToTrackedEntitiesQuery(parameters: Parameters): Either<InvalidQueryParameter, GetTrackedEntitiesQuery> =
+    either {
+        val gameParameter = "game"
+        val gameValue = parameters[gameParameter]
+        val game = ensureNotNull(gameValue?.let { Game.fromString(it).getOrNull() }) {
+            InvalidQueryParameter(gameParameter, gameValue ?: "null", Game.entries.map { it.toString() })
+        }
+        val page = parsePositiveIntQueryParam("page", parameters["page"]).bind()
+        val limit = parsePositiveIntQueryParam("limit", parameters["limit"]).bind()
+        val includeMetadata = parameters["include"] == "metadata"
+
+        GetTrackedEntitiesQuery(game, parameters["name"], page, limit, includeMetadata)
+    }
 
 fun parametersToEntityRequest(parameters: Parameters): Either<BadRequest, Pair<EntityRequest, Game>> =
     either {

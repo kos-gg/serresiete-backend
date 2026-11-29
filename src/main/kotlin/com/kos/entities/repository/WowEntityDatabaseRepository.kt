@@ -98,6 +98,11 @@ class WowEntityDatabaseRepository(private val db: Database) :
             entitiesOlderThanQuery(WowEntities.id, Game.WOW, olderThanMinutes, ::resultRowToEntity, maxEntities)
         }
 
+    suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse =
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            trackedEntitiesQuery(WowEntities.id, WowEntities.name, query, ::resultRowToEntity)
+        }
+
     override suspend fun state(): List<WowEntity> = newSuspendedTransaction(Dispatchers.IO, db) {
         WowEntities.selectAll().map { resultRowToEntity(it) }
     }

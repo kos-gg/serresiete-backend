@@ -1,5 +1,21 @@
 # Changelog
 
+## [7.6.0] - 29-11-2026
+
+### Added
+
+- **Admins can list tracked entities**: `GET /entities/tracked?game=wow` returns every tracked entity of a game as
+  `{ entity, lastCachedAt, views }`. `lastCachedAt` is the time of its latest cached data (omitted if it was never
+  cached) and `views` is how many views of that game include it. Never cached entities come first, then the oldest
+  cache first, ties by entity id.
+- Optional `name` (case-insensitive substring), `page`, `limit` and `include=metadata` (adds `metadata.totalCount`,
+  counted after the name filter). A missing or unknown `game` answers `400 INVALID_QUERY_PARAMETER`.
+- New activity `get any entities` (granted to `admin`). Without it the endpoint answers `403 FORBIDDEN`.
+
+### Deploy notes
+
+- Migration `V1794400000__Get_any_entities.sql` creates `get any entities` and grants it to `admin`.
+
 ## [7.5.0] - 29-11-2026
 
 ### Added
