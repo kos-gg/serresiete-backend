@@ -247,6 +247,56 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
+    @When("they list tracked entities with query {string}")
+    fun listTrackedEntities(query: String) {
+        scenarioVariables.response = runBlocking {
+            client.get("/api/entities/tracked?$query") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+            }
+        }
+    }
+
+    @And("the tracked entities are {string}")
+    fun trackedEntitiesAre(names: String) {
+        val records = trackedRecords()
+        assertEquals(
+            names.split(",").map { it.trim() },
+            records.map { it.jsonObject["entity"]!!.jsonObject["name"]!!.jsonPrimitive.content }
+        )
+    }
+
+    @And("the tracked entity {string} has no lastCachedAt")
+    fun trackedEntityHasNoLastCachedAt(name: String) {
+        assertNull(trackedRecord(name)["lastCachedAt"])
+    }
+
+    @And("the tracked entity {string} has a lastCachedAt")
+    fun trackedEntityHasLastCachedAt(name: String) {
+        assertNotNull(trackedRecord(name)["lastCachedAt"])
+    }
+
+    @And("the tracked entities total count is {int}")
+    fun trackedEntitiesTotalCountIs(totalCount: Int) {
+        val body = runBlocking { scenarioVariables.response.bodyAsText() }
+        val metadata = Json.parseToJsonElement(body).jsonObject["metadata"]!!.jsonObject
+        assertEquals(totalCount, metadata["totalCount"]!!.jsonPrimitive.int)
+    }
+
+    @And("the response error code is {string}")
+    fun responseErrorCodeIs(code: String) {
+        val body = runBlocking { scenarioVariables.response.bodyAsText() }
+        assertEquals(code, Json.parseToJsonElement(body).jsonObject["code"]!!.jsonPrimitive.content)
+    }
+
+    private fun trackedRecords(): JsonArray {
+        val body = runBlocking { scenarioVariables.response.bodyAsText() }
+        return Json.parseToJsonElement(body).jsonObject["records"]!!.jsonArray
+    }
+
+    private fun trackedRecord(name: String): JsonObject =
+        trackedRecords().map { it.jsonObject }
+            .first { it["entity"]!!.jsonObject["name"]!!.jsonPrimitive.content == name }
+
     @And("the guild exists in the response")
     fun guildExistsInResponse() {
         val body = runBlocking { scenarioVariables.response.bodyAsText() }

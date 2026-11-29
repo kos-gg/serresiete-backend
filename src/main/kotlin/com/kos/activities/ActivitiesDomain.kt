@@ -42,5 +42,6 @@ object Activities {
     const val getOperationStatus = "get operation status"
     const val getAnyOperationStatus = "get any operation status"
     const val checkEntitiesExist = "check entities exist"
+    const val getAnyEntities = "get any entities"
 }
 typealias Activity = String

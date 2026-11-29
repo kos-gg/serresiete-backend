@@ -2,9 +2,7 @@ package com.kos.entities.repository
 
 import com.kos.common.InMemoryRepository
 import com.kos.datacache.repository.DataCacheInMemoryRepository
-import com.kos.entities.domain.Entity
-import com.kos.entities.domain.EntityRequest
-import com.kos.entities.domain.InsertEntityRequest
+import com.kos.entities.domain.*
 import com.kos.views.Game
 import com.kos.views.GetViewsQuery
 import com.kos.views.repository.ViewsInMemoryRepository
@@ -65,6 +63,25 @@ class EntitiesInMemoryRepository(
             .second
             .filter { id in it.entitiesIds }
             .map { it.id }
+    }
+
+    override suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse {
+        val views = viewsRepository.getViews(GetViewsQuery(query.game, false, null, null, includeMetadata = false)).second
+        val filtered = repositoryFor(query.game).getAll()
+            .filter { entity -> query.name?.let { entity.name.contains(it, ignoreCase = true) } ?: true }
+            .map { entity ->
+                TrackedEntity(
+                    entity,
+                    dataCacheRepository.get(entity.id).filter { it.game == query.game }.maxOfOrNull { it.inserted },
+                    views.count { entity.id in it.entitiesIds }
+                )
+            }
+            .sortedWith(compareBy<TrackedEntity, OffsetDateTime?>(nullsFirst()) { it.lastCachedAt }.thenBy { it.entity.id })
+        val paged = query.limit?.let { filtered.drop(((query.page ?: 1) - 1) * it).take(it) } ?: filtered
+        return GetTrackedEntitiesResponse(
+            if (query.includeMetadata) TrackedEntitiesMetadata(filtered.size) else null,
+            paged
+        )
     }
 
     override suspend fun delete(id: Long) {

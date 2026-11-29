@@ -1,5 +1,6 @@
 package com.kos.entities
 
+import com.kos.datacache.DataCache
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.datacache.repository.DataCacheRepository
@@ -18,6 +19,7 @@ import com.kos.entities.repository.EntitiesRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.views.Game
 import com.kos.views.ViewEntity
+import com.kos.views.ViewsTestHelper.basicSimpleLolView
 import com.kos.views.ViewsTestHelper.basicSimpleWowView
 import com.kos.views.repository.ViewsDatabaseRepository
 import com.kos.views.repository.ViewsInMemoryRepository
@@ -27,6 +29,7 @@ import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlinx.coroutines.runBlocking
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.sql.Database
+import java.time.OffsetDateTime
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
@@ -170,6 +173,105 @@ abstract class EntitiesRepositoryTestCommon {
             )
             val views = repository.getViewsFromEntity(basicWowEntity.id, Game.WOW)
             assertEquals(listOf(basicSimpleWowView.id), views)
+        }
+    }
+
+    private val neverCachedWowEntity = WowEntity(3, "zeta", "eu", "zuljin", 3)
+    private val oldestCache = OffsetDateTime.parse("2026-11-29T10:00:00Z")
+    private val middleCache = OffsetDateTime.parse("2026-11-29T11:00:00Z")
+    private val newestCache = OffsetDateTime.parse("2026-11-29T12:00:00Z")
+
+    private suspend fun withTrackedWowEntities() {
+        repository.withState(EntitiesState(listOf(basicWowEntity, basicWowEntity2, neverCachedWowEntity), listOf(), listOf()))
+        dataCacheRepository.withState(
+            listOf(
+                DataCache(basicWowEntity.id, "{}", oldestCache, Game.WOW),
+                DataCache(basicWowEntity.id, "{}", newestCache, Game.WOW),
+                DataCache(basicWowEntity2.id, "{}", middleCache, Game.WOW),
+                DataCache(neverCachedWowEntity.id, "{}", oldestCache, Game.WOW_HC),
+            )
+        )
+        val wowView1 = basicSimpleWowView.copy(id = "1", entitiesIds = listOf(basicWowEntity.id, basicWowEntity2.id))
+        val wowView2 = basicSimpleWowView.copy(id = "2", entitiesIds = listOf(basicWowEntity.id))
+        val lolView = basicSimpleLolView.copy(id = "3", entitiesIds = listOf(basicWowEntity.id))
+        val views = listOf(wowView1, wowView2, lolView)
+        viewsRepository.withState(
+            ViewsState(views, views.flatMap { view -> view.entitiesIds.map { ViewEntity(it, view.id, null) } })
+        )
+    }
+
+    private fun trackedQuery(name: String? = null, page: Int? = null, limit: Int? = null, includeMetadata: Boolean = false) =
+        GetTrackedEntitiesQuery(Game.WOW, name, page, limit, includeMetadata)
+
+    @Test
+    fun `tracked entities are sorted never cached first and then by oldest latest cache, with their views count`() {
+        runBlocking {
+            withTrackedWowEntities()
+            val expected = GetTrackedEntitiesResponse(
+                null,
+                listOf(
+                    TrackedEntity(neverCachedWowEntity, null, 0),
+                    TrackedEntity(basicWowEntity2, middleCache, 1),
+                    TrackedEntity(basicWowEntity, newestCache, 2),
+                )
+            )
+            assertEquals(expected, repository.getTracked(trackedQuery()))
+        }
+    }
+
+    @Test
+    fun `tracked entities with the same latest cache are sorted by id`() {
+        runBlocking {
+            repository.withState(EntitiesState(listOf(basicWowEntity, basicWowEntity2), listOf(), listOf()))
+            dataCacheRepository.withState(
+                listOf(
+                    DataCache(basicWowEntity2.id, "{}", oldestCache, Game.WOW),
+                    DataCache(basicWowEntity.id, "{}", oldestCache, Game.WOW),
+                )
+            )
+            assertEquals(
+                listOf(basicWowEntity, basicWowEntity2),
+                repository.getTracked(trackedQuery()).records.map { it.entity }
+            )
+        }
+    }
+
+    @Test
+    fun `tracked entities can be filtered by a case insensitive part of their name`() {
+        runBlocking {
+            withTrackedWowEntities()
+            val expected = GetTrackedEntitiesResponse(
+                TrackedEntitiesMetadata(1),
+                listOf(TrackedEntity(basicWowEntity, newestCache, 2))
+            )
+            assertEquals(expected, repository.getTracked(trackedQuery(name = "KARo", includeMetadata = true)))
+        }
+    }
+
+    @Test
+    fun `tracked entities are paginated after sorting and the metadata counts every filtered entity`() {
+        runBlocking {
+            withTrackedWowEntities()
+            val expected = GetTrackedEntitiesResponse(
+                TrackedEntitiesMetadata(3),
+                listOf(TrackedEntity(basicWowEntity, newestCache, 2))
+            )
+            assertEquals(expected, repository.getTracked(trackedQuery(page = 2, limit = 2, includeMetadata = true)))
+            assertEquals(
+                listOf(neverCachedWowEntity, basicWowEntity2),
+                repository.getTracked(trackedQuery(limit = 2)).records.map { it.entity }
+            )
+        }
+    }
+
+    @Test
+    fun `tracked entities of a game without entities is empty`() {
+        runBlocking {
+            withTrackedWowEntities()
+            assertEquals(
+                GetTrackedEntitiesResponse(TrackedEntitiesMetadata(0), listOf()),
+                repository.getTracked(GetTrackedEntitiesQuery(Game.LOL, null, null, null, true))
+            )
         }
     }
 }

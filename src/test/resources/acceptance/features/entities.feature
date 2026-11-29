@@ -77,3 +77,25 @@ Feature: Entities
     And "sanxei" is in the "exist" bucket
     And "nonexistententity" is in the "nonExisting" bucket
     And "uncheckedentity" is in the "unchecked" bucket
+
+  Scenario: Listing tracked entities returns never cached entities first
+    Given "sanxei" has a valid token with activities "get any entities"
+    And a "WOW" entity "Sanxei" on realm "Silvermoon" region "eu" exists with cached data "wowEntity"
+    And a "WOW" entity "Kakarona" on realm "Silvermoon" region "eu" exists in the database
+    When they list tracked entities with query "game=wow&include=metadata"
+    Then the response status is 200
+    And the tracked entities are "kakarona, sanxei"
+    And the tracked entity "kakarona" has no lastCachedAt
+    And the tracked entity "sanxei" has a lastCachedAt
+    And the tracked entities total count is 2
+
+  Scenario: Listing tracked entities without the activity is forbidden
+    When they list tracked entities with query "game=wow"
+    Then the response status is 403
+    And the response error code is "FORBIDDEN"
+
+  Scenario: Listing tracked entities without game is an invalid query parameter
+    Given "sanxei" has a valid token with activities "get any entities"
+    When they list tracked entities with query "include=metadata"
+    Then the response status is 400
+    And the response error code is "INVALID_QUERY_PARAMETER"

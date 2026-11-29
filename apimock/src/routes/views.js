@@ -12,13 +12,7 @@ const {
   GAMES, GAME_NAMES, gameFromParam, ROLE_LIMITS, schemas, normalize, belongsTo, hasValidRegion,
   missesSurname, hasSurname, entityJson,
 } = require('../games');
-
-const positiveInt = (param, value) => {
-  if (value === undefined) return null;
-  const n = /^[+-]?\d+$/.test(value) ? Number(value) : NaN;
-  if (!Number.isSafeInteger(n) || n < 1) throw Problems.invalidQueryParameter(param, value, ['a positive integer']);
-  return n;
-};
+const { positiveInt } = require('../query');
 
 // SimpleView JSON (field order and omitted nulls as the backend).
 const simpleViewJson = (v) => {

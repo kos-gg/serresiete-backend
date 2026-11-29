@@ -110,7 +110,8 @@
       "featured": false,
       "game": "WOW",
       "entities": [
-        { "type": "wow", "name": "osbornetank", "region": "eu", "realm": "zuljin" }
+        { "type": "wow", "name": "osbornetank", "region": "eu", "realm": "zuljin" },
+        { "type": "wow", "name": "tarjador", "region": "eu", "realm": "sanguino" }
       ]
     }
   ],

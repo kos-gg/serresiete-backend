@@ -1,5 +1,6 @@
 package com.kos.entities.domain
 
+import com.kos.common.OffsetDateTimeSerializer
 import com.kos.datacache.domain.Data
 import com.kos.eventsourcing.events.Operation
 import com.kos.views.Game
@@ -9,6 +10,7 @@ import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.*
+import java.time.OffsetDateTime
 
 @Serializable(with = WithAliasSerializer::class)
 data class WithAlias<T>(
@@ -91,6 +93,31 @@ data class EntitiesExistResponse(
     val exist: List<EntityResponse>,
     val nonExisting: List<EntityResponse>,
     val unchecked: List<EntityResponse>
+)
+
+data class GetTrackedEntitiesQuery(
+    val game: Game,
+    val name: String?,
+    val page: Int?,
+    val limit: Int?,
+    val includeMetadata: Boolean
+)
+
+@Serializable
+data class TrackedEntity(
+    val entity: Entity,
+    @Serializable(with = OffsetDateTimeSerializer::class)
+    val lastCachedAt: OffsetDateTime? = null,
+    val views: Int
+)
+
+@Serializable
+data class TrackedEntitiesMetadata(val totalCount: Int)
+
+@Serializable
+data class GetTrackedEntitiesResponse(
+    val metadata: TrackedEntitiesMetadata? = null,
+    val records: List<TrackedEntity>
 )
 
 data class ResolvedEntities(

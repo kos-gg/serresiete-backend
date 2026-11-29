@@ -17,6 +17,8 @@ import com.kos.datacache.DataCacheService
 import com.kos.entities.domain.EntitiesExistResponse
 import com.kos.entities.domain.EntityDataResponse
 import com.kos.entities.domain.EntityRequest
+import com.kos.entities.domain.GetTrackedEntitiesQuery
+import com.kos.entities.domain.GetTrackedEntitiesResponse
 import com.kos.entities.domain.belongsTo
 import com.kos.entities.domain.hasValidRegion
 import com.kos.entities.domain.isBlizzardRegion
@@ -55,6 +57,16 @@ class EntitiesController(
         ensure(entities.all { it.hasValidRegion() }) { InvalidRegion }
         ensure(entities.none { it.missesSurname() }) { MissingSurname }
         entitiesService.exists(entities, game)
+    }
+
+    suspend fun getTrackedEntities(
+        client: String?,
+        activities: Set<Activity>,
+        query: GetTrackedEntitiesQuery
+    ): Either<ControllerError, GetTrackedEntitiesResponse> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(activities.contains(Activities.getAnyEntities)) { NotEnoughPermissions(client) }
+        entitiesService.getTracked(query)
     }
 
     suspend fun guildExists(
