@@ -5,7 +5,9 @@ import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.kos.common.error.BadRequest
+import com.kos.common.error.ControllerError
 import com.kos.common.error.InvalidQueryParameter
+import com.kos.common.error.NotFound
 import com.kos.common.error.respondWithHandledError
 import com.kos.entities.domain.*
 import com.kos.entities.guilds.GuildExistsRequest
@@ -59,6 +61,23 @@ fun Route.entitiesRouting(
                 })
             }
 
+            delete("/{game}/{id}") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                either {
+                    val (game, id) = parametersToDeleteEntityRequest(call.parameters).bind()
+                    entitiesController.deleteEntity(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        id,
+                        game
+                    ).bind()
+                }.fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(HttpStatusCode.NoContent)
+                })
+            }
+
             post("/exists") {
                 val request = call.receive<EntitiesExistRequest>().normalized()
                 val userWithActivities = call.principal<UserWithActivities>()
@@ -108,6 +127,17 @@ fun parametersToTrackedEntitiesQuery(parameters: Parameters): Either<InvalidQuer
         val includeMetadata = parameters["include"] == "metadata"
 
         GetTrackedEntitiesQuery(game, parameters["name"], page, limit, includeMetadata)
+    }
+
+fun parametersToDeleteEntityRequest(parameters: Parameters): Either<ControllerError, Pair<Game, Long>> =
+    either {
+        val gameValue = parameters["game"]
+        val game = ensureNotNull(gameValue?.let { Game.fromString(it).getOrNull() }) {
+            InvalidQueryParameter("game", gameValue ?: "null", Game.entries.map { it.toString() })
+        }
+        val idValue = parameters["id"]
+        val id = ensureNotNull(idValue?.toLongOrNull()) { NotFound(idValue ?: "null") }
+        game to id
     }
 
 fun parametersToEntityRequest(parameters: Parameters): Either<BadRequest, Pair<EntityRequest, Game>> =

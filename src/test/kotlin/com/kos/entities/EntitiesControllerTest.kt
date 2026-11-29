@@ -7,12 +7,17 @@ import arrow.core.Either
 import com.kos.activities.Activities
 import com.kos.common.error.BadRequest
 import com.kos.common.error.EntitiesDoNotMatchGame
+import com.kos.common.error.EntityInUse
 import com.kos.common.error.InvalidRegion
 import com.kos.common.error.MissingSurname
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
+import com.kos.common.error.NotFound
 import com.kos.common.error.toProblem
+import com.kos.datacache.DataCache
 import com.kos.datacache.DataCacheService
+import com.kos.datacache.repository.DataCacheInMemoryRepository
+import com.kos.entities.EntitiesTestHelper.basicLolEntity2
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
 import com.kos.entities.EntitiesTestHelper.basicWowEntity2
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
@@ -22,6 +27,9 @@ import com.kos.entities.domain.GetTrackedEntitiesResponse
 import com.kos.entities.domain.TrackedEntitiesMetadata
 import com.kos.entities.domain.TrackedEntity
 import com.kos.entities.domain.WowForeverEntityRequest
+import com.kos.entities.repository.EntitiesInMemoryRepository
+import com.kos.entities.repository.EntitiesState
+import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.views.Game
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
@@ -386,5 +394,131 @@ class EntitiesControllerTest {
             assertEquals(Either.Left(InvalidRegion), result)
             verifyNoInteractions(entitiesService)
         }
+    }
+
+    @Test
+    fun `deleteEntity returns not authorized for an anonymous client`() {
+        runBlocking {
+            val result = controller.deleteEntity(null, setOf(Activities.deleteAnyEntity), 1, Game.WOW)
+            assertEquals(Either.Left(NotAuthorized), result)
+            assertEquals(HttpStatusCode.Unauthorized.value, result.leftOrNull()?.toProblem()?.status)
+        }
+    }
+
+    @Test
+    fun `deleteEntity returns not enough permissions when the client lacks the activity`() {
+        runBlocking {
+            val result = controller.deleteEntity("client", setOf(Activities.getAnyEntities), 1, Game.WOW)
+            assertEquals(Either.Left(NotEnoughPermissions("client")), result)
+            assertEquals(HttpStatusCode.Forbidden.value, result.leftOrNull()?.toProblem()?.status)
+            verifyNoInteractions(entitiesService)
+            verifyNoInteractions(dataCacheService)
+        }
+    }
+
+    @Test
+    fun `deleteEntity returns not found when the entity doesn't exist for the game`() {
+        runBlocking {
+            `when`(entitiesService.get(1, Game.LOL)).thenReturn(null)
+
+            val result = controller.deleteEntity("client", setOf(Activities.deleteAnyEntity), 1, Game.LOL)
+
+            assertEquals(Either.Left(NotFound("1")), result)
+            val problem = result.leftOrNull()?.toProblem()
+            assertEquals(HttpStatusCode.NotFound.value, problem?.status)
+            assertEquals("NOT_FOUND", problem?.code)
+            assertEquals("1", problem?.detail)
+            verify(entitiesService, never()).delete(1)
+            verifyNoInteractions(dataCacheService)
+        }
+    }
+
+    @Test
+    fun `deleteEntity returns entity in use when one view uses the entity`() {
+        runBlocking {
+            `when`(entitiesService.get(1, Game.WOW)).thenReturn(basicWowEntity)
+            `when`(entitiesService.getViewsFromEntity(1, null)).thenReturn(listOf("view"))
+
+            val result = controller.deleteEntity("client", setOf(Activities.deleteAnyEntity), 1, Game.WOW)
+
+            assertEquals(Either.Left(EntityInUse(1)), result)
+            val problem = result.leftOrNull()?.toProblem()
+            assertEquals(HttpStatusCode.Conflict.value, problem?.status)
+            assertEquals("ENTITY_IN_USE", problem?.code)
+            assertEquals("Entity is used by views", problem?.title)
+            assertEquals("used by 1 view", problem?.detail)
+            verify(entitiesService, never()).delete(1)
+            verifyNoInteractions(dataCacheService)
+        }
+    }
+
+    @Test
+    fun `deleteEntity returns entity in use when several views use the entity`() {
+        runBlocking {
+            `when`(entitiesService.get(1, Game.WOW)).thenReturn(basicWowEntity)
+            `when`(entitiesService.getViewsFromEntity(1, null)).thenReturn(listOf("view", "other view"))
+
+            val result = controller.deleteEntity("client", setOf(Activities.deleteAnyEntity), 1, Game.WOW)
+
+            assertEquals("used by 2 views", result.leftOrNull()?.toProblem()?.detail)
+            verify(entitiesService, never()).delete(1)
+            verifyNoInteractions(dataCacheService)
+        }
+    }
+
+    @Test
+    fun `deleteEntity deletes the entity and its cached data of that game`() {
+        runBlocking {
+            val dataCacheRepository = DataCacheInMemoryRepository()
+            val entitiesRepository = EntitiesInMemoryRepository(dataCacheRepository).withState(
+                EntitiesState(listOf(basicWowEntity, basicWowEntity2), listOf(), listOf(basicLolEntity2.copy(id = 3)))
+            )
+            val entityCache = DataCache(1, "{}", OffsetDateTime.now(), Game.WOW)
+            val otherGameCache = entityCache.copy(game = Game.WOW_HC)
+            val otherEntityCache = entityCache.copy(entityId = 2)
+            dataCacheRepository.withState(listOf(entityCache, otherGameCache, otherEntityCache))
+            val controller = EntitiesController(
+                DataCacheService(dataCacheRepository, entitiesRepository, EventStoreInMemory()),
+                EntitiesService(entitiesRepository, mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock())
+            )
+
+            val result = controller.deleteEntity("client", setOf(Activities.deleteAnyEntity), 1, Game.WOW)
+
+            assertEquals(Either.Right(Unit), result)
+            assertEquals(
+                EntitiesState(listOf(basicWowEntity2), listOf(), listOf(basicLolEntity2.copy(id = 3))),
+                entitiesRepository.state()
+            )
+            assertEquals(listOf(otherGameCache, otherEntityCache), dataCacheRepository.state())
+        }
+    }
+
+    @Test
+    fun `delete entity path params are parsed`() {
+        val result = parametersToDeleteEntityRequest(parametersOf("game" to listOf("wow_hc"), "id" to listOf("42")))
+
+        assertEquals(Either.Right(Game.WOW_HC to 42L), result)
+    }
+
+    @Test
+    fun `delete entity with an unknown game is an invalid query param`() {
+        val problem = parametersToDeleteEntityRequest(
+            parametersOf("game" to listOf("WOW"), "id" to listOf("1"))
+        ).leftOrNull()?.toProblem()
+
+        assertEquals(HttpStatusCode.BadRequest.value, problem?.status)
+        assertEquals("INVALID_QUERY_PARAMETER", problem?.code)
+        assertEquals("invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]", problem?.detail)
+    }
+
+    @Test
+    fun `delete entity with a non numeric id is not found`() {
+        val problem = parametersToDeleteEntityRequest(
+            parametersOf("game" to listOf("wow"), "id" to listOf("abc"))
+        ).leftOrNull()?.toProblem()
+
+        assertEquals(HttpStatusCode.NotFound.value, problem?.status)
+        assertEquals("NOT_FOUND", problem?.code)
+        assertEquals("abc", problem?.detail)
     }
 }

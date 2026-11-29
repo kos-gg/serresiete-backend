@@ -31,6 +31,8 @@ const Problems = {
   cantDeleteYourself: p(400, 'CANT_DELETE_YOURSELF', "Can't delete your own credentials"),
   cantFeatureView: p(403, 'CANT_FEATURE_VIEW', 'Not enough permissions to feature a view'),
   userWithoutRoles: p(403, 'USER_WITHOUT_ROLES', 'User does not have sufficient roles'),
+  entityInUse: (views) => new ProblemError(409, 'ENTITY_IN_USE', 'Entity is used by views',
+    `used by ${views} view${views === 1 ? '' : 's'}`),
   userAlreadyExists: p(409, 'USER_ALREADY_EXISTS', 'User already exists'),
   thirdPartyUnavailable: p(503, 'THIRD_PARTY_UNAVAILABLE', 'A third party service is unavailable'),
   // Exceptions mapped by StatusPages (e.g. a body that can't be deserialized).

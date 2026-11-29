@@ -11,6 +11,7 @@ data class NotEnoughPermissions(val user: String) : ControllerError
 data class CantDeleteYourself(val user: String, val userToRemove: String) : ControllerError
 data object ThirdPartyUnavailable : ControllerError
 data class UserAlreadyExists(val userName: String) : ControllerError
+data class EntityInUse(val views: Int) : ControllerError
 data class NotFound(val id: String) : ControllerError {
     fun error(): String = "Not found $id"
 }
@@ -83,6 +84,14 @@ fun ControllerError.toProblem(): Problem =
         )
 
         is UserAlreadyExists -> Problem(HttpStatusCode.Conflict, "USER_ALREADY_EXISTS", "User already exists")
+        is EntityInUse ->
+            Problem(
+                HttpStatusCode.Conflict,
+                "ENTITY_IN_USE",
+                "Entity is used by views",
+                "used by $views view${if (views == 1) "" else "s"}"
+            )
+
         is ThirdPartyUnavailable ->
             Problem(
                 HttpStatusCode.ServiceUnavailable,

@@ -9,10 +9,12 @@ import com.kos.activities.Activity
 import com.kos.common.error.BadRequest
 import com.kos.common.error.ControllerError
 import com.kos.common.error.EntitiesDoNotMatchGame
+import com.kos.common.error.EntityInUse
 import com.kos.common.error.InvalidRegion
 import com.kos.common.error.MissingSurname
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
+import com.kos.common.error.NotFound
 import com.kos.datacache.DataCacheService
 import com.kos.entities.domain.EntitiesExistResponse
 import com.kos.entities.domain.EntityDataResponse
@@ -67,6 +69,21 @@ class EntitiesController(
         ensureNotNull(client) { NotAuthorized }
         ensure(activities.contains(Activities.getAnyEntities)) { NotEnoughPermissions(client) }
         entitiesService.getTracked(query)
+    }
+
+    suspend fun deleteEntity(
+        client: String?,
+        activities: Set<Activity>,
+        id: Long,
+        game: Game
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(activities.contains(Activities.deleteAnyEntity)) { NotEnoughPermissions(client) }
+        ensureNotNull(entitiesService.get(id, game)) { NotFound(id.toString()) }
+        val views = entitiesService.getViewsFromEntity(id, null).size
+        ensure(views == 0) { EntityInUse(views) }
+        dataCacheService.deleteByEntity(id, game)
+        entitiesService.delete(id)
     }
 
     suspend fun guildExists(

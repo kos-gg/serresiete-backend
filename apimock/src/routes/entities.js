@@ -107,6 +107,22 @@ module.exports = (store) => {
     return res.json(body);
   });
 
+  // Deletes a tracked entity and its cached data, unless a view (of any owner) still includes it.
+  router.delete('/entities/:game/:id', (req, res) => {
+    const game = gameFromParam(req.params.game);
+    if (!game) throw Problems.invalidQueryParameter('game', req.params.game, GAME_NAMES.map((g) => GAMES[g].param));
+    if (!/^[+-]?\d+$/.test(req.params.id)) throw Problems.notFound(req.params.id);
+    const id = Number(req.params.id);
+    ensure(req, A.deleteAnyEntity);
+
+    if (!store.entities[game].has(id)) throw Problems.notFound(req.params.id);
+    const views = [...store.views.values()].filter((v) => v.game === game && v.entities.some((e) => e.id === id)).length;
+    if (views > 0) throw Problems.entityInUse(views);
+    store.entities[game].delete(id);
+    store.dataCache.delete(`${game}:${id}`);
+    res.status(204).end();
+  });
+
   router.post('/entities/exists', (req, res) => {
     const body = receive(req, schemas.entitiesExistRequest);
     const entities = body.entities.map(normalize);

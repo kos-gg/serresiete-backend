@@ -59,6 +59,9 @@ data class DataCacheService(
     suspend fun clearCache(game: Game?): Int =
         dataCacheRepository.clearRecords(game)
 
+    suspend fun deleteByEntity(entityId: Long, game: Game): Int =
+        dataCacheRepository.deleteByEntity(entityId, game)
+
     suspend fun getOrSync(request: Pair<EntityRequest, Game>): EntityDataResponse {
 
         suspend fun syncOperation(entityId: Long): Operation {

@@ -60,6 +60,12 @@ class DataCacheInMemoryRepository : DataCacheRepository, InMemoryRepository {
         }
     }
 
+    override suspend fun deleteByEntity(entityId: Long, game: Game): Int {
+        val deletedRecords = cachedData.count { it.entityId == entityId && it.game == game }
+        cachedData.removeAll { it.entityId == entityId && it.game == game }
+        return deletedRecords
+    }
+
     override suspend fun state(): List<DataCache> = cachedData
     override suspend fun withState(initialState: List<DataCache>): DataCacheInMemoryRepository {
         cachedData.addAll(initialState)

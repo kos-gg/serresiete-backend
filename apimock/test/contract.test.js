@@ -369,6 +369,61 @@ test('tracked entities filter by name and paginate with metadata', async () => {
   assert.equal(filteredPage.body.records.length, 1);
 });
 
+const trackedId = async (token, game, name) =>
+  (await call('GET', `/entities/tracked?game=${game}&name=${name}`, { token })).body.records
+    .find((r) => r.entity.name === name)?.entity.id;
+
+test('deleting an entity needs delete any entity and validates path params first', async () => {
+  const admin = await login('weewee');
+  const eric = await login('eric');
+  const id = await trackedId(admin, 'wow', 'jing');
+  problem(await call('DELETE', `/entities/wow/${id}`, { token: eric }), 403, 'FORBIDDEN');
+  const invalid = await call('DELETE', `/entities/WOW/${id}`, { token: eric });
+  problem(invalid, 400, 'INVALID_QUERY_PARAMETER');
+  assert.equal(invalid.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  const nan = await call('DELETE', '/entities/wow/abc', { token: eric });
+  problem(nan, 404, 'NOT_FOUND');
+  assert.equal(nan.body.detail, 'abc');
+  const unknown = await call('DELETE', '/entities/wow/99999', { token: admin });
+  problem(unknown, 404, 'NOT_FOUND');
+  assert.equal(unknown.body.detail, '99999');
+  problem(await call('DELETE', `/entities/lol/${id}`, { token: admin }), 404, 'NOT_FOUND');
+});
+
+test('entities used by views cannot be deleted', async () => {
+  const token = await login('weewee');
+  const two = await call('DELETE', `/entities/wow/${await trackedId(token, 'wow', 'osbornetank')}`, { token });
+  problem(two, 409, 'ENTITY_IN_USE');
+  assert.deepEqual(two.body, { status: 409, code: 'ENTITY_IN_USE', title: 'Entity is used by views', detail: 'used by 2 views' });
+  const one = await call('DELETE', `/entities/wow/${await trackedId(token, 'wow', 'jing')}`, { token });
+  problem(one, 409, 'ENTITY_IN_USE');
+  assert.equal(one.body.detail, 'used by 1 view');
+});
+
+test('deleting an unused entity removes it and its cached data', async () => {
+  const token = await login('weewee');
+  const del = await call('DELETE', '/views/3d2c1b0a-9f8e-4d7c-6b5a-4f3e2d1c0b9a', { token });
+  await settle(token, del.body.id);
+  const tarjador = await trackedId(token, 'wow', 'tarjador');
+  const res = await call('DELETE', `/entities/wow/${tarjador}`, { token });
+  assert.equal(res.status, 204);
+  assert.equal(res.body, undefined);
+  assert.equal(await trackedId(token, 'wow', 'tarjador'), undefined);
+  const search = await call('GET', '/entities?game=wow&name=tarjador&region=eu&realm=sanguino', { token });
+  assert.equal(search.body.data, null);
+  assert.equal(search.body.operation.type, 'REQUEST_TO_BE_SYNCED');
+  assert.equal(search.body.operation.resourceId, undefined);
+
+  const searched = '/entities?game=wow&name=newchar&region=eu&realm=zuljin';
+  await settle(token, (await call('GET', searched, { token })).body.operation.id);
+  assert.notEqual((await call('GET', searched, { token })).body.data, null);
+  assert.equal((await call('DELETE', `/entities/wow/${await trackedId(token, 'wow', 'newchar')}`, { token })).status, 204);
+  const again = await call('GET', searched, { token });
+  assert.equal(again.body.data, null);
+  assert.equal(again.body.operation.type, 'REQUEST_TO_BE_SYNCED');
+  problem(await call('DELETE', `/entities/wow/${tarjador}`, { token }), 404, 'NOT_FOUND');
+});
+
 test('exists splits entities into exist, nonExisting and unchecked', async () => {
   const token = await login('service');
   const res = await call('POST', '/entities/exists', {
