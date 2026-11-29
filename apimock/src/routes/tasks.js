@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const express = require('express');
 const config = require('../config');
 const A = require('../activities');
-const { requireAccessToken, ensure } = require('../auth');
+const { requireAccessToken, can, ensure } = require('../auth');
 const { Problems } = require('../problems');
 const { receive, required, optional } = require('../schema');
 
@@ -35,11 +35,14 @@ const taskRequest = {
   object: { type: required({ enum: Object.keys(TASK_TYPES) }), arguments: optional({ map: 'string' }) },
 };
 
-// Task JSON: `error` is @Transient and retryAfter is omitted when null.
-const taskJson = (t) => {
+// Task JSON: retryAfter is omitted when null, and `error` ({ arguments, detail }) is only shown to callers
+// with `get task errors`.
+const taskJson = (t, withErrors) => {
   const taskStatus = { status: t.status };
   if (t.retryAfter) taskStatus.retryAfter = t.retryAfter.toISOString();
-  return { id: t.id, type: t.type, taskStatus, inserted: t.inserted.toISOString() };
+  const json = { id: t.id, type: t.type, taskStatus, inserted: t.inserted.toISOString() };
+  if (withErrors && t.error) json.error = t.error;
+  return json;
 };
 
 module.exports = (store) => {
@@ -87,7 +90,8 @@ module.exports = (store) => {
         const { retryAfter } = runTask(body.type, body.arguments);
         Object.assign(task, { status: 'SUCCESSFUL', retryAfter, inserted: new Date() });
       } catch (e) {
-        Object.assign(task, { status: 'ERROR', retryAfter: e.retryAfter, inserted: new Date(), error: e.message });
+        const error = { arguments: body.arguments ?? null, detail: e.message };
+        Object.assign(task, { status: 'ERROR', retryAfter: e.retryAfter, inserted: new Date(), error });
       }
     }, config.taskDelayMs);
     res.status(201).set('Location', `/tasks/${id}`).json({ id });
@@ -100,14 +104,15 @@ module.exports = (store) => {
       if (!type) throw Problems.invalidQueryParameter('type', req.query.type, Object.values(TASK_TYPES));
     }
     ensure(req, A.getTasks);
-    res.json([...store.tasks.values()].filter((t) => !type || t.type === type).map(taskJson));
+    const withErrors = can(req, A.getTaskErrors);
+    res.json([...store.tasks.values()].filter((t) => !type || t.type === type).map((t) => taskJson(t, withErrors)));
   });
 
   router.get('/tasks/:id', (req, res) => {
     const task = store.tasks.get(req.params.id);
     if (!task) throw Problems.notFound(req.params.id);
     ensure(req, A.getTask);
-    res.json(taskJson(task));
+    res.json(taskJson(task, can(req, A.getTaskErrors)));
   });
 
   return router;

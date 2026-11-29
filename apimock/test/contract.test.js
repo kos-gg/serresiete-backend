@@ -489,6 +489,40 @@ test('cacheGameViewDataTask needs a viewId and respects the cooldown', async () 
   assert.ok(status.retryAfter);
 });
 
+test('task errors are only shown to callers with get task errors', async () => {
+  const admin = await login('weewee');
+  const service = await login('service');
+  const seeded = (await call('GET', '/tasks?type=updateWowForeverGuilds', { token: admin })).body[0];
+  assert.deepEqual(Object.keys(seeded), ['id', 'type', 'taskStatus', 'inserted', 'error']);
+  assert.equal(seeded.error.arguments, null);
+  assert.match(seeded.error.detail, /^java\.lang\.IllegalStateException: .*\n\tat /);
+
+  const noArgs = await call('POST', '/tasks', { token: admin, body: { type: 'CACHE_GAME_VIEW_DATA_TASK' } });
+  const badView = await call('POST', '/tasks', {
+    token: admin, body: { type: 'CACHE_GAME_VIEW_DATA_TASK', arguments: { viewId: 'nope' } },
+  });
+  const ok = await call('POST', '/tasks', { token: admin, body: { type: 'CACHE_WOW_DATA_TASK' } });
+  await sleep(80);
+  assert.deepEqual((await call('GET', `/tasks/${noArgs.body.id}`, { token: admin })).body.error,
+    { arguments: null, detail: 'viewId argument is required' });
+  assert.deepEqual((await call('GET', `/tasks/${badView.body.id}`, { token: admin })).body.error,
+    { arguments: { viewId: 'nope' }, detail: 'view nope not found' });
+  assert.ok(!('error' in (await call('GET', `/tasks/${ok.body.id}`, { token: admin })).body));
+
+  const adminList = (await call('GET', '/tasks', { token: admin })).body;
+  assert.ok(adminList.filter((t) => t.taskStatus.status !== 'ERROR').every((t) => !('error' in t)));
+  assert.ok(adminList.filter((t) => t.taskStatus.status === 'ERROR').every((t) => t.error));
+
+  const serviceList = (await call('GET', '/tasks', { token: service })).body;
+  assert.equal(serviceList.length, adminList.length);
+  assert.ok(serviceList.every((t) => !('error' in t)));
+  for (const id of [seeded.id, noArgs.body.id, badView.body.id]) {
+    const task = (await call('GET', `/tasks/${id}`, { token: service })).body;
+    assert.equal(task.taskStatus.status, 'ERROR');
+    assert.deepEqual(Object.keys(task), ['id', 'type', 'taskStatus', 'inserted']);
+  }
+});
+
 // --- Credentials, roles, activities, subscriptions, sources ---------------------------------
 
 test('credentials CRUD', async () => {

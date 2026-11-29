@@ -34,6 +34,7 @@ module.exports = {
   runTask: 'run task',
   getTask: 'get task',
   getTasks: 'get tasks',
+  getTaskErrors: 'get task errors',
   patchCredentials: 'patch credentials',
   getEventSubscriptions: 'get event subscriptions',
   featureView: 'feature view',

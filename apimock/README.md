@@ -102,7 +102,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | DELETE | `/entities/{game}/{id}` | `delete any entity` |
 | POST | `/entities/exists`, `/entities/exists/guild` | `check entities exist` |
 | POST | `/tasks` | `run task` |
-| GET | `/tasks?type=`, `/tasks/{id}` | `get tasks`, `get task` |
+| GET | `/tasks?type=`, `/tasks/{id}` | `get tasks`, `get task` (+ `get task errors` to include `error`) |
 | GET, POST | `/credentials` | `get any credentials`, `create credentials` |
 | GET | `/credentials/{user}` | `get any credentials roles`, or `get own credentials roles` for yourself |
 | PUT, PATCH, DELETE | `/credentials/{user}` | `edit credentials`, `patch credentials`, `delete credentials` |
@@ -121,6 +121,8 @@ Things that behave like the backend and can surprise:
   `GET /operations/{id}` until the status is `COMPLETED` or `FAILED`.
 - **Omitted fields:** optional fields that are `null` are left out of responses, e.g. `lastSyncedAt` and
   `extraArguments` on views, `retryAfter` on tasks, `error` on operations.
+- **Task errors:** a failed task has `error` (`{ arguments, detail }`: the arguments it ran with, or `null`, and
+  the failure message) only for callers with `get task errors` (`ADMIN`). For everyone else the key is omitted.
 - **Normalized names:** WoW and WoW Forever names (and surnames) are lowercased.
 - **Stale entity data:** `GET /entities` returns cached data. If the data is older than 15 minutes, or missing, it
   also returns a sync operation.

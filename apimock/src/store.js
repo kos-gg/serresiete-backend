@@ -48,7 +48,7 @@ class Store {
     for (const v of seed.views) this.seedView(v);
     for (const t of seed.tasks) {
       const id = crypto.randomUUID();
-      this.tasks.set(id, { id, type: t.type, status: t.status, inserted: minutesAgo(t.minutesAgo) });
+      this.tasks.set(id, { id, type: t.type, status: t.status, inserted: minutesAgo(t.minutesAgo), error: t.error });
     }
   }
 
