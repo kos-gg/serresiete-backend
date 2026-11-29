@@ -32,9 +32,15 @@ import io.cucumber.java.en.And
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
 import io.ktor.client.call.*
+import io.ktor.client.statement.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import java.time.OffsetDateTime
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -119,6 +125,26 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                 assertEquals(Status.fromString(expectedStatus.lowercase()), task.taskStatus.status)
             }
         }
+    }
+
+    @And("the task error has detail {string} and no arguments")
+    fun taskErrorHasDetailAndNoArguments(detail: String) {
+        val error = currentTaskJson()["error"]!!.jsonObject
+        assertEquals(detail, error["detail"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, error["arguments"])
+    }
+
+    @And("the task has no error")
+    fun taskHasNoError() {
+        assertFalse(currentTaskJson().containsKey("error"))
+    }
+
+    private fun currentTaskJson(): JsonObject = runBlocking {
+        val taskId = scenarioVariables.response.body<Map<String, String>>()["id"]!!
+        val response = client.get("/api/tasks/$taskId") {
+            scenarioVariables.token?.let { bearerAuth(it) }
+        }
+        Json.parseToJsonElement(response.bodyAsText()).jsonObject
     }
 
     @And("the expired token for {string} has been removed")
