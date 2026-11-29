@@ -130,6 +130,18 @@ class OperationsServiceTest {
     }
 
     @Test
+    fun `returns the operation of any user when no owner is given`() {
+        runBlocking {
+            eventStore.save(Event(aggregateRoot, operationId, OperationFailedEvent(operationId)))
+
+            assertEquals(
+                OperationStatus(operationId, OperationStatusType.FAILED),
+                service.getOperationStatus(operationId, null)
+            )
+        }
+    }
+
+    @Test
     fun `completion takes precedence over a failure recorded on an earlier attempt`() {
         runBlocking {
             val viewId = UUID.randomUUID().toString()

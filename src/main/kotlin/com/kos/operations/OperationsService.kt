@@ -12,9 +12,10 @@ private val completionEventTypes = setOf(
 
 class OperationsService(private val eventStore: EventStore) {
 
-    suspend fun getOperationStatus(operationId: String, owner: String): OperationStatus? {
+    // owner = null returns the operation whoever started it.
+    suspend fun getOperationStatus(operationId: String, owner: String?): OperationStatus? {
         val events = eventStore.getEventsByOperationId(operationId)
-            .filter { it.event.aggregateRoot == "/credentials/$owner" }
+            .filter { owner == null || it.event.aggregateRoot == "/credentials/$owner" }
         if (events.isEmpty()) return null
 
         val failedEvent = events.firstNotNullOfOrNull { it.event.eventData as? OperationFailedEvent }

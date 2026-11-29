@@ -11,11 +11,14 @@
 ### Changed
 
 - `GET /operations/{id}` only returns operations started by the caller. Operations started by someone else answer
-  `404 NOT_FOUND`, also for admins.
+  `404 NOT_FOUND`, unless the caller has the new activity `get any operation status` (granted to `admin` and
+  `service`).
 
 ### Deploy notes
 
 - Migration `V1794300000__User_get_operation_status.sql` grants `get operation status` to `user`.
+- Migration `V1794300001__Get_any_operation_status.sql` creates `get any operation status` and grants it to `admin`
+  and `service`.
 
 ## [7.4.0] - 15-11-2026
 
