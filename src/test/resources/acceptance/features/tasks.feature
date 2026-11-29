@@ -100,6 +100,17 @@ Feature: Tasks
     When they run the "cacheGameViewDataTask" task
     Then the task completes with status "ERROR"
 
+  Scenario: Admins see why a task failed
+    Given "sanxei" has a valid token with activities "run task, get task, get task errors"
+    When they run the "cacheGameViewDataTask" task
+    Then the task completes with status "ERROR"
+    And the task error has detail "viewId argument is required" and no arguments
+
+  Scenario: Task errors are hidden without the get task errors activity
+    When they run the "cacheGameViewDataTask" task
+    Then the task completes with status "ERROR"
+    And the task has no error
+
   Scenario: CACHE_GAME_VIEW_DATA_TASK fails when view does not exist
     When they run the "cacheGameViewDataTask" task with viewId "non-existent-view"
     Then the task completes with status "ERROR"

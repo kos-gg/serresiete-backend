@@ -33,7 +33,7 @@ class TasksController(private val tasksService: TasksService) {
         return when (client) {
             null -> Either.Left(NotAuthorized)
             else -> {
-                if (activities.contains(Activities.getTasks)) Either.Right(tasksService.getTasks(taskType))
+                if (activities.contains(Activities.getTasks)) Either.Right(tasksService.getTasks(taskType).map { it.visibleTo(activities) })
                 else Either.Left(NotEnoughPermissions(client))
             }
         }
@@ -46,11 +46,14 @@ class TasksController(private val tasksService: TasksService) {
                 when (val maybeTask = tasksService.getTask(id)) {
                     null -> Either.Left(NotFound(id))
                     else -> {
-                        if (activities.contains(Activities.getTask)) Either.Right(maybeTask)
+                        if (activities.contains(Activities.getTask)) Either.Right(maybeTask.visibleTo(activities))
                         else Either.Left(NotEnoughPermissions(client))
                     }
                 }
             }
         }
     }
+
+    private fun Task.visibleTo(activities: Set<Activity>): Task =
+        if (activities.contains(Activities.getTaskErrors)) this else copy(error = null)
 }

@@ -4,7 +4,6 @@ import arrow.core.Either
 import com.kos.common.OffsetDateTimeSerializer
 import com.kos.common.error.InvalidTaskType
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import java.time.OffsetDateTime
 
 @Serializable
@@ -14,7 +13,6 @@ data class Task(
     val taskStatus: TaskStatus,
     @Serializable(with = OffsetDateTimeSerializer::class)
     val inserted: OffsetDateTime,
-    @Transient
     val error: TaskError? = null
 )
 

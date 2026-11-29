@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.8.0] - 29-11-2026
+
+### Added
+
+- **Admins can see why a task failed**: `GET /api/tasks` and `GET /api/tasks/{id}` include `error` with `arguments`
+  (the task arguments, `null` when it had none) and `detail` (the failure message or stack trace) when the task failed
+  and the caller has the new activity `get task errors` (granted to `admin`). Otherwise the `error` key is omitted.
+  This reverts, for admins, the decision of 97789e3 to keep task diagnostics internal.
+
+### Deploy notes
+
+- Migration `V1794600000__Get_task_errors.sql` creates `get task errors` and grants it to `admin`.
+
 ## [7.7.0] - 29-11-2026
 
 ### Added
