@@ -1,0 +1,123 @@
+{
+  "users": [
+    { "userName": "weewee", "password": "1234", "roles": ["ADMIN"] },
+    { "userName": "eric", "password": "1234", "roles": ["USER"] },
+    { "userName": "kakoshi", "password": "1234", "roles": ["USER"] },
+    { "userName": "service", "password": "1234", "roles": ["SERVICE"] }
+  ],
+  "staticTokens": {
+    "mock-access-token": "weewee",
+    "mock-service-token": "service"
+  },
+  "views": [
+    {
+      "id": "wow-hardcore-view",
+      "name": "wow-hardcore-view-example",
+      "owner": "eric",
+      "published": true,
+      "featured": false,
+      "game": "WOW_HC",
+      "lastSyncedMinutesAgo": 10,
+      "entities": [
+        { "type": "wow", "name": "marielle", "region": "eu", "realm": "soulseeker", "blizzardId": 51871001 },
+        { "type": "wow", "name": "pikante", "region": "eu", "realm": "soulseeker", "blizzardId": 50881097 },
+        { "type": "wow", "name": "surmana", "region": "eu", "realm": "soulseeker", "blizzardId": 55064246 },
+        { "type": "wow", "name": "gelatoalbert", "region": "eu", "realm": "soulseeker", "blizzardId": 50971785 },
+        { "type": "wow", "name": "kakoshi", "region": "eu", "realm": "soulseeker", "blizzardId": 50885014 }
+      ]
+    },
+    {
+      "id": "lol-view",
+      "name": "LEC",
+      "owner": "weewee",
+      "published": true,
+      "featured": true,
+      "game": "LOL",
+      "lastSyncedMinutesAgo": 5,
+      "entitiesFromLolFixture": true
+    },
+    {
+      "id": "4aec2617-403e-46dd-9456-ee2350ca5df9",
+      "name": "12p",
+      "owner": "kakoshi",
+      "published": true,
+      "featured": false,
+      "game": "LOL",
+      "lastSyncedMinutesAgo": 40,
+      "entities": [
+        { "type": "lol", "name": "Layser", "tag": "GOD" },
+        { "type": "lol", "name": "GTP 王の弟子", "tag": "MARC", "alias": "Marc" }
+      ]
+    },
+    {
+      "id": "685567f7-e991-4674-baf4-086f26944bee",
+      "name": "Los Tryhards",
+      "owner": "kakoshi",
+      "published": true,
+      "featured": true,
+      "game": "WOW",
+      "lastSyncedMinutesAgo": 20,
+      "entities": [
+        { "type": "wow", "name": "rauxiwr", "region": "eu", "realm": "sanguino" },
+        { "type": "wow", "name": "rauxeta", "region": "eu", "realm": "sanguino" },
+        { "type": "wow", "name": "jing", "region": "eu", "realm": "zuljin", "alias": "Jing (main)" },
+        { "type": "wow", "name": "osbornetank", "region": "eu", "realm": "zuljin" },
+        { "type": "wow", "name": "kvarto", "region": "eu", "realm": "zuljin" },
+        { "type": "wow", "name": "carallot", "region": "eu", "realm": "sanguino" }
+      ]
+    },
+    {
+      "id": "cf73f057-b784-4c65-88fa-7d9ec77a732a",
+      "name": "omero test",
+      "owner": "kakoshi",
+      "published": true,
+      "featured": false,
+      "game": "WOW_HC",
+      "lastSyncedMinutesAgo": 180,
+      "entities": [
+        { "type": "wow", "name": "omero", "region": "eu", "realm": "soulseeker" }
+      ]
+    },
+    {
+      "id": "9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d",
+      "name": "Forever friends",
+      "owner": "eric",
+      "published": true,
+      "featured": false,
+      "game": "WOW_FOREVER",
+      "lastSyncedMinutesAgo": 2,
+      "entities": [
+        { "type": "wow_forever", "name": "sanxei", "surname": "tarde", "region": "eu" },
+        { "type": "wow_forever", "name": "kakoshi", "surname": "nocturna", "region": "eu" },
+        { "type": "wow_forever", "name": "eric", "surname": "lopez", "region": "us" }
+      ]
+    },
+    {
+      "id": "0c8e7a6b-2f1d-4e3c-9b8a-7f6e5d4c3b2a",
+      "name": "TSALAB",
+      "owner": "weewee",
+      "published": true,
+      "featured": false,
+      "game": "WOW_FOREVER",
+      "lastSyncedMinutesAgo": 30,
+      "guild": { "type": "wow_forever", "name": "tsalab", "region": "eu" }
+    },
+    {
+      "id": "3d2c1b0a-9f8e-4d7c-6b5a-4f3e2d1c0b9a",
+      "name": "Draft",
+      "owner": "eric",
+      "published": false,
+      "featured": false,
+      "game": "WOW",
+      "entities": [
+        { "type": "wow", "name": "osbornetank", "region": "eu", "realm": "zuljin" }
+      ]
+    }
+  ],
+  "tasks": [
+    { "type": "CACHE_WOW_DATA_TASK", "status": "SUCCESSFUL", "minutesAgo": 55 },
+    { "type": "CACHE_LOL_DATA_TASK", "status": "SUCCESSFUL", "minutesAgo": 50 },
+    { "type": "UPDATE_WOW_FOREVER_GUILDS", "status": "ERROR", "minutesAgo": 45 },
+    { "type": "TOKEN_CLEANUP_TASK", "status": "SUCCESSFUL", "minutesAgo": 30 }
+  ]
+}

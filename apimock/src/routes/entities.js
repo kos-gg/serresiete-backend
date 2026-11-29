@@ -1,0 +1,115 @@
+// /entities, mirroring entities/EntitiesRoutes.kt, EntitiesController.kt and DataCacheService.getOrSync.
+const express = require('express');
+const config = require('../config');
+const A = require('../activities');
+const { requireAccessToken, ensure } = require('../auth');
+const { Problems } = require('../problems');
+const { receive } = require('../schema');
+const { startOperation, failIfRequested } = require('../operations');
+const { isNotFound, syncSubscription } = require('../store');
+const { blizzardId } = require('../generators');
+const {
+  gameFromParam, isBlizzardRegion, schemas, normalize, belongsTo, hasValidRegion, missesSurname, toEntityResponse,
+} = require('../games');
+
+// parametersToEntityRequest: messages print Kotlin's "null" for missing params.
+const str = (v) => (v === undefined ? 'null' : v);
+const entityRequestFromQuery = (q) => {
+  const game = gameFromParam(q.game);
+  const { name, region, realm, surname, tag } = q;
+  let request;
+  if (game === 'WOW_HC' || game === 'WOW') {
+    if (name === undefined || realm === undefined || region === undefined) {
+      const label = game === 'WOW' ? 'wow' : 'wow hardcore';
+      throw Problems.badRequest(`Incorrect search parameters for ${label} entity: name: ${str(name)}, realm: ${str(realm)}, region: ${str(region)}`);
+    }
+    request = { type: 'wow', name, region, realm };
+  } else if (game === 'WOW_FOREVER') {
+    if (name === undefined || surname === undefined || region === undefined) {
+      throw Problems.badRequest(`Incorrect search parameters for wow forever entity: name: ${str(name)}, surname: ${str(surname)}, region: ${str(region)}`);
+    }
+    request = { type: 'wow_forever', name, surname, region };
+  } else if (game === 'LOL') {
+    if (name === undefined || tag === undefined) {
+      throw Problems.badRequest(`Incorrect search parameters for lol entity: name: ${str(name)}, tag: ${str(tag)}`);
+    }
+    request = { type: 'lol', name, tag };
+  } else {
+    throw Problems.badRequest(`Unknown Game: ${str(q.game)}`);
+  }
+  if (!hasValidRegion(request)) {
+    throw Problems.badRequest(`Invalid region for ${q.game} entity, must be one of eu, us, kr, tw`);
+  }
+  return { request: normalize(request), game };
+};
+
+module.exports = (store) => {
+  const router = express.Router();
+  router.use('/entities', requireAccessToken(store));
+
+  router.get('/entities', (req, res) => {
+    const { request, game } = entityRequestFromQuery(req.query);
+    ensure(req, A.searchEntity);
+
+    const entity = store.findEntity(game, request);
+    const snapshot = entity && store.latestData(game, entity.id);
+    const stale = !snapshot || snapshot.inserted.getTime() + config.staleDataMinutes * 60000 < Date.now();
+    const operation = stale
+      ? startOperation(store, {
+          type: 'REQUEST_TO_BE_SYNCED',
+          aggregateRoot: `/entity/${entity ? entity.id : -1}`,
+          subscription: syncSubscription(game),
+          syncSubscription: 'entities',
+          // Unknown characters are simply not inserted; the operation still completes.
+          apply: () => {
+            failIfRequested([request.name]);
+            const resolved = store.resolveEntity(game, request);
+            if (resolved) store.syncEntity(game, resolved);
+          },
+        })
+      : null;
+    res.json({ data: snapshot ? snapshot.data : null, operation });
+  });
+
+  router.post('/entities/exists', (req, res) => {
+    const body = receive(req, schemas.entitiesExistRequest);
+    const entities = body.entities.map(normalize);
+    ensure(req, A.checkEntitiesExist);
+    if (!entities.every((e) => belongsTo(e, body.game))) throw Problems.entitiesDoNotMatchGame();
+    if (!entities.every(hasValidRegion)) throw Problems.invalidRegion();
+    if (entities.some(missesSurname)) throw Problems.missingSurname();
+
+    const tracked = (e) => store.findEntity(body.game, e);
+    const unchecked = entities.filter((e) => !tracked(e) && e.name.toLowerCase().includes('unchecked'));
+    const exist = entities.filter((e) => tracked(e) || (!isNotFound(e.name) && !unchecked.includes(e)));
+    const nonExisting = entities.filter((e) => !exist.includes(e) && !unchecked.includes(e));
+    res.json({
+      exist: exist.map(toEntityResponse),
+      nonExisting: nonExisting.map(toEntityResponse),
+      unchecked: unchecked.map(toEntityResponse),
+    });
+  });
+
+  router.post('/entities/exists/guild', (req, res) => {
+    const body = receive(req, schemas.guildExistsRequest);
+    const name = body.name.toLowerCase();
+    const game = body.game ?? 'WOW';
+    const realm = body.realm ?? null;
+    ensure(req, A.checkEntitiesExist);
+    if (!isBlizzardRegion(body.region)) throw Problems.invalidRegion();
+    if (game === 'WOW' && realm === null) throw Problems.badRequest('Realm is required to check a wow guild');
+    if (game === 'WOW_FOREVER' && realm !== null) throw Problems.badRequest('Wow forever guilds have no realm');
+    if (game === 'WOW_HC' || game === 'LOL') {
+      throw Problems.badRequest(`Guild existence can't be checked for ${game === 'WOW_HC' ? 'wow_hc' : 'lol'}`);
+    }
+    if (name.includes('unavailable')) throw Problems.thirdPartyUnavailable();
+    if (isNotFound(name)) return res.json({ guild: null });
+    const id = blizzardId(`guild-${game}-${name}-${body.region}-${realm}`);
+    const guild = game === 'WOW'
+      ? { type: 'wow', name, realm, region: body.region, blizzardId: id }
+      : { type: 'wow_forever', name, region: body.region, blizzardId: id };
+    return res.json({ guild });
+  });
+
+  return router;
+};

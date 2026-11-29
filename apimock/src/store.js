@@ -1,0 +1,163 @@
+// In-memory state of the mock, rebuilt from resources/seed on start (and on POST /mock/reset).
+const crypto = require('crypto');
+const path = require('path');
+const config = require('./config');
+const { GAMES, GAME_NAMES, sameEntity, normalize } = require('./games');
+const { generateData, lolSummoner, blizzardId, guildRoster } = require('./generators');
+
+const seedDir = path.join(__dirname, '..', 'resources', 'seed');
+const lolFixture = require(path.join(__dirname, '..', 'resources', 'lol-data.json')).data;
+
+// Conventions to exercise failure paths from a client (documented in the README):
+// a character/guild whose name contains "notfound" doesn't exist in the game's API,
+// "unchecked" can't be checked, "unavailable" makes the third party unavailable,
+// and "fail" makes the operation processing it fail.
+const NOT_FOUND = 'notfound';
+const isNotFound = (name) => name.toLowerCase().includes(NOT_FOUND);
+
+const minutesAgo = (m) => new Date(Date.now() - m * 60000);
+
+class Store {
+  constructor() {
+    this.timers = new Set();
+    this.reset();
+  }
+
+  reset() {
+    this.timers.forEach(clearTimeout);
+    this.timers.clear();
+    // Re-read seed files so edits apply on reset without restarting.
+    const roles = readJson('roles.json');
+    const seed = readJson('seed.json');
+
+    this.activities = new Set(roles.activities);
+    this.roleActivities = Object.fromEntries(Object.entries(roles.roles).map(([r, a]) => [r, new Set(a)]));
+    this.users = new Map(seed.users.map((u) => [u.userName, { userName: u.userName, password: u.password, roles: [...u.roles] }]));
+    this.staticTokens = new Map(Object.entries(seed.staticTokens));
+    this.entities = Object.fromEntries(GAME_NAMES.map((g) => [g, new Map()]));
+    this.nextEntityId = 1;
+    this.dataCache = new Map();
+    this.views = new Map();
+    this.operations = new Map();
+    this.tasks = new Map();
+    this.eventVersion = 0;
+    this.subscriptions = Object.fromEntries(
+      roles.subscriptions.map((name) => [name, { status: 'WAITING', version: 0, time: new Date() }])
+    );
+
+    for (const v of seed.views) this.seedView(v);
+    for (const t of seed.tasks) {
+      const id = crypto.randomUUID();
+      this.tasks.set(id, { id, type: t.type, status: t.status, inserted: minutesAgo(t.minutesAgo) });
+    }
+  }
+
+  seedView(v) {
+    let requests = v.entities ?? [];
+    if (v.entitiesFromLolFixture) requests = lolFixture.map((d) => ({ type: 'lol', name: d.summonerName, tag: d.summonerTag }));
+    if (v.guild) requests = guildRoster(v.game, v.guild);
+    const synced = v.lastSyncedMinutesAgo !== undefined ? minutesAgo(v.lastSyncedMinutesAgo) : null;
+    const entities = requests.map((req) => {
+      const entity = this.resolveEntity(v.game, normalize(req));
+      if (synced) this.syncEntity(v.game, entity, synced);
+      return { id: entity.id, alias: req.alias ?? null };
+    });
+    this.views.set(v.id, {
+      id: v.id,
+      name: v.name,
+      owner: v.owner,
+      published: v.published,
+      featured: v.featured,
+      game: v.game,
+      entities,
+      extraArguments: v.guild ? { type: 'wow', isGuild: true } : null,
+      lastSyncedAt: synced,
+    });
+  }
+
+  // --- Users & permissions ---------------------------------------------------------------------
+
+  activitiesOf(userName) {
+    const user = this.users.get(userName);
+    if (!user) return [];
+    return [...new Set(user.roles.flatMap((r) => [...(this.roleActivities[r] ?? [])]))];
+  }
+
+  // --- Entities --------------------------------------------------------------------------------
+
+  findEntity(game, request) {
+    for (const entity of this.entities[game].values()) if (sameEntity(request, entity)) return entity;
+    return null;
+  }
+
+  // Returns the tracked entity for a request, creating it as the game's API would. Null when the
+  // character doesn't exist in the game ("notfound" convention).
+  resolveEntity(game, request) {
+    const existing = this.findEntity(game, request);
+    if (existing) return existing;
+    if (isNotFound(request.name)) return null;
+    const id = this.nextEntityId++;
+    let entity;
+    if (request.type === 'wow') {
+      entity = { type: 'wow', id, name: request.name, region: request.region, realm: request.realm,
+        blizzardId: request.blizzardId ?? blizzardId(`${game}-${request.name}-${request.realm}-${request.region}`) };
+    } else if (request.type === 'wow_forever') {
+      entity = { type: 'wow_forever', id, name: request.name, surname: request.surname ?? '', region: request.region,
+        blizzardId: request.blizzardId ?? blizzardId(`${game}-${request.name}-${request.surname}-${request.region}`) };
+    } else {
+      entity = { type: 'lol', id, name: request.name, tag: request.tag, ...lolSummoner(request.name, request.tag) };
+    }
+    this.entities[game].set(id, entity);
+    return entity;
+  }
+
+  // Stores a new data snapshot for the entity. The first sync also stores an older snapshot so
+  // /cached-data (oldest first) and /data (newest) can differ.
+  syncEntity(game, entity, at = new Date()) {
+    const key = `${game}:${entity.id}`;
+    const snapshots = this.dataCache.get(key) ?? [];
+    if (snapshots.length === 0) {
+      snapshots.push({ inserted: new Date(at.getTime() - 60 * 60000), data: generateData(game, entity, { older: true }) });
+    }
+    snapshots.push({ inserted: at, data: generateData(game, entity) });
+    this.dataCache.set(key, snapshots.slice(-2));
+  }
+
+  latestData(game, entityId) {
+    const snapshots = this.dataCache.get(`${game}:${entityId}`);
+    return snapshots ? snapshots[snapshots.length - 1] : null;
+  }
+
+  oldestData(game, entityId) {
+    const snapshots = this.dataCache.get(`${game}:${entityId}`);
+    return snapshots ? snapshots[0] : null;
+  }
+
+  // --- Async work ------------------------------------------------------------------------------
+
+  schedule(fn, delayMs) {
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      fn();
+    }, delayMs);
+    timer.unref?.();
+    this.timers.add(timer);
+  }
+
+  // Records that a subscription processed an event, for GET /subscriptions.
+  processed(subscription, error) {
+    this.eventVersion += 1;
+    const sub = this.subscriptions[subscription];
+    if (sub) {
+      sub.version = this.eventVersion;
+      sub.time = new Date();
+      if (error) sub.lastError = error;
+    }
+  }
+}
+
+const readJson = (file) => JSON.parse(require('fs').readFileSync(path.join(seedDir, file), 'utf8'));
+
+const syncSubscription = (game) => `sync-${GAMES[game].param.replace('_', '-')}`;
+
+module.exports = { Store, isNotFound, syncSubscription };
