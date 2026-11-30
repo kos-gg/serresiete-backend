@@ -6,7 +6,7 @@ import com.kos.datacache.domain.LolData
 import com.kos.datacache.domain.WowData
 import com.kos.datacache.domain.WowForeverData
 import com.kos.datacache.domain.WowClassicData
-import com.kos.datacache.domain.WowClassicProgressionData
+import com.kos.datacache.domain.WowClassicMopData
 import com.kos.datacache.repository.DataCacheRepository
 import com.kos.entities.domain.EntityDataResponse
 import com.kos.entities.domain.EntityRequest
@@ -34,7 +34,7 @@ data class DataCacheService(
                 subclass(WowData::class, WowData.serializer())
                 subclass(LolData::class, LolData.serializer())
                 subclass(WowClassicData::class, WowClassicData.serializer())
-                subclass(WowClassicProgressionData::class, WowClassicProgressionData.serializer())
+                subclass(WowClassicMopData::class, WowClassicMopData.serializer())
                 subclass(WowForeverData::class, WowForeverData.serializer())
             }
         }

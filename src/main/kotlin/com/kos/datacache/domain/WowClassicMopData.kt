@@ -55,8 +55,8 @@ data class WowMopTalents(
 )
 
 @Serializable
-@SerialName("wow_classic_progression")
-data class WowClassicProgressionData(
+@SerialName("wow_classic_mop")
+data class WowClassicMopData(
     val id: Long,
     val name: String,
     val level: Int,

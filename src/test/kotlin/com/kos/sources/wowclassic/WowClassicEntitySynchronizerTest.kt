@@ -9,7 +9,7 @@ import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toWowCharacter
 import com.kos.clients.blizzard.toWowItemDetails
 import com.kos.datacache.domain.WowClassicData
-import com.kos.datacache.domain.WowClassicProgressionData
+import com.kos.datacache.domain.WowClassicMopData
 import com.kos.datacache.BlizzardMockHelper.getMopCharacterEquipment
 import com.kos.datacache.BlizzardMockHelper.getMopCharacterSpecializations
 import com.kos.datacache.BlizzardMockHelper.getMopCharacterStats
@@ -400,7 +400,7 @@ class WowClassicEntitySynchronizerTest {
     }
 
     @Test
-    fun `a progression character is stored as wow classic progression data read with the mop readers`() {
+    fun `a progression character is stored as wow classic mop data read with the mop readers`() {
         runBlocking {
             val progressionEntity = basicWowClassicEntity.copy(mode = WowClassicMode.PROGRESSION)
             stubSuccessfulMopSync(progressionEntity)
@@ -410,8 +410,8 @@ class WowClassicEntitySynchronizerTest {
 
             assertEquals(emptyList<PartialFailure>(), errors)
             val stored = storedType(dataCacheRepository, progressionEntity)
-            assertEquals("wow_classic_progression", stored.first)
-            val data = json.decodeFromString<WowClassicProgressionData>(stored.second)
+            assertEquals("wow_classic_mop", stored.first)
+            val data = json.decodeFromString<WowClassicMopData>(stored.second)
             assertEquals(getMopCharacterStats().getOrNull(), data.stats)
             assertEquals(getMopCharacterSpecializations().getOrNull(), data.talents)
             assertEquals(16, data.items.size)
@@ -421,7 +421,7 @@ class WowClassicEntitySynchronizerTest {
     }
 
     @Test
-    fun `a progression character reuses the items of its newest progression data`() {
+    fun `a progression character reuses the items of its newest mop data`() {
         runBlocking {
             val progressionEntity = basicWowClassicEntity.copy(mode = WowClassicMode.PROGRESSION)
             stubSuccessfulMopSync(progressionEntity)

@@ -50,7 +50,7 @@
   renamed members are updated, and members that left the roster leave the view, except dead `ERA_HARDCORE` members,
   which stay.
 - **MoP Classic characters sync**: `PROGRESSION` characters have their own Blizzard readers and are cached with type
-  `wow_classic_progression`: the character's profile, avatar and items like WoW Classic data (no `isDead` nor
+  `wow_classic_mop`: the character's profile, avatar and items like WoW Classic data (no `isDead` nor
   `isSelfFound`), MoP `stats` (attributes, health and resource, attack and spell power, crit, haste and mastery,
   dodge, parry, block, armor, bonus armor, weapons) and `talents` (`activeSpecialization`, and each specialization
   with its chosen talents and its glyphs). Socket bonuses, which Blizzard sends without text, are left out of the

@@ -53,7 +53,7 @@ class WowClassicEntitySynchronizer(
         serializersModule = SerializersModule {
             polymorphic(Data::class) {
                 subclass(WowClassicData::class, WowClassicData.serializer())
-                subclass(WowClassicProgressionData::class, WowClassicProgressionData.serializer())
+                subclass(WowClassicMopData::class, WowClassicMopData.serializer())
             }
         }
         ignoreUnknownKeys = true
@@ -127,7 +127,7 @@ class WowClassicEntitySynchronizer(
             WowClassicMode.ERA_HARDCORE -> synchronizeHardcoreCharacter(entity, newestCachedData as? WowClassicData)
             WowClassicMode.PROGRESSION -> either {
                 val character = getProfile(entity).bind()
-                fetchProgressionData(entity, character, newestCachedData).bind().toDataCache(entity)
+                fetchMopData(entity, character, newestCachedData).bind().toDataCache(entity)
             }
             else -> either {
                 val character = getProfile(entity).bind()
@@ -225,17 +225,17 @@ class WowClassicEntitySynchronizer(
         )
     }
 
-    private suspend fun fetchProgressionData(
+    private suspend fun fetchMopData(
         entity: WowEntity,
         character: WowCharacter,
         newestCachedData: WowClassicCharacterData?
-    ): Either<ClientError, WowClassicProgressionData> = either {
+    ): Either<ClientError, WowClassicMopData> = either {
         val avatar = blizzardClient.getCharacterMedia(entity.classicMode, entity.region, entity.realm, entity.name).bind()
         val equippedItems = blizzardClient.getMopCharacterEquipment(entity.region, entity.realm, entity.name).bind()
         val stats = blizzardClient.getMopCharacterStats(entity.region, entity.realm, entity.name).bind()
         val talents = blizzardClient.getMopCharacterSpecializations(entity.region, entity.realm, entity.name).bind()
 
-        character.toWowClassicProgressionData(
+        character.toWowClassicMopData(
             entity.region,
             avatar,
             fetchItems(entity, equippedItems, newestCachedData).bind(),

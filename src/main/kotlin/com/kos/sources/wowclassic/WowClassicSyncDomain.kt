@@ -1,7 +1,7 @@
 package com.kos.sources.wowclassic
 
 import com.kos.datacache.domain.WowClassicData
-import com.kos.datacache.domain.WowClassicProgressionData
+import com.kos.datacache.domain.WowClassicMopData
 import com.kos.datacache.domain.WowItem
 import com.kos.datacache.domain.WowMopStats
 import com.kos.datacache.domain.WowMopTalents
@@ -81,13 +81,13 @@ fun WowCharacter.toWowClassicData(
     lastLogin
 )
 
-fun WowCharacter.toWowClassicProgressionData(
+fun WowCharacter.toWowClassicMopData(
     region: String,
     avatar: String?,
     items: List<WowItem>,
     stats: WowMopStats,
     talents: WowMopTalents
-) = WowClassicProgressionData(
+) = WowClassicMopData(
     id = id,
     name = name,
     level = level,
