@@ -573,7 +573,7 @@ test('roles and activities', async () => {
 test('subscriptions and static data', async () => {
   const token = await login('weewee');
   const subs = (await call('GET', '/subscriptions', { token })).body;
-  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-hc', 'entities', 'sync-wow-forever']);
+  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-classic', 'entities', 'sync-wow-forever']);
   assert.deepEqual(Object.keys(subs.views), ['status', 'version', 'time']);
   const season = (await call('GET', '/sources/wow/static', { token })).body;
   assert.ok(season.dungeons.length > 0);
