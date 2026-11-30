@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc
+package com.kos.sources.wowclassic
 
 import com.kos.entities.guilds.WowGuild
 import arrow.core.Either
@@ -21,20 +21,20 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-class WowHardcoreGuildResolverTest {
+class WowClassicGuildResolverTest {
     private val blizzardClient = mock(BlizzardClient::class.java)
     private val entitiesRepository = EntitiesInMemoryRepository()
-    private val guildResolver = WowHardcoreGuildResolver(
+    private val guildResolver = WowClassicGuildResolver(
         entitiesRepository,
         blizzardClient,
-        WowHardcoreEntityResolver(entitiesRepository, blizzardClient)
+        WowClassicEntityResolver(entitiesRepository, blizzardClient)
     )
     private val guildRequest = WowEntityRequest("Sanxei Guild", basicWowRequest.region, basicWowRequest.realm)
 
     @Test
     fun `resolves the roster members as hardcore characters and returns the guild payload`() {
         runBlocking {
-            `when`(blizzardClient.getHardcoreGuildRoster(guildRequest.region, guildRequest.realm, guildRequest.name))
+            `when`(blizzardClient.getClassicGuildRoster(guildRequest.region, guildRequest.realm, guildRequest.name))
                 .thenReturn(
                     Either.Right(
                         GetWowRosterResponse(
@@ -59,7 +59,7 @@ class WowHardcoreGuildResolverTest {
     @Test
     fun `filters out roster members below the minimum level before resolving them`() {
         runBlocking {
-            `when`(blizzardClient.getHardcoreGuildRoster(guildRequest.region, guildRequest.realm, guildRequest.name))
+            `when`(blizzardClient.getClassicGuildRoster(guildRequest.region, guildRequest.realm, guildRequest.name))
                 .thenReturn(
                     Either.Right(
                         GetWowRosterResponse(
@@ -79,7 +79,7 @@ class WowHardcoreGuildResolverTest {
     @Test
     fun `resolving a guild fails with blizzard's error when its roster cannot be fetched`() {
         runBlocking {
-            `when`(blizzardClient.getHardcoreGuildRoster(guildRequest.region, guildRequest.realm, guildRequest.name))
+            `when`(blizzardClient.getClassicGuildRoster(guildRequest.region, guildRequest.realm, guildRequest.name))
                 .thenReturn(Either.Left(TimeoutError("Request timeout has expired")))
 
             val error = assertFailsWith<IllegalStateException> { guildResolver.resolve(guildRequest) }

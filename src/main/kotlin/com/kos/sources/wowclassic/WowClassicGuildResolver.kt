@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc
+package com.kos.sources.wowclassic
 
 import com.kos.entities.guilds.WowGuild
 import com.kos.entities.guilds.GuildWithRoster
@@ -13,16 +13,16 @@ import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.views.Game
 
-class WowHardcoreGuildResolver(
+class WowClassicGuildResolver(
     override val entitiesRepository: EntitiesRepository,
     private val blizzardClient: BlizzardClient,
-    private val characterResolver: WowHardcoreEntityResolver
+    private val characterResolver: WowClassicEntityResolver
 ) : GuildResolver<WowGuild, WowEntityRequest> {
     companion object {
         private const val MIN_MEMBER_LEVEL = 10
     }
 
-    override val game = Game.WOW_HC
+    override val game = Game.WOW_CLASSIC
 
     override suspend fun resolveGuild(guild: EntityRequest): GuildWithRoster<WowGuild, WowEntityRequest> {
         val guildReq = guild as WowEntityRequest
@@ -49,7 +49,7 @@ class WowHardcoreGuildResolver(
         name: String
     ): Pair<GuildRoster, List<WowEntityRequest>> {
         val roster = blizzardClient
-            .getHardcoreGuildRoster(region, realm, name)
+            .getClassicGuildRoster(region, realm, name)
             .orThrow()
 
         val memberReqs = roster.members

@@ -151,7 +151,7 @@ abstract class ViewsRepositoryTest {
             entitiesRepository.withState(
                 EntitiesState(
                     wowEntities = listOf(basicWowEntity, basicWowEntity2),
-                    wowHardcoreEntities = listOf(),
+                    wowClassicEntities = listOf(),
                     lolEntities = listOf()
                 )
             )
@@ -271,7 +271,7 @@ abstract class ViewsRepositoryTest {
             entitiesRepository.withState(
                 EntitiesState(
                     wowEntities = listOf(basicWowEntity),
-                    wowHardcoreEntities = listOf(),
+                    wowClassicEntities = listOf(),
                     lolEntities = listOf()
                 )
             )
@@ -307,7 +307,7 @@ abstract class ViewsRepositoryTest {
                             it.toLong()
                         )
                     },
-                    wowHardcoreEntities = listOf(),
+                    wowClassicEntities = listOf(),
                     lolEntities = listOf()
                 )
             )
@@ -374,7 +374,7 @@ abstract class ViewsRepositoryTest {
                             it.toLong()
                         )
                     },
-                    wowHardcoreEntities = listOf(),
+                    wowClassicEntities = listOf(),
                     lolEntities = listOf()
                 )
             )
@@ -404,7 +404,7 @@ abstract class ViewsRepositoryTest {
             entitiesRepository.withState(
                 EntitiesState(
                     wowEntities = listOf(basicWowEntity, basicWowEntity2),
-                    wowHardcoreEntities = listOf(),
+                    wowClassicEntities = listOf(),
                     lolEntities = listOf()
                 )
             )
@@ -432,7 +432,7 @@ abstract class ViewsRepositoryTest {
             entitiesRepository.withState(
                 EntitiesState(
                     wowEntities = listOf(basicWowEntity, basicWowEntity2),
-                    wowHardcoreEntities = listOf(),
+                    wowClassicEntities = listOf(),
                     lolEntities = listOf()
                 )
             )
@@ -471,7 +471,7 @@ abstract class ViewsRepositoryTest {
             entitiesRepository.withState(
                 EntitiesState(
                     wowEntities = listOf(),
-                    wowHardcoreEntities = listOf(),
+                    wowClassicEntities = listOf(),
                     lolEntities = listOf(basicLolEntity, basicLolEntity2)
                 )
             )
@@ -497,7 +497,7 @@ abstract class ViewsRepositoryTest {
                 "owner",
                 true,
                 listOf(),
-                Game.WOW_HC,
+                Game.WOW_CLASSIC,
                 false,
                 WowExtraArguments(true)
             )

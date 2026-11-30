@@ -19,8 +19,8 @@ enum class Game {
     LOL {
         override fun toString(): String = "lol"
     },
-    WOW_HC {
-        override fun toString(): String = "wow_hc"
+    WOW_CLASSIC {
+        override fun toString(): String = "wow_classic"
     },
     WOW_FOREVER {
         override fun toString(): String = "wow_forever"
@@ -30,7 +30,7 @@ enum class Game {
         fun fromString(value: String): Either<InvalidGameType, Game> = when (value) {
             "wow" -> Either.Right(WOW)
             "lol" -> Either.Right(LOL)
-            "wow_hc" -> Either.Right(WOW_HC)
+            "wow_classic" -> Either.Right(WOW_CLASSIC)
             "wow_forever" -> Either.Right(WOW_FOREVER)
             else -> Either.Left(InvalidGameType(value))
         }

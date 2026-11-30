@@ -2,7 +2,7 @@ package com.kos.datacache
 
 import com.kos.datacache.TestHelper.outdatedDataCache
 import com.kos.datacache.TestHelper.wowDataCache
-import com.kos.datacache.TestHelper.wowHardcoreDataCache
+import com.kos.datacache.TestHelper.wowClassicDataCache
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.datacache.repository.DataCacheRepository
@@ -51,7 +51,7 @@ abstract class DataCacheRepositoryTestCommon {
     open fun `given a repository with several cached data i can retrieve the latest one of an entity for a game`() {
         runBlocking {
             val latest = wowDataCache.copy(inserted = wowDataCache.inserted.plusMinutes(30))
-            val otherGame = wowDataCache.copy(inserted = wowDataCache.inserted.plusHours(1), game = Game.WOW_HC)
+            val otherGame = wowDataCache.copy(inserted = wowDataCache.inserted.plusHours(1), game = Game.WOW_CLASSIC)
             val otherEntity = wowDataCache.copy(entityId = 2, inserted = wowDataCache.inserted.plusHours(1))
             val repositoryWithState = repository.withState(listOf(wowDataCache, latest, otherGame, otherEntity))
 
@@ -72,11 +72,11 @@ abstract class DataCacheRepositoryTestCommon {
     @Test
     open fun `giver a repository with an expired record i can clear records from a given game`() {
         runBlocking {
-            val hardcoreOutdatedDataCache = outdatedDataCache.copy(game = Game.WOW_HC)
+            val classicOutdatedDataCache = outdatedDataCache.copy(game = Game.WOW_CLASSIC)
             val repositoryWithState =
-                repository.withState(listOf(wowDataCache, hardcoreOutdatedDataCache, outdatedDataCache))
+                repository.withState(listOf(wowDataCache, classicOutdatedDataCache, outdatedDataCache))
             assertEquals(1, repositoryWithState.deleteExpiredRecord(24, Game.WOW, false))
-            assertEquals(listOf(wowDataCache, hardcoreOutdatedDataCache), repositoryWithState.state())
+            assertEquals(listOf(wowDataCache, classicOutdatedDataCache), repositoryWithState.state())
         }
     }
 
@@ -108,7 +108,7 @@ abstract class DataCacheRepositoryTestCommon {
     open fun `given a repository with cached data i can delete the records of an entity for a game`() {
         runBlocking {
             val older = wowDataCache.copy(inserted = wowDataCache.inserted.minusHours(1))
-            val otherGame = wowHardcoreDataCache
+            val otherGame = wowClassicDataCache
             val otherEntity = wowDataCache.copy(entityId = 2)
             val repositoryWithState = repository.withState(listOf(wowDataCache, older, otherGame, otherEntity))
 
@@ -129,9 +129,9 @@ abstract class DataCacheRepositoryTestCommon {
     @Test
     open fun `given a repository random2`() {
         runBlocking {
-            val repositoryWithState = repository.withState(listOf(outdatedDataCache, wowHardcoreDataCache))
+            val repositoryWithState = repository.withState(listOf(outdatedDataCache, wowClassicDataCache))
             assertEquals(1, repositoryWithState.clearRecords(Game.WOW))
-            assertEquals(listOf(wowHardcoreDataCache), repositoryWithState.state())
+            assertEquals(listOf(wowClassicDataCache), repositoryWithState.state())
         }
     }
 

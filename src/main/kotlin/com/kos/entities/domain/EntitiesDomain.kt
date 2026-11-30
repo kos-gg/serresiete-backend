@@ -35,7 +35,7 @@ sealed interface EntityRequest {
 }
 
 fun EntityRequest.belongsTo(game: Game): Boolean = when (game) {
-    Game.WOW, Game.WOW_HC -> this is WowEntityRequest
+    Game.WOW, Game.WOW_CLASSIC -> this is WowEntityRequest
     Game.LOL -> this is LolEntityRequest
     Game.WOW_FOREVER -> this is WowForeverEntityRequest
 }

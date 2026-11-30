@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc.staticdata.wowitems
+package com.kos.sources.wowclassic.staticdata.wowitems
 
 import com.kos.clients.domain.AssetKeyValue
 import com.kos.clients.domain.GetWowMediaResponse

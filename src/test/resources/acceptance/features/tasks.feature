@@ -16,7 +16,7 @@ Feature: Tasks
     And the old task record has been removed
 
   Scenario: CACHE_CLEAR_TASK clears the data cache
-    And a "WOW" entity "Sanxei" on realm "Silvermoon" region "eu" exists with cached data "wowHcEntity"
+    And a "WOW" entity "Sanxei" on realm "Silvermoon" region "eu" exists with cached data "wowClassicEntity"
     When they run the "cacheClearTask" task
     Then the task completes with status "SUCCESSFUL"
     And the data cache is empty
@@ -34,11 +34,11 @@ Feature: Tasks
     Then the task completes with status "SUCCESSFUL"
     And the data cache contains a "WOW" entry for "Sanxei" "Silvermoon" "eu"
 
-  Scenario: CACHE_WOW_HC_DATA_TASK caches WOW HC entity data
-    And a "WOW_HC" entity "Sanxei" on realm "Silvermoon" region "eu" exists in the database
-    When they run the "cacheWowHcDataTask" task
+  Scenario: CACHE_WOW_CLASSIC_DATA_TASK caches WOW HC entity data
+    And a "WOW_CLASSIC" entity "Sanxei" on realm "Silvermoon" region "eu" exists in the database
+    When they run the "cacheWowClassicDataTask" task
     Then the task completes with status "SUCCESSFUL"
-    And the data cache contains a "WOW_HC" entry for "Sanxei" "Silvermoon" "eu"
+    And the data cache contains a "WOW_CLASSIC" entry for "Sanxei" "Silvermoon" "eu"
 
   Scenario: CACHE_WOW_FOREVER_DATA_TASK caches WOW Forever entity data
     And a WOW_FOREVER entity "Sanxei" with surname "Tarde" region "eu" exists in the database
@@ -52,11 +52,11 @@ Feature: Tasks
     Then the task completes with status "SUCCESSFUL"
     And the LOL entity has been renamed to "GTP キャプテン" "KAKO"
 
-  Scenario: UPDATE_WOW_HARDCORE_GUILDS task updates guild members
-    And a WOW_HC guild "SilvermoonBrotherhood" on realm "Silvermoon" region "eu" is associated with view "test-view-id"
-    When they run the "updateWowHardcoreGuilds" task
+  Scenario: UPDATE_WOW_CLASSIC_GUILDS task updates guild members
+    And a WOW_CLASSIC guild "SilvermoonBrotherhood" on realm "Silvermoon" region "eu" is associated with view "test-view-id"
+    When they run the "updateWowClassicGuilds" task
     Then the task completes with status "SUCCESSFUL"
-    And WOW_HC entities exist for the guild members
+    And WOW_CLASSIC entities exist for the guild members
 
   Scenario: UPDATE_WOW_GUILDS task refreshes the associated view's roster
     And a current WOW season exists in the database

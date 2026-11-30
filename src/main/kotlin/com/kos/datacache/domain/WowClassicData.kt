@@ -103,8 +103,8 @@ data class WowTalents(
 )
 
 @Serializable
-@SerialName("wow_hc")
-data class WowHardcoreData(
+@SerialName("wow_classic")
+data class WowClassicData(
     val id: Long,
     val name: String,
     val level: Int,

@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc
+package com.kos.sources.wowclassic
 
 import com.kos.entities.guilds.WowGuild
 import arrow.core.Either
@@ -24,13 +24,13 @@ import org.mockito.Mockito.`when`
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class WowHardcoreGuildUpdaterTest {
+class WowClassicGuildUpdaterTest {
     private val blizzardClient = mock(BlizzardClient::class.java)
     private val entitiesRepository = EntitiesInMemoryRepository()
     private val viewsRepository = ViewsInMemoryRepository()
-    private val resolver = WowHardcoreEntityResolver(entitiesRepository, blizzardClient)
-    private val updater = WowHardcoreGuildUpdater(
-        WowHardcoreGuildResolver(entitiesRepository, blizzardClient, resolver),
+    private val resolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
+    private val updater = WowClassicGuildUpdater(
+        WowClassicGuildResolver(entitiesRepository, blizzardClient, resolver),
         resolver,
         entitiesRepository,
         viewsRepository
@@ -40,7 +40,7 @@ class WowHardcoreGuildUpdaterTest {
     private val realm = basicWowRequest.realm
 
     private suspend fun createGuildView(id: String): String {
-        viewsRepository.create(id, "sanxei guild roster", "sanxei", listOf(), Game.WOW_HC, false, null)
+        viewsRepository.create(id, "sanxei guild roster", "sanxei", listOf(), Game.WOW_CLASSIC, false, null)
         return id
     }
 
@@ -52,9 +52,9 @@ class WowHardcoreGuildUpdaterTest {
             val brokenGuild = WowGuild("BrokenGuild", realm, region, 1L)
             val brokenGuildError = TimeoutError("Request timeout has expired")
 
-            `when`(blizzardClient.getHardcoreGuildRoster(region, realm, "BrokenGuild"))
+            `when`(blizzardClient.getClassicGuildRoster(region, realm, "BrokenGuild"))
                 .thenReturn(Either.Left(brokenGuildError))
-            `when`(blizzardClient.getHardcoreGuildRoster(region, realm, "HealthyGuild")).thenReturn(
+            `when`(blizzardClient.getClassicGuildRoster(region, realm, "HealthyGuild")).thenReturn(
                 Either.Right(
                     GetWowRosterResponse(
                         listOf(WowMemberResponse(WowCharacterResponse(basicWowRequest.name, 60))),
@@ -76,7 +76,7 @@ class WowHardcoreGuildUpdaterTest {
             assertEquals(listOf(brokenGuild), errors.map { (it as GuildUpdateFailed).guild })
             assertEquals(emptyList(), viewsRepository.get(brokenViewId)!!.entitiesIds)
 
-            val healthyMember = entitiesRepository.get(basicWowRequest as EntityRequest, Game.WOW_HC)!!
+            val healthyMember = entitiesRepository.get(basicWowRequest as EntityRequest, Game.WOW_CLASSIC)!!
             assertEquals(listOf(healthyMember.id), viewsRepository.get(healthyViewId)!!.entitiesIds)
         }
     }

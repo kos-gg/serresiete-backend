@@ -78,7 +78,7 @@ class ViewsEventService(
             Game.WOW_FOREVER -> (guild as WowForeverEntityRequest)
                 .let { entitiesService.findTrackedGuild(it.name, null, it.region, Game.WOW_FOREVER) }
 
-            Game.WOW_HC, Game.LOL -> null
+            Game.WOW_CLASSIC, Game.LOL -> null
         }
 
     suspend fun editView(viewToBeEditedEvent: ViewToBeEditedEvent): ViewEditedEvent {

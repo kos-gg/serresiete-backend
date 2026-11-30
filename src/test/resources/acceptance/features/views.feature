@@ -17,7 +17,7 @@ Feature: Views
       | game        |
       | LOL         |
       | WOW         |
-      | WOW_HC      |
+      | WOW_CLASSIC |
       | WOW_FOREVER |
 
   Scenario: Creating a second view for an already-tracked guild reuses its members

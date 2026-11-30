@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc
+package com.kos.sources.wowclassic
 
 import arrow.core.Either
 import com.kos.datacache.BlizzardMockHelper
@@ -17,11 +17,11 @@ import kotlinx.coroutines.runBlocking
 import org.mockito.Mockito.`when`
 import kotlin.test.Test
 
-class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
+class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
 
     @Test
-    fun `syncWowHcCharactersProcessor calls cache on VIEW_CREATED with WOW_HC game`() = runBlocking {
-        stubWowHcEntitySync()
+    fun `syncWowClassicCharactersProcessor calls cache on VIEW_CREATED with WOW_CLASSIC game`() = runBlocking {
+        stubWowClassicEntitySync()
 
         val (charactersService, dataCacheRepository) = createService()
 
@@ -32,13 +32,13 @@ class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
                 ViewsTestHelper.owner,
                 listOf(EntitiesTestHelper.basicWowEntity.id),
                 true,
-                Game.WOW_HC,
+                Game.WOW_CLASSIC,
                 ViewsTestHelper.featured,
                 null
-            ), Game.WOW_HC
+            ), Game.WOW_CLASSIC
         )
 
-        val wowHardcoreEntityCacheService = WowHardcoreEntitySynchronizer(
+        val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
             dataCacheRepository,
             entitiesRepository = EntitiesInMemoryRepository(),
             raiderIoClient,
@@ -46,8 +46,8 @@ class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
             blizzardDatabaseClient,
 
             )
-        val spied = spyk(wowHardcoreEntityCacheService)
-        assertWowHardcoreCacheInvocation(
+        val spied = spyk(wowClassicEntityCacheService)
+        assertWowClassicCacheInvocation(
 
             EntitiesTestHelper.basicWowEntity,
             eventWithVersion,
@@ -60,8 +60,8 @@ class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
     }
 
     @Test
-    fun `syncWowHcCharactersProcessor calls cache on VIEW_EDITED with WOW game`() = runBlocking {
-        stubWowHcEntitySync()
+    fun `syncWowClassicCharactersProcessor calls cache on VIEW_EDITED with WOW game`() = runBlocking {
+        stubWowClassicEntitySync()
 
         val (charactersService, dataCacheRepository) = createService()
 
@@ -71,12 +71,12 @@ class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
                 ViewsTestHelper.name,
                 listOf(EntitiesTestHelper.basicWowEntity.id),
                 true,
-                Game.WOW_HC,
+                Game.WOW_CLASSIC,
                 ViewsTestHelper.featured
-            ), Game.WOW_HC
+            ), Game.WOW_CLASSIC
         )
 
-        val wowHardcoreEntityCacheService = WowHardcoreEntitySynchronizer(
+        val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
             dataCacheRepository,
             entitiesRepository = EntitiesInMemoryRepository(),
             raiderIoClient,
@@ -84,8 +84,8 @@ class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
             blizzardDatabaseClient,
 
             )
-        val spied = spyk(wowHardcoreEntityCacheService)
-        assertWowHardcoreCacheInvocation(
+        val spied = spyk(wowClassicEntityCacheService)
+        assertWowClassicCacheInvocation(
 
             EntitiesTestHelper.basicWowEntity,
             eventWithVersion,
@@ -99,8 +99,8 @@ class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
     }
 
     @Test
-    fun `syncWowHcCharactersProcessor calls cache on VIEW_PATCHED with WOW game`() = runBlocking {
-        stubWowHcEntitySync()
+    fun `syncWowClassicCharactersProcessor calls cache on VIEW_PATCHED with WOW game`() = runBlocking {
+        stubWowClassicEntitySync()
 
         val (charactersService, dataCacheRepository) = createService()
 
@@ -110,13 +110,13 @@ class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
                 ViewsTestHelper.name,
                 listOf(EntitiesTestHelper.basicWowEntity.id),
                 true,
-                Game.WOW_HC,
+                Game.WOW_CLASSIC,
                 ViewsTestHelper.featured
-            ), Game.WOW_HC
+            ), Game.WOW_CLASSIC
         )
 
 
-        val wowHardcoreEntityCacheService = WowHardcoreEntitySynchronizer(
+        val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
             dataCacheRepository,
             entitiesRepository = EntitiesInMemoryRepository(),
             raiderIoClient,
@@ -124,8 +124,8 @@ class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
             blizzardDatabaseClient,
 
             )
-        val spied = spyk(wowHardcoreEntityCacheService)
-        assertWowHardcoreCacheInvocation(
+        val spied = spyk(wowClassicEntityCacheService)
+        assertWowClassicCacheInvocation(
 
             EntitiesTestHelper.basicWowEntity,
             eventWithVersion,
@@ -148,15 +148,15 @@ class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
                     ViewsTestHelper.name,
                     false,
                     listOf(EntitiesTestHelper.basicWowRequest),
-                    Game.WOW_HC,
+                    Game.WOW_CLASSIC,
                     owner,
                     ViewsTestHelper.featured,
                     null
-                ), Game.WOW_HC
+                ), Game.WOW_CLASSIC
             )
 
 
-            val wowHardcoreEntityCacheService = WowHardcoreEntitySynchronizer(
+            val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 entitiesRepository = EntitiesInMemoryRepository(),
                 raiderIoClient,
@@ -164,8 +164,8 @@ class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
                 blizzardDatabaseClient,
 
                 )
-            val spied = spyk(wowHardcoreEntityCacheService)
-            assertWowHardcoreCacheInvocation(
+            val spied = spyk(wowClassicEntityCacheService)
+            assertWowClassicCacheInvocation(
 
                 EntitiesTestHelper.basicWowEntity,
                 eventWithVersion,
@@ -178,7 +178,7 @@ class WowHardcoreSyncProcessorTest : SyncGameCharactersTestCommon() {
         }
     }
 
-    private suspend fun stubWowHcEntitySync() {
+    private suspend fun stubWowClassicEntitySync() {
         val entity = EntitiesTestHelper.basicWowEntity
         `when`(blizzardClient.getClassicProfile(entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterProfile(entity))

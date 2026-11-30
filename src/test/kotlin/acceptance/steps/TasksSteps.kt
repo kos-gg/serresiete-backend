@@ -168,27 +168,27 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
-    @And("a WOW_HC guild {string} on realm {string} region {string} is associated with view {string}")
-    fun wowHcGuildExistsForView(guildName: String, realm: String, region: String, viewId: String) {
+    @And("a WOW_CLASSIC guild {string} on realm {string} region {string} is associated with view {string}")
+    fun wowClassicGuildExistsForView(guildName: String, realm: String, region: String, viewId: String) {
         val viewsRepo = ViewsDatabaseRepository(db)
         val guildsRepo = WowGuildsDatabaseRepository(db)
         runBlocking {
             viewsRepo.withState(
                 ViewsState(
-                    views = listOf(SimpleView(viewId, "Test View", "sanxei", false, emptyList(), Game.WOW_HC, false)),
+                    views = listOf(SimpleView(viewId, "Test View", "sanxei", false, emptyList(), Game.WOW_CLASSIC, false)),
                     viewEntities = emptyList()
                 )
             )
-            guildsRepo.insertGuild(WowGuild(guildName, realm, region, 12345), viewId, Game.WOW_HC)
+            guildsRepo.insertGuild(WowGuild(guildName, realm, region, 12345), viewId, Game.WOW_CLASSIC)
         }
     }
 
-    @Then("WOW_HC entities exist for the guild members")
-    fun wowHcEntitiesExistForGuildMembers() {
+    @Then("WOW_CLASSIC entities exist for the guild members")
+    fun wowClassicEntitiesExistForGuildMembers() {
         val entitiesRepo = EntitiesDatabaseRepository(db)
         runBlocking {
-            val entities = entitiesRepo.get(Game.WOW_HC)
-            assertTrue(entities.isNotEmpty(), "Expected WOW_HC entities to be inserted after guild update")
+            val entities = entitiesRepo.get(Game.WOW_CLASSIC)
+            assertTrue(entities.isNotEmpty(), "Expected WOW_CLASSIC entities to be inserted after guild update")
         }
     }
 

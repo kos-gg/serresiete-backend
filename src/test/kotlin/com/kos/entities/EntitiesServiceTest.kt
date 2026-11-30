@@ -19,7 +19,7 @@ import com.kos.entities.EntitiesTestHelper.basicLolSummoner
 import com.kos.entities.EntitiesTestHelper.basicPuuid
 import com.kos.entities.EntitiesTestHelper.basicRiotAccount
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
-import com.kos.entities.EntitiesTestHelper.basicWowHardcoreEntity
+import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
 import com.kos.entities.EntitiesTestHelper.basicWowRequest2
 import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
@@ -39,9 +39,9 @@ import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wow.WowGuildResolver
 import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 import com.kos.sources.wowforever.WowForeverGuildResolver
-import com.kos.sources.wowhc.WowHardcoreEntityResolver
-import com.kos.sources.wowhc.WowHardcoreGuildResolver
-import com.kos.sources.wowhc.WowHardcoreGuildUpdater
+import com.kos.sources.wowclassic.WowClassicEntityResolver
+import com.kos.sources.wowclassic.WowClassicGuildResolver
+import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.Game
 import com.kos.views.repository.ViewsInMemoryRepository
 import kotlinx.coroutines.runBlocking
@@ -85,7 +85,7 @@ class EntitiesServiceTest {
     }
 
     @Test
-    fun `resolving two characters over an empty wow hardcore repository resolves both as new`() {
+    fun `resolving two characters over an empty wow classic repository resolves both as new`() {
         runBlocking {
             val request1 =
                 WowEntityRequest(basicWowEntity.name, basicWowEntity.region, basicWowEntity.realm)
@@ -109,13 +109,13 @@ class EntitiesServiceTest {
                 existing = listOf(),
             )
 
-            entitiesService.resolveEntities(request, Game.WOW_HC)
+            entitiesService.resolveEntities(request, Game.WOW_CLASSIC)
                 .let { res -> assertResolvedEntities(expected, res) }
         }
     }
 
     @Test
-    fun `resolving a character from a non hardcore realm does not get inserted over an empty wow hardcore repository`() {
+    fun `resolving a character from a non hardcore realm does not get inserted over an empty wow classic repository`() {
         runBlocking {
             val request1 =
                 WowEntityRequest(basicWowEntity.name, basicWowEntity.region, basicWowEntity.realm)
@@ -138,7 +138,7 @@ class EntitiesServiceTest {
                 listOf()
             )
 
-            entitiesService.resolveEntities(request, Game.WOW_HC)
+            entitiesService.resolveEntities(request, Game.WOW_CLASSIC)
                 .let { res -> assertResolvedEntities(expected, res) }
         }
     }
@@ -174,32 +174,32 @@ class EntitiesServiceTest {
     fun `resolving a character with same blizzard id does not get inserted`() {
         runBlocking {
             val request = WowEntityRequest(
-                basicWowHardcoreEntity.name,
-                basicWowHardcoreEntity.region,
-                basicWowHardcoreEntity.realm
+                basicWowClassicEntity.name,
+                basicWowClassicEntity.region,
+                basicWowClassicEntity.realm
             )
 
             `when`(
                 blizzardClient.getClassicProfile(
-                    basicWowHardcoreEntity.region,
-                    basicWowHardcoreEntity.realm,
-                    basicWowHardcoreEntity.name
+                    basicWowClassicEntity.region,
+                    basicWowClassicEntity.realm,
+                    basicWowClassicEntity.name
                 )
             )
                 .thenReturn(
                     BlizzardMockHelper.getCharacterProfile(request)
-                        .map { it.copy(id = basicWowHardcoreEntity.blizzardId ?: 12345) })
+                        .map { it.copy(id = basicWowClassicEntity.blizzardId ?: 12345) })
             `when`(blizzardClient.getRealm(request.region, 5220)).thenReturn(Either.Right(hardcoreRealm.toWowRealm()))
 
-            val initialState = EntitiesState(listOf(), listOf(basicWowHardcoreEntity), listOf())
+            val initialState = EntitiesState(listOf(), listOf(basicWowClassicEntity), listOf())
 
             val entitiesService = createService(initialState)
 
             val expected = ResolvedEntities(
                 listOf(),
-                listOf(basicWowHardcoreEntity to null)
+                listOf(basicWowClassicEntity to null)
             )
-            entitiesService.resolveEntities(listOf(request), Game.WOW_HC)
+            entitiesService.resolveEntities(listOf(request), Game.WOW_CLASSIC)
                 .let { res -> assertResolvedEntities(expected, res) }
         }
     }
@@ -677,24 +677,24 @@ class EntitiesServiceTest {
 
         val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
         val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, WowSeasonInMemoryRepository())
-        val wowHardcoreResolver = WowHardcoreEntityResolver(entitiesRepository, blizzardClient)
-        val wowHardcoreGuildResolver = WowHardcoreGuildResolver(entitiesRepository, blizzardClient, wowHardcoreResolver)
+        val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
+        val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
         val lolResolver = LolEntityResolver(entitiesRepository, riotClient)
         val wowForeverGuildResolver = WowForeverGuildResolver(entitiesRepository, blizzardClient)
 
         val entitiesResolverProvider = EntityResolverProvider(
             wowResolver = wowResolver,
             wowGuildResolver = wowGuildResolver,
-            wowHardcoreResolver = wowHardcoreResolver,
-            wowHardcoreGuildResolver = wowHardcoreGuildResolver,
+            wowClassicResolver = wowClassicResolver,
+            wowClassicGuildResolver = wowClassicGuildResolver,
             lolResolver = lolResolver,
             wowForeverResolver = mock(),
             wowForeverGuildResolver = wowForeverGuildResolver
         )
 
         val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
-        val wowHardcoreGuildUpdater =
-            WowHardcoreGuildUpdater(wowHardcoreGuildResolver, wowHardcoreResolver, entitiesRepository, viewsRepository)
+        val wowClassicGuildUpdater =
+            WowClassicGuildUpdater(wowClassicGuildResolver, wowClassicResolver, entitiesRepository, viewsRepository)
         val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
         return EntitiesService(
@@ -703,7 +703,7 @@ class EntitiesServiceTest {
             entitiesResolverProvider,
             wowGuildResolver,
             lolUpdater,
-            wowHardcoreGuildUpdater,
+            wowClassicGuildUpdater,
             wowGuildUpdater,
             wowForeverGuildResolver,
             GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)

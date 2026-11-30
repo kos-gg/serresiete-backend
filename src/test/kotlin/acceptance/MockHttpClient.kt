@@ -22,7 +22,7 @@ val mockHttpClient = HttpClient(MockEngine) {
             when {
                 path.contains("/token") ->
                     respond(
-                        readResource("acceptance/files/responses/wow-hc/blizzard-token-response.json"),
+                        readResource("acceptance/files/responses/wow-classic/blizzard-token-response.json"),
                         HttpStatusCode.OK,
                         json
                     )
@@ -37,7 +37,7 @@ val mockHttpClient = HttpClient(MockEngine) {
 
                 path.contains("/character-media") ->
                     respond(
-                        readResource("acceptance/files/responses/wow-hc/blizzard-character-media-response.json"),
+                        readResource("acceptance/files/responses/wow-classic/blizzard-character-media-response.json"),
                         HttpStatusCode.OK,
                         json
                     )
@@ -94,21 +94,21 @@ val mockHttpClient = HttpClient(MockEngine) {
 
                 path.contains("/equipment") ->
                     respond(
-                        readResource("acceptance/files/responses/wow-hc/blizzard-equipment-response.json"),
+                        readResource("acceptance/files/responses/wow-classic/blizzard-equipment-response.json"),
                         HttpStatusCode.OK,
                         json
                     )
 
                 path.contains("/statistics") ->
                     respond(
-                        readResource("acceptance/files/responses/wow-hc/blizzard-statistics-response.json"),
+                        readResource("acceptance/files/responses/wow-classic/blizzard-statistics-response.json"),
                         HttpStatusCode.OK,
                         json
                     )
 
                 path.contains("/specializations") ->
                     respond(
-                        readResource("acceptance/files/responses/wow-hc/blizzard-specializations-response.json"),
+                        readResource("acceptance/files/responses/wow-classic/blizzard-specializations-response.json"),
                         HttpStatusCode.OK,
                         json
                     )
@@ -125,7 +125,7 @@ val mockHttpClient = HttpClient(MockEngine) {
                     val namespace = request.url.parameters["namespace"]
                     if (namespace == "profile-classic1x-eu") {
                         respond(
-                            readResource("acceptance/files/responses/wow-hc/blizzard-guild-roster-response.json"),
+                            readResource("acceptance/files/responses/wow-classic/blizzard-guild-roster-response.json"),
                             HttpStatusCode.OK,
                             json
                         )
@@ -143,7 +143,7 @@ val mockHttpClient = HttpClient(MockEngine) {
 
                 path.contains("/data/wow/realm/") ->
                     respond(
-                        readResource("acceptance/files/responses/wow-hc/blizzard-realm-response.json"),
+                        readResource("acceptance/files/responses/wow-classic/blizzard-realm-response.json"),
                         HttpStatusCode.OK,
                         json
                     )
@@ -182,7 +182,7 @@ val mockHttpClient = HttpClient(MockEngine) {
                         characterName.equals("UncheckedEntity", ignoreCase = true) ->
                             respond("", HttpStatusCode.InternalServerError, json)
                         else -> respond(
-                            readResource("acceptance/files/responses/wow-hc/blizzard-character-profile-response.json"),
+                            readResource("acceptance/files/responses/wow-classic/blizzard-character-profile-response.json"),
                             status,
                             json
                         )

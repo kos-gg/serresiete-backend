@@ -16,8 +16,8 @@ import com.kos.eventsourcing.subscriptions.EventProcessOutcome.Processed
 import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowEntityResolver
-import com.kos.sources.wowhc.WowHardcoreEntityResolver
-import com.kos.sources.wowhc.WowHardcoreGuildUpdater
+import com.kos.sources.wowclassic.WowClassicEntityResolver
+import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.Game
 import com.kos.views.ViewEntity
 import com.kos.views.ViewsEventService
@@ -32,7 +32,7 @@ import org.mockito.Mockito
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import com.kos.sources.wow.WowGuildResolver
-import com.kos.sources.wowhc.WowHardcoreGuildResolver
+import com.kos.sources.wowclassic.WowClassicGuildResolver
 import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 
 class ViewsSyncProcessorTest {
@@ -166,20 +166,20 @@ class ViewsSyncProcessorTest {
 
         val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
         val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, WowSeasonInMemoryRepository())
-        val wowHardcoreResolver = WowHardcoreEntityResolver(entitiesRepository, blizzardClient)
-        val wowHardcoreGuildResolver = WowHardcoreGuildResolver(entitiesRepository, blizzardClient, wowHardcoreResolver)
+        val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
+        val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
         val lolResolver = LolEntityResolver(entitiesRepository, riotClient)
 
         val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
-        val wowHardcoreGuildUpdater =
-            WowHardcoreGuildUpdater(wowHardcoreGuildResolver, wowHardcoreResolver, entitiesRepository, viewsRepository)
+        val wowClassicGuildUpdater =
+            WowClassicGuildUpdater(wowClassicGuildResolver, wowClassicResolver, entitiesRepository, viewsRepository)
         val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
         val entitiesResolver = EntityResolverProvider(
             wowResolver = wowResolver,
             wowGuildResolver = wowGuildResolver,
-            wowHardcoreResolver = wowHardcoreResolver,
-            wowHardcoreGuildResolver = wowHardcoreGuildResolver,
+            wowClassicResolver = wowClassicResolver,
+            wowClassicGuildResolver = wowClassicGuildResolver,
             lolResolver = lolResolver,
             wowForeverResolver = mock(),
             wowForeverGuildResolver = mock()
@@ -191,7 +191,7 @@ class ViewsSyncProcessorTest {
             entitiesResolver,
             wowGuildResolver,
             lolUpdater,
-            wowHardcoreGuildUpdater,
+            wowClassicGuildUpdater,
             wowGuildUpdater,
             mock(),
             mock()

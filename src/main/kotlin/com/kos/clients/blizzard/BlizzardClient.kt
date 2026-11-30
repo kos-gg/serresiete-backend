@@ -5,8 +5,8 @@ import com.kos.clients.ClientError
 import com.kos.datacache.domain.*
 import com.kos.entities.domain.GuildRoster
 import com.kos.entities.domain.WowRealm
-import com.kos.sources.wowhc.WowEquippedItemRef
-import com.kos.sources.wowhc.WowItemDetails
+import com.kos.sources.wowclassic.WowEquippedItemRef
+import com.kos.sources.wowclassic.WowItemDetails
 import com.kos.entities.domain.WowCharacter
 import com.kos.entities.domain.WowForeverCharacter
 import com.kos.entities.domain.WowForeverGuildRoster
@@ -103,7 +103,7 @@ interface BlizzardClient {
     suspend fun getItemMedia(region: String, id: Long): Either<ClientError, String?>
     suspend fun getItem(region: String, id: Long): Either<ClientError, WowItemDetails>
     suspend fun getRealm(region: String, id: Long): Either<ClientError, WowRealm>
-    suspend fun getHardcoreGuildRoster(
+    suspend fun getClassicGuildRoster(
         region: String,
         realm: String,
         guild: String

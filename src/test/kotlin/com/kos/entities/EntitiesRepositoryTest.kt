@@ -8,7 +8,7 @@ import com.kos.entities.EntitiesTestHelper.basicLolEntity
 import com.kos.entities.EntitiesTestHelper.basicLolEntityEnrichedRequest
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
 import com.kos.entities.EntitiesTestHelper.basicWowEntity2
-import com.kos.entities.EntitiesTestHelper.basicWowHardcoreEntity
+import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
 import com.kos.entities.EntitiesTestHelper.basicWowRequestWithBlizzardId
 import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
@@ -41,7 +41,7 @@ import org.junit.jupiter.api.assertThrows
 
 /**
  * Per-game persistence behavior (type validation, uniqueness, staleness budgeting, etc.) is covered by
- * WowEntityRepositoryTest / WowHardcoreEntityRepositoryTest / LolEntityRepositoryTest. This suite only exercises
+ * WowEntityRepositoryTest / WowClassicEntityRepositoryTest / LolEntityRepositoryTest. This suite only exercises
  * that EntitiesRepository correctly dispatches each interface method to the right game, plus the cross-game
  * concerns (delete, state/withState, getViewsFromEntity) that live outside any single GameEntityRepository.
  */
@@ -88,17 +88,17 @@ abstract class EntitiesRepositoryTestCommon {
     @Test
     fun `given a repository with characters of multiple types, I can retrieve them one by one`() {
         runBlocking {
-            val wowHardcoreEntity = basicWowHardcoreEntity.copy(id = 2)
+            val wowClassicEntity = basicWowClassicEntity.copy(id = 2)
             val lolEntity = basicLolEntity.copy(id = 3)
             repository.withState(
                 EntitiesState(
                     listOf(basicWowEntity),
-                    listOf(wowHardcoreEntity),
+                    listOf(wowClassicEntity),
                     listOf(lolEntity)
                 )
             )
             assertEquals(basicWowEntity, repository.get(basicWowEntity.id, Game.WOW))
-            assertEquals(wowHardcoreEntity, repository.get(wowHardcoreEntity.id, Game.WOW_HC))
+            assertEquals(wowClassicEntity, repository.get(wowClassicEntity.id, Game.WOW_CLASSIC))
             assertEquals(lolEntity, repository.get(lolEntity.id, Game.LOL))
         }
     }
@@ -106,12 +106,12 @@ abstract class EntitiesRepositoryTestCommon {
     @Test
     fun `given a repository of characters i can retrieve a character by a character or insert request`() {
         runBlocking {
-            val wowHardcoreEntity = basicWowHardcoreEntity.copy(id = 2)
+            val wowClassicEntity = basicWowClassicEntity.copy(id = 2)
             val lolEntity = basicLolEntity.copy(id = 3)
             repository.withState(
                 EntitiesState(
                     listOf(basicWowEntity),
-                    listOf(wowHardcoreEntity),
+                    listOf(wowClassicEntity),
                     listOf(lolEntity)
                 )
             )
@@ -119,7 +119,7 @@ abstract class EntitiesRepositoryTestCommon {
             val wowCharacterRequest: InsertEntityRequest =
                 WowEntityRequest(basicWowEntity.name, basicWowEntity.region, basicWowEntity.realm)
             assertEquals(basicWowEntity, repository.get(wowCharacterRequest, Game.WOW))
-            assertEquals(wowHardcoreEntity, repository.get(wowCharacterRequest, Game.WOW_HC))
+            assertEquals(wowClassicEntity, repository.get(wowCharacterRequest, Game.WOW_CLASSIC))
 
             assertEquals(lolEntity, repository.get(LolEntityRequest("GTP ZeroMVPs", "WOW"), Game.LOL))
         }
@@ -128,17 +128,17 @@ abstract class EntitiesRepositoryTestCommon {
     @Test
     fun `given a repository with characters of multiple types, I can retrieve all of them`() {
         runBlocking {
-            val hardcoreEntity = basicWowHardcoreEntity.copy(id = 3)
+            val classicEntity = basicWowClassicEntity.copy(id = 3)
             val lolEntity = basicLolEntity.copy(id = 4)
             val repo = repository.withState(
                 EntitiesState(
                     listOf(basicWowEntity, basicWowEntity2),
-                    listOf(hardcoreEntity),
+                    listOf(classicEntity),
                     listOf(lolEntity)
                 )
             )
             assertEquals(listOf(basicWowEntity, basicWowEntity2), repo.get(Game.WOW))
-            assertEquals(listOf(hardcoreEntity), repo.get(Game.WOW_HC))
+            assertEquals(listOf(classicEntity), repo.get(Game.WOW_CLASSIC))
             assertEquals(listOf(lolEntity), repo.get(Game.LOL))
         }
     }
@@ -188,7 +188,7 @@ abstract class EntitiesRepositoryTestCommon {
                 DataCache(basicWowEntity.id, "{}", oldestCache, Game.WOW),
                 DataCache(basicWowEntity.id, "{}", newestCache, Game.WOW),
                 DataCache(basicWowEntity2.id, "{}", middleCache, Game.WOW),
-                DataCache(neverCachedWowEntity.id, "{}", oldestCache, Game.WOW_HC),
+                DataCache(neverCachedWowEntity.id, "{}", oldestCache, Game.WOW_CLASSIC),
             )
         )
         val wowView1 = basicSimpleWowView.copy(id = "1", entitiesIds = listOf(basicWowEntity.id, basicWowEntity2.id))

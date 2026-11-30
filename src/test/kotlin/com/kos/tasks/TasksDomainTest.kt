@@ -9,14 +9,14 @@ class TasksDomainTest {
     fun `entries to string should return a list of my task types as strings`() {
         val expected = listOf(
             "cacheWowDataTask",
-            "cacheWowHcDataTask",
+            "cacheWowClassicDataTask",
             "cacheWowForeverDataTask",
             "cacheLolDataTask",
             "tokenCleanupTask",
             "taskCleanupTask",
             "updateLolEntitiesTask",
             "cacheClearTask",
-            "updateWowHardcoreGuilds",
+            "updateWowClassicGuilds",
             "updateMythicPlusSeason",
             "cacheGameViewDataTask",
             "updateWowGuilds",

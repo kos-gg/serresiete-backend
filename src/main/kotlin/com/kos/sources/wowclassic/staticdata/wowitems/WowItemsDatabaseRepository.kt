@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc.staticdata.wowitems
+package com.kos.sources.wowclassic.staticdata.wowitems
 
 import com.kos.clients.blizzard.asset
 import com.kos.clients.blizzard.toWowItemDetails
@@ -11,7 +11,7 @@ import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.batchInsert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
-import com.kos.sources.wowhc.WowItemDetails
+import com.kos.sources.wowclassic.WowItemDetails
 
 object WowClassicStaticItems : Table("wow_classic_static_items") {
     val id = long("id")

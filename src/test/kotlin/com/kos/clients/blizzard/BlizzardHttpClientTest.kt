@@ -33,8 +33,8 @@ import java.time.ZoneId
 import com.kos.sources.wow.KeystoneBestRun
 import com.kos.sources.wow.MythicKeystoneProfile
 import com.kos.sources.wowforever.WowForeverEquippedItem
-import com.kos.sources.wowhc.WowEquippedItemRef
-import com.kos.sources.wowhc.WowItemDetails
+import com.kos.sources.wowclassic.WowEquippedItemRef
+import com.kos.sources.wowclassic.WowItemDetails
 import io.ktor.client.*
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*
@@ -183,7 +183,7 @@ class BlizzardHttpClientTest {
         givenAValidToken()
 
         val result =
-            blizzardClient.getHardcoreGuildRoster("region", "realm", "guild")
+            blizzardClient.getClassicGuildRoster("region", "realm", "guild")
 
         assertEquals(
             Either.Right(BlizzardMockHelper.getWowGuildRosterResponse.toGuildRoster()),

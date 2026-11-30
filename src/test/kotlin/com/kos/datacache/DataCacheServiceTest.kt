@@ -6,12 +6,12 @@ import com.kos.datacache.TestHelper.lolDataCache
 import com.kos.datacache.TestHelper.wowDataCache
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
-import com.kos.entities.EntitiesTestHelper.basicWowHardcoreEntity
+import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.views.ViewEntity
-import com.kos.views.ViewsTestHelper.basicSimpleWowHardcoreView
+import com.kos.views.ViewsTestHelper.basicSimpleWowClassicView
 import com.kos.views.repository.ViewsInMemoryRepository
 import com.kos.views.repository.ViewsState
 import kotlinx.coroutines.runBlocking
@@ -72,11 +72,11 @@ class DataCacheServiceTest {
         val viewsRepository = ViewsInMemoryRepository()
             .withState(
                 ViewsState(
-                    listOf(basicSimpleWowHardcoreView.copy(entitiesIds = listOf(1))),
-                    basicSimpleWowHardcoreView.entitiesIds.map {
+                    listOf(basicSimpleWowClassicView.copy(entitiesIds = listOf(1))),
+                    basicSimpleWowClassicView.entitiesIds.map {
                         ViewEntity(
                             it,
-                            basicSimpleWowHardcoreView.id,
+                            basicSimpleWowClassicView.id,
                             "alias"
                         )
                     }
@@ -86,7 +86,7 @@ class DataCacheServiceTest {
             .withState(
                 EntitiesState(
                     listOf(),
-                    listOf(basicWowHardcoreEntity, basicWowHardcoreEntity.copy(id = 2, blizzardId = 123)),
+                    listOf(basicWowClassicEntity, basicWowClassicEntity.copy(id = 2, blizzardId = 123)),
                     listOf()
                 )
             )

@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc.staticdata.wowitems.scripts
+package com.kos.sources.wowclassic.staticdata.wowitems.scripts
 
 import com.kos.clients.domain.*
 import kotlinx.serialization.SerialName

@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc
+package com.kos.sources.wowclassic
 
 import arrow.core.Either
 import com.kos.clients.NotFound
@@ -8,7 +8,7 @@ import com.kos.clients.blizzard.toWowRealm
 import com.kos.datacache.BlizzardMockHelper
 import com.kos.datacache.BlizzardMockHelper.hardcoreRealm
 import com.kos.datacache.BlizzardMockHelper.notHardcoreRealm
-import com.kos.entities.EntitiesTestHelper.basicWowHardcoreEntity
+import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.repository.EntitiesInMemoryRepository
@@ -19,7 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
 
-class WowHardcoreEntityResolverTest {
+class WowClassicEntityResolverTest {
     private val blizzardClient = mock(BlizzardClient::class.java)
 
     @Test
@@ -31,7 +31,7 @@ class WowHardcoreEntityResolverTest {
             `when`(blizzardClient.getRealm(basicWowRequest.region, 5220)).thenReturn(Either.Right(hardcoreRealm.toWowRealm()))
 
             val repo = EntitiesInMemoryRepository().withState(EntitiesState(listOf(), listOf(), listOf()))
-            val resolver = WowHardcoreEntityResolver(repo, blizzardClient)
+            val resolver = WowClassicEntityResolver(repo, blizzardClient)
 
             resolver.resolve(listOf(basicWowRequest))
                 .let { res ->
@@ -50,7 +50,7 @@ class WowHardcoreEntityResolverTest {
             `when`(blizzardClient.getRealm(basicWowRequest.region, 5220)).thenReturn(Either.Right(notHardcoreRealm.toWowRealm()))
 
             val repo = EntitiesInMemoryRepository().withState(EntitiesState(listOf(), listOf(), listOf()))
-            val resolver = WowHardcoreEntityResolver(repo, blizzardClient)
+            val resolver = WowClassicEntityResolver(repo, blizzardClient)
 
             resolver.resolve(listOf(basicWowRequest))
                 .let { res ->
@@ -68,7 +68,7 @@ class WowHardcoreEntityResolverTest {
             ).thenReturn(Either.Left(TimeoutError("timeout")))
 
             val repo = EntitiesInMemoryRepository().withState(EntitiesState(listOf(), listOf(), listOf()))
-            val resolver = WowHardcoreEntityResolver(repo, blizzardClient)
+            val resolver = WowClassicEntityResolver(repo, blizzardClient)
 
             resolver.resolve(listOf(basicWowRequest))
                 .let { res ->
@@ -87,7 +87,7 @@ class WowHardcoreEntityResolverTest {
             `when`(blizzardClient.getRealm(basicWowRequest.region, 5220)).thenReturn(Either.Left(TimeoutError("timeout")))
 
             val repo = EntitiesInMemoryRepository().withState(EntitiesState(listOf(), listOf(), listOf()))
-            val resolver = WowHardcoreEntityResolver(repo, blizzardClient)
+            val resolver = WowClassicEntityResolver(repo, blizzardClient)
 
             resolver.resolve(listOf(basicWowRequest))
                 .let { res -> assertEquals(listOf<EntityRequest>(basicWowRequest), res.unchecked) }
@@ -102,7 +102,7 @@ class WowHardcoreEntityResolverTest {
             ).thenReturn(Either.Left(NotFound))
 
             val repo = EntitiesInMemoryRepository().withState(EntitiesState(listOf(), listOf(), listOf()))
-            val resolver = WowHardcoreEntityResolver(repo, blizzardClient)
+            val resolver = WowClassicEntityResolver(repo, blizzardClient)
 
             resolver.resolve(listOf(basicWowRequest))
                 .let { res ->
@@ -116,11 +116,11 @@ class WowHardcoreEntityResolverTest {
     fun `a character already in the repository is returned as existing without calling blizzard`() {
         runBlocking {
             val repo = EntitiesInMemoryRepository()
-                .withState(EntitiesState(listOf(), listOf(basicWowHardcoreEntity), listOf()))
-            val resolver = WowHardcoreEntityResolver(repo, blizzardClient)
+                .withState(EntitiesState(listOf(), listOf(basicWowClassicEntity), listOf()))
+            val resolver = WowClassicEntityResolver(repo, blizzardClient)
 
             resolver.resolve(listOf(basicWowRequest))
-                .let { res -> assertEquals(listOf(basicWowHardcoreEntity to null), res.existing) }
+                .let { res -> assertEquals(listOf(basicWowClassicEntity to null), res.existing) }
 
             verifyNoInteractions(blizzardClient)
         }
@@ -135,7 +135,7 @@ class WowHardcoreEntityResolverTest {
             `when`(blizzardClient.getRealm(basicWowRequest.region, 5220)).thenReturn(Either.Left(NotFound))
 
             val repo = EntitiesInMemoryRepository().withState(EntitiesState(listOf(), listOf(), listOf()))
-            val res = WowHardcoreEntityResolver(repo, blizzardClient).resolve(listOf(basicWowRequest))
+            val res = WowClassicEntityResolver(repo, blizzardClient).resolve(listOf(basicWowRequest))
 
             assertEquals(listOf(), res.entities)
             assertEquals(listOf(), res.unchecked)

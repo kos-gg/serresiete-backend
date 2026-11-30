@@ -1,6 +1,6 @@
-package com.kos.sources.wowhc
+package com.kos.sources.wowclassic
 
-import com.kos.datacache.domain.WowHardcoreData
+import com.kos.datacache.domain.WowClassicData
 import com.kos.datacache.domain.WowItem
 import com.kos.datacache.domain.WowPrice
 import com.kos.datacache.domain.WowStats
@@ -49,13 +49,13 @@ data class WowItemDetails(
     )
 }
 
-fun WowCharacter.toWowHardcoreData(
+fun WowCharacter.toWowClassicData(
     region: String,
     avatar: String?,
     items: List<WowItem>,
     stats: WowStats,
     talents: WowTalents
-) = WowHardcoreData(
+) = WowClassicData(
     id,
     name,
     level,

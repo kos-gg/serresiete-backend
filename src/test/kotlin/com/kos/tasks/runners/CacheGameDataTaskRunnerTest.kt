@@ -36,7 +36,7 @@ class CacheGameDataTaskRunnerTest {
         StalenessSyncRule(
             entitiesRepository,
             30,
-            SyncBudget(mapOf(Game.LOL to Int.MAX_VALUE, Game.WOW to Int.MAX_VALUE, Game.WOW_HC to Int.MAX_VALUE))
+            SyncBudget(mapOf(Game.LOL to Int.MAX_VALUE, Game.WOW to Int.MAX_VALUE, Game.WOW_CLASSIC to Int.MAX_VALUE))
         )
     )
 
@@ -49,7 +49,7 @@ class CacheGameDataTaskRunnerTest {
             syncEntitySelector(entitiesRepository),
             EntitySynchronizerProvider(
                 wowSynchronizer = mock(),
-                wowHardcoreSynchronizer = mock(),
+                wowClassicSynchronizer = mock(),
                 lolSynchronizer = LolEntitySynchronizer(dataCacheRepo, riotClient),
                 wowForeverSynchronizer = mock()
             )
@@ -89,7 +89,7 @@ class CacheGameDataTaskRunnerTest {
                 syncEntitySelector(entitiesRepository),
                 EntitySynchronizerProvider(
                     wowSynchronizer = mock(),
-                    wowHardcoreSynchronizer = mock(),
+                    wowClassicSynchronizer = mock(),
                     lolSynchronizer = failingSynchronizer,
                     wowForeverSynchronizer = mock()
                 )

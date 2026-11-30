@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc
+package com.kos.sources.wowclassic
 
 import arrow.core.Either
 import com.kos.clients.ClientError
@@ -7,7 +7,7 @@ import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toWowCharacter
 import com.kos.clients.blizzard.toWowItemDetails
-import com.kos.datacache.domain.WowHardcoreData
+import com.kos.datacache.domain.WowClassicData
 import com.kos.clients.raiderio.RaiderIoClient
 import com.kos.datacache.BlizzardMockHelper.getCharacterEquipment
 import com.kos.datacache.BlizzardMockHelper.getCharacterMedia
@@ -17,19 +17,19 @@ import com.kos.datacache.BlizzardMockHelper.getCharacterStats
 import com.kos.datacache.BlizzardMockHelper.getItemMedia
 import com.kos.datacache.BlizzardMockHelper.getWowCharacterResponse
 import com.kos.datacache.BlizzardMockHelper.getWowItemResponse
-import com.kos.datacache.TestHelper.wowHardcoreDataCache
+import com.kos.datacache.TestHelper.wowClassicDataCache
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
-import com.kos.entities.EntitiesTestHelper.basicWowHardcoreEntity
+import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.PartialFailure
 import com.kos.entities.ThirdPartyCallFailed
 import com.kos.entities.domain.WowEntity
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
-import com.kos.sources.wowhc.staticdata.wowitems.WowItemsDatabaseRepository
+import com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository
 import com.kos.views.Game
 import com.kos.views.ViewEntity
-import com.kos.views.ViewsTestHelper.basicSimpleWowHardcoreView
+import com.kos.views.ViewsTestHelper.basicSimpleWowClassicView
 import com.kos.views.repository.ViewsInMemoryRepository
 import com.kos.views.repository.ViewsState
 import kotlinx.coroutines.runBlocking
@@ -39,7 +39,7 @@ import org.mockito.Mockito.*
 import kotlin.test.Test
 import com.kos.entities.domain.WowCharacter
 
-class WowHardcoreEntitySynchronizerTest {
+class WowClassicEntitySynchronizerTest {
     private val raiderIoClient = mock(RaiderIoClient::class.java)
     private val blizzardClient = mock(BlizzardClient::class.java)
     private val wowItemsDatabaseRepository = mock(WowItemsDatabaseRepository::class.java)
@@ -49,12 +49,12 @@ class WowHardcoreEntitySynchronizerTest {
     }
 
     @Test
-    fun `the wow hardcore cache service retrieves a dead character and this character is skipped`() {
+    fun `the wow classic cache service retrieves a dead character and this character is skipped`() {
         runBlocking {
             val dataCacheRepository = DataCacheInMemoryRepository().withState(
                 listOf(
-                    wowHardcoreDataCache.copy(
-                        data = wowHardcoreDataCache.data.replace(
+                    wowClassicDataCache.copy(
+                        data = wowClassicDataCache.data.replace(
                             """"isDead": false""",
                             """"isDead": true"""
                         )
@@ -62,7 +62,7 @@ class WowHardcoreEntitySynchronizerTest {
                 )
             )
 
-            val wowHardcoreEntityCacheService = WowHardcoreEntitySynchronizer(
+            val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 EntitiesInMemoryRepository(),
                 raiderIoClient,
@@ -71,35 +71,35 @@ class WowHardcoreEntitySynchronizerTest {
 
                 )
 
-            wowHardcoreEntityCacheService.synchronize(
+            wowClassicEntityCacheService.synchronize(
                 listOf(
-                    basicWowHardcoreEntity
+                    basicWowClassicEntity
                 )
             )
 
             dataCacheRepository.get(basicWowEntity.id).maxByOrNull { it.inserted }?.let {
-                val expectedHardcoreData = json.decodeFromString<WowHardcoreData>(it.data)
-                assertTrue(expectedHardcoreData.isDead)
+                val expectedClassicData = json.decodeFromString<WowClassicData>(it.data)
+                assertTrue(expectedClassicData.isDead)
             }
             assertEquals(1, dataCacheRepository.state().size)
             verify(blizzardClient, times(0)).getClassicProfile(
-                basicWowHardcoreEntity.region,
-                basicWowHardcoreEntity.realm,
-                basicWowHardcoreEntity.name
+                basicWowClassicEntity.region,
+                basicWowClassicEntity.realm,
+                basicWowClassicEntity.name
             )
         }
     }
 
 
     @Test
-    fun `the wow hardcore cache service deletes the wow hardcore entity if not found neither in api or data cache repository`() {
+    fun `the wow classic cache service deletes the wow classic entity if not found neither in api or data cache repository`() {
         runBlocking {
 
             `when`(
                 blizzardClient.getClassicProfile(
-                    basicWowHardcoreEntity.region,
-                    basicWowHardcoreEntity.realm,
-                    basicWowHardcoreEntity.name
+                    basicWowClassicEntity.region,
+                    basicWowClassicEntity.realm,
+                    basicWowClassicEntity.name
                 )
             ).thenReturn(
                 Either.Left(NotFound)
@@ -109,11 +109,11 @@ class WowHardcoreEntitySynchronizerTest {
             val viewsRepository = ViewsInMemoryRepository()
                 .withState(
                     ViewsState(
-                        listOf(basicSimpleWowHardcoreView.copy(entitiesIds = listOf(1))),
-                        basicSimpleWowHardcoreView.entitiesIds.map {
+                        listOf(basicSimpleWowClassicView.copy(entitiesIds = listOf(1))),
+                        basicSimpleWowClassicView.entitiesIds.map {
                             ViewEntity(
                                 it,
-                                basicSimpleWowHardcoreView.id,
+                                basicSimpleWowClassicView.id,
                                 "alias"
                             )
                         })
@@ -122,12 +122,12 @@ class WowHardcoreEntitySynchronizerTest {
                 .withState(
                     EntitiesState(
                         listOf(),
-                        listOf(basicWowHardcoreEntity, basicWowHardcoreEntity.copy(id = 2, blizzardId = 123)),
+                        listOf(basicWowClassicEntity, basicWowClassicEntity.copy(id = 2, blizzardId = 123)),
                         listOf()
                     )
                 )
 
-            val cacheResult = WowHardcoreEntitySynchronizer(
+            val cacheResult = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 entitiesRepository,
                 raiderIoClient,
@@ -136,31 +136,31 @@ class WowHardcoreEntitySynchronizerTest {
 
                 ).synchronize(
                 listOf(
-                    basicWowHardcoreEntity
+                    basicWowClassicEntity
                 )
             )
 
             assertTrue(cacheResult.isEmpty())
-            assertNull(entitiesRepository.get(1, Game.WOW_HC))
+            assertNull(entitiesRepository.get(1, Game.WOW_CLASSIC))
         }
     }
 
     @Test
-    fun `the wow hardcore cache service marks a character as dead if not found in blizzard api`() {
+    fun `the wow classic cache service marks a character as dead if not found in blizzard api`() {
         runBlocking {
 
             `when`(
                 blizzardClient.getClassicProfile(
-                    basicWowHardcoreEntity.region,
-                    basicWowHardcoreEntity.realm,
-                    basicWowHardcoreEntity.name
+                    basicWowClassicEntity.region,
+                    basicWowClassicEntity.realm,
+                    basicWowClassicEntity.name
                 )
             ).thenReturn(
                 Either.Left(NotFound)
             )
 
-            val dataCacheRepository = DataCacheInMemoryRepository().withState(listOf(wowHardcoreDataCache))
-            WowHardcoreEntitySynchronizer(
+            val dataCacheRepository = DataCacheInMemoryRepository().withState(listOf(wowClassicDataCache))
+            WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 EntitiesInMemoryRepository(),
                 raiderIoClient,
@@ -169,36 +169,36 @@ class WowHardcoreEntitySynchronizerTest {
 
                 ).synchronize(
                 listOf(
-                    basicWowHardcoreEntity
+                    basicWowClassicEntity
                 )
             )
-            dataCacheRepository.get(basicWowHardcoreEntity.id).maxByOrNull { it.inserted }?.let {
-                val expectedHardcoreData = json.decodeFromString<WowHardcoreData>(it.data)
-                assertTrue(expectedHardcoreData.isDead)
+            dataCacheRepository.get(basicWowClassicEntity.id).maxByOrNull { it.inserted }?.let {
+                val expectedClassicData = json.decodeFromString<WowClassicData>(it.data)
+                assertTrue(expectedClassicData.isDead)
             }
             assertEquals(2, dataCacheRepository.state().size)
         }
     }
 
     @Test
-    fun `the wow hardcore cache service marks a character as dead when it is found but with different blizzard id`() {
+    fun `the wow classic cache service marks a character as dead when it is found but with different blizzard id`() {
         runBlocking {
 
             `when`(
                 blizzardClient.getClassicProfile(
-                    basicWowHardcoreEntity.region,
-                    basicWowHardcoreEntity.realm,
-                    basicWowHardcoreEntity.name
+                    basicWowClassicEntity.region,
+                    basicWowClassicEntity.realm,
+                    basicWowClassicEntity.name
                 )
             ).thenReturn(Either.Right(getWowCharacterResponse.toWowCharacter()))
 
             val dataCacheRepository = DataCacheInMemoryRepository().withState(
                 listOf(
-                    wowHardcoreDataCache
+                    wowClassicDataCache
                 )
             )
 
-            WowHardcoreEntitySynchronizer(
+            WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 EntitiesInMemoryRepository(),
                 raiderIoClient,
@@ -207,28 +207,28 @@ class WowHardcoreEntitySynchronizerTest {
 
                 ).synchronize(
                 listOf(
-                    basicWowHardcoreEntity
+                    basicWowClassicEntity
                 )
             )
 
-            dataCacheRepository.get(basicWowHardcoreEntity.id).maxByOrNull { it.inserted }?.let {
-                val expectedHardcoreData = json.decodeFromString<WowHardcoreData>(it.data)
-                assertTrue(expectedHardcoreData.isDead)
+            dataCacheRepository.get(basicWowClassicEntity.id).maxByOrNull { it.inserted }?.let {
+                val expectedClassicData = json.decodeFromString<WowClassicData>(it.data)
+                assertTrue(expectedClassicData.isDead)
             }
             assertEquals(2, dataCacheRepository.state().size)
         }
     }
 
     @Test
-    fun `the wow hardcore cache service inserts a new cache entry when there is no recent data and character is found in blizzard api`() {
+    fun `the wow classic cache service inserts a new cache entry when there is no recent data and character is found in blizzard api`() {
         runBlocking {
-            stubSuccessfulBlizzardSync(basicWowHardcoreEntity, Either.Right(getWowCharacterResponse.copy(id = 12345).toWowCharacter()))
+            stubSuccessfulBlizzardSync(basicWowClassicEntity, Either.Right(getWowCharacterResponse.copy(id = 12345).toWowCharacter()))
 
             val dataCacheRepository = DataCacheInMemoryRepository().withState(
                 listOf()
             )
 
-            WowHardcoreEntitySynchronizer(
+            WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 EntitiesInMemoryRepository(),
                 raiderIoClient,
@@ -237,13 +237,13 @@ class WowHardcoreEntitySynchronizerTest {
 
                 ).synchronize(
                 listOf(
-                    basicWowHardcoreEntity
+                    basicWowClassicEntity
                 )
             )
 
-            dataCacheRepository.get(basicWowHardcoreEntity.id).maxByOrNull { it.inserted }?.let {
-                val expectedHardcoreData = json.decodeFromString<WowHardcoreData>(it.data)
-                assertFalse(expectedHardcoreData.isDead)
+            dataCacheRepository.get(basicWowClassicEntity.id).maxByOrNull { it.inserted }?.let {
+                val expectedClassicData = json.decodeFromString<WowClassicData>(it.data)
+                assertFalse(expectedClassicData.isDead)
             }
             assertEquals(1, dataCacheRepository.state().size)
         }
@@ -252,20 +252,20 @@ class WowHardcoreEntitySynchronizerTest {
     @Test
     fun `an item blizzard fails to return is taken from the local items database`() {
         runBlocking {
-            stubSuccessfulBlizzardSync(basicWowHardcoreEntity)
-            `when`(blizzardClient.getItem(basicWowHardcoreEntity.region, 18421))
+            stubSuccessfulBlizzardSync(basicWowClassicEntity)
+            `when`(blizzardClient.getItem(basicWowClassicEntity.region, 18421))
                 .thenReturn(Either.Left(TimeoutError("timeout")))
             `when`(wowItemsDatabaseRepository.getItem(18421))
                 .thenReturn(getWowItemResponse.toWowItemDetails())
             val dataCacheRepository = DataCacheInMemoryRepository()
 
-            val errors = WowHardcoreEntitySynchronizer(
+            val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 EntitiesInMemoryRepository(),
                 raiderIoClient,
                 blizzardClient,
                 wowItemsDatabaseRepository
-            ).synchronize(listOf(basicWowHardcoreEntity))
+            ).synchronize(listOf(basicWowClassicEntity))
 
             assertEquals(emptyList<PartialFailure>(), errors)
             assertEquals(1, dataCacheRepository.state().size)
@@ -275,21 +275,21 @@ class WowHardcoreEntitySynchronizerTest {
     @Test
     fun `an item missing from both blizzard and the local items database fails the entity with blizzard's error`() {
         runBlocking {
-            stubSuccessfulBlizzardSync(basicWowHardcoreEntity)
-            `when`(blizzardClient.getItem(basicWowHardcoreEntity.region, 18421))
+            stubSuccessfulBlizzardSync(basicWowClassicEntity)
+            `when`(blizzardClient.getItem(basicWowClassicEntity.region, 18421))
                 .thenReturn(Either.Left(TimeoutError("timeout")))
             `when`(wowItemsDatabaseRepository.getItem(18421)).thenReturn(null)
             val dataCacheRepository = DataCacheInMemoryRepository()
 
-            val errors = WowHardcoreEntitySynchronizer(
+            val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 EntitiesInMemoryRepository(),
                 raiderIoClient,
                 blizzardClient,
                 wowItemsDatabaseRepository
-            ).synchronize(listOf(basicWowHardcoreEntity))
+            ).synchronize(listOf(basicWowClassicEntity))
 
-            assertEquals(listOf(ThirdPartyCallFailed(basicWowHardcoreEntity.id, TimeoutError("timeout"))), errors)
+            assertEquals(listOf(ThirdPartyCallFailed(basicWowClassicEntity.id, TimeoutError("timeout"))), errors)
             assertEquals(0, dataCacheRepository.state().size)
         }
     }

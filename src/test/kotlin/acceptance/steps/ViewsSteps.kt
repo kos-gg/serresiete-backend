@@ -141,7 +141,7 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
             put("region", "eu")
         }
 
-        Game.WOW_HC, Game.LOL -> error("$game guild views are not covered by acceptance tests")
+        Game.WOW_CLASSIC, Game.LOL -> error("$game guild views are not covered by acceptance tests")
     }
 
     private fun postCreateGuildView(game: Game, guildRequest: JsonObject) {
@@ -223,7 +223,7 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
             when (scenarioVariables.game) {
                 Game.LOL -> SharedInfrastructure.subscriptions.syncLol.processPendingEvents()
                 Game.WOW -> SharedInfrastructure.subscriptions.syncWow.processPendingEvents()
-                Game.WOW_HC -> SharedInfrastructure.subscriptions.syncWowHc.processPendingEvents()
+                Game.WOW_CLASSIC -> SharedInfrastructure.subscriptions.syncWowClassic.processPendingEvents()
                 Game.WOW_FOREVER -> SharedInfrastructure.subscriptions.syncWowForever.processPendingEvents()
                 null -> error("No game set in scenario variables")
             }

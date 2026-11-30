@@ -234,7 +234,7 @@ class EntitiesControllerTest {
 
         assertEquals(HttpStatusCode.BadRequest.value, problem?.status)
         assertEquals("INVALID_QUERY_PARAMETER", problem?.code)
-        assertEquals("invalid query param[game]: null\nallowed values: [wow, lol, wow_hc, wow_forever]", problem?.detail)
+        assertEquals("invalid query param[game]: null\nallowed values: [wow, lol, wow_classic, wow_forever]", problem?.detail)
     }
 
     @Test
@@ -242,7 +242,7 @@ class EntitiesControllerTest {
         val problem = parametersToTrackedEntitiesQuery(parametersOf("game" to listOf("WOW"))).leftOrNull()?.toProblem()
 
         assertEquals("INVALID_QUERY_PARAMETER", problem?.code)
-        assertEquals("invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]", problem?.detail)
+        assertEquals("invalid query param[game]: WOW\nallowed values: [wow, lol, wow_classic, wow_forever]", problem?.detail)
     }
 
     @Test
@@ -376,7 +376,7 @@ class EntitiesControllerTest {
     fun `guildExists rejects games without guild existence checks without calling the service`() {
         runBlocking {
             val result = controller.guildExists(
-                "client", setOf(Activities.checkEntitiesExist), "Method", "eu", "twisting-nether", Game.WOW_HC
+                "client", setOf(Activities.checkEntitiesExist), "Method", "eu", "twisting-nether", Game.WOW_CLASSIC
             )
 
             assertTrue(result.isLeft { it is BadRequest })
@@ -474,7 +474,7 @@ class EntitiesControllerTest {
                 EntitiesState(listOf(basicWowEntity, basicWowEntity2), listOf(), listOf(basicLolEntity2.copy(id = 3)))
             )
             val entityCache = DataCache(1, "{}", OffsetDateTime.now(), Game.WOW)
-            val otherGameCache = entityCache.copy(game = Game.WOW_HC)
+            val otherGameCache = entityCache.copy(game = Game.WOW_CLASSIC)
             val otherEntityCache = entityCache.copy(entityId = 2)
             dataCacheRepository.withState(listOf(entityCache, otherGameCache, otherEntityCache))
             val controller = EntitiesController(
@@ -495,9 +495,9 @@ class EntitiesControllerTest {
 
     @Test
     fun `delete entity path params are parsed`() {
-        val result = parametersToDeleteEntityRequest(parametersOf("game" to listOf("wow_hc"), "id" to listOf("42")))
+        val result = parametersToDeleteEntityRequest(parametersOf("game" to listOf("wow_classic"), "id" to listOf("42")))
 
-        assertEquals(Either.Right(Game.WOW_HC to 42L), result)
+        assertEquals(Either.Right(Game.WOW_CLASSIC to 42L), result)
     }
 
     @Test
@@ -508,7 +508,7 @@ class EntitiesControllerTest {
 
         assertEquals(HttpStatusCode.BadRequest.value, problem?.status)
         assertEquals("INVALID_QUERY_PARAMETER", problem?.code)
-        assertEquals("invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]", problem?.detail)
+        assertEquals("invalid query param[game]: WOW\nallowed values: [wow, lol, wow_classic, wow_forever]", problem?.detail)
     }
 
     @Test

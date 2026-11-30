@@ -6,7 +6,7 @@ import acceptance.toGame
 import acceptance.wowEntityRequest
 import acceptance.wowForeverEntityRequest
 import com.kos.datacache.domain.WowForeverData
-import com.kos.datacache.domain.WowHardcoreData
+import com.kos.datacache.domain.WowClassicData
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.LolEntityRequest
@@ -64,8 +64,8 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
     }
 
     @When("the WOW HC sync subscription processes pending events")
-    fun syncWowHcProcessesPendingEvents() {
-        runBlocking { SharedInfrastructure.subscriptions.syncWowHc.processPendingEvents() }
+    fun syncWowClassicProcessesPendingEvents() {
+        runBlocking { SharedInfrastructure.subscriptions.syncWowClassic.processPendingEvents() }
     }
 
     @When("the WOW_FOREVER sync subscription processes pending events")
@@ -162,26 +162,26 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
         MockConfig.blizzardProfileStatusOverride = HttpStatusCode.InternalServerError
     }
 
-    @Then("the WOW_HC data cache for {string} {string} {string} has not been updated")
-    fun wowHcCacheHasNotBeenUpdated(name: String, realm: String, region: String) {
+    @Then("the WOW_CLASSIC data cache for {string} {string} {string} has not been updated")
+    fun wowClassicCacheHasNotBeenUpdated(name: String, realm: String, region: String) {
         val request = wowEntityRequest(name, realm, region)
         runBlocking {
-            val entity = entitiesRepo.get(request as EntityRequest, Game.WOW_HC)
+            val entity = entitiesRepo.get(request as EntityRequest, Game.WOW_CLASSIC)
             assertNotNull(entity, "Entity $name not found in database")
             val entries = dataCacheRepo.get(entity.id)
             assertTrue(entries.size == 1, "Expected exactly 1 cache entry (no sync), but found ${entries.size}")
         }
     }
 
-    @Then("{string} {string} {string} is marked as dead in the WOW_HC data cache")
+    @Then("{string} {string} {string} is marked as dead in the WOW_CLASSIC data cache")
     fun characterIsMarkedAsDeadInCache(name: String, realm: String, region: String) {
         val request = wowEntityRequest(name, realm, region)
         runBlocking {
-            val entity = entitiesRepo.get(request as EntityRequest, Game.WOW_HC)
+            val entity = entitiesRepo.get(request as EntityRequest, Game.WOW_CLASSIC)
             assertNotNull(entity, "Entity $name not found in database")
             val cached = dataCacheRepo.get(entity.id).maxByOrNull { it.inserted }
             assertNotNull(cached, "No data cache entry found for entity $name")
-            val data = Json { ignoreUnknownKeys = true }.decodeFromString<WowHardcoreData>(cached.data)
+            val data = Json { ignoreUnknownKeys = true }.decodeFromString<WowClassicData>(cached.data)
             assertTrue(data.isDead, "Expected character $name to be marked as dead in data cache")
         }
     }
@@ -229,7 +229,7 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
     ): Pair<Game, EntityRequest> {
         val resolvedGame = game.toGame()
         val request: EntityRequest = when (resolvedGame) {
-            Game.WOW, Game.WOW_HC -> wowEntityRequest(name, realmOrTag, region)
+            Game.WOW, Game.WOW_CLASSIC -> wowEntityRequest(name, realmOrTag, region)
             Game.WOW_FOREVER -> wowForeverEntityRequest(name, realmOrTag, region)
             else -> throw IllegalArgumentException("Unknown game $resolvedGame")
         }

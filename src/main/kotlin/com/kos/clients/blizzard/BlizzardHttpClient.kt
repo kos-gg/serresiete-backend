@@ -19,8 +19,8 @@ import com.kos.datacache.domain.WowStats
 import com.kos.entities.domain.*
 import com.kos.sources.wow.MythicKeystoneProfile
 import com.kos.sources.wowforever.WowForeverEquippedItem
-import com.kos.sources.wowhc.WowEquippedItemRef
-import com.kos.sources.wowhc.WowItemDetails
+import com.kos.sources.wowclassic.WowEquippedItemRef
+import com.kos.sources.wowclassic.WowItemDetails
 import io.ktor.client.*
 import io.ktor.client.request.*
 import java.net.URI
@@ -330,7 +330,7 @@ class BlizzardHttpClient(
             }
         }.map { it.toWowRealm() }
 
-    override suspend fun getHardcoreGuildRoster(
+    override suspend fun getClassicGuildRoster(
         region: String,
         realm: String,
         guild: String

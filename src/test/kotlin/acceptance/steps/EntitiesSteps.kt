@@ -110,7 +110,7 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
         val resolvedGame = game.toGame()
         val row = existingEntityRow(resolvedGame)
         when (resolvedGame) {
-            Game.WOW, Game.WOW_HC -> entityExistsWithoutCachedData(
+            Game.WOW, Game.WOW_CLASSIC -> entityExistsWithoutCachedData(
                 game, row.getValue("name"), row.getValue("realm"), row.getValue("region")
             )
 

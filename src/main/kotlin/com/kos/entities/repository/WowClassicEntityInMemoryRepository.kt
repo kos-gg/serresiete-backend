@@ -6,12 +6,12 @@ import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.domain.*
 import java.time.OffsetDateTime
 
-class WowHardcoreEntityInMemoryRepository(
+class WowClassicEntityInMemoryRepository(
     private val dataCacheRepository: DataCacheInMemoryRepository,
     private val nextId: suspend () -> Long
 ) :
     GameEntityRepository,
-    WithState<List<WowEntity>, WowHardcoreEntityInMemoryRepository>,
+    WithState<List<WowEntity>, WowClassicEntityInMemoryRepository>,
     InMemoryRepository {
 
     private val entities: MutableList<WowEntity> = mutableListOf()
@@ -67,7 +67,7 @@ class WowHardcoreEntityInMemoryRepository(
                 1
             }
 
-            else -> throw IllegalArgumentException("error updating $id $entity for WOW_HC")
+            else -> throw IllegalArgumentException("error updating $id $entity for WOW_CLASSIC")
         }
 
     override suspend fun get(id: Long): Entity? = entities.find { it.id == id }
@@ -107,7 +107,7 @@ class WowHardcoreEntityInMemoryRepository(
 
     override suspend fun state(): List<WowEntity> = entities.toList()
 
-    override suspend fun withState(initialState: List<WowEntity>): WowHardcoreEntityInMemoryRepository {
+    override suspend fun withState(initialState: List<WowEntity>): WowClassicEntityInMemoryRepository {
         entities.addAll(initialState.map { it.copy(name = it.name.lowercase()) })
         return this
     }

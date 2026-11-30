@@ -1,5 +1,26 @@
 # Changelog
 
+## [7.10.0] - 30-11-2026
+
+### Changed
+
+- **WoW Hardcore is now WoW Classic**: the game is `WOW_CLASSIC` in JSON (was `WOW_HC`) and `wow_classic` in the
+  `game` query parameter (was `wow_hc`), cached data has type `wow_classic` (was `wow_hc`), and the task types are
+  `CACHE_WOW_CLASSIC_DATA_TASK` / `cacheWowClassicDataTask` (was `CACHE_WOW_HC_DATA_TASK` / `cacheWowHcDataTask`) and
+  `UPDATE_WOW_CLASSIC_GUILDS` / `updateWowClassicGuilds` (was `UPDATE_WOW_HARDCORE_GUILDS` /
+  `updateWowHardcoreGuilds`). The old names are no longer accepted. Behaviour is unchanged.
+
+### Deploy notes
+
+- Migration `V1795000000__Rename_wow_hardcore_to_wow_classic.sql` renames `wow_hardcore_entities` to
+  `wow_classic_entities` and rewrites the stored names: `wow_hc` to `wow_classic` in `views.game`, `data_cache.game`
+  and `wow_guilds.game`, the `wow_hc` type in `data_cache.data`, the task types in `tasks.type`, `"game":"WOW_HC"` in
+  `events.data` and `skipped_events.data`, and the subscription `sync-wow-hc` to `sync-wow-classic` (keeping its
+  position; its lease is dropped).
+- The Fly secret `WOW_HC_SYNC_BUDGET` must be recreated as `WOW_CLASSIC_SYNC_BUDGET` with the same value
+  (`WOW_HC_SYNC_CONCURRENCY` is now `WOW_CLASSIC_SYNC_CONCURRENCY` too, if set).
+- Clients (backoffice, o7gg) must use the new names.
+
 ## [7.9.0] - 30-11-2026
 
 ### Added

@@ -151,12 +151,12 @@ private fun parametersToAnyRegionEntityRequest(parameters: Parameters): Either<B
     return either {
         val name = parameters["name"]
         when (val game = parameters["game"]) {
-            Game.WOW_HC.toString() -> {
+            Game.WOW_CLASSIC.toString() -> {
                 val region = parameters["region"]
                 val realm = parameters["realm"]
                 if (name == null || realm == null || region == null)
-                    raise(BadRequest("Incorrect search parameters for wow hardcore entity: name: $name, realm: $realm, region: $region"))
-                else Pair(WowEntityRequest(name, region, realm), Game.WOW_HC)
+                    raise(BadRequest("Incorrect search parameters for wow classic entity: name: $name, realm: $realm, region: $region"))
+                else Pair(WowEntityRequest(name, region, realm), Game.WOW_CLASSIC)
             }
 
             Game.WOW.toString() -> {

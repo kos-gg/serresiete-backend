@@ -1,7 +1,7 @@
-package com.kos.sources.wowhc.staticdata.wowitems
+package com.kos.sources.wowclassic.staticdata.wowitems
 
 import com.kos.common.WithState
-import com.kos.sources.wowhc.WowItemDetails
+import com.kos.sources.wowclassic.WowItemDetails
 
 data class WowItemsState(
     val wowItems: List<WowItemState>

@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc
+package com.kos.sources.wowclassic
 
 import arrow.core.Either
 import com.kos.entities.EntityUpdater
@@ -9,9 +9,9 @@ import com.kos.entities.repository.EntitiesRepository
 import com.kos.views.Game
 import com.kos.views.repository.ViewsRepository
 
-class WowHardcoreGuildUpdater(
-    private val guildResolver: WowHardcoreGuildResolver,
-    private val resolver: WowHardcoreEntityResolver,
+class WowClassicGuildUpdater(
+    private val guildResolver: WowClassicGuildResolver,
+    private val resolver: WowClassicEntityResolver,
     private val entitiesRepository: EntitiesRepository,
     private val viewsRepository: ViewsRepository
 ) : EntityUpdater<Pair<WowGuild, String>> {
@@ -28,7 +28,7 @@ class WowHardcoreGuildUpdater(
     private suspend fun updateGuild(guild: WowGuild, viewId: String) {
         val (_, roster) = guildResolver.resolveRoster(guild.region, guild.realm, guild.name)
         val resolved = resolver.resolve(roster)
-        val inserted = entitiesRepository.insert(resolved.entities.map { it.first }, Game.WOW_HC)
+        val inserted = entitiesRepository.insert(resolved.entities.map { it.first }, Game.WOW_CLASSIC)
         val entitiesToAssociate =
             inserted.map { it.id to null } + resolved.existing.map { it.first.id to it.second }
 

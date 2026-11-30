@@ -21,10 +21,10 @@ import com.kos.sources.lol.LolEntitySynchronizer
 import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wow.WowEntitySynchronizer
-import com.kos.sources.wowhc.WowHardcoreEntityResolver
-import com.kos.sources.wowhc.WowHardcoreEntitySynchronizer
-import com.kos.sources.wowhc.WowHardcoreGuildUpdater
-import com.kos.sources.wowhc.staticdata.wowitems.WowItemsDatabaseRepository
+import com.kos.sources.wowclassic.WowClassicEntityResolver
+import com.kos.sources.wowclassic.WowClassicEntitySynchronizer
+import com.kos.sources.wowclassic.WowClassicGuildUpdater
+import com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository
 import com.kos.views.Game
 import com.kos.views.ViewsTestHelper
 import com.kos.views.repository.ViewsInMemoryRepository
@@ -32,7 +32,7 @@ import io.mockk.coVerify
 import org.mockito.Mockito.mock
 import kotlin.test.assertEquals
 import com.kos.sources.wow.WowGuildResolver
-import com.kos.sources.wowhc.WowHardcoreGuildResolver
+import com.kos.sources.wowclassic.WowClassicGuildResolver
 import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 
 abstract class SyncGameCharactersTestCommon {
@@ -55,20 +55,20 @@ abstract class SyncGameCharactersTestCommon {
 
         val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
         val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, WowSeasonInMemoryRepository())
-        val wowHardcoreResolver = WowHardcoreEntityResolver(entitiesRepository, blizzardClient)
-        val wowHardcoreGuildResolver = WowHardcoreGuildResolver(entitiesRepository, blizzardClient, wowHardcoreResolver)
+        val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
+        val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
         val lolResolver = LolEntityResolver(entitiesRepository, riotClient)
 
         val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
-        val wowHardcoreGuildUpdater =
-            WowHardcoreGuildUpdater(wowHardcoreGuildResolver, wowHardcoreResolver, entitiesRepository, viewsRepository)
+        val wowClassicGuildUpdater =
+            WowClassicGuildUpdater(wowClassicGuildResolver, wowClassicResolver, entitiesRepository, viewsRepository)
         val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
         val entitiesResolver = EntityResolverProvider(
             wowResolver = wowResolver,
             wowGuildResolver = wowGuildResolver,
-            wowHardcoreResolver = wowHardcoreResolver,
-            wowHardcoreGuildResolver = wowHardcoreGuildResolver,
+            wowClassicResolver = wowClassicResolver,
+            wowClassicGuildResolver = wowClassicGuildResolver,
             lolResolver = lolResolver,
             wowForeverResolver = mock(),
             wowForeverGuildResolver = mock()
@@ -83,7 +83,7 @@ abstract class SyncGameCharactersTestCommon {
                 entitiesResolver,
                 wowGuildResolver,
                 lolUpdater,
-                wowHardcoreGuildUpdater,
+                wowClassicGuildUpdater,
                 wowGuildUpdater,
                 mock(),
                 mock()
@@ -155,27 +155,27 @@ abstract class SyncGameCharactersTestCommon {
         assertEquals(expectedCacheSize, dataCacheRepository.state().size)
     }
 
-    protected suspend fun assertWowHardcoreCacheInvocation(
+    protected suspend fun assertWowClassicCacheInvocation(
         entityToVerify: WowEntity,
         eventWithVersion: EventWithVersion,
         entitiesService: EntitiesService,
         dataCacheRepository: DataCacheRepository,
-        wowHardcoreEntityCacheService: WowHardcoreEntitySynchronizer,
+        wowClassicEntityCacheService: WowClassicEntitySynchronizer,
         shouldCache: Boolean,
         expectedCacheSize: Int
     ) {
         GameSyncEventProcessor(
             eventWithVersion,
             entitiesService,
-            wowHardcoreEntityCacheService
+            wowClassicEntityCacheService
         ).process()
 
         if (shouldCache) {
             coVerify {
-                wowHardcoreEntityCacheService.synchronize(eq(listOf(entityToVerify)))
+                wowClassicEntityCacheService.synchronize(eq(listOf(entityToVerify)))
             }
         } else {
-            coVerify(exactly = 0) { wowHardcoreEntityCacheService.synchronize(any()) }
+            coVerify(exactly = 0) { wowClassicEntityCacheService.synchronize(any()) }
         }
 
         assertEquals(expectedCacheSize, dataCacheRepository.state().size)

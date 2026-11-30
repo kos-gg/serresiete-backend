@@ -10,16 +10,16 @@ import kotlin.test.assertSame
 class EntityResolverProviderTest {
     private val wowResolver = mock(EntityResolver::class.java)
     private val wowGuildResolver = mock(GuildResolver::class.java)
-    private val wowHardcoreResolver = mock(EntityResolver::class.java)
-    private val wowHardcoreGuildResolver = mock(GuildResolver::class.java)
+    private val wowClassicResolver = mock(EntityResolver::class.java)
+    private val wowClassicGuildResolver = mock(GuildResolver::class.java)
     private val lolResolver = mock(EntityResolver::class.java)
     private val wowForeverResolver = mock(EntityResolver::class.java)
     private val wowForeverGuildResolver = mock(GuildResolver::class.java)
     private val provider = EntityResolverProvider(
         wowResolver = wowResolver,
         wowGuildResolver = wowGuildResolver,
-        wowHardcoreResolver = wowHardcoreResolver,
-        wowHardcoreGuildResolver = wowHardcoreGuildResolver,
+        wowClassicResolver = wowClassicResolver,
+        wowClassicGuildResolver = wowClassicGuildResolver,
         lolResolver = lolResolver,
         wowForeverResolver = wowForeverResolver,
         wowForeverGuildResolver = wowForeverGuildResolver
@@ -28,7 +28,7 @@ class EntityResolverProviderTest {
     @Test
     fun `guilds are resolved by the guild resolver of their game`() {
         assertSame(wowGuildResolver, provider.guildResolverFor(Game.WOW))
-        assertSame(wowHardcoreGuildResolver, provider.guildResolverFor(Game.WOW_HC))
+        assertSame(wowClassicGuildResolver, provider.guildResolverFor(Game.WOW_CLASSIC))
         assertSame(wowForeverGuildResolver, provider.guildResolverFor(Game.WOW_FOREVER))
     }
 
@@ -40,7 +40,7 @@ class EntityResolverProviderTest {
     @Test
     fun `characters are resolved by the entity resolver of their game`() {
         assertSame(wowResolver, provider.resolverFor(Game.WOW))
-        assertSame(wowHardcoreResolver, provider.resolverFor(Game.WOW_HC))
+        assertSame(wowClassicResolver, provider.resolverFor(Game.WOW_CLASSIC))
         assertSame(lolResolver, provider.resolverFor(Game.LOL))
         assertSame(wowForeverResolver, provider.resolverFor(Game.WOW_FOREVER))
     }

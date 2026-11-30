@@ -14,8 +14,8 @@ import com.kos.datacache.domain.WowStats
 import com.kos.entities.domain.WowEntity
 import com.kos.entities.domain.WowEntityRequest
 import kotlin.random.Random
-import com.kos.sources.wowhc.WowEquippedItemRef
-import com.kos.sources.wowhc.WowItemDetails
+import com.kos.sources.wowclassic.WowEquippedItemRef
+import com.kos.sources.wowclassic.WowItemDetails
 import com.kos.entities.domain.WowCharacter
 
 object BlizzardMockHelper {

@@ -13,23 +13,23 @@ Feature: Sync
     When the WOW sync subscription processes pending events
     Then the data cache contains a "WOW" entry for "Sanxei" "Silvermoon" "eu"
 
-  Scenario: WOW Hardcore sync caches entity data
-    Given a "WOW_HC" sync event is posted for "Sanxei" "Silvermoon" "eu"
+  Scenario: WOW Classic sync caches entity data
+    Given a "WOW_CLASSIC" sync event is posted for "Sanxei" "Silvermoon" "eu"
     When the WOW HC sync subscription processes pending events
-    Then the data cache contains a "WOW_HC" entry for "Sanxei" "Silvermoon" "eu"
+    Then the data cache contains a "WOW_CLASSIC" entry for "Sanxei" "Silvermoon" "eu"
 
-  Scenario: WOW Hardcore sync marks a character as dead when Blizzard returns 404
-    Given a "WOW_HC" entity "Sanxei" on realm "Silvermoon" region "eu" exists with cached data "wowHcEntity"
+  Scenario: WOW Classic sync marks a character as dead when Blizzard returns 404
+    Given a "WOW_CLASSIC" entity "Sanxei" on realm "Silvermoon" region "eu" exists with cached data "wowClassicEntity"
     And the Blizzard profile API returns 404
-    And a "WOW_HC" sync event is posted for "Sanxei" "Silvermoon" "eu"
+    And a "WOW_CLASSIC" sync event is posted for "Sanxei" "Silvermoon" "eu"
     When the WOW HC sync subscription processes pending events
-    Then "Sanxei" "Silvermoon" "eu" is marked as dead in the WOW_HC data cache
+    Then "Sanxei" "Silvermoon" "eu" is marked as dead in the WOW_CLASSIC data cache
 
-  Scenario: WOW Hardcore sync skips a character that is already dead
-    Given a "WOW_HC" entity "Sanxei" on realm "Silvermoon" region "eu" exists with cached data "wowHcDeadEntity"
-    And a "WOW_HC" sync event is posted for "Sanxei" "Silvermoon" "eu"
+  Scenario: WOW Classic sync skips a character that is already dead
+    Given a "WOW_CLASSIC" entity "Sanxei" on realm "Silvermoon" region "eu" exists with cached data "wowClassicDeadEntity"
+    And a "WOW_CLASSIC" sync event is posted for "Sanxei" "Silvermoon" "eu"
     When the WOW HC sync subscription processes pending events
-    Then the WOW_HC data cache for "Sanxei" "Silvermoon" "eu" has not been updated
+    Then the WOW_CLASSIC data cache for "Sanxei" "Silvermoon" "eu" has not been updated
 
   Scenario: LOL sync caches entity data
     Given a LOL sync event is posted for "GTP ZeroMVPs" "EUW"

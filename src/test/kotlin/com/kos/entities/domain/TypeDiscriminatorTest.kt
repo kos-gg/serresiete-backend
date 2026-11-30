@@ -51,7 +51,7 @@ class TypeDiscriminatorTest {
     }
 
     @Test
-    fun `wow extra arguments are shared by wow and wow hardcore views`() {
+    fun `wow extra arguments are shared by wow and wow classic views`() {
         assertEquals("wow", typeOf(json.encodeToString<ViewExtraArguments>(WowExtraArguments(isGuild = true))))
     }
 

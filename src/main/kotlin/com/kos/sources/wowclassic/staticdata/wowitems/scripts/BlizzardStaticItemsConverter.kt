@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc.staticdata.wowitems.scripts
+package com.kos.sources.wowclassic.staticdata.wowitems.scripts
 
 import io.ktor.client.*
 import io.ktor.client.call.*

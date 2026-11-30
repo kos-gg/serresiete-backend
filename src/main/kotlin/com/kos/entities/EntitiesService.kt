@@ -19,7 +19,7 @@ import com.kos.entities.repository.EntitiesRepository
 import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowGuildResolver
 import com.kos.sources.wowforever.WowForeverGuildResolver
-import com.kos.sources.wowhc.WowHardcoreGuildUpdater
+import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.Game
 
 data class EntitiesService(
@@ -28,7 +28,7 @@ data class EntitiesService(
     private val entitiesResolverProvider: EntityResolverProvider,
     private val wowGuildResolver: WowGuildResolver,
     private val lolUpdater: LolEntityUpdater,
-    private val wowHardcoreGuildUpdater: WowHardcoreGuildUpdater,
+    private val wowClassicGuildUpdater: WowClassicGuildUpdater,
     private val wowGuildUpdater: GuildUpdater<WowGuild, WowEntityRequest>,
     private val wowForeverGuildResolver: WowForeverGuildResolver,
     private val wowForeverGuildUpdater: GuildUpdater<WowForeverGuild, WowForeverEntityRequest>,
@@ -98,14 +98,14 @@ data class EntitiesService(
         return when (game) {
             Game.LOL -> lolUpdater.update(entitiesRepository.get(game) as List<LolEntity>)
             Game.WOW -> listOf()
-            Game.WOW_HC -> listOf()
+            Game.WOW_CLASSIC -> listOf()
             Game.WOW_FOREVER -> listOf()
         }
     }
 
-    suspend fun updateWowHardcoreGuilds(): List<PartialFailure> {
-        val guildsWithViewId = wowGuildsRepository.getWowGuilds(Game.WOW_HC)
-        return wowHardcoreGuildUpdater.update(guildsWithViewId)
+    suspend fun updateWowClassicGuilds(): List<PartialFailure> {
+        val guildsWithViewId = wowGuildsRepository.getWowGuilds(Game.WOW_CLASSIC)
+        return wowClassicGuildUpdater.update(guildsWithViewId)
     }
 
     suspend fun updateWowGuilds(): List<PartialFailure> {

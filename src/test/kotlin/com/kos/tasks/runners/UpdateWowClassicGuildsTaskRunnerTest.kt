@@ -14,8 +14,8 @@ import com.kos.datacache.BlizzardMockHelper.getWowCharacterResponse
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntityResolverProvider
 import com.kos.entities.repository.EntitiesInMemoryRepository
-import com.kos.sources.wowhc.WowHardcoreEntityResolver
-import com.kos.sources.wowhc.WowHardcoreGuildUpdater
+import com.kos.sources.wowclassic.WowClassicEntityResolver
+import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.Game
 import com.kos.views.repository.ViewsInMemoryRepository
 import io.ktor.util.*
@@ -24,31 +24,31 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import com.kos.sources.wowhc.WowHardcoreGuildResolver
+import com.kos.sources.wowclassic.WowClassicGuildResolver
 
-class UpdateWowHardcoreGuildsTaskRunnerTest {
+class UpdateWowClassicGuildsTaskRunnerTest {
 
     private val blizzardClient = mock(BlizzardClient::class.java)
     private val entitiesRepository = EntitiesInMemoryRepository()
     private val wowGuildsRepository = WowGuildsInMemoryRepository()
     private val viewsRepository = ViewsInMemoryRepository()
-    private val wowHardcoreResolver = WowHardcoreEntityResolver(entitiesRepository, blizzardClient)
-    private val wowHardcoreGuildResolver = WowHardcoreGuildResolver(entitiesRepository, blizzardClient, wowHardcoreResolver)
+    private val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
+    private val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
     private val entitiesService = EntitiesService(
         entitiesRepository,
         wowGuildsRepository,
-        EntityResolverProvider(wowResolver = mock(), wowGuildResolver = mock(), wowHardcoreResolver = wowHardcoreResolver, wowHardcoreGuildResolver = wowHardcoreGuildResolver, lolResolver = mock(), wowForeverResolver = mock(), wowForeverGuildResolver = mock()),
+        EntityResolverProvider(wowResolver = mock(), wowGuildResolver = mock(), wowClassicResolver = wowClassicResolver, wowClassicGuildResolver = wowClassicGuildResolver, lolResolver = mock(), wowForeverResolver = mock(), wowForeverGuildResolver = mock()),
         mock(),
         mock(),
-        WowHardcoreGuildUpdater(wowHardcoreGuildResolver, wowHardcoreResolver, entitiesRepository, viewsRepository),
+        WowClassicGuildUpdater(wowClassicGuildResolver, wowClassicResolver, entitiesRepository, viewsRepository),
         mock(),
         mock(),
         mock()
     )
-    private val runner = UpdateWowHardcoreGuildsTaskRunner(entitiesService)
+    private val runner = UpdateWowClassicGuildsTaskRunner(entitiesService)
 
     @Test
-    fun `wow hardcore guilds are updated and task is recorded as successful`() = runBlocking {
+    fun `wow classic guilds are updated and task is recorded as successful`() = runBlocking {
         val realm = "Soulseeker"
         val guild = "Balast"
         val region = "Nolase"
@@ -56,9 +56,9 @@ class UpdateWowHardcoreGuildsTaskRunnerTest {
         val character = "Surmana"
 
         wowGuildsRepository.withState(
-            WowGuildsState(listOf(Triple(WowGuild(guild, realm, region, blizzardId), "1", Game.WOW_HC)))
+            WowGuildsState(listOf(Triple(WowGuild(guild, realm, region, blizzardId), "1", Game.WOW_CLASSIC)))
         )
-        `when`(blizzardClient.getHardcoreGuildRoster(region, realm, guild))
+        `when`(blizzardClient.getClassicGuildRoster(region, realm, guild))
             .thenReturn(
                 Either.Right(
                     GetWowRosterResponse(

@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc
+package com.kos.sources.wowclassic
 
 import arrow.core.Either
 import arrow.core.getOrElse
@@ -19,7 +19,7 @@ import com.kos.entities.domain.Entity
 import com.kos.entities.domain.WowEntity
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.entities.sync.EntitySynchronizer
-import com.kos.sources.wowhc.staticdata.wowitems.WowItemsDatabaseRepository
+import com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository
 import com.kos.views.Game
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -39,20 +39,20 @@ import java.time.Duration
 import java.time.OffsetDateTime
 import com.kos.entities.domain.WowCharacter
 
-class WowHardcoreEntitySynchronizer(
+class WowClassicEntitySynchronizer(
     private val dataCacheRepository: DataCacheRepository,
     private val entitiesRepository: EntitiesRepository,
     private val raiderIoClient: RaiderIoClient,
     private val blizzardClient: BlizzardClient,
     private val wowItemsDatabaseRepository: WowItemsDatabaseRepository,
     private val concurrency: Int = 10,
-) : EntitySynchronizer, WithLogger("WowHardcoreEntitySynchronizer") {
+) : EntitySynchronizer, WithLogger("WowClassicEntitySynchronizer") {
 
-    override val game: Game = Game.WOW_HC
+    override val game: Game = Game.WOW_CLASSIC
     override val json: Json = Json {
         serializersModule = SerializersModule {
             polymorphic(Data::class) {
-                subclass(WowHardcoreData::class, WowHardcoreData.serializer())
+                subclass(WowClassicData::class, WowClassicData.serializer())
             }
         }
         ignoreUnknownKeys = true
@@ -88,7 +88,7 @@ class WowHardcoreEntitySynchronizer(
             val cached = wowEntities
                 .asFlow()
                 .parMapUnordered(concurrency) { entity ->
-                    synchronizeWowHcEntity(entity).mapLeft { ThirdPartyCallFailed(entity.id, it) }
+                    synchronizeWowClassicEntity(entity).mapLeft { ThirdPartyCallFailed(entity.id, it) }
                 }
                 .fold(0) { cached, result ->
                     result.fold(
@@ -120,12 +120,12 @@ class WowHardcoreEntitySynchronizer(
             errors
         }
 
-    private suspend fun getNewestDataCacheEntry(entityId: Long): WowHardcoreData? =
+    private suspend fun getNewestDataCacheEntry(entityId: Long): WowClassicData? =
         dataCacheRepository.get(entityId)
             .maxByOrNull { it.inserted }
             ?.let {
                 try {
-                    json.decodeFromString<WowHardcoreData>(it.data)
+                    json.decodeFromString<WowClassicData>(it.data)
                 } catch (e: SerializationException) {
                     logger.warn(
                         "Couldn't deserialize entity $entityId while trying to obtain newest cached record.\n${e.message}"
@@ -134,7 +134,7 @@ class WowHardcoreEntitySynchronizer(
                 }
             }
 
-    private suspend fun synchronizeWowHcEntity(entity: WowEntity): Either<ClientError, DataCache?> {
+    private suspend fun synchronizeWowClassicEntity(entity: WowEntity): Either<ClientError, DataCache?> {
         val newestDataCacheEntry = getNewestDataCacheEntry(entity.id)
 
         return if (newestDataCacheEntry?.isDead == true) Either.Right(null)
@@ -142,7 +142,7 @@ class WowHardcoreEntitySynchronizer(
             val character: WowCharacter? = blizzardClient.getClassicProfile(entity.region, entity.realm, entity.name)
                 .getOrElse { if (it is NotFound) null else raise(it) }
 
-            val hardcoreData: WowHardcoreData? = when (character) {
+            val classicData: WowClassicData? = when (character) {
                 null -> handleNotFoundHardcoreCharacter(newestDataCacheEntry, entity)
                 else ->
                     if (deadCharacterHasBeenCreatedAgain(newestDataCacheEntry, entity, character)) {
@@ -182,7 +182,7 @@ class WowHardcoreEntitySynchronizer(
                         val newItemsWithIcons =
                             getNewItemsWithIcons(existentItemsAndItemsToRequest, entity).bindAll()
 
-                        character.toWowHardcoreData(
+                        character.toWowClassicData(
                             entity.region,
                             avatar,
                             existentItemsAndItemsToRequest.first + newItemsWithIcons,
@@ -192,12 +192,12 @@ class WowHardcoreEntitySynchronizer(
                     }
             }
 
-            hardcoreData?.let { DataCache(entity.id, json.encodeToString<Data>(it), OffsetDateTime.now(), Game.WOW_HC) }
+            classicData?.let { DataCache(entity.id, json.encodeToString<Data>(it), OffsetDateTime.now(), Game.WOW_CLASSIC) }
         }
     }
 
     private fun deadCharacterHasBeenCreatedAgain(
-        newestDataCacheEntry: WowHardcoreData?,
+        newestDataCacheEntry: WowClassicData?,
         entity: WowEntity,
         character: WowCharacter
     ): Boolean = newestDataCacheEntry != null && entity.blizzardId != character.id
@@ -220,7 +220,7 @@ class WowHardcoreEntitySynchronizer(
         }
 
     private fun getExistentItemsAndItemsToRequest(
-        newestDataCacheEntry: WowHardcoreData?,
+        newestDataCacheEntry: WowClassicData?,
         equippedItems: List<WowEquippedItemRef>
     ): Pair<List<WowItem>, List<WowEquippedItemRef>> {
         val cachedItems = newestDataCacheEntry?.items.orEmpty().associateBy { it.id }
@@ -228,9 +228,9 @@ class WowHardcoreEntitySynchronizer(
     }
 
     private suspend fun handleNotFoundHardcoreCharacter(
-        newestCharacterDataCacheEntry: WowHardcoreData?,
+        newestCharacterDataCacheEntry: WowClassicData?,
         wowEntity: WowEntity
-    ): WowHardcoreData? =
+    ): WowClassicData? =
         newestCharacterDataCacheEntry
             ?.let { markWowHardcoreCharacterAsDead(it) }
             ?: run {
@@ -243,8 +243,8 @@ class WowHardcoreEntitySynchronizer(
             }
 
     private fun markWowHardcoreCharacterAsDead(
-        newestCharacterDataCacheEntry: WowHardcoreData
-    ): WowHardcoreData {
+        newestCharacterDataCacheEntry: WowClassicData
+    ): WowClassicData {
         return newestCharacterDataCacheEntry.copy(isDead = true)
     }
 

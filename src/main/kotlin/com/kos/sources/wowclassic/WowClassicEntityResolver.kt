@@ -1,4 +1,4 @@
-package com.kos.sources.wowhc
+package com.kos.sources.wowclassic
 
 import arrow.core.Either
 import arrow.core.raise.either
@@ -20,13 +20,13 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.toList
 
 @OptIn(FlowPreview::class)
-class WowHardcoreEntityResolver(
+class WowClassicEntityResolver(
     private val repo: EntitiesRepository,
     private val blizzardClient: BlizzardClient
-) : EntityResolver, WithLogger("WowHardcoreResolver") {
+) : EntityResolver, WithLogger("WowClassicResolver") {
 
     override suspend fun resolve(requested: List<EntityRequest>): ResolvedEntities {
-        val (newRequests, existing) = repo.getCurrentAndNewEntities(requested, Game.WOW_HC)
+        val (newRequests, existing) = repo.getCurrentAndNewEntities(requested, Game.WOW_CLASSIC)
 
         val (unchecked, checked) = newRequests.asFlow()
             .parMapUnordered(10) { req -> resolveCharacter(req as WowEntityRequest) }

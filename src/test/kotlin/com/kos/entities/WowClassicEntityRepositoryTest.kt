@@ -7,15 +7,15 @@ import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.datacache.repository.DataCacheRepository
 import com.kos.entities.EntitiesTestHelper.basicLolEntityEnrichedRequest
 import com.kos.entities.EntitiesTestHelper.basicWowRequestWithBlizzardId
-import com.kos.entities.EntitiesTestHelper.basicWowHardcoreEntity
+import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.InsertEntityRequest
 import com.kos.entities.domain.WowEntity
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.repository.GameEntityRepository
-import com.kos.entities.repository.WowHardcoreEntityDatabaseRepository
-import com.kos.entities.repository.WowHardcoreEntityInMemoryRepository
+import com.kos.entities.repository.WowClassicEntityDatabaseRepository
+import com.kos.entities.repository.WowClassicEntityInMemoryRepository
 import com.kos.views.Game
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlinx.coroutines.runBlocking
@@ -31,31 +31,31 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 import org.junit.jupiter.api.assertThrows
 
-abstract class WowHardcoreEntityRepositoryTestCommon<T> where T : GameEntityRepository, T : WithState<List<WowEntity>, T> {
+abstract class WowClassicEntityRepositoryTestCommon<T> where T : GameEntityRepository, T : WithState<List<WowEntity>, T> {
 
     abstract val repository: T
     abstract val dataCacheRepository: DataCacheRepository
 
     @Test
-    fun `given an empty repository i can insert wow hardcore characters`() {
+    fun `given an empty repository i can insert wow classic characters`() {
         runBlocking {
-            val expected = listOf(basicWowHardcoreEntity)
+            val expected = listOf(basicWowClassicEntity)
             assertEquals(expected, repository.insert(listOf(basicWowRequestWithBlizzardId)))
         }
     }
 
     @Test
-    fun `inserting a wow hardcore character with the same blizzardId as an existing one fails`() {
+    fun `inserting a wow classic character with the same blizzardId as an existing one fails`() {
         runBlocking {
-            repository.withState(listOf(basicWowHardcoreEntity))
+            repository.withState(listOf(basicWowClassicEntity))
             assertThrows<Exception> {
                 repository.insert(
                     listOf(
                         WowEntityRequest(
-                            basicWowHardcoreEntity.name,
-                            basicWowHardcoreEntity.region,
-                            basicWowHardcoreEntity.realm,
-                            basicWowHardcoreEntity.blizzardId
+                            basicWowClassicEntity.name,
+                            basicWowClassicEntity.region,
+                            basicWowClassicEntity.realm,
+                            basicWowClassicEntity.blizzardId
                         )
                     )
                 )
@@ -74,15 +74,15 @@ abstract class WowHardcoreEntityRepositoryTestCommon<T> where T : GameEntityRepo
     @Test
     fun `inserting a wow character request without a blizzardId is also accepted, defaulting blizzardId to 0`() {
         runBlocking {
-            val expected = basicWowHardcoreEntity.copy(blizzardId = 0)
+            val expected = basicWowClassicEntity.copy(blizzardId = 0)
             assertEquals(listOf(expected), repository.insert(listOf(basicWowRequest)))
         }
     }
 
     @Test
-    fun `given a repository with a wow hardcore character, i can update it`() {
+    fun `given a repository with a wow classic character, i can update it`() {
         runBlocking {
-            repository.withState(listOf(basicWowHardcoreEntity))
+            repository.withState(listOf(basicWowClassicEntity))
             val updatedName = "camilo"
             val updatedRegion = "eu"
             val updatedRealm = "stitches"
@@ -99,66 +99,66 @@ abstract class WowHardcoreEntityRepositoryTestCommon<T> where T : GameEntityRepo
     @Test
     fun `updating a request of the wrong type fails`() {
         runBlocking {
-            repository.withState(listOf(basicWowHardcoreEntity))
+            repository.withState(listOf(basicWowClassicEntity))
             assertThrows<Exception> { repository.update(1, basicLolEntityEnrichedRequest) }
         }
     }
 
     @Test
-    fun `given a repository of wow hardcore characters, i can retrieve one by id`() {
+    fun `given a repository of wow classic characters, i can retrieve one by id`() {
         runBlocking {
-            repository.withState(listOf(basicWowHardcoreEntity))
-            assertEquals(basicWowHardcoreEntity, repository.get(basicWowHardcoreEntity.id))
+            repository.withState(listOf(basicWowClassicEntity))
+            assertEquals(basicWowClassicEntity, repository.get(basicWowClassicEntity.id))
             assertEquals(null, repository.get(9999))
         }
     }
 
     @Test
-    fun `given a repository of wow hardcore characters, i can retrieve one by a character request`() {
+    fun `given a repository of wow classic characters, i can retrieve one by a character request`() {
         runBlocking {
-            repository.withState(listOf(basicWowHardcoreEntity))
+            repository.withState(listOf(basicWowClassicEntity))
             val request: EntityRequest = WowEntityRequest(
-                basicWowHardcoreEntity.name,
-                basicWowHardcoreEntity.region,
-                basicWowHardcoreEntity.realm
+                basicWowClassicEntity.name,
+                basicWowClassicEntity.region,
+                basicWowClassicEntity.realm
             )
-            assertEquals(basicWowHardcoreEntity, repository.get(request))
+            assertEquals(basicWowClassicEntity, repository.get(request))
         }
     }
 
     @Test
-    fun `given a repository of wow hardcore characters, i can retrieve one by an insert request`() {
+    fun `given a repository of wow classic characters, i can retrieve one by an insert request`() {
         runBlocking {
-            repository.withState(listOf(basicWowHardcoreEntity))
+            repository.withState(listOf(basicWowClassicEntity))
             val request: InsertEntityRequest = WowEntityRequest(
-                basicWowHardcoreEntity.name,
-                basicWowHardcoreEntity.region,
-                basicWowHardcoreEntity.realm
+                basicWowClassicEntity.name,
+                basicWowClassicEntity.region,
+                basicWowClassicEntity.realm
             )
-            assertEquals(basicWowHardcoreEntity, repository.get(request))
+            assertEquals(basicWowClassicEntity, repository.get(request))
         }
     }
 
     @Test
-    fun `given a repository of wow hardcore characters, i can retrieve all of them`() {
+    fun `given a repository of wow classic characters, i can retrieve all of them`() {
         runBlocking {
-            repository.withState(listOf(basicWowHardcoreEntity))
-            assertEquals(listOf(basicWowHardcoreEntity), repository.getAll())
+            repository.withState(listOf(basicWowClassicEntity))
+            assertEquals(listOf(basicWowClassicEntity), repository.getAll())
         }
     }
 
     @Test
-    fun `get characters to sync should filter WOW_HC characters by staleness just like other games`() {
+    fun `get characters to sync should filter WOW_CLASSIC characters by staleness just like other games`() {
         runBlocking {
-            val wowHcEntities = (1..3).map {
+            val wowClassicEntities = (1..3).map {
                 WowEntity(it.toLong(), it.toString(), it.toString(), it.toString(), it.toLong())
             }
-            repository.withState(wowHcEntities)
+            repository.withState(wowClassicEntities)
 
             dataCacheRepository.withState(
                 listOf(
-                    DataCache(1, "", OffsetDateTime.now(), Game.WOW_HC),
-                    DataCache(2, "", OffsetDateTime.now().minusMinutes(31), Game.WOW_HC)
+                    DataCache(1, "", OffsetDateTime.now(), Game.WOW_CLASSIC),
+                    DataCache(2, "", OffsetDateTime.now().minusMinutes(31), Game.WOW_CLASSIC)
                 )
             )
             val res = repository.getOlderThan(30, Int.MAX_VALUE)
@@ -168,10 +168,10 @@ abstract class WowHardcoreEntityRepositoryTestCommon<T> where T : GameEntityRepo
     }
 }
 
-class WowHardcoreEntityInMemoryRepositoryTest : WowHardcoreEntityRepositoryTestCommon<WowHardcoreEntityInMemoryRepository>() {
+class WowClassicEntityInMemoryRepositoryTest : WowClassicEntityRepositoryTestCommon<WowClassicEntityInMemoryRepository>() {
     override val dataCacheRepository = DataCacheInMemoryRepository()
-    override val repository: WowHardcoreEntityInMemoryRepository by lazy {
-        WowHardcoreEntityInMemoryRepository(dataCacheRepository) {
+    override val repository: WowClassicEntityInMemoryRepository by lazy {
+        WowClassicEntityInMemoryRepository(dataCacheRepository) {
             val ids = repository.state().map { it.id }
             if (ids.isEmpty()) 1L else ids.max() + 1
         }
@@ -184,7 +184,7 @@ class WowHardcoreEntityInMemoryRepositoryTest : WowHardcoreEntityRepositoryTestC
 }
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class WowHardcoreEntityDatabaseRepositoryTest : WowHardcoreEntityRepositoryTestCommon<WowHardcoreEntityDatabaseRepository>() {
+class WowClassicEntityDatabaseRepositoryTest : WowClassicEntityRepositoryTestCommon<WowClassicEntityDatabaseRepository>() {
     private val embeddedPostgres = EmbeddedPostgres.start()
 
     private val flyway = Flyway
@@ -194,7 +194,7 @@ class WowHardcoreEntityDatabaseRepositoryTest : WowHardcoreEntityRepositoryTestC
         .cleanDisabled(false)
         .load()
 
-    override val repository = WowHardcoreEntityDatabaseRepository(Database.connect(embeddedPostgres.postgresDatabase))
+    override val repository = WowClassicEntityDatabaseRepository(Database.connect(embeddedPostgres.postgresDatabase))
     override val dataCacheRepository = DataCacheDatabaseRepository(Database.connect(embeddedPostgres.postgresDatabase))
 
     @BeforeEach

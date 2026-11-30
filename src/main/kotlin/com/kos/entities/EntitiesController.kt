@@ -108,7 +108,7 @@ class EntitiesController(
                 entitiesService.wowForeverGuildExists(name, region).bind()
             }
 
-            Game.WOW_HC, Game.LOL -> raise(BadRequest("Guild existence can't be checked for $game"))
+            Game.WOW_CLASSIC, Game.LOL -> raise(BadRequest("Guild existence can't be checked for $game"))
         }
     }
 }

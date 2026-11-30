@@ -225,7 +225,7 @@ class ViewsService(
     ): Either<CreateViewError, Unit> = either {
         request.extraArguments?.let { extra ->
             when (request.game) {
-                Game.WOW, Game.WOW_HC, Game.WOW_FOREVER -> {
+                Game.WOW, Game.WOW_CLASSIC, Game.WOW_FOREVER -> {
                     ensure(extra is WowExtraArguments) { ExtraArgumentsWrongType }
                     if (extra.isGuild) ensure(request.entities.size == 1) { GuildViewMoreThanOneEntity }
                 }

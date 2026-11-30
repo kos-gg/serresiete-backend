@@ -24,25 +24,25 @@ fun wowForeverEntityRequest(name: String, surname: String, region: String): WowF
     WowForeverEntityRequest(name, surname, region)
 
 fun existingEntityRow(game: Game): Map<String, String> = when (game) {
-    Game.WOW, Game.WOW_HC -> mapOf("name" to "Sanxei", "region" to "eu", "realm" to "Silvermoon")
+    Game.WOW, Game.WOW_CLASSIC -> mapOf("name" to "Sanxei", "region" to "eu", "realm" to "Silvermoon")
     Game.LOL -> mapOf("name" to "GTP ZeroMVPs", "tag" to "EUW")
     Game.WOW_FOREVER -> mapOf("name" to "Sanxei", "surname" to "Tarde", "region" to "eu")
 }
 
 fun newEntityRow(game: Game): Map<String, String> = when (game) {
-    Game.WOW, Game.WOW_HC -> mapOf("name" to "Threndil", "region" to "eu", "realm" to "Silvermoon")
+    Game.WOW, Game.WOW_CLASSIC -> mapOf("name" to "Threndil", "region" to "eu", "realm" to "Silvermoon")
     Game.LOL -> mapOf("name" to "Faker", "tag" to "T1")
     Game.WOW_FOREVER -> mapOf("name" to "Threndil", "surname" to "Pronto", "region" to "eu")
 }
 
 fun Game.entityRequest(row: Map<String, String>): EntityRequest = when (this) {
-    Game.WOW, Game.WOW_HC -> WowEntityRequest(row.getValue("name"), row.getValue("region"), row.getValue("realm"))
+    Game.WOW, Game.WOW_CLASSIC -> WowEntityRequest(row.getValue("name"), row.getValue("region"), row.getValue("realm"))
     Game.LOL -> LolEntityRequest(row.getValue("name"), row.getValue("tag"))
     Game.WOW_FOREVER -> wowForeverEntityRequest(row.getValue("name"), row.getValue("surname"), row.getValue("region"))
 }
 
 fun Game.entityRequestJson(row: Map<String, String>): JsonObject = when (this) {
-    Game.WOW, Game.WOW_HC -> buildJsonObject {
+    Game.WOW, Game.WOW_CLASSIC -> buildJsonObject {
         put("type", "wow")
         put("name", row["name"])
         put("region", row["region"])
