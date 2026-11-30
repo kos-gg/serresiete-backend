@@ -24,6 +24,8 @@ class NewEventsListener(
                 connect().use { connection ->
                     connection.createStatement().use { it.execute("LISTEN $CHANNEL") }
                     logger.info("Listening for new events")
+                    // Events saved while it wasn't listening.
+                    newEvents.signal()
                     val notifications = connection.unwrap(PGConnection::class.java)
                     while (isActive) {
                         if (!notifications.getNotifications(WAIT.toMillis().toInt()).isNullOrEmpty()) newEvents.signal()

@@ -20,7 +20,7 @@
 - **Subscriptions react to new events right away**: they read events in batches of 100 and are woken up as soon as
   any instance saves an event (Postgres `LISTEN/NOTIFY` on channel `new_events`, over a connection of its own outside
   the pool), instead of waiting up to 10s. While an instance can't listen it retries every 5s and its subscriptions
-  keep polling every 10s.
+  keep polling every 10s; when it listens again it wakes them up for the events saved meanwhile.
 - **Event cleanup only waits for the subscriptions the application runs**: a row left behind by a removed
   subscription no longer keeps every event forever.
 - **Event and task timestamps are stored as `timestamptz`** instead of text compared as strings.
@@ -60,6 +60,8 @@
   `timestamptz`.
 - Migration `V1794900001__Create_leases_table.sql` creates `leases`.
 - Migration `V1794900002__Drop_events_aggregate_root_index.sql` drops the unused index on `events.aggregate_root`.
+- Each instance now holds one more database connection (the event listener). Supabase's session pooler allows 15
+  clients, so with two machines `POSTGRES_MAX_POOL_SIZE` is set to `6` (2 × 6 pooled + 2 listeners = 14).
 
 ## [7.8.0] - 29-11-2026
 

@@ -260,6 +260,22 @@ class EventStoreDatabaseTest : EventStoreTest() {
     }
 
     @Test
+    fun `a listener wakes its subscriptions up once it starts listening, for events saved while it couldn't`() {
+        runBlocking {
+            val thisInstance = NewEventsSignal()
+            val wakeUps = thisInstance.listen()
+            val listening = launch(Dispatchers.IO) {
+                NewEventsListener({ embeddedPostgres.postgresDatabase.connection }, thisInstance).listen()
+            }
+
+            val woken = withTimeoutOrNull(10_000) { wakeUps.receive() }
+            listening.cancelAndJoin()
+
+            assertEquals(Unit, woken)
+        }
+    }
+
+    @Test
     fun `an event saved by another instance wakes up this instance's listener`() {
         runBlocking {
             val thisInstance = NewEventsSignal()

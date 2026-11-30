@@ -3,12 +3,18 @@ package com.kos.leases
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlinx.coroutines.runBlocking
 import org.flywaydb.core.Flyway
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import org.jetbrains.exposed.sql.Database
+import org.jetbrains.exposed.sql.DatabaseConfig
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
+import java.sql.Connection
 import java.time.Duration
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -78,7 +84,25 @@ class LeasesDatabaseRepositoryTest : LeasesRepositoryTest() {
         .cleanDisabled(false)
         .load()
 
-    override val repository = LeasesDatabaseRepository(Database.connect(embeddedPostgres.postgresDatabase))
+    // Like production, whose pool defaults to REPEATABLE READ.
+    override val repository = LeasesDatabaseRepository(
+        Database.connect(
+            embeddedPostgres.postgresDatabase,
+            databaseConfig = DatabaseConfig { defaultIsolationLevel = Connection.TRANSACTION_REPEATABLE_READ }
+        )
+    )
+
+    @Test
+    fun `its holder renewing while someone else tries to take it never fails`() = runBlocking {
+        repository.tryAcquire("lease", "a", Duration.ofMinutes(5))
+
+        val attempts = (1..20).map { i ->
+            async(Dispatchers.IO) { repository.tryAcquire("lease", if (i % 2 == 0) "a" else "b", Duration.ofMinutes(5)) }
+        }.awaitAll()
+
+        assertEquals(List(10) { true }, attempts.filterIndexed { i, _ -> i % 2 == 1 })
+        assertEquals(List(10) { false }, attempts.filterIndexed { i, _ -> i % 2 == 0 })
+    }
 
     @BeforeEach
     fun beforeEach() {
