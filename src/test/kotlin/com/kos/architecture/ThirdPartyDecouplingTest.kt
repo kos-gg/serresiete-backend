@@ -18,9 +18,9 @@ class ThirdPartyDecouplingTest {
     private val pendingToDecouple: Set<String> = setOf(
         "com.kos.scripts.BlizzardStaticItemsConverterKt",
         "com.kos.scripts.StaticWowItem",
-        "com.kos.sources.wowhc.staticdata.wowitems.WowItemsDatabaseRepository",
-        "com.kos.sources.wowhc.staticdata.wowitems.scripts.BlizzardStaticItemsConverterKt",
-        "com.kos.sources.wowhc.staticdata.wowitems.scripts.StaticWowItem"
+        "com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository",
+        "com.kos.sources.wowclassic.staticdata.wowitems.scripts.BlizzardStaticItemsConverterKt",
+        "com.kos.sources.wowclassic.staticdata.wowitems.scripts.StaticWowItem"
     )
 
     private val allowedToKnowThirdPartyModels = DescribedPredicate.describe<JavaClass>(

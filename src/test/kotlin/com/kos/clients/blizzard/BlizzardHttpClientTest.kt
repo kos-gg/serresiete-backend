@@ -25,6 +25,7 @@ import com.kos.datacache.domain.WowWeaponStats
 import com.kos.datacache.domain.WowWeaponDisplayableStats
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
 import com.kos.entities.domain.WowCharacter
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowForeverCharacter
 import com.kos.entities.domain.WowForeverGuildMember
 import java.time.Instant
@@ -33,8 +34,8 @@ import java.time.ZoneId
 import com.kos.sources.wow.KeystoneBestRun
 import com.kos.sources.wow.MythicKeystoneProfile
 import com.kos.sources.wowforever.WowForeverEquippedItem
-import com.kos.sources.wowhc.WowEquippedItemRef
-import com.kos.sources.wowhc.WowItemDetails
+import com.kos.sources.wowclassic.WowEquippedItemRef
+import com.kos.sources.wowclassic.WowItemDetails
 import io.ktor.client.*
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*
@@ -60,7 +61,7 @@ class BlizzardHttpClientTest {
         runBlocking {
             givenAValidToken()
             val result: Either<ClientError, WowCharacter?> = blizzardClient.getClassicProfile(
-                "region", "realm", "name"
+                WowClassicMode.ERA, "region", "realm", "name"
             )
             assertEquals(Either.Right(getWowCharacterResponse.toWowCharacter()), result)
         }
@@ -70,7 +71,7 @@ class BlizzardHttpClientTest {
     fun `getClassicProfile returns not found when blizzard doesn't find the character`() = runBlocking {
         givenAValidToken()
 
-        assertEquals(Either.Left(NotFound), blizzardClient.getClassicProfile("region", "realm", "unknown"))
+        assertEquals(Either.Left(NotFound), blizzardClient.getClassicProfile(WowClassicMode.ERA, "region", "realm", "unknown"))
     }
 
     @Test
@@ -92,7 +93,7 @@ class BlizzardHttpClientTest {
         givenAValidToken()
 
         val result =
-            blizzardClient.getCharacterMedia("region", "realm", "name")
+            blizzardClient.getCharacterMedia(WowClassicMode.ERA, "region", "realm", "name")
 
         assertEquals(
             BlizzardMockHelper.getCharacterMedia(basicWowEntity),
@@ -105,7 +106,7 @@ class BlizzardHttpClientTest {
         givenAValidToken()
 
         val result =
-            blizzardClient.getCharacterEquipment("region", "realm", "name")
+            blizzardClient.getCharacterEquipment(WowClassicMode.ERA, "region", "realm", "name")
 
         assertEquals(
             Either.Right(BlizzardMockHelper.getWowEquipmentResponse.toEquippedItemRefs()),
@@ -118,7 +119,7 @@ class BlizzardHttpClientTest {
         givenAValidToken()
 
         val result =
-            blizzardClient.getCharacterSpecializations("region", "realm", "name")
+            blizzardClient.getCharacterSpecializations(WowClassicMode.ERA, "region", "realm", "name")
 
         assertEquals(
             Either.Right(BlizzardMockHelper.getWowSpecializationsResponse.toActiveSpecializations()),
@@ -131,7 +132,7 @@ class BlizzardHttpClientTest {
         givenAValidToken()
 
         val result =
-            blizzardClient.getCharacterStats("region", "realm", "name")
+            blizzardClient.getCharacterStats(WowClassicMode.ERA, "region", "realm", "name")
 
         assertEquals(
             Either.Right(BlizzardMockHelper.getWowStatsResponse.toWowStats()),
@@ -144,7 +145,7 @@ class BlizzardHttpClientTest {
         givenAValidToken()
 
         val result =
-            blizzardClient.getItemMedia("region", 123L)
+            blizzardClient.getItemMedia(WowClassicMode.ERA, "region", 123L)
 
         assertEquals(
             BlizzardMockHelper.getItemMedia(),
@@ -157,23 +158,10 @@ class BlizzardHttpClientTest {
         givenAValidToken()
 
         val result =
-            blizzardClient.getItem("region", 18421)
+            blizzardClient.getItem(WowClassicMode.ERA, "region", 18421)
 
         assertEquals(
             Either.Right(BlizzardMockHelper.getWowItemResponse.toWowItemDetails()),
-            result
-        )
-    }
-
-    @Test
-    fun `getRealm returns successful response`() = runBlocking {
-        givenAValidToken()
-
-        val result =
-            blizzardClient.getRealm("region", 1L)
-
-        assertEquals(
-            Either.Right(BlizzardMockHelper.notHardcoreRealm.toWowRealm()),
             result
         )
     }
@@ -183,7 +171,7 @@ class BlizzardHttpClientTest {
         givenAValidToken()
 
         val result =
-            blizzardClient.getHardcoreGuildRoster("region", "realm", "guild")
+            blizzardClient.getClassicGuildRoster(WowClassicMode.ERA, "region", "realm", "guild")
 
         assertEquals(
             Either.Right(BlizzardMockHelper.getWowGuildRosterResponse.toGuildRoster()),
@@ -663,6 +651,32 @@ class BlizzardHttpClientTest {
         givenAValidToken()
 
         assertEquals(Either.Right("1.jpg"), blizzardClient.getForeverItemMedia("eu", 6125))
+    }
+
+    @Test
+    fun `classic calls send the namespace of the mode and region without a namespace query parameter`() = runBlocking {
+        givenAValidToken()
+        val engine = MockEngine { respondError(HttpStatusCode.NotFound) }
+        val recordingClient = BlizzardHttpClient(HttpClient(engine) {
+            blizzardHttpClientConfig(RetryConfig(0, 0), blizzardAuthClient)
+        })
+        val mode = WowClassicMode.ANNIVERSARY
+
+        recordingClient.getClassicProfile(mode, "us", "realm", "name")
+        recordingClient.getCharacterMedia(mode, "us", "realm", "name")
+        recordingClient.getCharacterEquipment(mode, "us", "realm", "name")
+        recordingClient.getCharacterStats(mode, "us", "realm", "name")
+        recordingClient.getCharacterSpecializations(mode, "us", "realm", "name")
+        recordingClient.getClassicGuildRoster(mode, "us", "realm", "guild")
+        recordingClient.getItem(mode, "us", 18421)
+        recordingClient.getItemMedia(mode, "us", 18421)
+
+        assertEquals(
+            List(6) { "profile-classicann-us" } + List(2) { "static-classicann-us" },
+            engine.requestHistory.map { it.headers["Battlenet-Namespace"] }
+        )
+        assertTrue(engine.requestHistory.all { it.url.host == "us.api.blizzard.com" })
+        assertTrue(engine.requestHistory.none { it.url.parameters.contains("namespace") })
     }
 
     private suspend fun givenAValidToken() {

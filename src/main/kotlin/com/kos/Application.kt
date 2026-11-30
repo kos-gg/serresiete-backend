@@ -74,11 +74,11 @@ import com.kos.sources.wowforever.WowForeverEntityResolver
 import com.kos.sources.wowforever.WowForeverGuildResolver
 import com.kos.sources.wowforever.WowForeverEntitySynchronizer
 import com.kos.sources.wowforever.media.WowForeverMediaDatabaseRepository
-import com.kos.sources.wowhc.WowHardcoreEntityResolver
-import com.kos.sources.wowhc.WowHardcoreEntitySynchronizer
-import com.kos.sources.wowhc.WowHardcoreGuildResolver
-import com.kos.sources.wowhc.WowHardcoreGuildUpdater
-import com.kos.sources.wowhc.staticdata.wowitems.WowItemsDatabaseRepository
+import com.kos.sources.wowclassic.WowClassicEntityResolver
+import com.kos.sources.wowclassic.WowClassicEntitySynchronizer
+import com.kos.sources.wowclassic.WowClassicGuildResolver
+import com.kos.sources.wowclassic.WowClassicGuildUpdater
+import com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository
 import com.kos.tasks.TaskType
 import com.kos.tasks.TasksController
 import com.kos.tasks.TasksLauncher
@@ -163,16 +163,16 @@ fun Application.module() {
 
     val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
     val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, seasonRepository)
-    val wowHardcoreResolver = WowHardcoreEntityResolver(entitiesRepository, blizzardClient)
-    val wowHardcoreGuildResolver = WowHardcoreGuildResolver(entitiesRepository, blizzardClient, wowHardcoreResolver)
+    val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
+    val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
     val lolResolver = LolEntityResolver(entitiesRepository, riotHttpClient)
     val wowForeverResolver = WowForeverEntityResolver(entitiesRepository, blizzardClient)
     val wowForeverGuildResolver = WowForeverGuildResolver(entitiesRepository, blizzardClient)
     val entityResolverProvider = EntityResolverProvider(
         wowResolver = wowResolver,
         wowGuildResolver = wowGuildResolver,
-        wowHardcoreResolver = wowHardcoreResolver,
-        wowHardcoreGuildResolver = wowHardcoreGuildResolver,
+        wowClassicResolver = wowClassicResolver,
+        wowClassicGuildResolver = wowClassicGuildResolver,
         lolResolver = lolResolver,
         wowForeverResolver = wowForeverResolver,
         wowForeverGuildResolver = wowForeverGuildResolver
@@ -188,13 +188,12 @@ fun Application.module() {
 
     val lolEntitySynchronizer = LolEntitySynchronizer(dataCacheRepository, riotHttpClient)
 
-    val wowHardcoreEntitySynchronizer = WowHardcoreEntitySynchronizer(
+    val wowClassicEntitySynchronizer = WowClassicEntitySynchronizer(
         dataCacheRepository,
-        entitiesRepository,
         raiderIoHttpClient,
         blizzardClient,
         WowItemsDatabaseRepository(db),
-        System.getenv("WOW_HC_SYNC_CONCURRENCY")?.toInt() ?: 10,
+        System.getenv("WOW_CLASSIC_SYNC_CONCURRENCY")?.toInt() ?: 10,
     )
     val wowEntitySynchronizer = WowEntitySynchronizer(
         dataCacheRepository,
@@ -216,7 +215,7 @@ fun Application.module() {
     val entitySynchronizerProvider =
         EntitySynchronizerProvider(
             wowSynchronizer = wowEntitySynchronizer,
-            wowHardcoreSynchronizer = wowHardcoreEntitySynchronizer,
+            wowClassicSynchronizer = wowClassicEntitySynchronizer,
             lolSynchronizer = lolEntitySynchronizer,
             wowForeverSynchronizer = wowForeverEntitySynchronizer
         )
@@ -228,8 +227,8 @@ fun Application.module() {
             eventStore
         )
 
-    val wowHardcoreGuildUpdater =
-        WowHardcoreGuildUpdater(wowHardcoreGuildResolver, wowHardcoreResolver, entitiesRepository, viewsRepository)
+    val wowClassicGuildUpdater =
+        WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
     val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
     val wowForeverGuildUpdater = GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
 
@@ -239,7 +238,7 @@ fun Application.module() {
         entityResolverProvider,
         wowGuildResolver,
         lolUpdater,
-        wowHardcoreGuildUpdater,
+        wowClassicGuildUpdater,
         wowGuildUpdater,
         wowForeverGuildResolver,
         wowForeverGuildUpdater
@@ -271,7 +270,7 @@ fun Application.module() {
             mapOf(
                 Game.LOL to (System.getenv("LOL_SYNC_BUDGET")?.toInt() ?: 65),
                 Game.WOW to (System.getenv("WOW_SYNC_BUDGET")?.toInt() ?: 3300),
-                Game.WOW_HC to (System.getenv("WOW_HC_SYNC_BUDGET")?.toInt() ?: 4860),
+                Game.WOW_CLASSIC to (System.getenv("WOW_CLASSIC_SYNC_BUDGET")?.toInt() ?: 4860),
                 Game.WOW_FOREVER to (System.getenv("WOW_FOREVER_SYNC_BUDGET")?.toInt() ?: 2000)
             )
         )
@@ -298,8 +297,8 @@ fun Application.module() {
         eventSubscription("views") { ViewsEventProcessor(it, viewsEventService).process() },
         eventSubscription("sync-lol") { GameSyncEventProcessor(it, entitiesService, lolEntitySynchronizer).process() },
         eventSubscription("sync-wow") { GameSyncEventProcessor(it, entitiesService, wowEntitySynchronizer).process() },
-        eventSubscription("sync-wow-hc") {
-            GameSyncEventProcessor(it, entitiesService, wowHardcoreEntitySynchronizer).process()
+        eventSubscription("sync-wow-classic") {
+            GameSyncEventProcessor(it, entitiesService, wowClassicEntitySynchronizer).process()
         },
         eventSubscription("sync-wow-forever") {
             GameSyncEventProcessor(it, entitiesService, wowForeverEntitySynchronizer).process()
@@ -314,7 +313,7 @@ fun Application.module() {
             EventCleanupTaskRunner(eventStore, subscriptionsRepository, eventSubscriptions.map { it.subscriptionName }.toSet()),
             UpdateLolEntitiesTaskRunner(entitiesService),
             CacheClearTaskRunner(dataCacheService),
-            UpdateWowHardcoreGuildsTaskRunner(entitiesService),
+            UpdateWowClassicGuildsTaskRunner(entitiesService),
             UpdateWowGuildsTaskRunner(entitiesService),
             UpdateWowForeverGuildsTaskRunner(entitiesService),
             UpdateMythicPlusSeasonTaskRunner(wowSeasonService),
@@ -331,8 +330,8 @@ fun Application.module() {
                 entitySynchronizerProvider
             ),
             CacheGameDataTaskRunner(
-                Game.WOW_HC,
-                TaskType.CACHE_WOW_HC_DATA_TASK,
+                Game.WOW_CLASSIC,
+                TaskType.CACHE_WOW_CLASSIC_DATA_TASK,
                 syncEntitySelector,
                 entitySynchronizerProvider
             ),

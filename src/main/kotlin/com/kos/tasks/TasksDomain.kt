@@ -64,8 +64,8 @@ enum class TaskType {
     CACHE_WOW_DATA_TASK {
         override fun toString(): String = "cacheWowDataTask"
     },
-    CACHE_WOW_HC_DATA_TASK {
-        override fun toString(): String = "cacheWowHcDataTask"
+    CACHE_WOW_CLASSIC_DATA_TASK {
+        override fun toString(): String = "cacheWowClassicDataTask"
     },
     CACHE_WOW_FOREVER_DATA_TASK {
         override fun toString(): String = "cacheWowForeverDataTask"
@@ -85,8 +85,8 @@ enum class TaskType {
     CACHE_CLEAR_TASK {
         override fun toString(): String = "cacheClearTask"
     },
-    UPDATE_WOW_HARDCORE_GUILDS {
-        override fun toString(): String = "updateWowHardcoreGuilds"
+    UPDATE_WOW_CLASSIC_GUILDS {
+        override fun toString(): String = "updateWowClassicGuilds"
     },
     UPDATE_MYTHIC_PLUS_SEASON {
         override fun toString(): String = "updateMythicPlusSeason"
@@ -107,14 +107,14 @@ enum class TaskType {
     companion object {
         fun fromString(value: String): Either<InvalidTaskType, TaskType> = when (value) {
             "cacheWowDataTask" -> Either.Right(CACHE_WOW_DATA_TASK)
-            "cacheWowHcDataTask" -> Either.Right(CACHE_WOW_HC_DATA_TASK)
+            "cacheWowClassicDataTask" -> Either.Right(CACHE_WOW_CLASSIC_DATA_TASK)
             "cacheWowForeverDataTask" -> Either.Right(CACHE_WOW_FOREVER_DATA_TASK)
             "cacheLolDataTask" -> Either.Right(CACHE_LOL_DATA_TASK)
             "tokenCleanupTask" -> Either.Right(TOKEN_CLEANUP_TASK)
             "taskCleanupTask" -> Either.Right(TASK_CLEANUP_TASK)
             "updateLolEntitiesTask" -> Either.Right(UPDATE_LOL_ENTITIES_TASK)
             "cacheClearTask" -> Either.Right(CACHE_CLEAR_TASK)
-            "updateWowHardcoreGuilds" -> Either.Right(UPDATE_WOW_HARDCORE_GUILDS)
+            "updateWowClassicGuilds" -> Either.Right(UPDATE_WOW_CLASSIC_GUILDS)
             "updateMythicPlusSeason" -> Either.Right(UPDATE_MYTHIC_PLUS_SEASON)
             "cacheGameViewDataTask" -> Either.Right(CACHE_GAME_VIEW_DATA_TASK)
             "updateWowGuilds" -> Either.Right(UPDATE_WOW_GUILDS)

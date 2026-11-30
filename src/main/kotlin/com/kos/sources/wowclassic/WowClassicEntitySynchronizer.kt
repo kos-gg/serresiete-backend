@@ -1,0 +1,291 @@
+package com.kos.sources.wowclassic
+
+import arrow.core.Either
+import arrow.core.getOrElse
+import arrow.core.raise.either
+import arrow.core.raise.recover
+import arrow.fx.coroutines.parMapUnordered
+import com.kos.clients.ClientError
+import com.kos.clients.NotFound
+import com.kos.clients.blizzard.BlizzardClient
+import com.kos.clients.raiderio.RaiderIoClient
+import com.kos.common.WithLogger
+import com.kos.datacache.DataCache
+import com.kos.datacache.domain.*
+import com.kos.datacache.repository.DataCacheRepository
+import com.kos.entities.PartialFailure
+import com.kos.entities.ThirdPartyCallFailed
+import com.kos.entities.domain.Entity
+import com.kos.entities.domain.WowClassicMode
+import com.kos.entities.domain.WowEntity
+import com.kos.entities.domain.classicMode
+import com.kos.entities.sync.EntitySynchronizer
+import com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository
+import com.kos.views.Game
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.flow.fold
+import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.polymorphic
+import java.time.Duration
+import java.time.OffsetDateTime
+import com.kos.entities.domain.WowCharacter
+
+class WowClassicEntitySynchronizer(
+    private val dataCacheRepository: DataCacheRepository,
+    private val raiderIoClient: RaiderIoClient,
+    private val blizzardClient: BlizzardClient,
+    private val wowItemsDatabaseRepository: WowItemsDatabaseRepository,
+    private val concurrency: Int = 10,
+) : EntitySynchronizer, WithLogger("WowClassicEntitySynchronizer") {
+
+    override val game: Game = Game.WOW_CLASSIC
+    private val cachedData = WowClassicCachedData(dataCacheRepository)
+    override val json: Json = Json {
+        serializersModule = SerializersModule {
+            polymorphic(Data::class) {
+                subclass(WowClassicData::class, WowClassicData.serializer())
+                subclass(WowClassicMopData::class, WowClassicMopData.serializer())
+            }
+        }
+        ignoreUnknownKeys = true
+        encodeDefaults = false
+    }
+
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    override suspend fun synchronize(entities: List<Entity>): List<PartialFailure> =
+        coroutineScope {
+            val wowEntities = entities.filterIsInstance<WowEntity>()
+
+            val dataChannel = Channel<DataCache>()
+            val errorChannel = Channel<PartialFailure>()
+            val errors = mutableListOf<PartialFailure>()
+
+            val errorsCollector = launch {
+                errorChannel.consumeAsFlow()
+                    .collect {
+                        errors.add(it)
+                    }
+            }
+
+            val dataCollector = launch {
+                dataChannel.consumeAsFlow()
+                    .buffer(50)
+                    .collect {
+                        dataCacheRepository.insert(listOf(it))
+                        logger.info("Cached entity ${it.entityId}")
+                    }
+            }
+
+            val start = OffsetDateTime.now()
+            val cached = wowEntities
+                .asFlow()
+                .parMapUnordered(concurrency) { entity ->
+                    synchronizeWowClassicEntity(entity).mapLeft { ThirdPartyCallFailed(entity.id, it) }
+                }
+                .fold(0) { cached, result ->
+                    result.fold(
+                        ifLeft = {
+                            errorChannel.send(it)
+                            cached
+                        },
+                        ifRight = { data ->
+                            data?.let {
+                                dataChannel.send(it)
+                                cached + 1
+                            } ?: cached
+                        }
+                    )
+                }
+
+            errorChannel.close()
+            dataChannel.close()
+
+            errorsCollector.join()
+            dataCollector.join()
+
+            logger.info(
+                "Finished caching Wow HC entities: $cached cached, " +
+                        "${wowEntities.size - cached - errors.size} skipped (dead, or gone without data to mark as dead), " +
+                        "${errors.size} failed in ${Duration.between(start, OffsetDateTime.now()).toSeconds()}s"
+            )
+
+            errors
+        }
+
+    private suspend fun synchronizeWowClassicEntity(entity: WowEntity): Either<ClientError, DataCache?> {
+        val newestCachedData = cachedData.newest(entity.id)
+        return when (entity.classicMode) {
+            WowClassicMode.ERA_HARDCORE -> synchronizeHardcoreCharacter(entity, newestCachedData as? WowClassicData)
+            WowClassicMode.PROGRESSION -> either {
+                val character = getProfile(entity).bind()
+                fetchMopData(entity, character, newestCachedData).bind().toDataCache(entity)
+            }
+            else -> either {
+                val character = getProfile(entity).bind()
+                fetchClassicData(entity, character, newestCachedData).bind().toDataCache(entity)
+            }
+        }
+    }
+
+    private suspend fun getProfile(entity: WowEntity): Either<ClientError, WowCharacter> =
+        blizzardClient.getClassicProfile(entity.classicMode, entity.region, entity.realm, entity.name)
+
+    private suspend fun synchronizeHardcoreCharacter(
+        entity: WowEntity,
+        newestCachedData: WowClassicData?
+    ): Either<ClientError, DataCache?> =
+        if (newestCachedData?.isDead == true) Either.Right(null)
+        else either {
+            val classicData = when (val lookup = lookUpHardcoreCharacter(entity).bind()) {
+                is HardcoreCharacterLookup.Found -> fetchClassicData(entity, lookup.character, newestCachedData).bind()
+                HardcoreCharacterLookup.Gone -> markAsDead(entity, newestCachedData)
+            }
+            classicData?.toDataCache(entity)
+        }
+
+    private suspend fun lookUpHardcoreCharacter(entity: WowEntity): Either<ClientError, HardcoreCharacterLookup> =
+        either {
+            val status = blizzardClient
+                .getClassicCharacterStatus(entity.classicMode, entity.region, entity.realm, entity.name)
+                .getOrElse { if (it is NotFound) null else raise(it) }
+
+            if (status != null && (status.id != entity.blizzardId || !status.isValid)) HardcoreCharacterLookup.Gone
+            else {
+                val character = getProfile(entity)
+                    .getOrElse { if (it is NotFound) null else raise(it) }
+
+                when {
+                    status != null && character != null -> HardcoreCharacterLookup.Found(character)
+                    status == null && character == null -> HardcoreCharacterLookup.Gone
+                    else -> raise(NotFound)
+                }
+            }
+        }
+
+    private fun markAsDead(entity: WowEntity, newestCachedData: WowClassicData?): WowClassicData? =
+        newestCachedData?.copy(isDead = true) ?: run {
+            logger.warn(
+                "Character ${entity.name} (${entity.region}/${entity.realm}, id ${entity.id}) is gone from Blizzard " +
+                    "but has no cached data to mark as dead, leaving it untouched"
+            )
+            null
+        }
+
+    private suspend fun fetchClassicData(
+        entity: WowEntity,
+        character: WowCharacter,
+        newestCachedData: WowClassicCharacterData?
+    ): Either<ClientError, WowClassicData> = either {
+        val avatar = blizzardClient.getCharacterMedia(
+            entity.classicMode,
+            entity.region,
+            entity.realm,
+            entity.name
+        ).bind()
+
+        val equippedItems = blizzardClient.getCharacterEquipment(
+            entity.classicMode,
+            entity.region,
+            entity.realm,
+            entity.name
+        ).bind()
+
+        val stats = blizzardClient.getCharacterStats(
+            entity.classicMode,
+            entity.region,
+            entity.realm,
+            entity.name
+        ).bind()
+
+        val specializations = blizzardClient.getCharacterSpecializations(
+            entity.classicMode,
+            entity.region,
+            entity.realm,
+            entity.name
+        ).bind()
+
+        val wowHeadEmbeddedTalents =
+            raiderIoClient.wowheadEmbeddedCalculator(entity.region, entity.realm, entity.name).getOrNull()
+
+        character.toWowClassicData(
+            entity.region,
+            avatar,
+            fetchItems(entity, equippedItems, newestCachedData).bind(),
+            stats,
+            WowTalents(wowHeadEmbeddedTalents, specializations)
+        )
+    }
+
+    private suspend fun fetchMopData(
+        entity: WowEntity,
+        character: WowCharacter,
+        newestCachedData: WowClassicCharacterData?
+    ): Either<ClientError, WowClassicMopData> = either {
+        val avatar = blizzardClient.getCharacterMedia(entity.classicMode, entity.region, entity.realm, entity.name).bind()
+        val equippedItems = blizzardClient.getMopCharacterEquipment(entity.region, entity.realm, entity.name).bind()
+        val stats = blizzardClient.getMopCharacterStats(entity.region, entity.realm, entity.name).bind()
+        val talents = blizzardClient.getMopCharacterSpecializations(entity.region, entity.realm, entity.name).bind()
+
+        character.toWowClassicMopData(
+            entity.region,
+            avatar,
+            fetchItems(entity, equippedItems, newestCachedData).bind(),
+            stats,
+            talents
+        )
+    }
+
+    private suspend fun fetchItems(
+        entity: WowEntity,
+        equippedItems: List<WowEquippedItemRef>,
+        newestCachedData: WowClassicCharacterData?
+    ): Either<ClientError, List<WowItem>> = either {
+        val existentItemsAndItemsToRequest =
+            getExistentItemsAndItemsToRequest(newestCachedData, equippedItems)
+
+        //TODO: BRING BACK RETRY WHEN IT PERFORMS BETTER.
+        val newItemsWithIcons =
+            getNewItemsWithIcons(existentItemsAndItemsToRequest, entity).bindAll()
+
+        existentItemsAndItemsToRequest.first + newItemsWithIcons
+    }
+
+    private fun Data.toDataCache(entity: WowEntity): DataCache =
+        DataCache(entity.id, json.encodeToString<Data>(this), OffsetDateTime.now(), Game.WOW_CLASSIC)
+
+    private suspend fun getNewItemsWithIcons(
+        existentItemsAndItemsToRequest: Pair<List<WowItem>, List<WowEquippedItemRef>>,
+        wowEntity: WowEntity
+    ): List<Either<ClientError, WowItem>> =
+        existentItemsAndItemsToRequest.second.map { equippedItem ->
+            either {
+                val item = recover({
+                    blizzardClient.getItem(wowEntity.classicMode, wowEntity.region, equippedItem.itemId).bind()
+                }) { blizzardError ->
+                    wowItemsDatabaseRepository.getItem(equippedItem.itemId) ?: raise(blizzardError)
+                }
+
+                val icon = blizzardClient.getItemMedia(wowEntity.classicMode, wowEntity.region, equippedItem.itemId)
+                    .getOrElse { wowItemsDatabaseRepository.getItemMedia(equippedItem.itemId) }
+
+                item.toWowItem(equippedItem, icon)
+            }
+        }
+
+    private fun getExistentItemsAndItemsToRequest(
+        newestDataCacheEntry: WowClassicCharacterData?,
+        equippedItems: List<WowEquippedItemRef>
+    ): Pair<List<WowItem>, List<WowEquippedItemRef>> {
+        val cachedItems = newestDataCacheEntry?.items.orEmpty().associateBy { it.id }
+        return equippedItems.mapNotNull { cachedItems[it.itemId] } to equippedItems.filter { it.itemId !in cachedItems }
+    }
+}

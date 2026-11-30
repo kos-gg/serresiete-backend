@@ -5,6 +5,7 @@ import com.kos.common.WithLogger
 import com.kos.entities.EntityUpdater
 import com.kos.entities.GuildUpdateFailed
 import com.kos.entities.PartialFailure
+import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.InsertEntityRequest
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.views.repository.ViewsRepository
@@ -20,14 +21,27 @@ class GuildUpdater<G : Guild, M : InsertEntityRequest>(
             .values
             .mapNotNull { rows ->
                 val guild = rows.first().first
-                Either.catch { updateGuild(guild, rows.map { it.second }) }
-                    .leftOrNull()
-                    ?.let { GuildUpdateFailed(guild, it) }
+                update(guild, guild.toRequest(), rows.map { it.second })
             }
 
-    private suspend fun updateGuild(guild: G, viewIds: List<String>) {
+    suspend fun update(
+        guild: G,
+        request: EntityRequest,
+        viewIds: List<String>,
+        canLeaveView: suspend (entityId: Long) -> Boolean = { true }
+    ): PartialFailure? =
+        Either.catch { updateGuild(guild, request, viewIds, canLeaveView) }
+            .leftOrNull()
+            ?.let { GuildUpdateFailed(guild, it) }
+
+    private suspend fun updateGuild(
+        guild: G,
+        request: EntityRequest,
+        viewIds: List<String>,
+        canLeaveView: suspend (entityId: Long) -> Boolean
+    ) {
         logger.info("Updating ${guildResolver.game} guild ${guild.description()} (${viewIds.size} view(s))")
-        val resolved = guildResolver.resolve(guild.toRequest())
+        val resolved = guildResolver.resolve(request)
 
         renameChangedMembers(resolved)
 
@@ -35,7 +49,7 @@ class GuildUpdater<G : Guild, M : InsertEntityRequest>(
         logger.info("Inserted new entities $inserted to EntityRepository")
 
         val inGuild = (resolved.existing.map { (_, entity) -> entity.id } + inserted.map { it.id }).toSet()
-        syncViewMembership(guild, viewIds, inGuild)
+        syncViewMembership(guild, viewIds, inGuild, canLeaveView)
 
         logger.info("Finished updating ${guildResolver.game} guild ${guild.description()}")
     }
@@ -47,9 +61,14 @@ class GuildUpdater<G : Guild, M : InsertEntityRequest>(
 
     private fun G.description(): String = "$name (${listOfNotNull(region, realmOrNull()).joinToString("/")})"
 
-    private suspend fun syncViewMembership(guild: G, viewIds: List<String>, inGuild: Set<Long>) {
+    private suspend fun syncViewMembership(
+        guild: G,
+        viewIds: List<String>,
+        inGuild: Set<Long>,
+        canLeaveView: suspend (entityId: Long) -> Boolean
+    ) {
         val currentlyAssociated = viewsRepository.get(viewIds.first())?.entitiesIds?.toSet().orEmpty()
-        val noLongerInGuild = currentlyAssociated - inGuild
+        val noLongerInGuild = (currentlyAssociated - inGuild).filter { canLeaveView(it) }.toSet()
         val joinedGuild = inGuild - currentlyAssociated
 
         if (noLongerInGuild.isNotEmpty()) {

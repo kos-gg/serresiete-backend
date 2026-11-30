@@ -14,13 +14,15 @@ data class WowEntityRequest(
     val region: String,
     val realm: String,
     val blizzardId: Long? = null,
-    override val alias: String? = null
+    override val alias: String? = null,
+    val mode: WowClassicMode = WowClassicMode.DEFAULT
 ) :
     EntityRequest, InsertEntityRequest {
-    override fun toEntity(id: Long) = WowEntity(id, name, region, realm, blizzardId)
+    override fun toEntity(id: Long) =
+        WowEntity(id, name, region, realm, requireNotNull(blizzardId) { "$name was inserted before Blizzard resolved it" }, mode)
     override fun same(other: Entity): Boolean {
         return when (other) {
-            is WowEntity -> if (this.blizzardId != null && other.blizzardId != null) {
+            is WowEntity -> this.mode == other.mode && if (this.blizzardId != null) {
                 this.blizzardId == other.blizzardId
             } else {
                 this.name == other.name && this.region == other.region && this.realm == other.realm
@@ -48,11 +50,39 @@ data class WowEntity(
     override val name: String,
     val region: String,
     val realm: String,
-    val blizzardId: Long?
+    val blizzardId: Long,
+    val mode: WowClassicMode = WowClassicMode.DEFAULT
 ) : Entity {
     fun specsWithName(`class`: String): List<Spec> = classes.find { it.`class` == `class` }?.specs.orEmpty()
-    override fun toRequest(): WowEntityRequest = WowEntityRequest(this.name, this.region, this.realm, null)
+    override fun toRequest(): WowEntityRequest = WowEntityRequest(this.name, this.region, this.realm, null, mode = mode)
 }
+
+@Serializable
+enum class WowClassicMode(private val classicNamespaceSuffix: String?) {
+    DEFAULT(null),
+    PROGRESSION("classic"),
+    ANNIVERSARY("classicann"),
+    ERA("classic1x"),
+    ERA_HARDCORE("classic1x");
+
+    val isClassic: Boolean get() = this != DEFAULT
+
+    val namespaceSuffix: String
+        get() = requireNotNull(classicNamespaceSuffix) { "$this is not a WoW Classic mode" }
+
+    companion object {
+        fun classicFromString(value: String?): WowClassicMode? = entries.find { it.name == value && it.isClassic }
+    }
+}
+
+val WowEntity.classicMode: WowClassicMode
+    get() = mode.also { require(it.isClassic) { "WoW Classic entity $id has no mode" } }
+
+val WowEntityRequest.classicMode: WowClassicMode
+    get() = mode.also { require(it.isClassic) { "WoW Classic entity request $this has no mode" } }
+
+fun List<EntityRequest>.inClassicMode(mode: WowClassicMode): List<EntityRequest> =
+    map { if (it is WowEntityRequest) it.copy(mode = mode) else it }
 
 fun findClassAndSpec(blizzardSpecId: Int): Pair<String, Spec>? =
     classes.firstNotNullOfOrNull { wowClass ->
@@ -397,4 +427,5 @@ data class WowCharacter(
     val lastLogin: OffsetDateTime
 )
 
-data class WowRealm(val isHardcore: Boolean)
+data class WowCharacterStatus(val id: Long, val isValid: Boolean)
+

@@ -9,10 +9,10 @@ import com.kos.clients.raiderio.RaiderIoClient
 import com.kos.clients.riot.RiotClient
 import com.kos.credentials.CredentialsService
 import com.kos.credentials.repository.CredentialsInMemoryRepository
-import com.kos.datacache.TestHelper.wowHardcoreDataCache
+import com.kos.datacache.TestHelper.wowClassicDataCache
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesService
-import com.kos.entities.EntitiesTestHelper.basicWowHardcoreEntity
+import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.EntityResolverProvider
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
@@ -20,8 +20,8 @@ import com.kos.entities.sync.EntitySynchronizerProvider
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.lol.LolEntitySynchronizer
-import com.kos.sources.wowhc.WowHardcoreEntitySynchronizer
-import com.kos.sources.wowhc.staticdata.wowitems.WowItemsDatabaseRepository
+import com.kos.sources.wowclassic.WowClassicEntitySynchronizer
+import com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository
 import com.kos.views.Game
 import com.kos.views.SimpleView
 import com.kos.views.ViewsService
@@ -50,8 +50,8 @@ class CacheGameViewDataTaskRunnerTest {
         EntityResolverProvider(
             wowResolver = mock(),
             wowGuildResolver = mock(),
-            wowHardcoreResolver = mock(),
-            wowHardcoreGuildResolver = mock(),
+            wowClassicResolver = mock(),
+            wowClassicGuildResolver = mock(),
             lolResolver = LolEntityResolver(entitiesRepo, riotClient),
             wowForeverResolver = mock(),
             wowForeverGuildResolver = mock()
@@ -65,9 +65,8 @@ class CacheGameViewDataTaskRunnerTest {
     )
     private val entitySynchronizerProvider = EntitySynchronizerProvider(
         wowSynchronizer = mock(),
-        wowHardcoreSynchronizer = WowHardcoreEntitySynchronizer(
+        wowClassicSynchronizer = WowClassicEntitySynchronizer(
             dataCacheRepo,
-            entitiesRepo,
             raiderIoClient,
             blizzardClient,
             wowItemsDatabaseRepository
@@ -88,8 +87,8 @@ class CacheGameViewDataTaskRunnerTest {
     )
 
     private val lolView = SimpleView("test-view", "Test View", "sanxei", false, emptyList(), Game.LOL, false)
-    private val wowHcView =
-        SimpleView("wohc-view", "WowHC View", "sanxei", false, listOf(basicWowHardcoreEntity.id), Game.WOW_HC, false)
+    private val wowClassicView =
+        SimpleView("wohc-view", "WowClassic View", "sanxei", false, listOf(basicWowClassicEntity.id), Game.WOW_CLASSIC, false)
 
     @Test
     fun `view entities are synced and task is recorded as successful`() = runBlocking {
@@ -127,21 +126,21 @@ class CacheGameViewDataTaskRunnerTest {
     }
 
     @Test
-    fun `dead wow hardcore entities are non-fatal and task is recorded as successful`() = runBlocking {
-        entitiesRepo.withState(EntitiesState(listOf(), listOf(basicWowHardcoreEntity), listOf()))
+    fun `dead wow classic entities are non-fatal and task is recorded as successful`() = runBlocking {
+        entitiesRepo.withState(EntitiesState(listOf(), listOf(basicWowClassicEntity), listOf()))
         dataCacheRepo.withState(
             listOf(
-                wowHardcoreDataCache.copy(
-                    data = wowHardcoreDataCache.data.replace(
+                wowClassicDataCache.copy(
+                    data = wowClassicDataCache.data.replace(
                         """"isDead": false""",
                         """"isDead": true"""
                     )
                 )
             )
         )
-        viewsRepo.withState(ViewsState(listOf(wowHcView), emptyList()))
+        viewsRepo.withState(ViewsState(listOf(wowClassicView), emptyList()))
 
-        val result = runner.run(mapOf("viewId" to wowHcView.id))
+        val result = runner.run(mapOf("viewId" to wowClassicView.id))
 
         assertTrue(result.isRight())
     }

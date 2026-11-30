@@ -105,7 +105,6 @@ class WowEntityInMemoryRepository(
     override suspend fun state(): List<WowEntity> = entities.toList()
 
     override suspend fun withState(initialState: List<WowEntity>): WowEntityInMemoryRepository {
-        check(initialState.all { it.blizzardId != null }) { "Error setting state $initialState for WOW: missing blizzard id" }
         entities.addAll(initialState.map { it.copy(name = it.name.lowercase()) })
         return this
     }

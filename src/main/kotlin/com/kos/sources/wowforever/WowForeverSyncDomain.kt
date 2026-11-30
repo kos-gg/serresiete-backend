@@ -1,7 +1,7 @@
 package com.kos.sources.wowforever
 
-import com.kos.sources.wowhc.WowEquippedItemRef
-import com.kos.sources.wowhc.WowItemDetails
+import com.kos.sources.wowclassic.WowEquippedItemRef
+import com.kos.sources.wowclassic.WowItemDetails
 
 data class WowForeverEquippedItem(
     val ref: WowEquippedItemRef,

@@ -10,14 +10,14 @@ const { receive, required, optional } = require('../schema');
 // TaskType enum name -> toString() (used by the ?type= query param), in enum order.
 const TASK_TYPES = {
   CACHE_WOW_DATA_TASK: 'cacheWowDataTask',
-  CACHE_WOW_HC_DATA_TASK: 'cacheWowHcDataTask',
+  CACHE_WOW_CLASSIC_DATA_TASK: 'cacheWowClassicDataTask',
   CACHE_WOW_FOREVER_DATA_TASK: 'cacheWowForeverDataTask',
   CACHE_LOL_DATA_TASK: 'cacheLolDataTask',
   TOKEN_CLEANUP_TASK: 'tokenCleanupTask',
   TASK_CLEANUP_TASK: 'taskCleanupTask',
   UPDATE_LOL_ENTITIES_TASK: 'updateLolEntitiesTask',
   CACHE_CLEAR_TASK: 'cacheClearTask',
-  UPDATE_WOW_HARDCORE_GUILDS: 'updateWowHardcoreGuilds',
+  UPDATE_WOW_CLASSIC_GUILDS: 'updateWowClassicGuilds',
   UPDATE_MYTHIC_PLUS_SEASON: 'updateMythicPlusSeason',
   CACHE_GAME_VIEW_DATA_TASK: 'cacheGameViewDataTask',
   UPDATE_WOW_GUILDS: 'updateWowGuilds',
@@ -26,7 +26,7 @@ const TASK_TYPES = {
 };
 const CACHE_TASK_GAME = {
   CACHE_WOW_DATA_TASK: 'WOW',
-  CACHE_WOW_HC_DATA_TASK: 'WOW_HC',
+  CACHE_WOW_CLASSIC_DATA_TASK: 'WOW_CLASSIC',
   CACHE_WOW_FOREVER_DATA_TASK: 'WOW_FOREVER',
   CACHE_LOL_DATA_TASK: 'LOL',
 };

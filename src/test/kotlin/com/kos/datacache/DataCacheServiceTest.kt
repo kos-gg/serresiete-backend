@@ -1,17 +1,22 @@
 package com.kos.datacache
 
+import com.kos.datacache.domain.Data
 import com.kos.datacache.domain.WowData
+import com.kos.sources.wowclassic.toWowClassicMopData
+import com.kos.views.Game
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import com.kos.datacache.domain.LolData
 import com.kos.datacache.TestHelper.lolDataCache
 import com.kos.datacache.TestHelper.wowDataCache
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
-import com.kos.entities.EntitiesTestHelper.basicWowHardcoreEntity
+import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.views.ViewEntity
-import com.kos.views.ViewsTestHelper.basicSimpleWowHardcoreView
+import com.kos.views.ViewsTestHelper.basicSimpleWowClassicView
 import com.kos.views.repository.ViewsInMemoryRepository
 import com.kos.views.repository.ViewsState
 import kotlinx.coroutines.runBlocking
@@ -68,15 +73,34 @@ class DataCacheServiceTest {
         }
     }
 
+    @Test
+    fun `i can get wow classic mop data`() {
+        runBlocking {
+            val mopData = BlizzardMockHelper.getCharacterProfile(basicWowClassicEntity).getOrNull()!!
+                .toWowClassicMopData(
+                    "eu",
+                    null,
+                    emptyList(),
+                    BlizzardMockHelper.getMopCharacterStats().getOrNull()!!,
+                    BlizzardMockHelper.getMopCharacterSpecializations().getOrNull()!!
+                )
+            val repo = DataCacheInMemoryRepository().withState(
+                listOf(wowDataCache.copy(data = Json.encodeToString<Data>(mopData), game = Game.WOW_CLASSIC))
+            )
+
+            assertEquals(listOf<Data>(mopData), createService(repo).getData(listOf(1), oldFirst = true))
+        }
+    }
+
     private suspend fun createService(dataCacheRepository: DataCacheInMemoryRepository): DataCacheService {
         val viewsRepository = ViewsInMemoryRepository()
             .withState(
                 ViewsState(
-                    listOf(basicSimpleWowHardcoreView.copy(entitiesIds = listOf(1))),
-                    basicSimpleWowHardcoreView.entitiesIds.map {
+                    listOf(basicSimpleWowClassicView.copy(entitiesIds = listOf(1))),
+                    basicSimpleWowClassicView.entitiesIds.map {
                         ViewEntity(
                             it,
-                            basicSimpleWowHardcoreView.id,
+                            basicSimpleWowClassicView.id,
                             "alias"
                         )
                     }
@@ -86,7 +110,7 @@ class DataCacheServiceTest {
             .withState(
                 EntitiesState(
                     listOf(),
-                    listOf(basicWowHardcoreEntity, basicWowHardcoreEntity.copy(id = 2, blizzardId = 123)),
+                    listOf(basicWowClassicEntity, basicWowClassicEntity.copy(id = 2, blizzardId = 123)),
                     listOf()
                 )
             )

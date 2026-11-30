@@ -8,13 +8,13 @@ import com.kos.clients.domain.*
 import com.kos.datacache.domain.*
 import com.kos.entities.domain.GuildRoster
 import com.kos.entities.domain.GuildRosterMember
-import com.kos.entities.domain.WowRealm
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import com.kos.sources.wowhc.WowEquippedItemRef
-import com.kos.sources.wowhc.WowItemDetails
+import com.kos.sources.wowclassic.WowEquippedItemRef
+import com.kos.sources.wowclassic.WowItemDetails
 import com.kos.entities.domain.WowCharacter
+import com.kos.entities.domain.WowCharacterStatus
 import com.kos.entities.domain.WowForeverCharacter
 import com.kos.entities.domain.WowForeverGuildMember
 import com.kos.entities.domain.WowForeverGuildRoster
@@ -41,6 +41,8 @@ fun GetWowCharacterResponse.toWowCharacter() = WowCharacter(
     experience = experience,
     lastLogin = OffsetDateTime.ofInstant(Instant.ofEpochMilli(lastLogin), ZoneId.systemDefault())
 )
+
+fun GetWowCharacterStatusResponse.toWowCharacterStatus() = WowCharacterStatus(id = id, isValid = isValid)
 
 fun GetWowForeverCharacterResponse.toWowForeverCharacter() = WowForeverCharacter(
     id = id,
@@ -157,6 +159,55 @@ fun GetWowCharacterStatsResponse.toWowStats() = WowStats(
     WowResistances(fireResistance, holyResistance, shadowResistance, natureResistance, arcaneResistance, frostResistance)
 )
 
+fun GetMopEquipmentResponse.toEquippedItemRefs() =
+    equippedItems.map { equipped ->
+        WowEquippedItemRef(equipped.item.id, equipped.slot.name, equipped.enchantments.mapNotNull { it.displayString })
+    }
+
+fun GetMopCharacterStatsResponse.toWowMopStats() = WowMopStats(
+    health = health,
+    resource = WowResource(powerType, power),
+    strength = strength,
+    agility = agility,
+    intellect = intellect,
+    stamina = stamina,
+    spirit = spirit,
+    mastery = mastery,
+    meleeCrit = meleeCrit,
+    meleeHaste = meleeHaste,
+    rangedCrit = rangedCrit,
+    rangedHaste = rangedHaste,
+    spellCrit = spellCrit,
+    spellHaste = spellHaste,
+    dodge = dodge,
+    parry = parry,
+    block = block,
+    armor = armor,
+    bonusArmor = bonusArmor,
+    attackPower = attackPower,
+    spellPower = spellPower,
+    spellPenetration = spellPenetration,
+    manaRegen = manaRegen,
+    manaRegenCombat = manaRegenCombat,
+    mainHandStats = WowWeaponStats(mainHandDamageMin, mainHandDamageMax, mainHandSpeed, mainHandDps),
+    offHandStats = WowWeaponStats(offHandDamageMin, offHandDamageMax, offHandSpeed, offHandDps)
+)
+
+fun GetMopSpecializationsResponse.toWowMopTalents() = WowMopTalents(
+    activeSpecialization = activeSpecialization?.name,
+    specializations = specializations.mapIndexed { index, specialization ->
+        WowMopSpecialization(
+            name = specialization.specialization.name,
+            talents = specialization.talents.map { WowMopTalent(it.talent.id, it.talent.name) },
+            glyphs = glyphsOfSpecializationAt(index)
+        )
+    }
+)
+
+// Blizzard doesn't name the specialization of a group: they come in the same order.
+private fun GetMopSpecializationsResponse.glyphsOfSpecializationAt(index: Int) =
+    specializationGroups.getOrNull(index)?.glyphs.orEmpty().map { WowMopGlyph(it.id, it.name) }
+
 fun GetWowItemResponse.toWowItemDetails() = WowItemDetails(
     id,
     previewItem.quality,
@@ -172,10 +223,6 @@ fun GetWowItemResponse.toWowItemDetails() = WowItemDetails(
     previewItem.durability,
     previewItem.weapon?.let { WowWeaponDisplayableStats(it.damage, it.dps, it.attackSpeed) }
 )
-
-private val hardcoreRealmCategories = setOf("Hardcore", "Anniversary")
-
-fun GetWowRealmResponse.toWowRealm() = WowRealm(category in hardcoreRealmCategories)
 
 fun GetWowRosterResponse.toGuildRoster() = GuildRoster(
     guild.id,

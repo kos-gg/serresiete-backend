@@ -61,15 +61,15 @@ import com.kos.sources.wow.WowGuildResolver
 import com.kos.sources.wow.staticdata.wowexpansion.repository.WowExpansionDatabaseRepository
 import com.kos.sources.wow.staticdata.wowseason.WowSeasonService
 import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonDatabaseRepository
-import com.kos.sources.wowhc.WowHardcoreEntityResolver
+import com.kos.sources.wowclassic.WowClassicEntityResolver
 import com.kos.sources.wowforever.WowForeverEntityResolver
 import com.kos.sources.wowforever.WowForeverEntitySynchronizer
 import com.kos.sources.wowforever.WowForeverGuildResolver
 import com.kos.sources.wowforever.media.WowForeverMediaDatabaseRepository
-import com.kos.sources.wowhc.WowHardcoreEntitySynchronizer
-import com.kos.sources.wowhc.WowHardcoreGuildResolver
-import com.kos.sources.wowhc.WowHardcoreGuildUpdater
-import com.kos.sources.wowhc.staticdata.wowitems.WowItemsDatabaseRepository
+import com.kos.sources.wowclassic.WowClassicEntitySynchronizer
+import com.kos.sources.wowclassic.WowClassicGuildResolver
+import com.kos.sources.wowclassic.WowClassicGuildUpdater
+import com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository
 import com.kos.tasks.TaskType
 import com.kos.tasks.TasksController
 import com.kos.tasks.TasksService
@@ -88,7 +88,7 @@ data class TestSubscriptions(
     val views: EventSubscription,
     val syncLol: EventSubscription,
     val syncWow: EventSubscription,
-    val syncWowHc: EventSubscription,
+    val syncWowClassic: EventSubscription,
     val syncWowForever: EventSubscription,
     val entities: EventSubscription,
 )
@@ -141,16 +141,16 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
 
     val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
     val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, seasonRepository)
-    val wowHardcoreResolver = WowHardcoreEntityResolver(entitiesRepository, blizzardClient)
-    val wowHardcoreGuildResolver = WowHardcoreGuildResolver(entitiesRepository, blizzardClient, wowHardcoreResolver)
+    val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
+    val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
     val lolResolver = LolEntityResolver(entitiesRepository, riotHttpClient)
     val wowForeverResolver = WowForeverEntityResolver(entitiesRepository, blizzardClient)
     val wowForeverGuildResolver = WowForeverGuildResolver(entitiesRepository, blizzardClient)
     val entityResolverProvider = EntityResolverProvider(
         wowResolver = wowResolver,
         wowGuildResolver = wowGuildResolver,
-        wowHardcoreResolver = wowHardcoreResolver,
-        wowHardcoreGuildResolver = wowHardcoreGuildResolver,
+        wowClassicResolver = wowClassicResolver,
+        wowClassicGuildResolver = wowClassicGuildResolver,
         lolResolver = lolResolver,
         wowForeverResolver = wowForeverResolver,
         wowForeverGuildResolver = wowForeverGuildResolver
@@ -158,9 +158,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
 
     val lolUpdater = LolEntityUpdater(riotHttpClient, entitiesRepository)
     val lolEntitySynchronizer = LolEntitySynchronizer(dataCacheRepository, riotHttpClient)
-    val wowHardcoreEntitySynchronizer = WowHardcoreEntitySynchronizer(
+    val wowClassicEntitySynchronizer = WowClassicEntitySynchronizer(
         dataCacheRepository,
-        entitiesRepository,
         raiderIoHttpClient,
         blizzardClient,
         wowItemsDatabaseRepository
@@ -178,7 +177,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val entitySynchronizerProvider =
         EntitySynchronizerProvider(
             wowSynchronizer = wowEntitySynchronizer,
-            wowHardcoreSynchronizer = wowHardcoreEntitySynchronizer,
+            wowClassicSynchronizer = wowClassicEntitySynchronizer,
             lolSynchronizer = lolEntitySynchronizer,
             wowForeverSynchronizer = wowForeverEntitySynchronizer
         )
@@ -186,8 +185,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val wowSeasonService = WowSeasonService(staticDataRepository, seasonRepository, raiderIoHttpClient)
     val dataCacheService = DataCacheService(dataCacheRepository, entitiesRepository, eventStore)
 
-    val wowHardcoreGuildUpdater =
-        WowHardcoreGuildUpdater(wowHardcoreGuildResolver, wowHardcoreResolver, entitiesRepository, viewsRepository)
+    val wowClassicGuildUpdater =
+        WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
     val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
     val wowForeverGuildUpdater = GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
     val entitiesService = EntitiesService(
@@ -196,7 +195,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         entityResolverProvider,
         wowGuildResolver,
         lolUpdater,
-        wowHardcoreGuildUpdater,
+        wowClassicGuildUpdater,
         wowGuildUpdater,
         wowForeverGuildResolver,
         wowForeverGuildUpdater
@@ -217,7 +216,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
             mapOf(
                 Game.LOL to Int.MAX_VALUE,
                 Game.WOW to Int.MAX_VALUE,
-                Game.WOW_HC to Int.MAX_VALUE,
+                Game.WOW_CLASSIC to Int.MAX_VALUE,
                 Game.WOW_FOREVER to Int.MAX_VALUE
             )
         )
@@ -231,7 +230,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
             TaskCleanupTaskRunner(tasksRepository),
             UpdateLolEntitiesTaskRunner(entitiesService),
             CacheClearTaskRunner(dataCacheService),
-            UpdateWowHardcoreGuildsTaskRunner(entitiesService),
+            UpdateWowClassicGuildsTaskRunner(entitiesService),
             UpdateWowGuildsTaskRunner(entitiesService),
             UpdateWowForeverGuildsTaskRunner(entitiesService),
             UpdateMythicPlusSeasonTaskRunner(wowSeasonService),
@@ -248,8 +247,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
                 entitySynchronizerProvider
             ),
             CacheGameDataTaskRunner(
-                Game.WOW_HC,
-                TaskType.CACHE_WOW_HC_DATA_TASK,
+                Game.WOW_CLASSIC,
+                TaskType.CACHE_WOW_CLASSIC_DATA_TASK,
                 syncEntitySelector,
                 entitySynchronizerProvider
             ),
@@ -309,8 +308,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         syncWow = EventSubscription("sync-wow", eventStore, subscriptionsRepository, testLease("sync-wow")) {
             GameSyncEventProcessor(it, entitiesService, wowEntitySynchronizer).process()
         },
-        syncWowHc = EventSubscription("sync-wow-hc", eventStore, subscriptionsRepository, testLease("sync-wow-hc")) {
-            GameSyncEventProcessor(it, entitiesService, wowHardcoreEntitySynchronizer).process()
+        syncWowClassic = EventSubscription("sync-wow-classic", eventStore, subscriptionsRepository, testLease("sync-wow-classic")) {
+            GameSyncEventProcessor(it, entitiesService, wowClassicEntitySynchronizer).process()
         },
         syncWowForever = EventSubscription("sync-wow-forever", eventStore, subscriptionsRepository, testLease("sync-wow-forever")) {
             GameSyncEventProcessor(it, entitiesService, wowForeverEntitySynchronizer).process()

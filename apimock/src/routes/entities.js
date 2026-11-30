@@ -9,23 +9,29 @@ const { startOperation, failIfRequested } = require('../operations');
 const { isNotFound, syncSubscription } = require('../store');
 const { blizzardId } = require('../generators');
 const {
-  GAMES, GAME_NAMES, gameFromParam, isBlizzardRegion, schemas, normalize, belongsTo, hasValidRegion, missesSurname,
-  toEntityResponse, entityJson,
+  GAMES, GAME_NAMES, gameFromParam, isBlizzardRegion, schemas, normalize, withMode, belongsTo, hasValidRegion, missesSurname,
+  toEntityResponse, entityJson, isWowClassicMode,
 } = require('../games');
 const { positiveInt } = require('../query');
 
 // parametersToEntityRequest: messages print Kotlin's "null" for missing params.
 const str = (v) => (v === undefined ? 'null' : v);
+
 const entityRequestFromQuery = (q) => {
   const game = gameFromParam(q.game);
   const { name, region, realm, surname, tag } = q;
   let request;
-  if (game === 'WOW_HC' || game === 'WOW') {
+  if (game === 'WOW') {
     if (name === undefined || realm === undefined || region === undefined) {
-      const label = game === 'WOW' ? 'wow' : 'wow hardcore';
-      throw Problems.badRequest(`Incorrect search parameters for ${label} entity: name: ${str(name)}, realm: ${str(realm)}, region: ${str(region)}`);
+      throw Problems.badRequest(`Incorrect search parameters for wow entity: name: ${str(name)}, realm: ${str(realm)}, region: ${str(region)}`);
     }
     request = { type: 'wow', name, region, realm };
+  } else if (game === 'WOW_CLASSIC') {
+    const { mode } = q;
+    if (name === undefined || realm === undefined || region === undefined || !isWowClassicMode(mode)) {
+      throw Problems.badRequest(`Incorrect search parameters for wow classic entity: name: ${str(name)}, realm: ${str(realm)}, region: ${str(region)}, mode: ${str(mode)}`);
+    }
+    request = { type: 'wow', name, region, realm, mode };
   } else if (game === 'WOW_FOREVER') {
     if (name === undefined || surname === undefined || region === undefined) {
       throw Problems.badRequest(`Incorrect search parameters for wow forever entity: name: ${str(name)}, surname: ${str(surname)}, region: ${str(region)}`);
@@ -126,11 +132,13 @@ module.exports = (store) => {
 
   router.post('/entities/exists', (req, res) => {
     const body = receive(req, schemas.entitiesExistRequest);
-    const entities = body.entities.map(normalize);
     ensure(req, A.checkEntitiesExist);
+    const isClassic = body.game === 'WOW_CLASSIC';
+    const entities = body.entities.map((e) => (isClassic ? normalize(e) : withMode(normalize(e), null)));
     if (!entities.every((e) => belongsTo(e, body.game))) throw Problems.entitiesDoNotMatchGame();
     if (!entities.every(hasValidRegion)) throw Problems.invalidRegion();
     if (entities.some(missesSurname)) throw Problems.missingSurname();
+    if (isClassic && !entities.every((e) => isWowClassicMode(e.mode))) throw Problems.missingMode();
 
     const tracked = (e) => store.findEntity(body.game, e);
     const unchecked = entities.filter((e) => !tracked(e) && e.name.toLowerCase().includes('unchecked'));
@@ -152,8 +160,8 @@ module.exports = (store) => {
     if (!isBlizzardRegion(body.region)) throw Problems.invalidRegion();
     if (game === 'WOW' && realm === null) throw Problems.badRequest('Realm is required to check a wow guild');
     if (game === 'WOW_FOREVER' && realm !== null) throw Problems.badRequest('Wow forever guilds have no realm');
-    if (game === 'WOW_HC' || game === 'LOL') {
-      throw Problems.badRequest(`Guild existence can't be checked for ${game === 'WOW_HC' ? 'wow_hc' : 'lol'}`);
+    if (game === 'WOW_CLASSIC' || game === 'LOL') {
+      throw Problems.badRequest(`Guild existence can't be checked for ${game === 'WOW_CLASSIC' ? 'wow_classic' : 'lol'}`);
     }
     if (name.includes('unavailable')) throw Problems.thirdPartyUnavailable();
     if (isNotFound(name)) return res.json({ guild: null });

@@ -320,7 +320,7 @@
                 "header": [],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"name\": \"Onlyfangs 2\",\n    \"game\": \"WOW_HC\",\n    \"published\": true,\n    \"entities\": [\n        {\n            \"name\": \"Shuloneta\",\n            \"region\": \"eu\",\n            \"realm\": \"soulseeker\",\n            \"type\": \"com.kos.entities.WowEntityRequest\"\n        },\n        {\n            \"name\": \"Surmana\",\n            \"region\": \"eu\",\n            \"realm\": \"soulseeker\",\n            \"type\": \"com.kos.entities.WowEntityRequest\"\n        }\n    ],\n    \"featured\": false\n}",
+                  "raw": "{\n    \"name\": \"Onlyfangs 2\",\n    \"game\": \"WOW_CLASSIC\",\n    \"published\": true,\n    \"entities\": [\n        {\n            \"name\": \"Shuloneta\",\n            \"region\": \"eu\",\n            \"realm\": \"soulseeker\",\n            \"type\": \"com.kos.entities.WowEntityRequest\"\n        },\n        {\n            \"name\": \"Surmana\",\n            \"region\": \"eu\",\n            \"realm\": \"soulseeker\",\n            \"type\": \"com.kos.entities.WowEntityRequest\"\n        }\n    ],\n    \"featured\": false\n}",
                   "options": {
                     "raw": {
                       "language": "json"

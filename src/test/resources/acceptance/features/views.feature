@@ -17,7 +17,7 @@ Feature: Views
       | game        |
       | LOL         |
       | WOW         |
-      | WOW_HC      |
+      | WOW_CLASSIC |
       | WOW_FOREVER |
 
   Scenario: Creating a second view for an already-tracked guild reuses its members
@@ -40,6 +40,11 @@ Feature: Views
     And they create a second WOW_FOREVER guild view for "TSALAB"
     And the views subscription processes pending events
     Then both guild views have the same entities
+
+  Scenario: Creating a WOW_CLASSIC view without a mode is rejected
+    When they create a WOW_CLASSIC view without a mode
+    Then the response status is 400
+    And the response error code is "CLASSIC_MODE_REQUIRED"
 
   Scenario: Creating a WOW_FOREVER guild view with a surname is rejected
     When they create a WOW_FOREVER guild view for "TSALAB" with surname "zugzug"

@@ -3,21 +3,26 @@ package acceptance.steps
 import acceptance.MockConfig
 import acceptance.SharedInfrastructure
 import acceptance.toGame
+import acceptance.acceptanceClassicMode
+import acceptance.wowClassicEntityRequest
 import acceptance.wowEntityRequest
 import acceptance.wowForeverEntityRequest
 import com.kos.datacache.domain.WowForeverData
-import com.kos.datacache.domain.WowHardcoreData
+import com.kos.datacache.domain.WowClassicData
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.LolEntityRequest
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.repository.EntitiesDatabaseRepository
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.EventType
 import com.kos.eventsourcing.events.RequestToBeSynced
+import com.kos.eventsourcing.events.ViewCreatedEvent
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
 import com.kos.sources.wowforever.media.WowForeverMediaDatabaseRepository
 import com.kos.sources.wowforever.media.WowForeverMediaKind
 import com.kos.views.Game
+import com.kos.views.WowClassicExtraArguments
 import io.cucumber.java.en.And
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
@@ -64,8 +69,8 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
     }
 
     @When("the WOW HC sync subscription processes pending events")
-    fun syncWowHcProcessesPendingEvents() {
-        runBlocking { SharedInfrastructure.subscriptions.syncWowHc.processPendingEvents() }
+    fun syncWowClassicProcessesPendingEvents() {
+        runBlocking { SharedInfrastructure.subscriptions.syncWowClassic.processPendingEvents() }
     }
 
     @When("the WOW_FOREVER sync subscription processes pending events")
@@ -162,26 +167,55 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
         MockConfig.blizzardProfileStatusOverride = HttpStatusCode.InternalServerError
     }
 
-    @Then("the WOW_HC data cache for {string} {string} {string} has not been updated")
-    fun wowHcCacheHasNotBeenUpdated(name: String, realm: String, region: String) {
-        val request = wowEntityRequest(name, realm, region)
+    @Given("a WOW_CLASSIC sync event is posted for {string} {string} {string} in mode {string}")
+    fun wowClassicSyncEventPosted(name: String, realm: String, region: String, mode: String) {
+        val request = wowClassicEntityRequest(name, realm, region, WowClassicMode.valueOf(mode))
+        val operationId = UUID.randomUUID().toString()
+        scenarioVariables.operationId = operationId
         runBlocking {
-            val entity = entitiesRepo.get(request as EntityRequest, Game.WOW_HC)
+            eventStore.save(Event("/entity/-1", operationId, RequestToBeSynced(request, Game.WOW_CLASSIC), "owner"))
+        }
+    }
+
+    @Given("a WOW_CLASSIC view sync event is posted for {string} {string} {string}")
+    fun wowClassicViewSyncEventPosted(name: String, realm: String, region: String) {
+        val operationId = UUID.randomUUID().toString()
+        scenarioVariables.operationId = operationId
+        runBlocking {
+            val entity = entitiesRepo.get(wowClassicEntityRequest(name, realm, region) as EntityRequest, Game.WOW_CLASSIC)
+            assertNotNull(entity, "Entity $name not found in database")
+            val view = ViewCreatedEvent(
+                "view-of-$name", "view", "owner", listOf(entity.id), true, Game.WOW_CLASSIC, false,
+                WowClassicExtraArguments(acceptanceClassicMode)
+            )
+            eventStore.save(Event("/views/${view.id}", operationId, view, "owner"))
+        }
+    }
+
+    @Then("the WOW_CLASSIC data cache for {string} {string} {string} has not been updated")
+    fun wowClassicCacheHasNotBeenUpdated(name: String, realm: String, region: String) =
+        wowClassicCacheHasNotBeenUpdated(name, realm, region, acceptanceClassicMode.name)
+
+    @Then("the WOW_CLASSIC data cache for {string} {string} {string} in mode {string} has not been updated")
+    fun wowClassicCacheHasNotBeenUpdated(name: String, realm: String, region: String, mode: String) {
+        val request = wowClassicEntityRequest(name, realm, region, WowClassicMode.valueOf(mode))
+        runBlocking {
+            val entity = entitiesRepo.get(request as EntityRequest, Game.WOW_CLASSIC)
             assertNotNull(entity, "Entity $name not found in database")
             val entries = dataCacheRepo.get(entity.id)
             assertTrue(entries.size == 1, "Expected exactly 1 cache entry (no sync), but found ${entries.size}")
         }
     }
 
-    @Then("{string} {string} {string} is marked as dead in the WOW_HC data cache")
+    @Then("{string} {string} {string} is marked as dead in the WOW_CLASSIC data cache")
     fun characterIsMarkedAsDeadInCache(name: String, realm: String, region: String) {
-        val request = wowEntityRequest(name, realm, region)
+        val request = wowClassicEntityRequest(name, realm, region)
         runBlocking {
-            val entity = entitiesRepo.get(request as EntityRequest, Game.WOW_HC)
+            val entity = entitiesRepo.get(request as EntityRequest, Game.WOW_CLASSIC)
             assertNotNull(entity, "Entity $name not found in database")
             val cached = dataCacheRepo.get(entity.id).maxByOrNull { it.inserted }
             assertNotNull(cached, "No data cache entry found for entity $name")
-            val data = Json { ignoreUnknownKeys = true }.decodeFromString<WowHardcoreData>(cached.data)
+            val data = Json { ignoreUnknownKeys = true }.decodeFromString<WowClassicData>(cached.data)
             assertTrue(data.isDead, "Expected character $name to be marked as dead in data cache")
         }
     }
@@ -229,7 +263,8 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
     ): Pair<Game, EntityRequest> {
         val resolvedGame = game.toGame()
         val request: EntityRequest = when (resolvedGame) {
-            Game.WOW, Game.WOW_HC -> wowEntityRequest(name, realmOrTag, region)
+            Game.WOW -> wowEntityRequest(name, realmOrTag, region)
+            Game.WOW_CLASSIC -> wowClassicEntityRequest(name, realmOrTag, region)
             Game.WOW_FOREVER -> wowForeverEntityRequest(name, realmOrTag, region)
             else -> throw IllegalArgumentException("Unknown game $resolvedGame")
         }

@@ -10,6 +10,8 @@ import acceptance.entityRequestJson
 import acceptance.existingEntityRow
 import acceptance.newEntityRow
 import acceptance.toGame
+import acceptance.viewExtraArguments
+import acceptance.viewExtraArgumentsJson
 import com.kos.views.Game
 import com.kos.views.ViewPatchRequest
 import com.kos.views.ViewRequest
@@ -53,7 +55,8 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
                         published = false,
                         entities = emptyList(),
                         game = resolvedGame,
-                        featured = false
+                        featured = false,
+                        extraArguments = resolvedGame.viewExtraArguments()
                     )
                 )
             }
@@ -63,6 +66,25 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
             val json = Json.parseToJsonElement(body).jsonObject
             scenarioVariables.operationId = json["id"]!!.jsonPrimitive.content
             scenarioVariables.viewId = json["resourceId"]!!.jsonPrimitive.content
+        }
+    }
+
+    @When("they create a WOW_CLASSIC view without a mode")
+    fun createWowClassicViewWithoutMode() {
+        scenarioVariables.response = runBlocking {
+            client.post("/api/views") {
+                contentType(ContentType.Application.Json)
+                scenarioVariables.token?.let { bearerAuth(it) }
+                setBody(
+                    ViewRequest(
+                        name = "My View",
+                        published = false,
+                        entities = emptyList(),
+                        game = Game.WOW_CLASSIC,
+                        featured = false
+                    )
+                )
+            }
         }
     }
 
@@ -80,6 +102,7 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
             put("entities", JsonArray(entities))
             put("game", resolvedGame.name)
             put("featured", false)
+            resolvedGame.viewExtraArgumentsJson()?.let { put("extraArguments", it) }
         }
         scenarioVariables.response = runBlocking {
             client.post("/api/views") {
@@ -141,7 +164,7 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
             put("region", "eu")
         }
 
-        Game.WOW_HC, Game.LOL -> error("$game guild views are not covered by acceptance tests")
+        Game.WOW_CLASSIC, Game.LOL -> error("$game guild views are not covered by acceptance tests")
     }
 
     private fun postCreateGuildView(game: Game, guildRequest: JsonObject) {
@@ -223,7 +246,7 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
             when (scenarioVariables.game) {
                 Game.LOL -> SharedInfrastructure.subscriptions.syncLol.processPendingEvents()
                 Game.WOW -> SharedInfrastructure.subscriptions.syncWow.processPendingEvents()
-                Game.WOW_HC -> SharedInfrastructure.subscriptions.syncWowHc.processPendingEvents()
+                Game.WOW_CLASSIC -> SharedInfrastructure.subscriptions.syncWowClassic.processPendingEvents()
                 Game.WOW_FOREVER -> SharedInfrastructure.subscriptions.syncWowForever.processPendingEvents()
                 null -> error("No game set in scenario variables")
             }

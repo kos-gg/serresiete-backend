@@ -5,6 +5,7 @@ import com.kos.entities.guilds.WowForeverGuild
 import com.kos.entities.guilds.WowGuild
 import arrow.core.Either
 import com.kos.activities.Activities
+import com.kos.common.error.MissingMode
 import com.kos.common.error.BadRequest
 import com.kos.common.error.EntitiesDoNotMatchGame
 import com.kos.common.error.EntityInUse
@@ -26,6 +27,8 @@ import com.kos.entities.domain.GetTrackedEntitiesQuery
 import com.kos.entities.domain.GetTrackedEntitiesResponse
 import com.kos.entities.domain.TrackedEntitiesMetadata
 import com.kos.entities.domain.TrackedEntity
+import com.kos.entities.domain.WowClassicMode
+import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
@@ -153,6 +156,74 @@ class EntitiesControllerTest {
     }
 
     @Test
+    fun `exists rejects wow classic entities without a classic mode without calling the service`() {
+        runBlocking {
+            val result = controller.exists(
+                "client",
+                setOf(Activities.checkEntitiesExist),
+                listOf(basicWowRequest.copy(mode = WowClassicMode.ERA), basicWowRequest),
+                Game.WOW_CLASSIC
+            )
+
+            assertEquals(Either.Left(MissingMode), result)
+            verifyNoInteractions(entitiesService)
+        }
+    }
+
+    @Test
+    fun `exists checks each wow classic entity in its own mode`() {
+        runBlocking {
+            val response = EntitiesExistResponse(listOf(basicWowRequest.toResponse()), listOf(), listOf())
+            val entities = listOf(basicWowRequest.copy(mode = WowClassicMode.ANNIVERSARY), basicWowRequest.copy(mode = WowClassicMode.ERA))
+            `when`(entitiesService.exists(entities, Game.WOW_CLASSIC)).thenReturn(response)
+
+            val result = controller.exists(
+                "client",
+                setOf(Activities.checkEntitiesExist),
+                entities,
+                Game.WOW_CLASSIC
+            )
+
+            assertEquals(Either.Right(response), result)
+        }
+    }
+
+    @Test
+    fun `searching a wow classic entity carries its mode`() {
+        val result = parametersToEntityRequest(
+            parametersOf(
+                "game" to listOf("wow_classic"),
+                "name" to listOf("Kakarona"),
+                "realm" to listOf("zuljin"),
+                "region" to listOf("eu"),
+                "mode" to listOf("ERA_HARDCORE")
+            )
+        )
+
+        assertEquals(
+            Either.Right(WowEntityRequest("kakarona", "eu", "zuljin", mode = WowClassicMode.ERA_HARDCORE) to Game.WOW_CLASSIC),
+            result
+        )
+    }
+
+    @Test
+    fun `searching a wow classic entity without a valid mode is a bad request`() {
+        listOf(listOf(), listOf("hardcore")).forEach { mode ->
+            val result = parametersToEntityRequest(
+                parametersOf(
+                    "game" to listOf("wow_classic"),
+                    "name" to listOf("kakarona"),
+                    "realm" to listOf("zuljin"),
+                    "region" to listOf("eu"),
+                    "mode" to mode
+                )
+            )
+
+            assertTrue(result.isLeft { it is BadRequest })
+        }
+    }
+
+    @Test
     fun `exists delegates to the service and returns its result`() {
         runBlocking {
             val response = EntitiesExistResponse(
@@ -234,7 +305,7 @@ class EntitiesControllerTest {
 
         assertEquals(HttpStatusCode.BadRequest.value, problem?.status)
         assertEquals("INVALID_QUERY_PARAMETER", problem?.code)
-        assertEquals("invalid query param[game]: null\nallowed values: [wow, lol, wow_hc, wow_forever]", problem?.detail)
+        assertEquals("invalid query param[game]: null\nallowed values: [wow, lol, wow_classic, wow_forever]", problem?.detail)
     }
 
     @Test
@@ -242,7 +313,7 @@ class EntitiesControllerTest {
         val problem = parametersToTrackedEntitiesQuery(parametersOf("game" to listOf("WOW"))).leftOrNull()?.toProblem()
 
         assertEquals("INVALID_QUERY_PARAMETER", problem?.code)
-        assertEquals("invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]", problem?.detail)
+        assertEquals("invalid query param[game]: WOW\nallowed values: [wow, lol, wow_classic, wow_forever]", problem?.detail)
     }
 
     @Test
@@ -376,7 +447,7 @@ class EntitiesControllerTest {
     fun `guildExists rejects games without guild existence checks without calling the service`() {
         runBlocking {
             val result = controller.guildExists(
-                "client", setOf(Activities.checkEntitiesExist), "Method", "eu", "twisting-nether", Game.WOW_HC
+                "client", setOf(Activities.checkEntitiesExist), "Method", "eu", "twisting-nether", Game.WOW_CLASSIC
             )
 
             assertTrue(result.isLeft { it is BadRequest })
@@ -474,7 +545,7 @@ class EntitiesControllerTest {
                 EntitiesState(listOf(basicWowEntity, basicWowEntity2), listOf(), listOf(basicLolEntity2.copy(id = 3)))
             )
             val entityCache = DataCache(1, "{}", OffsetDateTime.now(), Game.WOW)
-            val otherGameCache = entityCache.copy(game = Game.WOW_HC)
+            val otherGameCache = entityCache.copy(game = Game.WOW_CLASSIC)
             val otherEntityCache = entityCache.copy(entityId = 2)
             dataCacheRepository.withState(listOf(entityCache, otherGameCache, otherEntityCache))
             val controller = EntitiesController(
@@ -495,9 +566,9 @@ class EntitiesControllerTest {
 
     @Test
     fun `delete entity path params are parsed`() {
-        val result = parametersToDeleteEntityRequest(parametersOf("game" to listOf("wow_hc"), "id" to listOf("42")))
+        val result = parametersToDeleteEntityRequest(parametersOf("game" to listOf("wow_classic"), "id" to listOf("42")))
 
-        assertEquals(Either.Right(Game.WOW_HC to 42L), result)
+        assertEquals(Either.Right(Game.WOW_CLASSIC to 42L), result)
     }
 
     @Test
@@ -508,7 +579,7 @@ class EntitiesControllerTest {
 
         assertEquals(HttpStatusCode.BadRequest.value, problem?.status)
         assertEquals("INVALID_QUERY_PARAMETER", problem?.code)
-        assertEquals("invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]", problem?.detail)
+        assertEquals("invalid query param[game]: WOW\nallowed values: [wow, lol, wow_classic, wow_forever]", problem?.detail)
     }
 
     @Test

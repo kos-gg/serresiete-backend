@@ -35,11 +35,13 @@ data object TooMuchViews : CreateViewError
 data object ExtraArgumentsWrongType : CreateViewError
 data object GuildViewMoreThanOneEntity : CreateViewError
 data object GuildSurnameNotAllowed : CreateViewError
+data object ClassicModeRequired : CreateViewError
 data object TooMuchEntities : ViewEntitiesError
 data object UserWithoutRoles : ViewEntitiesError
 data object EntitiesDoNotMatchGame : ViewEntitiesError
 data object InvalidRegion : ViewEntitiesError
 data object MissingSurname : ViewEntitiesError
+data object MissingMode : ViewEntitiesError
 
 fun ControllerError.toProblem(): Problem =
     when (this) {
@@ -56,6 +58,13 @@ fun ControllerError.toProblem(): Problem =
         is GuildViewMoreThanOneEntity ->
             Problem(HttpStatusCode.BadRequest, "GUILD_VIEW_MORE_THAN_ONE_ENTITY", "Guild views must have only 1 entity")
 
+        is ClassicModeRequired ->
+            Problem(
+                HttpStatusCode.BadRequest,
+                "CLASSIC_MODE_REQUIRED",
+                "WoW Classic views require wow_classic extra arguments with a mode"
+            )
+
         is GuildSurnameNotAllowed ->
             Problem(HttpStatusCode.BadRequest, "GUILD_SURNAME_NOT_ALLOWED", "Guilds are identified by name only, surname is not allowed")
 
@@ -67,6 +76,9 @@ fun ControllerError.toProblem(): Problem =
 
         is MissingSurname ->
             Problem(HttpStatusCode.BadRequest, "MISSING_SURNAME", "WoW Forever characters must have a surname")
+
+        is MissingMode ->
+            Problem(HttpStatusCode.BadRequest, "MISSING_MODE", "WoW Classic characters must have a mode")
 
         is InvalidQueryParameter ->
             Problem(HttpStatusCode.BadRequest, "INVALID_QUERY_PARAMETER", "Invalid query parameter", message)

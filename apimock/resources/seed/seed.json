@@ -11,12 +11,13 @@
   },
   "views": [
     {
-      "id": "wow-hardcore-view",
-      "name": "wow-hardcore-view-example",
+      "id": "wow-classic-view",
+      "name": "wow-classic-view-example",
       "owner": "eric",
       "published": true,
       "featured": false,
-      "game": "WOW_HC",
+      "game": "WOW_CLASSIC",
+      "mode": "ERA_HARDCORE",
       "lastSyncedMinutesAgo": 10,
       "entities": [
         { "type": "wow", "name": "marielle", "region": "eu", "realm": "soulseeker", "blizzardId": 51871001 },
@@ -72,10 +73,25 @@
       "owner": "kakoshi",
       "published": true,
       "featured": false,
-      "game": "WOW_HC",
+      "game": "WOW_CLASSIC",
+      "mode": "ERA_HARDCORE",
       "lastSyncedMinutesAgo": 180,
       "entities": [
         { "type": "wow", "name": "omero", "region": "eu", "realm": "soulseeker" }
+      ]
+    },
+    {
+      "id": "7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d",
+      "name": "Anniversary friends",
+      "owner": "weewee",
+      "published": true,
+      "featured": false,
+      "game": "WOW_CLASSIC",
+      "mode": "ANNIVERSARY",
+      "lastSyncedMinutesAgo": 30,
+      "entities": [
+        { "type": "wow", "name": "brumbeard", "region": "eu", "realm": "thunderstrike" },
+        { "type": "wow", "name": "lunavale", "region": "eu", "realm": "thunderstrike" }
       ]
     },
     {
@@ -128,7 +144,7 @@
     {
       "version": 1234, "operationId": "3f1c9a2e-7b4d-4e8f-a1c6-5d2e8f9b0a17", "aggregateRoot": "/entity/3", "owner": "service",
       "eventType": "requestToBeSynced", "minutesAgo": 90,
-      "data": "{\"type\":\"com.kos.eventsourcing.events.RequestToBeSynced\",\"request\":{\"type\":\"com.kos.entities.WowEntityRequest\",\"name\":\"surmana\",\"region\":\"eu\",\"realm\":\"soulseeker\"},\"game\":\"WOW_HC\"}",
+      "data": "{\"type\":\"com.kos.eventsourcing.events.RequestToBeSynced\",\"request\":{\"type\":\"com.kos.entities.WowEntityRequest\",\"name\":\"surmana\",\"region\":\"eu\",\"realm\":\"soulseeker\"},\"game\":\"WOW_CLASSIC\"}",
       "reason": "Polymorphic serializer was not found for class discriminator 'com.kos.entities.WowEntityRequest'"
     },
     {

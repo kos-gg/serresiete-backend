@@ -1,5 +1,6 @@
 package com.kos.tasks.runners
 
+import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
 import com.kos.tasks.TaskFailed
 import com.kos.tasks.TaskCompleted
@@ -14,7 +15,7 @@ import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.lol.LolEntityUpdater
-import com.kos.sources.wowhc.WowHardcoreGuildUpdater
+import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.repository.ViewsInMemoryRepository
 import kotlinx.coroutines.runBlocking
 import org.mockito.Mockito.mock
@@ -32,15 +33,15 @@ class UpdateLolEntitiesTaskRunnerTest {
         EntityResolverProvider(
             wowResolver = mock(),
             wowGuildResolver = mock(),
-            wowHardcoreResolver = mock(),
-            wowHardcoreGuildResolver = mock(),
+            wowClassicResolver = mock(),
+            wowClassicGuildResolver = mock(),
             lolResolver = LolEntityResolver(entitiesRepository, riotClient),
             wowForeverResolver = mock(),
             wowForeverGuildResolver = mock()
         ),
         mock(),
         LolEntityUpdater(riotClient, entitiesRepository),
-        WowHardcoreGuildUpdater(mock(), mock(), entitiesRepository, ViewsInMemoryRepository()),
+        WowClassicGuildUpdater(mock(), entitiesRepository, ViewsInMemoryRepository(), DataCacheInMemoryRepository()),
         mock(),
         mock(),
         mock()

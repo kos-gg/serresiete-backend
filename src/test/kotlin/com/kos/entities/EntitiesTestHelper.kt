@@ -19,7 +19,8 @@ object EntitiesTestHelper {
         basicLolEntity.summonerLevel
     )
     val basicWowEntity = basicWowRequestWithBlizzardId.toEntity(1)
-    val basicWowHardcoreEntity = basicWowEntity.copy(blizzardId = 12345)
+    val basicWowClassicRequest = basicWowRequest.copy(mode = WowClassicMode.ERA_HARDCORE)
+    val basicWowClassicEntity = basicWowEntity.copy(blizzardId = 12345, mode = WowClassicMode.ERA_HARDCORE)
     val basicWowEntity2 = basicWowRequest2WithBlizzardId.toEntity(2)
     val basicWowForeverRequest = WowForeverEntityRequest("sanxei", "tarde", "eu")
     val basicWowForeverRequestWithBlizzardId = basicWowForeverRequest.copy(blizzardId = 6880137)

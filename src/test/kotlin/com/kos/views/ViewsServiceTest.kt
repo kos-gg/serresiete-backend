@@ -7,6 +7,8 @@ import com.kos.entities.guilds.GuildUpdater
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
 import com.kos.common.error.EntitiesDoNotMatchGame
+import com.kos.common.error.ClassicModeRequired
+import com.kos.common.error.ExtraArgumentsWrongType
 import com.kos.common.error.GuildSurnameNotAllowed
 import com.kos.common.error.GuildViewMoreThanOneEntity
 import com.kos.common.error.MissingSurname
@@ -30,7 +32,10 @@ import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
 import com.kos.entities.EntitiesTestHelper.basicLolEntity2
+import com.kos.entities.EntitiesTestHelper.basicWowRequest
+import com.kos.entities.EntitiesTestHelper.basicWowRequest2
 import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.EntityResolverProvider
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.EntityWithAlias
@@ -45,8 +50,8 @@ import com.kos.roles.Role
 import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowEntityResolver
-import com.kos.sources.wowhc.WowHardcoreEntityResolver
-import com.kos.sources.wowhc.WowHardcoreGuildUpdater
+import com.kos.sources.wowclassic.WowClassicEntityResolver
+import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.ViewsTestHelper.basicSimpleGameViews
 import com.kos.views.ViewsTestHelper.basicSimpleLolView
 import com.kos.views.ViewsTestHelper.basicSimpleLolViews
@@ -68,7 +73,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
 import com.kos.sources.wow.WowGuildResolver
-import com.kos.sources.wowhc.WowHardcoreGuildResolver
+import com.kos.sources.wowclassic.WowClassicGuildResolver
 import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 
 //TODO: Add testing for:
@@ -576,7 +581,49 @@ class ViewsServiceTest {
         }
 
         @Test
-        fun `creating a wow hardcore view with a lol entity does not store an event`() {
+        fun `creating a wow classic view without a mode does not store an event`() {
+            runBlocking {
+                listOf(null, WowExtraArguments(isGuild = false), WowClassicExtraArguments(WowClassicMode.DEFAULT)).forEach { extraArguments ->
+                    val (eventStore, viewsService) = createService(
+                        ViewsState(listOf(), listOf()),
+                        emptyEntitiesState,
+                        listOf(),
+                        defaultCredentialsState
+                    )
+
+                    viewsService.create(
+                        owner,
+                        ViewRequest(name, published, listOf(basicWowRequest), Game.WOW_CLASSIC, false, extraArguments)
+                    ).onRight { fail() }.onLeft { assertEquals(ClassicModeRequired, it) }
+
+                    assertNoEventsStored(eventStore)
+                }
+            }
+        }
+
+        @Test
+        fun `creating a wow classic view with a mode stores an event carrying the mode`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+                val extraArguments = WowClassicExtraArguments(WowClassicMode.ANNIVERSARY)
+
+                viewsService.create(
+                    owner,
+                    ViewRequest(name, published, listOf(basicWowRequest), Game.WOW_CLASSIC, false, extraArguments)
+                ).onLeft { fail(it.toString()) }
+
+                val event = eventStore.getEvents(null).toList().single().event.eventData as ViewToBeCreatedEvent
+                assertEquals(extraArguments, event.extraArguments)
+            }
+        }
+
+        @Test
+        fun `creating a wow classic guild view with more than one entity does not store an event`() {
             runBlocking {
                 val (eventStore, viewsService) = createService(
                     ViewsState(listOf(), listOf()),
@@ -587,7 +634,59 @@ class ViewsServiceTest {
 
                 viewsService.create(
                     owner,
-                    ViewRequest(name, published, listOf(LolEntityRequest("sanxei", "EUW")), Game.WOW_HC, false)
+                    ViewRequest(
+                        name,
+                        published,
+                        listOf(basicWowRequest, basicWowRequest2),
+                        Game.WOW_CLASSIC,
+                        false,
+                        WowClassicExtraArguments(WowClassicMode.ERA, isGuild = true)
+                    )
+                ).onRight { fail() }.onLeft { assertEquals(GuildViewMoreThanOneEntity, it) }
+
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `creating a wow view with wow classic extra arguments does not store an event`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+
+                viewsService.create(
+                    owner,
+                    ViewRequest(
+                        name,
+                        published,
+                        listOf(basicWowRequest),
+                        Game.WOW,
+                        false,
+                        WowClassicExtraArguments(WowClassicMode.ERA)
+                    )
+                ).onRight { fail() }.onLeft { assertEquals(ExtraArgumentsWrongType, it) }
+
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `creating a wow classic view with a lol entity does not store an event`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+
+                viewsService.create(
+                    owner,
+                    ViewRequest(name, published, listOf(LolEntityRequest("sanxei", "EUW")), Game.WOW_CLASSIC, false)
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -1064,22 +1163,22 @@ class ViewsServiceTest {
 
         val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
         val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, WowSeasonInMemoryRepository())
-        val wowHardcoreResolver = WowHardcoreEntityResolver(entitiesRepository, blizzardClient)
-        val wowHardcoreGuildResolver = WowHardcoreGuildResolver(entitiesRepository, blizzardClient, wowHardcoreResolver)
+        val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
+        val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
         val lolResolver = LolEntityResolver(entitiesRepository, riotClient)
 
         val entitiesResolver = EntityResolverProvider(
             wowResolver = wowResolver,
             wowGuildResolver = wowGuildResolver,
-            wowHardcoreResolver = wowHardcoreResolver,
-            wowHardcoreGuildResolver = wowHardcoreGuildResolver,
+            wowClassicResolver = wowClassicResolver,
+            wowClassicGuildResolver = wowClassicGuildResolver,
             lolResolver = lolResolver,
             wowForeverResolver = mock(),
             wowForeverGuildResolver = mock()
         )
 
         val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
-        val wowHardcoreGuildUpdater = WowHardcoreGuildUpdater(wowHardcoreGuildResolver, wowHardcoreResolver, entitiesRepository, viewsRepository)
+        val wowClassicGuildUpdater = WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
         val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
         val entitiesService = EntitiesService(
@@ -1088,7 +1187,7 @@ class ViewsServiceTest {
             entitiesResolver,
             wowGuildResolver,
             lolUpdater,
-            wowHardcoreGuildUpdater,
+            wowClassicGuildUpdater,
             wowGuildUpdater,
             mock(),
             mock()

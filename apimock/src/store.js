@@ -2,7 +2,7 @@
 const crypto = require('crypto');
 const path = require('path');
 const config = require('./config');
-const { GAMES, GAME_NAMES, sameEntity, normalize } = require('./games');
+const { GAMES, GAME_NAMES, sameEntity, normalize, withMode } = require('./games');
 const { generateData, lolSummoner, blizzardId, guildRoster } = require('./generators');
 
 const seedDir = path.join(__dirname, '..', 'resources', 'seed');
@@ -63,7 +63,7 @@ class Store {
     if (v.guild) requests = guildRoster(v.game, v.guild);
     const synced = v.lastSyncedMinutesAgo !== undefined ? minutesAgo(v.lastSyncedMinutesAgo) : null;
     const entities = requests.map((req) => {
-      const entity = this.resolveEntity(v.game, normalize(req));
+      const entity = this.resolveEntity(v.game, withMode(normalize(req), v.mode));
       if (synced) this.syncEntity(v.game, entity, synced);
       return { id: entity.id, alias: req.alias ?? null };
     });
@@ -75,7 +75,7 @@ class Store {
       featured: v.featured,
       game: v.game,
       entities,
-      extraArguments: v.guild ? { type: 'wow', isGuild: true } : null,
+      extraArguments: seedExtraArguments(v),
       lastSyncedAt: synced,
     });
   }
@@ -104,8 +104,10 @@ class Store {
     const id = this.nextEntityId++;
     let entity;
     if (request.type === 'wow') {
+      const idKey = [game, request.mode, request.name, request.realm, request.region].filter(Boolean).join('-');
       entity = { type: 'wow', id, name: request.name, region: request.region, realm: request.realm,
-        blizzardId: request.blizzardId ?? blizzardId(`${game}-${request.name}-${request.realm}-${request.region}`) };
+        blizzardId: request.blizzardId ?? blizzardId(idKey) };
+      if (request.mode) entity.mode = request.mode;
     } else if (request.type === 'wow_forever') {
       entity = { type: 'wow_forever', id, name: request.name, surname: request.surname ?? '', region: request.region,
         blizzardId: request.blizzardId ?? blizzardId(`${game}-${request.name}-${request.surname}-${request.region}`) };
@@ -160,6 +162,11 @@ class Store {
     }
   }
 }
+
+const seedExtraArguments = (v) => {
+  if (v.mode) return { type: 'wow_classic', mode: v.mode, isGuild: !!v.guild };
+  return v.guild ? { type: 'wow', isGuild: true } : null;
+};
 
 const readJson = (file) => JSON.parse(require('fs').readFileSync(path.join(seedDir, file), 'utf8'));
 

@@ -112,16 +112,16 @@ class WowGuildsDatabaseRepositoryTest {
     }
 
     @Test
-    fun `the same blizzard guild id can be tracked independently for wow and wow_hc`() {
+    fun `the same blizzard guild id can be tracked independently for wow and wow_classic`() {
         runBlocking {
             val wowView = createView("sanxei", Game.WOW)
-            val wowHcView = createView("sanxei", Game.WOW_HC)
+            val wowClassicView = createView("sanxei", Game.WOW_CLASSIC)
 
             val wowInsert = repository.insertGuild(WowGuild("guild", "realm", "region", 1L), wowView, Game.WOW)
-            val wowHcInsert = repository.insertGuild(WowGuild("guild", "realm", "region", 1L), wowHcView, Game.WOW_HC)
+            val wowClassicInsert = repository.insertGuild(WowGuild("guild", "realm", "region", 1L), wowClassicView, Game.WOW_CLASSIC)
 
             assertEquals(Unit, wowInsert)
-            assertEquals(Unit, wowHcInsert)
+            assertEquals(Unit, wowClassicInsert)
         }
     }
 
@@ -129,10 +129,10 @@ class WowGuildsDatabaseRepositoryTest {
     fun `getGuilds only returns guilds tracked for the requested game`() {
         runBlocking {
             val wowView = createView("sanxei", Game.WOW)
-            val wowHcView = createView("sanxei", Game.WOW_HC)
+            val wowClassicView = createView("sanxei", Game.WOW_CLASSIC)
 
             repository.insertGuild(WowGuild("wow-guild", "realm", "region", 1L), wowView, Game.WOW)
-            repository.insertGuild(WowGuild("hc-guild", "realm", "region", 2L), wowHcView, Game.WOW_HC)
+            repository.insertGuild(WowGuild("hc-guild", "realm", "region", 2L), wowClassicView, Game.WOW_CLASSIC)
 
             val wowGuilds = repository.getWowGuilds(Game.WOW)
 

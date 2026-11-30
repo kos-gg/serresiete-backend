@@ -37,8 +37,8 @@ class UpdateWowForeverGuildsTaskRunnerTest {
         EntityResolverProvider(
             wowResolver = mock(),
             wowGuildResolver = mock(),
-            wowHardcoreResolver = mock(),
-            wowHardcoreGuildResolver = mock(),
+            wowClassicResolver = mock(),
+            wowClassicGuildResolver = mock(),
             lolResolver = mock(),
             wowForeverResolver = mock(),
             wowForeverGuildResolver = wowForeverGuildResolver

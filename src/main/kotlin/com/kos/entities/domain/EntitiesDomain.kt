@@ -35,7 +35,7 @@ sealed interface EntityRequest {
 }
 
 fun EntityRequest.belongsTo(game: Game): Boolean = when (game) {
-    Game.WOW, Game.WOW_HC -> this is WowEntityRequest
+    Game.WOW, Game.WOW_CLASSIC -> this is WowEntityRequest
     Game.LOL -> this is LolEntityRequest
     Game.WOW_FOREVER -> this is WowForeverEntityRequest
 }
@@ -51,6 +51,9 @@ fun EntityRequest.hasValidRegion(): Boolean = when (this) {
 }
 
 fun EntityRequest.missesSurname(): Boolean = this is WowForeverEntityRequest && surname.isBlank()
+
+fun EntityRequest.missesMode(game: Game): Boolean =
+    game == Game.WOW_CLASSIC && this is WowEntityRequest && !mode.isClassic
 
 fun EntityRequest.hasSurname(): Boolean = this is WowForeverEntityRequest && surname.isNotBlank()
 

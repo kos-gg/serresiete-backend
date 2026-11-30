@@ -14,20 +14,20 @@ import java.time.OffsetDateTime
 class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository {
 
     private val wowEntityRepository = WowEntityDatabaseRepository(db)
-    private val wowHardcoreEntityRepository = WowHardcoreEntityDatabaseRepository(db)
+    private val wowClassicEntityRepository = WowClassicEntityDatabaseRepository(db)
     private val lolEntityRepository = LolEntityDatabaseRepository(db)
     private val wowForeverEntityRepository = WowForeverEntityDatabaseRepository(db)
 
     private fun repositoryFor(game: Game): GameEntityRepository = when (game) {
         Game.WOW -> wowEntityRepository
-        Game.WOW_HC -> wowHardcoreEntityRepository
+        Game.WOW_CLASSIC -> wowClassicEntityRepository
         Game.LOL -> lolEntityRepository
         Game.WOW_FOREVER -> wowForeverEntityRepository
     }
 
     override suspend fun withState(initialState: EntitiesState): EntitiesDatabaseRepository {
         wowEntityRepository.withState(initialState.wowEntities)
-        wowHardcoreEntityRepository.withState(initialState.wowHardcoreEntities)
+        wowClassicEntityRepository.withState(initialState.wowClassicEntities)
         lolEntityRepository.withState(initialState.lolEntities)
         wowForeverEntityRepository.withState(initialState.wowForeverEntities)
         return this
@@ -73,7 +73,7 @@ class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository 
 
     override suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse = when (query.game) {
         Game.WOW -> wowEntityRepository.getTracked(query)
-        Game.WOW_HC -> wowHardcoreEntityRepository.getTracked(query)
+        Game.WOW_CLASSIC -> wowClassicEntityRepository.getTracked(query)
         Game.LOL -> lolEntityRepository.getTracked(query)
         Game.WOW_FOREVER -> wowForeverEntityRepository.getTracked(query)
     }
@@ -86,7 +86,7 @@ class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository 
 
     override suspend fun state(): EntitiesState = EntitiesState(
         wowEntityRepository.state(),
-        wowHardcoreEntityRepository.state(),
+        wowClassicEntityRepository.state(),
         lolEntityRepository.state(),
         wowForeverEntityRepository.state()
     )

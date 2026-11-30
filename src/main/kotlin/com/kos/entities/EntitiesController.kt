@@ -11,6 +11,7 @@ import com.kos.common.error.ControllerError
 import com.kos.common.error.EntitiesDoNotMatchGame
 import com.kos.common.error.EntityInUse
 import com.kos.common.error.InvalidRegion
+import com.kos.common.error.MissingMode
 import com.kos.common.error.MissingSurname
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
@@ -24,6 +25,7 @@ import com.kos.entities.domain.GetTrackedEntitiesResponse
 import com.kos.entities.domain.belongsTo
 import com.kos.entities.domain.hasValidRegion
 import com.kos.entities.domain.isBlizzardRegion
+import com.kos.entities.domain.missesMode
 import com.kos.entities.domain.missesSurname
 import com.kos.entities.guilds.GuildExistsResponse
 import com.kos.views.Game
@@ -58,6 +60,7 @@ class EntitiesController(
         ensure(entities.all { it.belongsTo(game) }) { EntitiesDoNotMatchGame }
         ensure(entities.all { it.hasValidRegion() }) { InvalidRegion }
         ensure(entities.none { it.missesSurname() }) { MissingSurname }
+        ensure(entities.none { it.missesMode(game) }) { MissingMode }
         entitiesService.exists(entities, game)
     }
 
@@ -108,7 +111,7 @@ class EntitiesController(
                 entitiesService.wowForeverGuildExists(name, region).bind()
             }
 
-            Game.WOW_HC, Game.LOL -> raise(BadRequest("Guild existence can't be checked for $game"))
+            Game.WOW_CLASSIC, Game.LOL -> raise(BadRequest("Guild existence can't be checked for $game"))
         }
     }
 }

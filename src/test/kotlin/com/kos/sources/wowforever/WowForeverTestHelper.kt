@@ -11,8 +11,8 @@ import com.kos.datacache.domain.WowResource
 import com.kos.datacache.domain.WowStats
 import com.kos.datacache.domain.WowWeaponStats
 import com.kos.entities.domain.WowForeverCharacter
-import com.kos.sources.wowhc.WowEquippedItemRef
-import com.kos.sources.wowhc.WowItemDetails
+import com.kos.sources.wowclassic.WowEquippedItemRef
+import com.kos.sources.wowclassic.WowItemDetails
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 

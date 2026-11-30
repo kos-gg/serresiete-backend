@@ -31,7 +31,7 @@ class RaiderIoHttpClientTest {
     fun `test get() method with successful response`() {
         runBlocking {
             val result: Either<ClientError, WowCharacterProfile> = raiderIoClient.get(
-                WowEntity(1, "region", "realm", "name", null)
+                WowEntity(1, "region", "realm", "name", 1L)
             )
             assertEquals(Either.Right(raiderioProfile), result)
         }

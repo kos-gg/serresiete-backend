@@ -56,18 +56,33 @@ limits and a `SERVICE` can't create views.
 
 | View | Game | Owner | Notes |
 | --- | --- | --- | --- |
-| `wow-hardcore-view` | WOW_HC | eric | Real Blizzard data for 5 Soulseeker characters. |
+| `wow-classic-view` | WOW_CLASSIC | eric | `ERA_HARDCORE`. Real Blizzard data for 5 Soulseeker characters. |
 | `lol-view` | LOL | weewee | LEC players, real Riot-derived data, featured. |
 | `4aec2617-…` | LOL | kakoshi | 2 summoners, one with an alias. |
 | `685567f7-…` | WOW | kakoshi | 6 characters, one with an alias, featured. |
-| `cf73f057-…` | WOW_HC | kakoshi | Synced 3 hours ago. |
+| `cf73f057-…` | WOW_CLASSIC | kakoshi | `ERA_HARDCORE`. Synced 3 hours ago. |
+| `7a1d5e3c-…` | WOW_CLASSIC | weewee | `ANNIVERSARY`. 2 Thunderstrike characters. |
 | `9b1f3c2e-…` | WOW_FOREVER | eric | 3 characters. |
 | `0c8e7a6b-…` | WOW_FOREVER | weewee | Guild view of `TSALAB`. |
 | `3d2c1b0a-…` | WOW | eric | Unpublished, never synced. `tarjador` is only here, so it's never cached. |
 
-WoW Hardcore and League of Legends data come from `resources/wow-hc-data.json`, `resources/lol-data.json` and
+WoW Classic and League of Legends data come from `resources/wow-classic-data.json`, `resources/lol-data.json` and
 `resources/lol-cached-data.json` (an older snapshot, served by `/cached-data`). Other characters get generated
 data that stays the same between syncs.
+
+## WoW Classic modes
+
+WoW Classic has several modes: `PROGRESSION` (MoP Classic today), `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
+
+- A `WOW_CLASSIC` view needs `"extraArguments": { "type": "wow_classic", "mode": "ERA_HARDCORE", "isGuild": false }`
+  (`isGuild` is optional, `false` by default). Without it or with `"type": "wow"` it answers
+  `400 CLASSIC_MODE_REQUIRED`; a missing or unknown `mode` is a malformed body (`400 BAD_REQUEST`). `WOW` and `WOW_FOREVER` keep `{ "type": "wow", "isGuild": ... }`. Guild rules are the
+  same as for WoW. The mode can't be changed: `PUT` and `PATCH` don't edit `extraArguments`.
+- WoW Classic entities carry their mode (`"mode": "ERA_HARDCORE"`, absent for retail WoW) and take the mode of their
+  view, whatever the request says. The same name, realm and region in another mode is a different entity.
+- `GET /entities?game=wow_classic` needs `mode=`; missing or unknown, it answers `400 BAD_REQUEST`.
+- `POST /entities/exists` with `"game": "WOW_CLASSIC"` needs each entity's own `"mode"`; an entity without one (or
+  with `DEFAULT`) answers `400 MISSING_MODE`.
 
 ## Simulating failures
 

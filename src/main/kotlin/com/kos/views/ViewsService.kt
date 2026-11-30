@@ -223,19 +223,19 @@ class ViewsService(
     private fun ensureRequest(
         request: ViewRequest
     ): Either<CreateViewError, Unit> = either {
-        request.extraArguments?.let { extra ->
-            when (request.game) {
-                Game.WOW, Game.WOW_HC, Game.WOW_FOREVER -> {
-                    ensure(extra is WowExtraArguments) { ExtraArgumentsWrongType }
-                    if (extra.isGuild) ensure(request.entities.size == 1) { GuildViewMoreThanOneEntity }
-                }
-
-                Game.LOL -> Unit
+        when (request.game) {
+            Game.WOW, Game.WOW_FOREVER -> request.extraArguments?.let { extra ->
+                ensure(extra is WowExtraArguments) { ExtraArgumentsWrongType }
             }
+
+            Game.WOW_CLASSIC -> ensure(request.extraArguments.hasClassicMode) { ClassicModeRequired }
+            Game.LOL -> Unit
         }
 
-        val isGuild = (request.extraArguments as? WowExtraArguments)?.isGuild == true
-        if (isGuild) ensure(request.entities.none { it.hasSurname() }) { GuildSurnameNotAllowed }
-        else ensureSurnames(request.entities).bind()
+        val isGuild = request.game != Game.LOL && request.extraArguments.isGuild
+        if (isGuild) {
+            ensure(request.entities.size == 1) { GuildViewMoreThanOneEntity }
+            ensure(request.entities.none { it.hasSurname() }) { GuildSurnameNotAllowed }
+        } else ensureSurnames(request.entities).bind()
     }
 }

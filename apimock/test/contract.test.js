@@ -110,7 +110,7 @@ test('views support game filter, featured, pagination and metadata', async () =>
   const token = await login('weewee');
   const page = await call('GET', '/views?page=2&limit=2&include=metadata', { token });
   assert.equal(page.body.records.length, 2);
-  assert.equal(page.body.metadata.totalCount, 8);
+  assert.equal(page.body.metadata.totalCount, 9);
   const lol = await call('GET', '/views?game=lol', { token });
   assert.ok(lol.body.records.every((v) => v.game === 'LOL'));
   const featured = await call('GET', '/views?featured=true', { token });
@@ -121,7 +121,7 @@ test('invalid query params answer INVALID_QUERY_PARAMETER with the allowed value
   const token = await login('weewee');
   const game = await call('GET', '/views?game=WOW', { token });
   problem(game, 400, 'INVALID_QUERY_PARAMETER');
-  assert.equal(game.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  assert.equal(game.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_classic, wow_forever]');
   problem(await call('GET', '/views?limit=0', { token }), 400, 'INVALID_QUERY_PARAMETER');
 });
 
@@ -242,6 +242,84 @@ test('guild views track the whole roster', async () => {
   assert.deepEqual(view.body.extraArguments, { type: 'wow', isGuild: true });
 });
 
+const classicView = (extraArguments, overrides = {}) => wowView({
+  game: 'WOW_CLASSIC',
+  entities: [{ type: 'wow', name: 'Marielle', region: 'eu', realm: 'soulseeker' }],
+  ...(extraArguments !== undefined && { extraArguments }),
+  ...overrides,
+});
+
+test('classic views need extraArguments of type wow_classic with a known mode', async () => {
+  const token = await login('weewee');
+  for (const extra of [undefined, null, { type: 'wow', isGuild: false }, { type: 'wow_classic', mode: 'DEFAULT' }]) {
+    const res = await call('POST', '/views', { token, body: classicView(extra) });
+    assert.deepEqual(res.body, {
+      status: 400, code: 'CLASSIC_MODE_REQUIRED', title: 'WoW Classic views require wow_classic extra arguments with a mode',
+    });
+  }
+  for (const extra of [{ type: 'wow_classic' }, { type: 'wow_classic', mode: 'TBC' }]) {
+    problem(await call('POST', '/views', { token, body: classicView(extra) }), 400, 'BAD_REQUEST');
+  }
+  problem(await call('POST', '/views', {
+    token, body: wowView({ extraArguments: { type: 'wow_classic', mode: 'ERA' } }),
+  }), 400, 'EXTRA_ARGUMENTS_WRONG_TYPE');
+  problem(await call('POST', '/views', {
+    token,
+    body: classicView({ type: 'wow_classic', mode: 'ERA', isGuild: true }, {
+      entities: [{ type: 'wow', name: 'a', region: 'eu', realm: 'r' }, { type: 'wow', name: 'b', region: 'eu', realm: 'r' }],
+    }),
+  }), 400, 'GUILD_VIEW_MORE_THAN_ONE_ENTITY');
+});
+
+test('classic view entities take the view mode, and the mode cannot be edited', async () => {
+  const token = await login('weewee');
+  const res = await call('POST', '/views', {
+    token,
+    body: classicView({ type: 'wow_classic', mode: 'ANNIVERSARY' }, {
+      entities: [{ type: 'wow', name: 'Marielle', region: 'eu', realm: 'soulseeker', mode: 'ERA' }],
+    }),
+  });
+  await settle(token, res.body.id);
+  const id = res.body.resourceId;
+  const view = (await call('GET', `/views/${id}`, { token })).body;
+  assert.deepEqual(view.extraArguments, { type: 'wow_classic', mode: 'ANNIVERSARY', isGuild: false });
+  assert.deepEqual(Object.keys(view.entities[0]), ['type', 'id', 'name', 'region', 'realm', 'blizzardId', 'mode', 'alias']);
+  assert.equal(view.entities[0].mode, 'ANNIVERSARY');
+  const simple = (await call('GET', '/views?game=wow_classic', { token })).body.records.find((v) => v.id === id);
+  assert.deepEqual(simple.extraArguments, view.extraArguments);
+
+  const edit = await call('PUT', `/views/${id}`, {
+    token,
+    body: classicView({ type: 'wow_classic', mode: 'ERA' }, { entities: [{ type: 'wow', name: 'Pikante', region: 'eu', realm: 'soulseeker' }] }),
+  });
+  await settle(token, edit.body.id);
+  const patch = await call('PATCH', `/views/${id}`, {
+    token, body: { game: 'WOW_CLASSIC', entities: [...view.entities.map(({ name, region, realm }) => ({ type: 'wow', name, region, realm })), { type: 'wow', name: 'Kakoshi', region: 'eu', realm: 'soulseeker' }] },
+  });
+  await settle(token, patch.body.id);
+  const edited = (await call('GET', `/views/${id}`, { token })).body;
+  assert.deepEqual(edited.extraArguments, { type: 'wow_classic', mode: 'ANNIVERSARY', isGuild: false });
+  assert.deepEqual(edited.entities.map((e) => [e.name, e.mode]), [['marielle', 'ANNIVERSARY'], ['kakoshi', 'ANNIVERSARY']]);
+});
+
+test('the same character in two classic modes is two entities', async () => {
+  const token = await login('weewee');
+  const res = await call('POST', '/views', {
+    token, body: classicView({ type: 'wow_classic', mode: 'ERA' }, { entities: [{ type: 'wow', name: 'Marielle', region: 'eu', realm: 'soulseeker' }] }),
+  });
+  await settle(token, res.body.id);
+  const era = (await call('GET', `/views/${res.body.resourceId}`, { token })).body.entities[0];
+  const hardcore = (await call('GET', '/views/wow-classic-view', { token })).body.entities.find((e) => e.name === 'marielle');
+  assert.equal(hardcore.mode, 'ERA_HARDCORE');
+  assert.equal(era.mode, 'ERA');
+  assert.notEqual(era.id, hardcore.id);
+  const tracked = (await call('GET', '/entities/tracked?game=wow_classic&name=marielle', { token })).body.records;
+  assert.deepEqual(tracked.map((r) => r.entity.mode).sort(), ['ERA', 'ERA_HARDCORE']);
+
+  const retail = (await call('GET', '/views/685567f7-e991-4674-baf4-086f26944bee', { token })).body.entities[0];
+  assert.equal('mode' in retail, false);
+});
+
 test('edit, patch and delete go through operations', async () => {
   const token = await login('kakoshi');
   const id = '685567f7-e991-4674-baf4-086f26944bee';
@@ -277,7 +355,7 @@ test('users cannot edit or delete views of others', async () => {
 test('view data: typed payload per game, unpublished views and missing activity', async () => {
   const service = await login('service');
   const games = {
-    'wow-hardcore-view': 'wow_hc',
+    'wow-classic-view': 'wow_classic',
     'lol-view': 'lol',
     '685567f7-e991-4674-baf4-086f26944bee': 'wow',
     '9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d': 'wow_forever',
@@ -323,15 +401,30 @@ test('entity search returns cached data or a sync operation', async () => {
   problem(await call('GET', '/entities?game=wow&name=a&region=eu&realm=r', { token: await login('eric') }), 403, 'FORBIDDEN');
 });
 
+test('classic entity search needs a mode', async () => {
+  const token = await login('service');
+  const hardcore = await call('GET', '/entities?game=wow_classic&name=marielle&region=eu&realm=soulseeker&mode=ERA_HARDCORE', { token });
+  assert.equal(hardcore.body.data.type, 'wow_classic');
+  assert.equal(hardcore.body.operation, null);
+  const anniversary = await call('GET', '/entities?game=wow_classic&name=marielle&region=eu&realm=soulseeker&mode=ANNIVERSARY', { token });
+  assert.equal(anniversary.body.data, null);
+  assert.equal(anniversary.body.operation.type, 'REQUEST_TO_BE_SYNCED');
+
+  const missing = await call('GET', '/entities?game=wow_classic&name=marielle&region=eu&realm=soulseeker', { token });
+  problem(missing, 400, 'BAD_REQUEST');
+  assert.equal(missing.body.detail, 'Incorrect search parameters for wow classic entity: name: marielle, realm: soulseeker, region: eu, mode: null');
+  problem(await call('GET', '/entities?game=wow_classic&name=marielle&region=eu&realm=soulseeker&mode=era', { token }), 400, 'BAD_REQUEST');
+});
+
 test('tracked entities need get any entities and validate query params first', async () => {
   problem(await call('GET', '/entities/tracked?game=wow', { token: await login('eric') }), 403, 'FORBIDDEN');
   const eric = await login('eric');
   const missing = await call('GET', '/entities/tracked', { token: eric });
   problem(missing, 400, 'INVALID_QUERY_PARAMETER');
-  assert.equal(missing.body.detail, 'invalid query param[game]: null\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  assert.equal(missing.body.detail, 'invalid query param[game]: null\nallowed values: [wow, lol, wow_classic, wow_forever]');
   const invalid = await call('GET', '/entities/tracked?game=WOW', { token: eric });
   problem(invalid, 400, 'INVALID_QUERY_PARAMETER');
-  assert.equal(invalid.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  assert.equal(invalid.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_classic, wow_forever]');
   problem(await call('GET', '/entities/tracked?game=wow&limit=0', { token: eric }), 400, 'INVALID_QUERY_PARAMETER');
   problem(await call('GET', '/entities/tracked?game=wow&page=x', { token: eric }), 400, 'INVALID_QUERY_PARAMETER');
 });
@@ -351,9 +444,9 @@ test('tracked entities: shape, never cached first, then oldest cache, ties by id
   const ids = cached.map((r) => r.entity.id);
   assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
 
-  const hc = (await call('GET', '/entities/tracked?game=wow_hc', { token })).body.records;
-  assert.equal(hc[0].entity.name, 'omero');
-  const times = hc.map((r) => Date.parse(r.lastCachedAt));
+  const classic = (await call('GET', '/entities/tracked?game=wow_classic', { token })).body.records;
+  assert.equal(classic[0].entity.name, 'omero');
+  const times = classic.map((r) => Date.parse(r.lastCachedAt));
   assert.deepEqual(times, [...times].sort((a, b) => a - b));
   assert.ok(times[0] < times[times.length - 1]);
 });
@@ -396,7 +489,7 @@ test('deleting an entity needs delete any entity and validates path params first
   problem(await call('DELETE', `/entities/wow/${id}`, { token: eric }), 403, 'FORBIDDEN');
   const invalid = await call('DELETE', `/entities/WOW/${id}`, { token: eric });
   problem(invalid, 400, 'INVALID_QUERY_PARAMETER');
-  assert.equal(invalid.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  assert.equal(invalid.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_classic, wow_forever]');
   const nan = await call('DELETE', '/entities/wow/abc', { token: eric });
   problem(nan, 404, 'NOT_FOUND');
   assert.equal(nan.body.detail, 'abc');
@@ -458,6 +551,18 @@ test('exists splits entities into exist, nonExisting and unchecked', async () =>
     nonExisting: [{ name: 'notfound', surname: 'x', region: 'eu' }],
     unchecked: [{ name: 'unchecked', surname: 'x', region: 'eu' }],
   });
+});
+
+test('classic exists needs each entity\'s mode', async () => {
+  const token = await login('service');
+  const marielle = { type: 'wow', name: 'Marielle', region: 'eu', realm: 'soulseeker' };
+  for (const entity of [marielle, { ...marielle, mode: 'DEFAULT' }]) {
+    problem(await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', entities: [entity] } }), 400, 'MISSING_MODE');
+  }
+  problem(await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', entities: [{ ...marielle, mode: 'TBC' }] } }), 400, 'BAD_REQUEST');
+  problem(await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', mode: 'ERA', entities: [marielle] } }), 400, 'BAD_REQUEST');
+  const res = await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', entities: [{ ...marielle, mode: 'ERA' }] } });
+  assert.deepEqual(res.body, { exist: [{ name: 'marielle', region: 'eu', realm: 'soulseeker' }], nonExisting: [], unchecked: [] });
 });
 
 test('guild exists follows the per-game rules', async () => {
@@ -573,7 +678,7 @@ test('roles and activities', async () => {
 test('subscriptions and static data', async () => {
   const token = await login('weewee');
   const subs = (await call('GET', '/subscriptions', { token })).body;
-  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-hc', 'entities', 'sync-wow-forever']);
+  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-classic', 'entities', 'sync-wow-forever']);
   assert.deepEqual(Object.keys(subs.views), ['status', 'version', 'time']);
   const season = (await call('GET', '/sources/wow/static', { token })).body;
   assert.ok(season.dungeons.length > 0);

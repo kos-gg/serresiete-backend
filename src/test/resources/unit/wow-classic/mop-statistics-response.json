@@ -1,0 +1,105 @@
+{
+  "health": 52464,
+  "power": 60000,
+  "power_type": {
+    "name": "Mana",
+    "id": 0
+  },
+  "strength": {
+    "base": 39,
+    "effective": 39
+  },
+  "agility": {
+    "base": 47,
+    "effective": 47
+  },
+  "intellect": {
+    "base": 187,
+    "effective": 1898
+  },
+  "stamina": {
+    "base": 61,
+    "effective": 2462
+  },
+  "melee_crit": {
+    "rating_bonus": 11.318871,
+    "value": 16.17307,
+    "rating_normalized": 1177
+  },
+  "melee_haste": {
+    "rating_bonus": 11.807401,
+    "value": 11.807404,
+    "rating_normalized": 877
+  },
+  "mastery": {
+    "rating_bonus": 0.0,
+    "value": 8.0,
+    "rating_normalized": 0
+  },
+  "bonus_armor": 0,
+  "attack_power": 29,
+  "main_hand_damage_min": 509.35,
+  "main_hand_damage_max": 763.35,
+  "main_hand_speed": 1.878,
+  "main_hand_dps": 338.8445,
+  "off_hand_damage_min": 2.5,
+  "off_hand_damage_max": 2.5,
+  "off_hand_speed": 1.789,
+  "off_hand_dps": 1.3974288,
+  "spell_power": 3141,
+  "spell_penetration": 0,
+  "spell_crit": {
+    "rating_bonus": 11.318871,
+    "value": 18.271673,
+    "rating_normalized": 1177
+  },
+  "mana_regen": 7574.0,
+  "mana_regen_combat": 6708.0,
+  "armor": {
+    "base": 6995,
+    "effective": 6995
+  },
+  "dodge": {
+    "rating_bonus": 0.0,
+    "value": 3.0047,
+    "rating_normalized": 0
+  },
+  "parry": {
+    "rating_bonus": 0.0,
+    "value": 0.0,
+    "rating_normalized": 0
+  },
+  "block": {
+    "rating_bonus": 0.0,
+    "value": 0.0,
+    "rating_normalized": 0
+  },
+  "ranged_crit": {
+    "rating_bonus": 11.318871,
+    "value": 16.17307,
+    "rating_normalized": 1177
+  },
+  "ranged_haste": {
+    "rating_bonus": 11.807401,
+    "value": 11.807404,
+    "rating_normalized": 877
+  },
+  "spell_haste": {
+    "rating_bonus": 11.807401,
+    "value": 11.807404,
+    "rating_normalized": 877
+  },
+  "character": {
+    "name": "Mocktail",
+    "id": 77767676,
+    "realm": {
+      "name": "Pagle",
+      "id": 4385,
+      "slug": "pagle"
+    }
+  },
+  "spirit": {
+    "base": 183,
+    "effective": 549
+  }
+}

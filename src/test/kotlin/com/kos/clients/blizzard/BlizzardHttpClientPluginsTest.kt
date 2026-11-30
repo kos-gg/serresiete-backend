@@ -7,7 +7,8 @@ import com.kos.clients.blizzard.BlizzardHttpClientHelper.json
 import com.kos.clients.config.RetryConfig
 import com.kos.clients.config.blizzardHttpClientConfig
 import com.kos.clients.domain.TokenResponse
-import com.kos.datacache.BlizzardMockHelper.notHardcoreRealm
+import com.kos.datacache.BlizzardMockHelper.getWowItemMediaResponse
+import com.kos.entities.domain.WowClassicMode
 import io.ktor.client.*
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*
@@ -33,7 +34,7 @@ class BlizzardHttpClientPluginsTest {
             reuseHandlers = false
         })
 
-    private val ok: MockRequestHandler = { respond(json.encodeToString(notHardcoreRealm), HttpStatusCode.OK) }
+    private val ok: MockRequestHandler = { respond(json.encodeToString(getWowItemMediaResponse), HttpStatusCode.OK) }
     private val unauthorized: MockRequestHandler = { respond("", HttpStatusCode.Unauthorized) }
 
     private fun blizzardClient(engine: MockEngine) =
@@ -45,8 +46,8 @@ class BlizzardHttpClientPluginsTest {
         val engine = engineResponding(ok, ok)
         val client = blizzardClient(engine)
 
-        client.getRealm("eu", 1)
-        client.getRealm("eu", 1)
+        client.getItemMedia(WowClassicMode.ERA, "eu", 1)
+        client.getItemMedia(WowClassicMode.ERA, "eu", 1)
 
         assertEquals(
             listOf("Bearer first", "Bearer first"),
@@ -60,7 +61,7 @@ class BlizzardHttpClientPluginsTest {
         whenever(blizzardAuthClient.getAccessToken()).thenReturn(token("expired"), token("fresh"))
         val engine = engineResponding(unauthorized, ok)
 
-        val result = blizzardClient(engine).getRealm("eu", 1)
+        val result = blizzardClient(engine).getItemMedia(WowClassicMode.ERA, "eu", 1)
 
         assertTrue(result.isRight())
         assertEquals(
@@ -74,7 +75,7 @@ class BlizzardHttpClientPluginsTest {
         whenever(blizzardAuthClient.getAccessToken()).thenReturn(Either.Left(NetworkError("auth down")))
         val engine = engineResponding(unauthorized)
 
-        val result = blizzardClient(engine).getRealm("eu", 1)
+        val result = blizzardClient(engine).getItemMedia(WowClassicMode.ERA, "eu", 1)
 
         assertEquals(Either.Left(HttpError(401, "")), result)
         assertEquals(null, engine.requestHistory.single().headers[HttpHeaders.Authorization])
