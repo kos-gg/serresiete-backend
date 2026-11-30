@@ -41,6 +41,7 @@ data object UserWithoutRoles : ViewEntitiesError
 data object EntitiesDoNotMatchGame : ViewEntitiesError
 data object InvalidRegion : ViewEntitiesError
 data object MissingSurname : ViewEntitiesError
+data object MissingMode : ViewEntitiesError
 
 fun ControllerError.toProblem(): Problem =
     when (this) {
@@ -75,6 +76,9 @@ fun ControllerError.toProblem(): Problem =
 
         is MissingSurname ->
             Problem(HttpStatusCode.BadRequest, "MISSING_SURNAME", "WoW Forever characters must have a surname")
+
+        is MissingMode ->
+            Problem(HttpStatusCode.BadRequest, "MISSING_MODE", "WoW Classic characters must have a mode")
 
         is InvalidQueryParameter ->
             Problem(HttpStatusCode.BadRequest, "INVALID_QUERY_PARAMETER", "Invalid query parameter", message)

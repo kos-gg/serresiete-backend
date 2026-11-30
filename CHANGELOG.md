@@ -16,8 +16,9 @@
     WoW Classic entities have a `mode` in JSON (absent for retail WoW and WoW Forever, which are `DEFAULT`; `DEFAULT`
     is never a valid WoW Classic mode). The characters of a view are resolved and stored in the view's mode, whatever
     mode is sent with them. Stored WoW, WoW Classic and WoW Forever entities always have a `blizzardId`.
-  - `GET /api/entities?game=wow_classic` requires a `mode` query parameter and `POST /api/entities/exists` with game
-    `WOW_CLASSIC` requires a `mode` in the body; without a valid one they answer `400 BAD_REQUEST`.
+  - `GET /api/entities?game=wow_classic` requires a `mode` query parameter; without a valid one it answers
+    `400 BAD_REQUEST`. `POST /api/entities/exists` with game `WOW_CLASSIC` requires each entity's own `mode`
+    (`{"type": "wow", ..., "mode": "ERA"}`); an entity without a WoW Classic mode answers `400 MISSING_MODE`.
 
 ### Changed
 

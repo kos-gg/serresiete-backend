@@ -52,6 +52,9 @@ fun EntityRequest.hasValidRegion(): Boolean = when (this) {
 
 fun EntityRequest.missesSurname(): Boolean = this is WowForeverEntityRequest && surname.isBlank()
 
+fun EntityRequest.missesMode(game: Game): Boolean =
+    game == Game.WOW_CLASSIC && this is WowEntityRequest && !mode.isClassic
+
 fun EntityRequest.hasSurname(): Boolean = this is WowForeverEntityRequest && surname.isNotBlank()
 
 fun EntityRequest.normalized(): EntityRequest = when (this) {
@@ -83,8 +86,7 @@ data class EntityDataResponse(val data: Data?, val operation: Operation?)
 @Serializable
 data class EntitiesExistRequest(
     val entities: List<EntityRequest>,
-    val game: Game,
-    val mode: WowClassicMode? = null
+    val game: Game
 )
 
 fun EntitiesExistRequest.normalized(): EntitiesExistRequest = copy(entities = entities.map { it.normalized() })

@@ -80,8 +80,9 @@ WoW Classic has several modes: `PROGRESSION` (MoP Classic today), `ANNIVERSARY`,
   same as for WoW. The mode can't be changed: `PUT` and `PATCH` don't edit `extraArguments`.
 - WoW Classic entities carry their mode (`"mode": "ERA_HARDCORE"`, absent for retail WoW) and take the mode of their
   view, whatever the request says. The same name, realm and region in another mode is a different entity.
-- `GET /entities?game=wow_classic` needs `mode=` and `POST /entities/exists` with `"game": "WOW_CLASSIC"` needs
-  `"mode"` in the body. Missing or unknown, they answer `400 BAD_REQUEST`.
+- `GET /entities?game=wow_classic` needs `mode=`; missing or unknown, it answers `400 BAD_REQUEST`.
+- `POST /entities/exists` with `"game": "WOW_CLASSIC"` needs each entity's own `"mode"`; an entity without one (or
+  with `DEFAULT`) answers `400 MISSING_MODE`.
 
 ## Simulating failures
 

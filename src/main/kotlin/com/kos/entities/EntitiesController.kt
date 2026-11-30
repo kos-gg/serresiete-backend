@@ -11,6 +11,7 @@ import com.kos.common.error.ControllerError
 import com.kos.common.error.EntitiesDoNotMatchGame
 import com.kos.common.error.EntityInUse
 import com.kos.common.error.InvalidRegion
+import com.kos.common.error.MissingMode
 import com.kos.common.error.MissingSurname
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
@@ -21,11 +22,10 @@ import com.kos.entities.domain.EntityDataResponse
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.GetTrackedEntitiesQuery
 import com.kos.entities.domain.GetTrackedEntitiesResponse
-import com.kos.entities.domain.WowClassicMode
-import com.kos.entities.domain.inClassicMode
 import com.kos.entities.domain.belongsTo
 import com.kos.entities.domain.hasValidRegion
 import com.kos.entities.domain.isBlizzardRegion
+import com.kos.entities.domain.missesMode
 import com.kos.entities.domain.missesSurname
 import com.kos.entities.guilds.GuildExistsResponse
 import com.kos.views.Game
@@ -54,21 +54,14 @@ class EntitiesController(
         activities: Set<Activity>,
         entities: List<EntityRequest>,
         game: Game,
-        mode: WowClassicMode? = null,
     ): Either<ControllerError, EntitiesExistResponse> = either {
         ensureNotNull(client) { NotAuthorized }
         ensure(activities.contains(Activities.checkEntitiesExist)) { NotEnoughPermissions(client) }
         ensure(entities.all { it.belongsTo(game) }) { EntitiesDoNotMatchGame }
         ensure(entities.all { it.hasValidRegion() }) { InvalidRegion }
         ensure(entities.none { it.missesSurname() }) { MissingSurname }
-        val requested = when (game) {
-            Game.WOW_CLASSIC -> entities.inClassicMode(
-                ensureNotNull(mode?.takeIf { it.isClassic }) { BadRequest("mode is required to check wow classic entities") }
-            )
-
-            Game.WOW, Game.LOL, Game.WOW_FOREVER -> entities
-        }
-        entitiesService.exists(requested, game)
+        ensure(entities.none { it.missesMode(game) }) { MissingMode }
+        entitiesService.exists(entities, game)
     }
 
     suspend fun getTrackedEntities(

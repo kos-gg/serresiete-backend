@@ -5,6 +5,7 @@ import com.kos.entities.guilds.WowForeverGuild
 import com.kos.entities.guilds.WowGuild
 import arrow.core.Either
 import com.kos.activities.Activities
+import com.kos.common.error.MissingMode
 import com.kos.common.error.BadRequest
 import com.kos.common.error.EntitiesDoNotMatchGame
 import com.kos.common.error.EntityInUse
@@ -157,34 +158,30 @@ class EntitiesControllerTest {
     @Test
     fun `exists rejects wow classic entities without a classic mode without calling the service`() {
         runBlocking {
-            listOf(null, WowClassicMode.DEFAULT).forEach { mode ->
-                val result = controller.exists(
-                    "client",
-                    setOf(Activities.checkEntitiesExist),
-                    listOf(basicWowRequest),
-                    Game.WOW_CLASSIC,
-                    mode
-                )
+            val result = controller.exists(
+                "client",
+                setOf(Activities.checkEntitiesExist),
+                listOf(basicWowRequest.copy(mode = WowClassicMode.ERA), basicWowRequest),
+                Game.WOW_CLASSIC
+            )
 
-                assertTrue(result.isLeft { it is BadRequest })
-            }
+            assertEquals(Either.Left(MissingMode), result)
             verifyNoInteractions(entitiesService)
         }
     }
 
     @Test
-    fun `exists checks wow classic entities in the requested mode`() {
+    fun `exists checks each wow classic entity in its own mode`() {
         runBlocking {
             val response = EntitiesExistResponse(listOf(basicWowRequest.toResponse()), listOf(), listOf())
-            val inMode = basicWowRequest.copy(mode = WowClassicMode.ANNIVERSARY)
-            `when`(entitiesService.exists(listOf(inMode), Game.WOW_CLASSIC)).thenReturn(response)
+            val entities = listOf(basicWowRequest.copy(mode = WowClassicMode.ANNIVERSARY), basicWowRequest.copy(mode = WowClassicMode.ERA))
+            `when`(entitiesService.exists(entities, Game.WOW_CLASSIC)).thenReturn(response)
 
             val result = controller.exists(
                 "client",
                 setOf(Activities.checkEntitiesExist),
-                listOf(basicWowRequest.copy(mode = WowClassicMode.ERA)),
-                Game.WOW_CLASSIC,
-                WowClassicMode.ANNIVERSARY
+                entities,
+                Game.WOW_CLASSIC
             )
 
             assertEquals(Either.Right(response), result)

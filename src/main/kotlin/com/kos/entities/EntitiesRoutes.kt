@@ -86,8 +86,7 @@ fun Route.entitiesRouting(
                     userWithActivities?.name,
                     userWithActivities?.activities.orEmpty(),
                     request.entities,
-                    request.game,
-                    request.mode
+                    request.game
                 ).fold({
                     call.respondWithHandledError(it)
                 }, {

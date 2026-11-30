@@ -553,14 +553,15 @@ test('exists splits entities into exist, nonExisting and unchecked', async () =>
   });
 });
 
-test('classic exists needs a mode and checks entities of that mode', async () => {
+test('classic exists needs each entity\'s mode', async () => {
   const token = await login('service');
   const marielle = { type: 'wow', name: 'Marielle', region: 'eu', realm: 'soulseeker' };
-  const missing = await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', entities: [marielle] } });
-  problem(missing, 400, 'BAD_REQUEST');
-  assert.equal(missing.body.detail, 'mode is required to check wow classic entities');
-  problem(await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', mode: 'TBC', entities: [marielle] } }), 400, 'BAD_REQUEST');
-  const res = await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', mode: 'ERA', entities: [marielle] } });
+  for (const entity of [marielle, { ...marielle, mode: 'DEFAULT' }]) {
+    problem(await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', entities: [entity] } }), 400, 'MISSING_MODE');
+  }
+  problem(await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', entities: [{ ...marielle, mode: 'TBC' }] } }), 400, 'BAD_REQUEST');
+  problem(await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', mode: 'ERA', entities: [marielle] } }), 400, 'BAD_REQUEST');
+  const res = await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', entities: [{ ...marielle, mode: 'ERA' }] } });
   assert.deepEqual(res.body, { exist: [{ name: 'marielle', region: 'eu', realm: 'soulseeker' }], nonExisting: [], unchecked: [] });
 });
 

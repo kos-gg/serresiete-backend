@@ -16,9 +16,6 @@ const { positiveInt } = require('../query');
 
 // parametersToEntityRequest: messages print Kotlin's "null" for missing params.
 const str = (v) => (v === undefined ? 'null' : v);
-const ensureClassicMode = (game, mode) => {
-  if (game === 'WOW_CLASSIC' && !isWowClassicMode(mode)) throw Problems.badRequest('mode is required to check wow classic entities');
-};
 
 const entityRequestFromQuery = (q) => {
   const game = gameFromParam(q.game);
@@ -136,12 +133,12 @@ module.exports = (store) => {
   router.post('/entities/exists', (req, res) => {
     const body = receive(req, schemas.entitiesExistRequest);
     ensure(req, A.checkEntitiesExist);
-    ensureClassicMode(body.game, body.mode);
-    const mode = body.game === 'WOW_CLASSIC' ? body.mode : null;
-    const entities = body.entities.map((e) => withMode(normalize(e), mode));
+    const isClassic = body.game === 'WOW_CLASSIC';
+    const entities = body.entities.map((e) => (isClassic ? normalize(e) : withMode(normalize(e), null)));
     if (!entities.every((e) => belongsTo(e, body.game))) throw Problems.entitiesDoNotMatchGame();
     if (!entities.every(hasValidRegion)) throw Problems.invalidRegion();
     if (entities.some(missesSurname)) throw Problems.missingSurname();
+    if (isClassic && !entities.every((e) => isWowClassicMode(e.mode))) throw Problems.missingMode();
 
     const tracked = (e) => store.findEntity(body.game, e);
     const unchecked = entities.filter((e) => !tracked(e) && e.name.toLowerCase().includes('unchecked'));

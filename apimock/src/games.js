@@ -35,7 +35,7 @@ const entityRequest = {
       realm: required('string'),
       blizzardId: optional('integer'),
       alias: optional('string'),
-      mode: optional({ enum: WOW_CLASSIC_MODES }),
+      mode: optional({ enum: WOW_MODES }),
     },
     lol: {
       name: required('string'),
@@ -82,7 +82,7 @@ const viewPatchRequest = {
 };
 
 const entitiesExistRequest = {
-  object: { entities: required({ array: entityRequest }), game: required(game), mode: optional({ enum: WOW_MODES }) },
+  object: { entities: required({ array: entityRequest }), game: required(game) },
 };
 
 const guildExistsRequest = {
