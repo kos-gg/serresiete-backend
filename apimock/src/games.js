@@ -12,6 +12,7 @@ const GAME_NAMES = Object.keys(GAMES);
 const gameFromParam = (param) => GAME_NAMES.find((g) => GAMES[g].param === param);
 
 const WOW_CLASSIC_MODES = ['PROGRESSION', 'ANNIVERSARY', 'ERA', 'ERA_HARDCORE'];
+const WOW_MODES = ['DEFAULT', ...WOW_CLASSIC_MODES];
 const isWowClassicMode = (mode) => WOW_CLASSIC_MODES.includes(mode);
 
 const BLIZZARD_REGIONS = ['eu', 'us', 'kr', 'tw'];
@@ -54,7 +55,7 @@ const entityRequest = {
 const extraArguments = {
   poly: {
     wow: { isGuild: required('boolean') },
-    wow_classic: { mode: required({ enum: WOW_CLASSIC_MODES }), isGuild: field('boolean', { optional: true }) },
+    wow_classic: { mode: required({ enum: WOW_MODES }), isGuild: field('boolean', { optional: true }) },
   },
 };
 const game = { enum: GAME_NAMES };
@@ -81,7 +82,7 @@ const viewPatchRequest = {
 };
 
 const entitiesExistRequest = {
-  object: { entities: required({ array: entityRequest }), game: required(game), mode: optional({ enum: WOW_CLASSIC_MODES }) },
+  object: { entities: required({ array: entityRequest }), game: required(game), mode: optional({ enum: WOW_MODES }) },
 };
 
 const guildExistsRequest = {

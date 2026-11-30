@@ -155,16 +155,19 @@ class EntitiesControllerTest {
     }
 
     @Test
-    fun `exists rejects wow classic entities without a mode without calling the service`() {
+    fun `exists rejects wow classic entities without a classic mode without calling the service`() {
         runBlocking {
-            val result = controller.exists(
-                "client",
-                setOf(Activities.checkEntitiesExist),
-                listOf(basicWowRequest),
-                Game.WOW_CLASSIC
-            )
+            listOf(null, WowClassicMode.DEFAULT).forEach { mode ->
+                val result = controller.exists(
+                    "client",
+                    setOf(Activities.checkEntitiesExist),
+                    listOf(basicWowRequest),
+                    Game.WOW_CLASSIC,
+                    mode
+                )
 
-            assertTrue(result.isLeft { it is BadRequest })
+                assertTrue(result.isLeft { it is BadRequest })
+            }
             verifyNoInteractions(entitiesService)
         }
     }

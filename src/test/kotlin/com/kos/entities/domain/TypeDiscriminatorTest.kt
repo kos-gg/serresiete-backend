@@ -46,7 +46,7 @@ class TypeDiscriminatorTest {
 
     @Test
     fun `entities are discriminated by game`() {
-        assertEquals("wow", typeOf(json.encodeToString<Entity>(WowEntity(1, "kakarona", "eu", "zuljin", null))))
+        assertEquals("wow", typeOf(json.encodeToString<Entity>(WowEntity(1, "kakarona", "eu", "zuljin", 1L))))
         assertEquals("lol", typeOf(json.encodeToString<Entity>(LolEntity(2, "sanxei", "EUW", "puuid", 1, 100))))
     }
 

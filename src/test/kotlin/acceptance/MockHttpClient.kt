@@ -26,7 +26,7 @@ private fun HttpRequestData.hasClassicNamespace(): Boolean =
 private fun HttpRequestData.hasMalformedClassicNamespace(): Boolean =
     battlenetNamespace()?.let { it.contains("classic") && !classicNamespace.matches(it) } == true
 
-private fun mockedClassicCharacterId(name: String): Long =
+fun mockedClassicCharacterId(name: String): Long =
     if (name.equals("sanxei", ignoreCase = true)) mockedClassicCharacterId
     else name.lowercase().hashCode().toLong().absoluteValue
 

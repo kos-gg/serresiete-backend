@@ -27,6 +27,7 @@ import org.junit.jupiter.api.TestInstance
 import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import org.junit.jupiter.api.assertThrows
@@ -73,10 +74,9 @@ abstract class WowClassicEntityRepositoryTestCommon<T> where T : GameEntityRepos
     }
 
     @Test
-    fun `inserting a wow character request without a blizzardId is also accepted, defaulting blizzardId to 0`() {
-        runBlocking {
-            val expected = basicWowClassicEntity.copy(blizzardId = 0)
-            assertEquals(listOf(expected), repository.insert(listOf(basicWowClassicRequest)))
+    fun `a wow classic character Blizzard hasn't resolved can't be inserted`() {
+        assertFailsWith<IllegalArgumentException> {
+            runBlocking { repository.insert(listOf(basicWowClassicRequest.copy(blizzardId = null))) }
         }
     }
 

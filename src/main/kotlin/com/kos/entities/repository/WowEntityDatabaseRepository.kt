@@ -32,7 +32,7 @@ class WowEntityDatabaseRepository(private val db: Database) :
     override suspend fun insert(entities: List<InsertEntityRequest>): List<Entity> {
         val charsToInsert = entities.map { request ->
             require(request is WowEntityRequest) { "problem inserting $request for WOW" }
-            WowEntity(selectNextId(db), request.name.lowercase(), request.region, request.realm, request.blizzardId)
+            request.copy(name = request.name.lowercase()).toEntity(selectNextId(db))
         }
         return newSuspendedTransaction(Dispatchers.IO, db) {
             EntitiesDatabaseRepository.Entities.batchInsert(charsToInsert) {

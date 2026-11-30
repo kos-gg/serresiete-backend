@@ -117,7 +117,7 @@ class EntitiesDomainTest {
     @Test
     fun `same should return true for identical wow entities`() {
         val wowCharacterRequest = WowEntityRequest("Aragorn", "Middle Earth", "Gondor")
-        val entity = wowCharacterRequest.toEntity(2L)
+        val entity = wowCharacterRequest.copy(blizzardId = 1L).toEntity(2L)
         val result = wowCharacterRequest.same(entity)
         assertTrue(result)
     }
@@ -125,7 +125,7 @@ class EntitiesDomainTest {
     @Test
     fun `same should return false for wow entities with different properties`() {
         val wowCharacterRequest = WowEntityRequest("Legolas", "Middle Earth", "Lothlorien")
-        val entity = wowCharacterRequest.toEntity(3L)
+        val entity = wowCharacterRequest.copy(blizzardId = 1L).toEntity(3L)
         val result = wowCharacterRequest.same(entity.copy(name = "DifferentName"))
         assertFalse(result)
     }

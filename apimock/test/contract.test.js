@@ -251,7 +251,7 @@ const classicView = (extraArguments, overrides = {}) => wowView({
 
 test('classic views need extraArguments of type wow_classic with a known mode', async () => {
   const token = await login('weewee');
-  for (const extra of [undefined, null, { type: 'wow', isGuild: false }]) {
+  for (const extra of [undefined, null, { type: 'wow', isGuild: false }, { type: 'wow_classic', mode: 'DEFAULT' }]) {
     const res = await call('POST', '/views', { token, body: classicView(extra) });
     assert.deepEqual(res.body, {
       status: 400, code: 'CLASSIC_MODE_REQUIRED', title: 'WoW Classic views require wow_classic extra arguments with a mode',

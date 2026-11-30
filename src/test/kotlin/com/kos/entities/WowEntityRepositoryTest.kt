@@ -92,7 +92,7 @@ abstract class WowEntityRepositoryTestCommon<T> where T : GameEntityRepository, 
     @Test
     fun `given an empty repository i can insert a wow character with a blizzardId`() {
         runBlocking {
-            val expected = listOf(basicWowEntity.copy(blizzardId = basicWowRequestWithBlizzardId.blizzardId))
+            val expected = listOf(basicWowEntity.copy(blizzardId = basicWowRequestWithBlizzardId.blizzardId!!))
             assertEquals(expected, repository.insert(listOf(basicWowRequestWithBlizzardId)))
         }
     }

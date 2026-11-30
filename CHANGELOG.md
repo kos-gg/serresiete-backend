@@ -13,8 +13,9 @@
     afterwards, and `GET /api/views` / `GET /api/views/{id}` return it in `extraArguments`. `WOW` and `WOW_FOREVER`
     views keep `{ "type": "wow", "isGuild": ... }`.
   - A WoW Classic entity belongs to a mode: the same name, realm and region in another mode is a different entity.
-    WoW Classic entities have a `mode` in JSON (absent for retail WoW). The characters of a view are resolved and
-    stored in the view's mode, whatever mode is sent with them.
+    WoW Classic entities have a `mode` in JSON (absent for retail WoW and WoW Forever, which are `DEFAULT`; `DEFAULT`
+    is never a valid WoW Classic mode). The characters of a view are resolved and stored in the view's mode, whatever
+    mode is sent with them. Stored WoW, WoW Classic and WoW Forever entities always have a `blizzardId`.
   - `GET /api/entities?game=wow_classic` requires a `mode` query parameter and `POST /api/entities/exists` with game
     `WOW_CLASSIC` requires a `mode` in the body; without a valid one they answer `400 BAD_REQUEST`.
 
@@ -66,6 +67,8 @@
   `wow_classic_entities` (existing rows, none in production, become `ERA_HARDCORE`), makes the unique constraint `uchc`
   `(blizzard_id, mode)` instead of `(blizzard_id)`, and gives every existing `wow_classic` view the extra arguments
   `{"type":"wow_classic","mode":"ERA_HARDCORE","isGuild":...}`, keeping its `isGuild`.
+- Migration `V1795200000__Wow_classic_entities_blizzard_id_not_null.sql` makes `wow_classic_entities.blizzard_id`
+  `not null` (it was nullable in production, with no rows).
 - Clients (backoffice, o7gg) must send the mode when creating WoW Classic views, searching WoW Classic entities and
   checking whether they exist.
 

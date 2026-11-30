@@ -57,7 +57,7 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
     fun wowClassicEntityExistsWithCachedData(name: String, realm: String, region: String, mode: String, jsonFile: String) {
         val entity = runBlocking {
             EntitiesDatabaseRepository(db).insert(
-                listOf(wowClassicEntityRequest(name, realm, region, WowClassicMode.valueOf(mode))),
+                listOf(wowClassicEntityRequest(name, realm, region, WowClassicMode.valueOf(mode)).copy(blizzardId = mockedClassicCharacterId(name))),
                 Game.WOW_CLASSIC
             )
         }.first()

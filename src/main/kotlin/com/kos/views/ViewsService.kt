@@ -228,7 +228,7 @@ class ViewsService(
                 ensure(extra is WowExtraArguments) { ExtraArgumentsWrongType }
             }
 
-            Game.WOW_CLASSIC -> ensure(request.extraArguments is WowClassicExtraArguments) { ClassicModeRequired }
+            Game.WOW_CLASSIC -> ensure((request.extraArguments as? WowClassicExtraArguments)?.mode?.isClassic == true) { ClassicModeRequired }
             Game.LOL -> Unit
         }
 

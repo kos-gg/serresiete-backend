@@ -583,7 +583,7 @@ class ViewsServiceTest {
         @Test
         fun `creating a wow classic view without a mode does not store an event`() {
             runBlocking {
-                listOf(null, WowExtraArguments(isGuild = false)).forEach { extraArguments ->
+                listOf(null, WowExtraArguments(isGuild = false), WowClassicExtraArguments(WowClassicMode.DEFAULT)).forEach { extraArguments ->
                     val (eventStore, viewsService) = createService(
                         ViewsState(listOf(), listOf()),
                         emptyEntitiesState,

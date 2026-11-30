@@ -35,14 +35,7 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
     override suspend fun insert(entities: List<InsertEntityRequest>): List<Entity> {
         val charsToInsert = entities.map { request ->
             require(request is WowEntityRequest) { "problem inserting $request for WOW_CLASSIC" }
-            WowEntity(
-                selectNextId(db),
-                request.name.lowercase(),
-                request.region,
-                request.realm,
-                request.blizzardId ?: 0,
-                request.classicMode
-            )
+            request.copy(name = request.name.lowercase(), mode = request.classicMode).toEntity(selectNextId(db))
         }
         return newSuspendedTransaction(Dispatchers.IO, db) {
             EntitiesDatabaseRepository.Entities.batchInsert(charsToInsert) {
@@ -53,7 +46,7 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
                 this[WowClassicEntities.name] = it.name
                 this[WowClassicEntities.region] = it.region
                 this[WowClassicEntities.realm] = it.realm
-                this[WowClassicEntities.blizzardId] = it.blizzardId ?: 0
+                this[WowClassicEntities.blizzardId] = it.blizzardId
                 this[WowClassicEntities.mode] = it.classicMode
             }.map { resultRowToEntity(it) }
         }
@@ -140,8 +133,7 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
                 this[WowClassicEntities.name] = it.name.lowercase()
                 this[WowClassicEntities.region] = it.region
                 this[WowClassicEntities.realm] = it.realm
-                //TODO: at some point this should stop being nullable
-                this[WowClassicEntities.blizzardId] = it.blizzardId ?: -1
+                this[WowClassicEntities.blizzardId] = it.blizzardId
                 this[WowClassicEntities.mode] = it.classicMode
             }
         }

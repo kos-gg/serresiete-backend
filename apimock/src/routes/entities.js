@@ -17,7 +17,7 @@ const { positiveInt } = require('../query');
 // parametersToEntityRequest: messages print Kotlin's "null" for missing params.
 const str = (v) => (v === undefined ? 'null' : v);
 const ensureClassicMode = (game, mode) => {
-  if (game === 'WOW_CLASSIC' && !mode) throw Problems.badRequest('mode is required to check wow classic entities');
+  if (game === 'WOW_CLASSIC' && !isWowClassicMode(mode)) throw Problems.badRequest('mode is required to check wow classic entities');
 };
 
 const entityRequestFromQuery = (q) => {

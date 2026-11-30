@@ -63,7 +63,7 @@ class EntitiesController(
         ensure(entities.none { it.missesSurname() }) { MissingSurname }
         val requested = when (game) {
             Game.WOW_CLASSIC -> entities.inClassicMode(
-                ensureNotNull(mode) { BadRequest("mode is required to check wow classic entities") }
+                ensureNotNull(mode?.takeIf { it.isClassic }) { BadRequest("mode is required to check wow classic entities") }
             )
 
             Game.WOW, Game.LOL, Game.WOW_FOREVER -> entities

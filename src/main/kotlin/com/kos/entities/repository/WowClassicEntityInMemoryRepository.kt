@@ -27,14 +27,7 @@ class WowClassicEntityInMemoryRepository(
                         this.entities.addAll(initial)
                         throw IllegalStateException("Error inserting entity $it")
                     }
-                    val entity = WowEntity(
-                        nextId(),
-                        normalized.name,
-                        normalized.region,
-                        normalized.realm,
-                        normalized.blizzardId ?: 0,
-                        normalized.classicMode
-                    )
+                    val entity = normalized.copy(mode = normalized.classicMode).toEntity(nextId())
                     this.entities.add(entity)
                     acc + entity
                 }
