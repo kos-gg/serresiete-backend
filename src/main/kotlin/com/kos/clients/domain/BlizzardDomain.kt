@@ -494,9 +494,6 @@ data class TalentInfo(
 )
 
 @Serializable
-data class GetWowRealmResponse(val category: String)
-
-@Serializable
 data class WowRosterMemberRealmResponse(
     val slug: String
 )

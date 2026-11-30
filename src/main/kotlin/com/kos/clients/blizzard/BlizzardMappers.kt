@@ -8,7 +8,6 @@ import com.kos.clients.domain.*
 import com.kos.datacache.domain.*
 import com.kos.entities.domain.GuildRoster
 import com.kos.entities.domain.GuildRosterMember
-import com.kos.entities.domain.WowRealm
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -172,10 +171,6 @@ fun GetWowItemResponse.toWowItemDetails() = WowItemDetails(
     previewItem.durability,
     previewItem.weapon?.let { WowWeaponDisplayableStats(it.damage, it.dps, it.attackSpeed) }
 )
-
-private val hardcoreRealmCategories = setOf("Hardcore", "Anniversary")
-
-fun GetWowRealmResponse.toWowRealm() = WowRealm(category in hardcoreRealmCategories)
 
 fun GetWowRosterResponse.toGuildRoster() = GuildRoster(
     guild.id,

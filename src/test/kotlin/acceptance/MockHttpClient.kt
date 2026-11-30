@@ -6,6 +6,7 @@ import com.kos.clients.domain.WowGuildResponse
 import com.kos.clients.domain.WowMemberResponse
 import io.ktor.client.*
 import io.ktor.client.engine.mock.*
+import io.ktor.client.request.HttpRequestData
 import io.ktor.http.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -14,12 +15,24 @@ private fun readResource(path: String): String =
     object {}.javaClass.classLoader.getResourceAsStream(path)!!
         .bufferedReader(Charsets.UTF_8).readText()
 
+private val classicNamespace = Regex("(profile|static)-classic(1x|ann)?-(eu|us|kr|tw)")
+
+private fun HttpRequestData.battlenetNamespace(): String? = headers["Battlenet-Namespace"]
+
+private fun HttpRequestData.hasClassicNamespace(): Boolean =
+    battlenetNamespace()?.let(classicNamespace::matches) == true
+
+private fun HttpRequestData.hasMalformedClassicNamespace(): Boolean =
+    battlenetNamespace()?.let { it.contains("classic") && !classicNamespace.matches(it) } == true
+
 val mockHttpClient = HttpClient(MockEngine) {
     engine {
         addHandler { request ->
             val json = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
             val path = request.url.encodedPath
             when {
+                request.hasMalformedClassicNamespace() -> respond("", HttpStatusCode.Forbidden, json)
+
                 path.contains("/token") ->
                     respond(
                         readResource("acceptance/files/responses/wow-classic/blizzard-token-response.json"),
@@ -122,8 +135,7 @@ val mockHttpClient = HttpClient(MockEngine) {
                     )
 
                 path.contains("/data/wow/guild/") -> {
-                    val namespace = request.url.parameters["namespace"]
-                    if (namespace == "profile-classic1x-eu") {
+                    if (request.hasClassicNamespace()) {
                         respond(
                             readResource("acceptance/files/responses/wow-classic/blizzard-guild-roster-response.json"),
                             HttpStatusCode.OK,
@@ -140,13 +152,6 @@ val mockHttpClient = HttpClient(MockEngine) {
                         )
                     }
                 }
-
-                path.contains("/data/wow/realm/") ->
-                    respond(
-                        readResource("acceptance/files/responses/wow-classic/blizzard-realm-response.json"),
-                        HttpStatusCode.OK,
-                        json
-                    )
 
                 path.contains("/mythic-keystone-profile/") ->
                     respond("""{"mythic_rating":{"rating":1500.0}}""", HttpStatusCode.OK, json)

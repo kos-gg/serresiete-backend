@@ -9,7 +9,9 @@ import com.kos.entities.domain.Entity
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.GuildRoster
 import com.kos.entities.domain.InsertEntityRequest
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntityRequest
+import com.kos.entities.domain.classicMode
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.views.Game
 
@@ -26,7 +28,7 @@ class WowClassicGuildResolver(
 
     override suspend fun resolveGuild(guild: EntityRequest): GuildWithRoster<WowGuild, WowEntityRequest> {
         val guildReq = guild as WowEntityRequest
-        val (guildRoster, members) = resolveRoster(guildReq.region, guildReq.realm, guildReq.name)
+        val (guildRoster, members) = resolveRoster(guildReq.classicMode, guildReq.region, guildReq.realm, guildReq.name)
         return GuildWithRoster(payload(guildRoster, guildReq), members)
     }
 
@@ -44,18 +46,19 @@ class WowClassicGuildResolver(
         )
 
     suspend fun resolveRoster(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         name: String
     ): Pair<GuildRoster, List<WowEntityRequest>> {
         val roster = blizzardClient
-            .getClassicGuildRoster(region, realm, name)
+            .getClassicGuildRoster(mode, region, realm, name)
             .orThrow()
 
         val memberReqs = roster.members
             .asSequence()
             .filter { it.level >= MIN_MEMBER_LEVEL }
-            .map { WowEntityRequest(it.name.lowercase(), region, it.realmSlug ?: realm) }
+            .map { WowEntityRequest(it.name.lowercase(), region, it.realmSlug ?: realm, mode = mode) }
             .toList()
 
         return Pair(roster, memberReqs)

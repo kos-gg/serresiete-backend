@@ -6,6 +6,7 @@ import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.ResolvedEntities
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
+import com.kos.entities.domain.inClassicMode
 import com.kos.entities.guilds.Guild
 import com.kos.eventsourcing.events.*
 import com.kos.views.repository.ViewsRepository
@@ -16,8 +17,9 @@ class ViewsEventService(
 ) : WithLogger("ViewsEventService") {
 
     suspend fun createView(viewToBeCreatedEvent: ViewToBeCreatedEvent): ViewCreatedEvent {
-        val (resolved, guild) = when (val guildRequest = guildRequestOf(viewToBeCreatedEvent)) {
-            null -> entitiesService.resolveEntities(viewToBeCreatedEvent.entities, viewToBeCreatedEvent.game) to null
+        val requested = viewToBeCreatedEvent.entities.inModeOf(viewToBeCreatedEvent.extraArguments)
+        val (resolved, guild) = when (val guildRequest = guildRequestOf(requested, viewToBeCreatedEvent.extraArguments)) {
+            null -> entitiesService.resolveEntities(requested, viewToBeCreatedEvent.game) to null
             else -> resolveGuildMembers(guildRequest, viewToBeCreatedEvent.game)
         }
 
@@ -44,9 +46,14 @@ class ViewsEventService(
         return ViewCreatedEvent.fromSimpleView(view, resolved.unchecked)
     }
 
-    private fun guildRequestOf(event: ViewToBeCreatedEvent): EntityRequest? =
-        event.entities.firstOrNull()
-            ?.takeIf { (event.extraArguments as? WowExtraArguments)?.isGuild == true }
+    private fun guildRequestOf(requested: List<EntityRequest>, extraArguments: ViewExtraArguments?): EntityRequest? =
+        requested.firstOrNull()?.takeIf { extraArguments.isGuild }
+
+    private fun List<EntityRequest>.inModeOf(extraArguments: ViewExtraArguments?): List<EntityRequest> =
+        extraArguments.classicMode?.let { inClassicMode(it) } ?: this
+
+    private suspend fun List<EntityRequest>.inModeOfView(viewId: String): List<EntityRequest> =
+        inModeOf(viewsRepository.get(viewId)?.extraArguments)
 
     private suspend fun resolveGuildMembers(guildRequest: EntityRequest, game: Game): Pair<ResolvedEntities, Guild> =
         findTrackedGuild(guildRequest, game)
@@ -84,7 +91,7 @@ class ViewsEventService(
     suspend fun editView(viewToBeEditedEvent: ViewToBeEditedEvent): ViewEditedEvent {
         val resolved =
             entitiesService.resolveEntities(
-                viewToBeEditedEvent.entities,
+                viewToBeEditedEvent.entities.inModeOfView(viewToBeEditedEvent.id),
                 viewToBeEditedEvent.game
             )
 
@@ -110,7 +117,9 @@ class ViewsEventService(
     }
 
     suspend fun patchView(viewToBePatchedEvent: ViewToBePatchedEvent): ViewPatchedEvent {
-        val resolved = viewToBePatchedEvent.entities?.let { entitiesService.resolveEntities(it, viewToBePatchedEvent.game) }
+        val resolved = viewToBePatchedEvent.entities?.let {
+            entitiesService.resolveEntities(it.inModeOfView(viewToBePatchedEvent.id), viewToBePatchedEvent.game)
+        }
         val entitiesToInsert = resolved?.let { resolvedEntities ->
             val inserted = entitiesService
                 .insert(resolvedEntities.entities.map { it.first }, viewToBePatchedEvent.game)

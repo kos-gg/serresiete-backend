@@ -6,6 +6,7 @@ import com.kos.common.error.InvalidGameType
 import com.kos.datacache.domain.Data
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.EntityWithAlias
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.normalized
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -45,6 +46,23 @@ sealed interface ViewExtraArguments
 data class WowExtraArguments(
     val isGuild: Boolean
 ) : ViewExtraArguments
+
+@Serializable
+@SerialName("wow_classic")
+data class WowClassicExtraArguments(
+    val mode: WowClassicMode,
+    val isGuild: Boolean = false
+) : ViewExtraArguments
+
+val ViewExtraArguments?.isGuild: Boolean
+    get() = when (this) {
+        is WowExtraArguments -> isGuild
+        is WowClassicExtraArguments -> isGuild
+        null -> false
+    }
+
+val ViewExtraArguments?.classicMode: WowClassicMode?
+    get() = (this as? WowClassicExtraArguments)?.mode
 
 @Serializable
 data class GetViewsResponse(val metadata: ViewMetadata? = null, val records: List<SimpleView>)

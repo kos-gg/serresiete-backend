@@ -18,6 +18,17 @@ Feature: Entities
     And the response data is a valid WOW entity
     And the operation is null
 
+  Scenario: Searching for an unknown WOW_CLASSIC entity queues it for sync in the requested mode
+    When they search for a WOW_CLASSIC entity "Sanxei" on realm "Silvermoon" region "eu" in mode "ANNIVERSARY"
+    Then the response status is 200
+    And the response data is null
+    And the response contains an operation
+    And a sync event exists for WOW_CLASSIC entity "sanxei" on realm "Silvermoon" region "eu" in mode "ANNIVERSARY"
+
+  Scenario: Searching for a WOW_CLASSIC entity without a mode is a bad request
+    When they search for a "WOW_CLASSIC" entity "Sanxei" on realm "Silvermoon" region "eu"
+    Then the response status is 400
+
   Scenario: Searching for an unknown LOL entity queues it for sync
     When they search for a "LOL" entity "GTP ZeroMVPs" with tag "EUW"
     Then the response status is 200

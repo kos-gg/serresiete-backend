@@ -119,7 +119,9 @@ abstract class EntitiesRepositoryTestCommon {
             val wowCharacterRequest: InsertEntityRequest =
                 WowEntityRequest(basicWowEntity.name, basicWowEntity.region, basicWowEntity.realm)
             assertEquals(basicWowEntity, repository.get(wowCharacterRequest, Game.WOW))
-            assertEquals(wowClassicEntity, repository.get(wowCharacterRequest, Game.WOW_CLASSIC))
+            val wowClassicRequest: InsertEntityRequest =
+                WowEntityRequest(wowClassicEntity.name, wowClassicEntity.region, wowClassicEntity.realm, mode = wowClassicEntity.mode)
+            assertEquals(wowClassicEntity, repository.get(wowClassicRequest, Game.WOW_CLASSIC))
 
             assertEquals(lolEntity, repository.get(LolEntityRequest("GTP ZeroMVPs", "WOW"), Game.LOL))
         }

@@ -26,6 +26,8 @@ import com.kos.entities.domain.GetTrackedEntitiesQuery
 import com.kos.entities.domain.GetTrackedEntitiesResponse
 import com.kos.entities.domain.TrackedEntitiesMetadata
 import com.kos.entities.domain.TrackedEntity
+import com.kos.entities.domain.WowClassicMode
+import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
@@ -150,6 +152,75 @@ class EntitiesControllerTest {
         )
 
         assertTrue(result.isRight())
+    }
+
+    @Test
+    fun `exists rejects wow classic entities without a mode without calling the service`() {
+        runBlocking {
+            val result = controller.exists(
+                "client",
+                setOf(Activities.checkEntitiesExist),
+                listOf(basicWowRequest),
+                Game.WOW_CLASSIC
+            )
+
+            assertTrue(result.isLeft { it is BadRequest })
+            verifyNoInteractions(entitiesService)
+        }
+    }
+
+    @Test
+    fun `exists checks wow classic entities in the requested mode`() {
+        runBlocking {
+            val response = EntitiesExistResponse(listOf(basicWowRequest.toResponse()), listOf(), listOf())
+            val inMode = basicWowRequest.copy(mode = WowClassicMode.ANNIVERSARY)
+            `when`(entitiesService.exists(listOf(inMode), Game.WOW_CLASSIC)).thenReturn(response)
+
+            val result = controller.exists(
+                "client",
+                setOf(Activities.checkEntitiesExist),
+                listOf(basicWowRequest.copy(mode = WowClassicMode.ERA)),
+                Game.WOW_CLASSIC,
+                WowClassicMode.ANNIVERSARY
+            )
+
+            assertEquals(Either.Right(response), result)
+        }
+    }
+
+    @Test
+    fun `searching a wow classic entity carries its mode`() {
+        val result = parametersToEntityRequest(
+            parametersOf(
+                "game" to listOf("wow_classic"),
+                "name" to listOf("Kakarona"),
+                "realm" to listOf("zuljin"),
+                "region" to listOf("eu"),
+                "mode" to listOf("ERA_HARDCORE")
+            )
+        )
+
+        assertEquals(
+            Either.Right(WowEntityRequest("kakarona", "eu", "zuljin", mode = WowClassicMode.ERA_HARDCORE) to Game.WOW_CLASSIC),
+            result
+        )
+    }
+
+    @Test
+    fun `searching a wow classic entity without a valid mode is a bad request`() {
+        listOf(listOf(), listOf("hardcore")).forEach { mode ->
+            val result = parametersToEntityRequest(
+                parametersOf(
+                    "game" to listOf("wow_classic"),
+                    "name" to listOf("kakarona"),
+                    "realm" to listOf("zuljin"),
+                    "region" to listOf("eu"),
+                    "mode" to mode
+                )
+            )
+
+            assertTrue(result.isLeft { it is BadRequest })
+        }
     }
 
     @Test

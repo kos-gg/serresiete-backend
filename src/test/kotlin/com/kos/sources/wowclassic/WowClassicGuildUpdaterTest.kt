@@ -5,14 +5,14 @@ import arrow.core.Either
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toGuildRoster
-import com.kos.clients.blizzard.toWowRealm
 import com.kos.clients.domain.GetWowRosterResponse
 import com.kos.clients.domain.WowCharacterResponse
 import com.kos.clients.domain.WowGuildResponse
 import com.kos.clients.domain.WowMemberResponse
 import com.kos.datacache.BlizzardMockHelper
-import com.kos.datacache.BlizzardMockHelper.hardcoreRealm
-import com.kos.entities.EntitiesTestHelper.basicWowRequest
+import com.kos.entities.EntitiesTestHelper.basicWowClassicRequest
+import com.kos.entities.domain.WowClassicMode
+import com.kos.views.WowClassicExtraArguments
 import com.kos.entities.GuildUpdateFailed
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.repository.EntitiesInMemoryRepository
@@ -36,11 +36,15 @@ class WowClassicGuildUpdaterTest {
         viewsRepository
     )
 
+    private val basicWowRequest = basicWowClassicRequest.copy(mode = WowClassicMode.ANNIVERSARY)
     private val region = basicWowRequest.region
     private val realm = basicWowRequest.realm
 
     private suspend fun createGuildView(id: String): String {
-        viewsRepository.create(id, "sanxei guild roster", "sanxei", listOf(), Game.WOW_CLASSIC, false, null)
+        viewsRepository.create(
+            id, "sanxei guild roster", "sanxei", listOf(), Game.WOW_CLASSIC, false,
+            WowClassicExtraArguments(WowClassicMode.ANNIVERSARY, isGuild = true)
+        )
         return id
     }
 
@@ -52,9 +56,9 @@ class WowClassicGuildUpdaterTest {
             val brokenGuild = WowGuild("BrokenGuild", realm, region, 1L)
             val brokenGuildError = TimeoutError("Request timeout has expired")
 
-            `when`(blizzardClient.getClassicGuildRoster(region, realm, "BrokenGuild"))
+            `when`(blizzardClient.getClassicGuildRoster(WowClassicMode.ANNIVERSARY, region, realm, "BrokenGuild"))
                 .thenReturn(Either.Left(brokenGuildError))
-            `when`(blizzardClient.getClassicGuildRoster(region, realm, "HealthyGuild")).thenReturn(
+            `when`(blizzardClient.getClassicGuildRoster(WowClassicMode.ANNIVERSARY, region, realm, "HealthyGuild")).thenReturn(
                 Either.Right(
                     GetWowRosterResponse(
                         listOf(WowMemberResponse(WowCharacterResponse(basicWowRequest.name, 60))),
@@ -62,9 +66,8 @@ class WowClassicGuildUpdaterTest {
                     ).toGuildRoster()
                 )
             )
-            `when`(blizzardClient.getClassicProfile(region, realm, basicWowRequest.name))
+            `when`(blizzardClient.getClassicProfile(WowClassicMode.ANNIVERSARY, region, realm, basicWowRequest.name))
                 .thenReturn(BlizzardMockHelper.getCharacterProfile(basicWowRequest))
-            `when`(blizzardClient.getRealm(region, 5220)).thenReturn(Either.Right(hardcoreRealm.toWowRealm()))
 
             val errors = updater.update(
                 listOf(
@@ -78,6 +81,7 @@ class WowClassicGuildUpdaterTest {
 
             val healthyMember = entitiesRepository.get(basicWowRequest as EntityRequest, Game.WOW_CLASSIC)!!
             assertEquals(listOf(healthyMember.id), viewsRepository.get(healthyViewId)!!.entitiesIds)
+            assertEquals(WowClassicMode.ANNIVERSARY, (healthyMember as com.kos.entities.domain.WowEntity).mode)
         }
     }
 }

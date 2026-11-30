@@ -96,9 +96,6 @@ object BlizzardMockHelper {
         )
     }
 
-    val hardcoreRealm = GetWowRealmResponse("Hardcore")
-    val notHardcoreRealm = GetWowRealmResponse("Not Hardcore")
-
     val getWowCharacterResponse = GetWowCharacterResponse(
         id = 30758927,
         name = "Kumii",

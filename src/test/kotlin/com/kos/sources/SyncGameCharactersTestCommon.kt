@@ -45,7 +45,7 @@ abstract class SyncGameCharactersTestCommon {
         val entitiesRepository = EntitiesInMemoryRepository().withState(
             EntitiesState(
                 listOf(EntitiesTestHelper.basicWowEntity),
-                listOf(EntitiesTestHelper.basicWowEntity),
+                listOf(EntitiesTestHelper.basicWowClassicEntity),
                 listOf(EntitiesTestHelper.basicLolEntity)
             )
         )

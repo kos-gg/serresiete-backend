@@ -16,7 +16,9 @@ import com.kos.datacache.repository.DataCacheRepository
 import com.kos.entities.PartialFailure
 import com.kos.entities.ThirdPartyCallFailed
 import com.kos.entities.domain.Entity
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntity
+import com.kos.entities.domain.classicMode
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.entities.sync.EntitySynchronizer
 import com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository
@@ -136,60 +138,66 @@ class WowClassicEntitySynchronizer(
 
     private suspend fun synchronizeWowClassicEntity(entity: WowEntity): Either<ClientError, DataCache?> {
         val newestDataCacheEntry = getNewestDataCacheEntry(entity.id)
+        val tracksDeaths = entity.classicMode == WowClassicMode.ERA_HARDCORE
 
-        return if (newestDataCacheEntry?.isDead == true) Either.Right(null)
+        return if (tracksDeaths && newestDataCacheEntry?.isDead == true) Either.Right(null)
         else either {
-            val character: WowCharacter? = blizzardClient.getClassicProfile(entity.region, entity.realm, entity.name)
-                .getOrElse { if (it is NotFound) null else raise(it) }
+            val character: WowCharacter? =
+                blizzardClient.getClassicProfile(entity.classicMode, entity.region, entity.realm, entity.name)
+                    .getOrElse { if (it is NotFound && tracksDeaths) null else raise(it) }
 
-            val classicData: WowClassicData? = when (character) {
-                null -> handleNotFoundHardcoreCharacter(newestDataCacheEntry, entity)
-                else ->
-                    if (deadCharacterHasBeenCreatedAgain(newestDataCacheEntry, entity, character)) {
-                        markWowHardcoreCharacterAsDead(newestDataCacheEntry!!)
-                    } else {
-                        val avatar = blizzardClient.getCharacterMedia(
-                            entity.region,
-                            entity.realm,
-                            entity.name
-                        ).bind()
+            val classicData: WowClassicData? = when {
+                character == null -> handleNotFoundHardcoreCharacter(newestDataCacheEntry, entity)
+                tracksDeaths && deadCharacterHasBeenCreatedAgain(newestDataCacheEntry, entity, character) ->
+                    markWowHardcoreCharacterAsDead(newestDataCacheEntry!!)
 
-                        val equippedItems = blizzardClient.getCharacterEquipment(
-                            entity.region,
-                            entity.realm,
-                            entity.name
-                        ).bind()
+                else -> {
+                    val avatar = blizzardClient.getCharacterMedia(
+                        entity.classicMode,
+                        entity.region,
+                        entity.realm,
+                        entity.name
+                    ).bind()
 
-                        val stats = blizzardClient.getCharacterStats(
-                            entity.region,
-                            entity.realm,
-                            entity.name
-                        ).bind()
+                    val equippedItems = blizzardClient.getCharacterEquipment(
+                        entity.classicMode,
+                        entity.region,
+                        entity.realm,
+                        entity.name
+                    ).bind()
 
-                        val specializations = blizzardClient.getCharacterSpecializations(
-                            entity.region,
-                            entity.realm,
-                            entity.name
-                        ).bind()
+                    val stats = blizzardClient.getCharacterStats(
+                        entity.classicMode,
+                        entity.region,
+                        entity.realm,
+                        entity.name
+                    ).bind()
 
-                        val wowHeadEmbeddedTalents =
-                            raiderIoClient.wowheadEmbeddedCalculator(entity.region, entity.realm, entity.name).getOrNull()
+                    val specializations = blizzardClient.getCharacterSpecializations(
+                        entity.classicMode,
+                        entity.region,
+                        entity.realm,
+                        entity.name
+                    ).bind()
 
-                        val existentItemsAndItemsToRequest =
-                            getExistentItemsAndItemsToRequest(newestDataCacheEntry, equippedItems)
+                    val wowHeadEmbeddedTalents =
+                        raiderIoClient.wowheadEmbeddedCalculator(entity.region, entity.realm, entity.name).getOrNull()
 
-                        //TODO: BRING BACK RETRY WHEN IT PERFORMS BETTER.
-                        val newItemsWithIcons =
-                            getNewItemsWithIcons(existentItemsAndItemsToRequest, entity).bindAll()
+                    val existentItemsAndItemsToRequest =
+                        getExistentItemsAndItemsToRequest(newestDataCacheEntry, equippedItems)
 
-                        character.toWowClassicData(
-                            entity.region,
-                            avatar,
-                            existentItemsAndItemsToRequest.first + newItemsWithIcons,
-                            stats,
-                            WowTalents(wowHeadEmbeddedTalents, specializations)
-                        )
-                    }
+                    //TODO: BRING BACK RETRY WHEN IT PERFORMS BETTER.
+                    val newItemsWithIcons =
+                        getNewItemsWithIcons(existentItemsAndItemsToRequest, entity).bindAll()
+
+                    character.toWowClassicData(
+                        entity.region,
+                        avatar,
+                        existentItemsAndItemsToRequest.first + newItemsWithIcons,
+                        stats,
+                        WowTalents(wowHeadEmbeddedTalents, specializations)
+                    )
+                }
             }
 
             classicData?.let { DataCache(entity.id, json.encodeToString<Data>(it), OffsetDateTime.now(), Game.WOW_CLASSIC) }
@@ -208,11 +216,13 @@ class WowClassicEntitySynchronizer(
     ): List<Either<ClientError, WowItem>> =
         existentItemsAndItemsToRequest.second.map { equippedItem ->
             either {
-                val item = recover({ blizzardClient.getItem(wowEntity.region, equippedItem.itemId).bind() }) { blizzardError ->
+                val item = recover({
+                    blizzardClient.getItem(wowEntity.classicMode, wowEntity.region, equippedItem.itemId).bind()
+                }) { blizzardError ->
                     wowItemsDatabaseRepository.getItem(equippedItem.itemId) ?: raise(blizzardError)
                 }
 
-                val icon = blizzardClient.getItemMedia(wowEntity.region, equippedItem.itemId)
+                val icon = blizzardClient.getItemMedia(wowEntity.classicMode, wowEntity.region, equippedItem.itemId)
                     .getOrElse { wowItemsDatabaseRepository.getItemMedia(equippedItem.itemId) }
 
                 item.toWowItem(equippedItem, icon)

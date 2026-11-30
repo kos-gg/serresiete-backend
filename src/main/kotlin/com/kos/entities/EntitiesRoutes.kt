@@ -86,7 +86,8 @@ fun Route.entitiesRouting(
                     userWithActivities?.name,
                     userWithActivities?.activities.orEmpty(),
                     request.entities,
-                    request.game
+                    request.game,
+                    request.mode
                 ).fold({
                     call.respondWithHandledError(it)
                 }, {
@@ -154,9 +155,10 @@ private fun parametersToAnyRegionEntityRequest(parameters: Parameters): Either<B
             Game.WOW_CLASSIC.toString() -> {
                 val region = parameters["region"]
                 val realm = parameters["realm"]
-                if (name == null || realm == null || region == null)
-                    raise(BadRequest("Incorrect search parameters for wow classic entity: name: $name, realm: $realm, region: $region"))
-                else Pair(WowEntityRequest(name, region, realm), Game.WOW_CLASSIC)
+                val mode = WowClassicMode.fromString(parameters["mode"])
+                if (name == null || realm == null || region == null || mode == null)
+                    raise(BadRequest("Incorrect search parameters for wow classic entity: name: $name, realm: $realm, region: $region, mode: ${parameters["mode"]}"))
+                else Pair(WowEntityRequest(name, region, realm, mode = mode), Game.WOW_CLASSIC)
             }
 
             Game.WOW.toString() -> {

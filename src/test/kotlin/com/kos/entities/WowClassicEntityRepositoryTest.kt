@@ -6,11 +6,11 @@ import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.datacache.repository.DataCacheRepository
 import com.kos.entities.EntitiesTestHelper.basicLolEntityEnrichedRequest
-import com.kos.entities.EntitiesTestHelper.basicWowRequestWithBlizzardId
 import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
-import com.kos.entities.EntitiesTestHelper.basicWowRequest
+import com.kos.entities.EntitiesTestHelper.basicWowClassicRequest
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.InsertEntityRequest
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntity
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.repository.GameEntityRepository
@@ -40,7 +40,7 @@ abstract class WowClassicEntityRepositoryTestCommon<T> where T : GameEntityRepos
     fun `given an empty repository i can insert wow classic characters`() {
         runBlocking {
             val expected = listOf(basicWowClassicEntity)
-            assertEquals(expected, repository.insert(listOf(basicWowRequestWithBlizzardId)))
+            assertEquals(expected, repository.insert(listOf(basicWowClassicRequest.copy(blizzardId = basicWowClassicEntity.blizzardId))))
         }
     }
 
@@ -55,7 +55,8 @@ abstract class WowClassicEntityRepositoryTestCommon<T> where T : GameEntityRepos
                             basicWowClassicEntity.name,
                             basicWowClassicEntity.region,
                             basicWowClassicEntity.realm,
-                            basicWowClassicEntity.blizzardId
+                            basicWowClassicEntity.blizzardId,
+                            mode = basicWowClassicEntity.mode
                         )
                     )
                 )
@@ -75,7 +76,7 @@ abstract class WowClassicEntityRepositoryTestCommon<T> where T : GameEntityRepos
     fun `inserting a wow character request without a blizzardId is also accepted, defaulting blizzardId to 0`() {
         runBlocking {
             val expected = basicWowClassicEntity.copy(blizzardId = 0)
-            assertEquals(listOf(expected), repository.insert(listOf(basicWowRequest)))
+            assertEquals(listOf(expected), repository.insert(listOf(basicWowClassicRequest)))
         }
     }
 
@@ -120,7 +121,8 @@ abstract class WowClassicEntityRepositoryTestCommon<T> where T : GameEntityRepos
             val request: EntityRequest = WowEntityRequest(
                 basicWowClassicEntity.name,
                 basicWowClassicEntity.region,
-                basicWowClassicEntity.realm
+                basicWowClassicEntity.realm,
+                mode = basicWowClassicEntity.mode
             )
             assertEquals(basicWowClassicEntity, repository.get(request))
         }
@@ -133,9 +135,34 @@ abstract class WowClassicEntityRepositoryTestCommon<T> where T : GameEntityRepos
             val request: InsertEntityRequest = WowEntityRequest(
                 basicWowClassicEntity.name,
                 basicWowClassicEntity.region,
-                basicWowClassicEntity.realm
+                basicWowClassicEntity.realm,
+                mode = basicWowClassicEntity.mode
             )
             assertEquals(basicWowClassicEntity, repository.get(request))
+        }
+    }
+
+    @Test
+    fun `the same character in another mode is a different entity`() {
+        runBlocking {
+            repository.withState(listOf(basicWowClassicEntity))
+            val inAnotherMode = basicWowClassicRequest.copy(mode = WowClassicMode.ERA)
+
+            assertEquals(null, repository.get(inAnotherMode as EntityRequest))
+            assertEquals(null, repository.get(inAnotherMode.copy(blizzardId = basicWowClassicEntity.blizzardId) as InsertEntityRequest))
+
+            val inserted = repository.insert(listOf(inAnotherMode.copy(blizzardId = basicWowClassicEntity.blizzardId)))
+            assertEquals(listOf(WowClassicMode.ERA), inserted.map { (it as WowEntity).mode })
+            assertEquals(2, repository.getAll().size)
+        }
+    }
+
+    @Test
+    fun `an entity keeps its mode when updated`() {
+        runBlocking {
+            repository.withState(listOf(basicWowClassicEntity))
+            repository.update(basicWowClassicEntity.id, basicWowClassicRequest.copy(name = "camilo"))
+            assertEquals(WowClassicMode.ERA_HARDCORE, repository.state().single().mode)
         }
     }
 
@@ -151,7 +178,7 @@ abstract class WowClassicEntityRepositoryTestCommon<T> where T : GameEntityRepos
     fun `get characters to sync should filter WOW_CLASSIC characters by staleness just like other games`() {
         runBlocking {
             val wowClassicEntities = (1..3).map {
-                WowEntity(it.toLong(), it.toString(), it.toString(), it.toString(), it.toLong())
+                WowEntity(it.toLong(), it.toString(), it.toString(), it.toString(), it.toLong(), WowClassicMode.ERA)
             }
             repository.withState(wowClassicEntities)
 

@@ -4,6 +4,7 @@ import acceptance.MockConfig
 import acceptance.ScenarioVariables
 import acceptance.SharedInfrastructure
 import acceptance.WowRosterMember
+import acceptance.acceptanceClassicMode
 import arrow.core.getOrElse
 import com.kos.auth.Authorization
 import com.kos.auth.repository.AuthDatabaseRepository
@@ -26,6 +27,7 @@ import com.kos.tasks.repository.TasksDatabaseRepository
 import com.kos.views.Game
 import com.kos.views.SimpleView
 import com.kos.views.ViewEntity
+import com.kos.views.WowClassicExtraArguments
 import com.kos.views.repository.ViewsDatabaseRepository
 import com.kos.views.repository.ViewsState
 import io.cucumber.java.en.And
@@ -175,7 +177,10 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
         runBlocking {
             viewsRepo.withState(
                 ViewsState(
-                    views = listOf(SimpleView(viewId, "Test View", "sanxei", false, emptyList(), Game.WOW_CLASSIC, false)),
+                    views = listOf(SimpleView(
+                            viewId, "Test View", "sanxei", false, emptyList(), Game.WOW_CLASSIC, false,
+                            WowClassicExtraArguments(acceptanceClassicMode, isGuild = true)
+                        )),
                     viewEntities = emptyList()
                 )
             )

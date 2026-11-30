@@ -5,6 +5,7 @@ import com.kos.entities.domain.*
 import com.kos.views.Game
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
 
 class WowClassicEntityDatabaseRepository(private val db: Database) :
@@ -17,6 +18,7 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
         val realm = text("realm")
         val region = text("region")
         val blizzardId = long("blizzard_id")
+        val mode = enumerationByName<WowClassicMode>("mode", 32)
 
         override val primaryKey = PrimaryKey(id)
     }
@@ -26,7 +28,8 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
         row[WowClassicEntities.name],
         row[WowClassicEntities.region],
         row[WowClassicEntities.realm],
-        row[WowClassicEntities.blizzardId]
+        row[WowClassicEntities.blizzardId],
+        row[WowClassicEntities.mode]
     )
 
     override suspend fun insert(entities: List<InsertEntityRequest>): List<Entity> {
@@ -37,7 +40,8 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
                 request.name.lowercase(),
                 request.region,
                 request.realm,
-                request.blizzardId ?: 0
+                request.blizzardId ?: 0,
+                request.classicMode
             )
         }
         return newSuspendedTransaction(Dispatchers.IO, db) {
@@ -50,6 +54,7 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
                 this[WowClassicEntities.region] = it.region
                 this[WowClassicEntities.realm] = it.realm
                 this[WowClassicEntities.blizzardId] = it.blizzardId ?: 0
+                this[WowClassicEntities.mode] = it.classicMode
             }.map { resultRowToEntity(it) }
         }
     }
@@ -75,26 +80,27 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
 
     override suspend fun get(request: EntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
         request as WowEntityRequest
-        WowClassicEntities.selectAll().where {
-            WowClassicEntities.name.eq(request.name.lowercase())
-                .and(WowClassicEntities.realm.eq(request.realm))
-                .and(WowClassicEntities.region.eq(request.region))
-        }.map { resultRowToEntity(it) }.singleOrNull()
+        WowClassicEntities.selectAll().where { sameCharacter(request) }.map { resultRowToEntity(it) }.singleOrNull()
     }
 
     override suspend fun get(entity: InsertEntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
         entity as WowEntityRequest
         val query = if (entity.blizzardId != null) {
-            WowClassicEntities.selectAll().where { WowClassicEntities.blizzardId.eq(entity.blizzardId) }
-        } else {
             WowClassicEntities.selectAll().where {
-                WowClassicEntities.name.eq(entity.name.lowercase())
-                    .and(WowClassicEntities.realm.eq(entity.realm))
-                    .and(WowClassicEntities.region.eq(entity.region))
+                WowClassicEntities.blizzardId.eq(entity.blizzardId)
+                    .and(WowClassicEntities.mode.eq(entity.classicMode))
             }
+        } else {
+            WowClassicEntities.selectAll().where { sameCharacter(entity) }
         }
         query.map { resultRowToEntity(it) }.singleOrNull()
     }
+
+    private fun sameCharacter(request: WowEntityRequest): Op<Boolean> =
+        WowClassicEntities.name.eq(request.name.lowercase())
+            .and(WowClassicEntities.realm.eq(request.realm))
+            .and(WowClassicEntities.region.eq(request.region))
+            .and(WowClassicEntities.mode.eq(request.classicMode))
 
     override suspend fun getAll(): List<Entity> = newSuspendedTransaction(Dispatchers.IO, db) {
         WowClassicEntities.selectAll().map { resultRowToEntity(it) }
@@ -132,6 +138,7 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
                 this[WowClassicEntities.realm] = it.realm
                 //TODO: at some point this should stop being nullable
                 this[WowClassicEntities.blizzardId] = it.blizzardId ?: -1
+                this[WowClassicEntities.mode] = it.classicMode
             }
         }
         //This needs to be done to consume serial ids. Could be done in a different way but I don't dislike it.

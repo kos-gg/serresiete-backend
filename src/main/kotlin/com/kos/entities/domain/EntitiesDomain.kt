@@ -83,7 +83,8 @@ data class EntityDataResponse(val data: Data?, val operation: Operation?)
 @Serializable
 data class EntitiesExistRequest(
     val entities: List<EntityRequest>,
-    val game: Game
+    val game: Game,
+    val mode: WowClassicMode? = null
 )
 
 fun EntitiesExistRequest.normalized(): EntitiesExistRequest = copy(entities = entities.map { it.normalized() })

@@ -4,10 +4,6 @@ import arrow.core.Either
 import arrow.core.flatMap
 import com.kos.clients.ClientError
 import com.kos.clients.blizzard.BlizzardHttpClient.BlizzardHttpClientConstants.BATTLENET_NAMESPACE
-import com.kos.clients.blizzard.BlizzardHttpClient.BlizzardHttpClientConstants.DYNAMIC_CLASSIC1X_NAMESPACE
-import com.kos.clients.blizzard.BlizzardHttpClient.BlizzardHttpClientConstants.PROFILE_CLASSIC1X_EU_NAMESPACE
-import com.kos.clients.blizzard.BlizzardHttpClient.BlizzardHttpClientConstants.PROFILE_CLASSIC1X_NAMESPACE
-import com.kos.clients.blizzard.BlizzardHttpClient.BlizzardHttpClientConstants.STATIC_CLASSIC_NAMESPACE
 import com.kos.clients.domain.*
 import com.kos.clients.fetchFromApi
 import com.kos.common.WithLogger
@@ -32,16 +28,13 @@ class BlizzardHttpClient(
 ) : BlizzardClient, WithLogger("blizzardClient") {
 
     object BlizzardHttpClientConstants {
-        const val PROFILE_CLASSIC1X_NAMESPACE = "profile-classic1x"
         const val BATTLENET_NAMESPACE = "Battlenet-Namespace"
-        const val STATIC_CLASSIC_NAMESPACE = "static-classic"
-        const val DYNAMIC_CLASSIC1X_NAMESPACE = "dynamic-classic1x"
-        const val PROFILE_CLASSIC1X_EU_NAMESPACE = "profile-classic1x-eu"
     }
 
     private val baseURI: (String) -> URI = { region -> URI("https://$region.api.blizzard.com") }
 
     override suspend fun getClassicProfile(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         character: String
@@ -54,7 +47,7 @@ class BlizzardHttpClient(
                     "/profile/wow/character/${encodedName(realm)}/${encodedName(character)}?locale=en_US"
                 )
             ) {
-                header(BATTLENET_NAMESPACE, PROFILE_CLASSIC1X_NAMESPACE)
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.PROFILE, mode, region))
             }
         }.map { it.toWowCharacter() }
     }
@@ -228,6 +221,7 @@ class BlizzardHttpClient(
     }
 
     override suspend fun getCharacterMedia(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         character: String
@@ -240,12 +234,13 @@ class BlizzardHttpClient(
                     "/profile/wow/character/${encodedName(realm)}/${encodedName(character)}/character-media?locale=en_US"
                 )
             ) {
-                header(BATTLENET_NAMESPACE, PROFILE_CLASSIC1X_NAMESPACE)
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.PROFILE, mode, region))
             }
         }.map { it.asset("avatar") }
     }
 
     override suspend fun getCharacterEquipment(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         character: String
@@ -258,12 +253,13 @@ class BlizzardHttpClient(
                     "/profile/wow/character/${encodedName(realm)}/${encodedName(character)}/equipment?locale=en_US"
                 )
             ) {
-                header(BATTLENET_NAMESPACE, PROFILE_CLASSIC1X_NAMESPACE)
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.PROFILE, mode, region))
             }
         }.map { it.toEquippedItemRefs() }
     }
 
     override suspend fun getCharacterSpecializations(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         character: String
@@ -273,15 +269,16 @@ class BlizzardHttpClient(
             client.get(
                 url(
                     region,
-                    "/profile/wow/character/${encodedName(realm)}/${encodedName(character)}/specializations?namespace=profile-classic1x-eu&locale=en_US"
+                    "/profile/wow/character/${encodedName(realm)}/${encodedName(character)}/specializations?locale=en_US"
                 )
             ) {
-                header(BATTLENET_NAMESPACE, PROFILE_CLASSIC1X_NAMESPACE)
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.PROFILE, mode, region))
             }
         }.map { it.toActiveSpecializations() }
     }
 
     override suspend fun getCharacterStats(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         character: String
@@ -294,43 +291,35 @@ class BlizzardHttpClient(
                     "/profile/wow/character/${encodedName(realm)}/${encodedName(character)}/statistics?locale=en_US"
                 )
             ) {
-                header(BATTLENET_NAMESPACE, PROFILE_CLASSIC1X_NAMESPACE)
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.PROFILE, mode, region))
             }
         }.map { it.toWowStats() }
     }
 
     override suspend fun getItemMedia(
+        mode: WowClassicMode,
         region: String,
         id: Long
     ): Either<ClientError, String?> {
         logger.debug("getItemMedia for $id")
         return fetchFromApi<GetWowMediaResponse> {
             client.get(url(region, "/data/wow/media/item/$id?locale=en_US")) {
-                header(BATTLENET_NAMESPACE, STATIC_CLASSIC_NAMESPACE)
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.STATIC, mode, region))
             }
         }.map { it.asset("icon") }
     }
 
-    override suspend fun getItem(region: String, id: Long): Either<ClientError, WowItemDetails> {
+    override suspend fun getItem(mode: WowClassicMode, region: String, id: Long): Either<ClientError, WowItemDetails> {
         logger.debug("getItem for $id")
         return fetchFromApi<GetWowItemResponse> {
             client.get(url(region, "/data/wow/item/$id?locale=en_US")) {
-                header(BATTLENET_NAMESPACE, STATIC_CLASSIC_NAMESPACE)
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.STATIC, mode, region))
             }
         }.map { it.toWowItemDetails() }
     }
 
-    override suspend fun getRealm(
-        region: String,
-        id: Long
-    ): Either<ClientError, WowRealm> =
-        fetchFromApi<GetWowRealmResponse> {
-            client.get(url(region, "/data/wow/realm/$id?locale=en_US")) {
-                header(BATTLENET_NAMESPACE, DYNAMIC_CLASSIC1X_NAMESPACE)
-            }
-        }.map { it.toWowRealm() }
-
     override suspend fun getClassicGuildRoster(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         guild: String
@@ -339,10 +328,10 @@ class BlizzardHttpClient(
             client.get(
                 url(
                     region,
-                    "/data/wow/guild/${encodedName(realm)}/${slugify(guild)}/roster?namespace=profile-classic1x-eu&locale=en_US"
+                    "/data/wow/guild/${encodedName(realm)}/${slugify(guild)}/roster?locale=en_US"
                 )
             ) {
-                header(BATTLENET_NAMESPACE, PROFILE_CLASSIC1X_EU_NAMESPACE)
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.PROFILE, mode, region))
             }
         }.map { it.toGuildRoster() }
 

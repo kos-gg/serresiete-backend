@@ -8,7 +8,6 @@ import arrow.core.Either
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toGuildRoster
 import com.kos.clients.blizzard.toWowCharacter
-import com.kos.clients.blizzard.toWowRealm
 import com.kos.clients.domain.*
 import com.kos.datacache.BlizzardMockHelper.getWowCharacterResponse
 import com.kos.entities.EntitiesService
@@ -16,7 +15,9 @@ import com.kos.entities.EntityResolverProvider
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.sources.wowclassic.WowClassicEntityResolver
 import com.kos.sources.wowclassic.WowClassicGuildUpdater
+import com.kos.entities.domain.WowClassicMode
 import com.kos.views.Game
+import com.kos.views.WowClassicExtraArguments
 import com.kos.views.repository.ViewsInMemoryRepository
 import io.ktor.util.*
 import kotlinx.coroutines.runBlocking
@@ -55,10 +56,14 @@ class UpdateWowClassicGuildsTaskRunnerTest {
         val blizzardId: Long = 1
         val character = "Surmana"
 
+        viewsRepository.create(
+            "1", "guild view", "owner", listOf(), Game.WOW_CLASSIC, false,
+            WowClassicExtraArguments(WowClassicMode.ERA_HARDCORE, isGuild = true)
+        )
         wowGuildsRepository.withState(
             WowGuildsState(listOf(Triple(WowGuild(guild, realm, region, blizzardId), "1", Game.WOW_CLASSIC)))
         )
-        `when`(blizzardClient.getClassicGuildRoster(region, realm, guild))
+        `when`(blizzardClient.getClassicGuildRoster(WowClassicMode.ERA_HARDCORE, region, realm, guild))
             .thenReturn(
                 Either.Right(
                     GetWowRosterResponse(
@@ -67,10 +72,8 @@ class UpdateWowClassicGuildsTaskRunnerTest {
                     ).toGuildRoster()
                 )
             )
-        `when`(blizzardClient.getClassicProfile(region, realm, character.toLowerCasePreservingASCIIRules()))
+        `when`(blizzardClient.getClassicProfile(WowClassicMode.ERA_HARDCORE, region, realm, character.toLowerCasePreservingASCIIRules()))
             .thenReturn(Either.Right(getWowCharacterResponse.copy(name = character, guild = guild).toWowCharacter()))
-        `when`(blizzardClient.getRealm(region, 5220))
-            .thenReturn(Either.Right(GetWowRealmResponse("Hardcore").toWowRealm()))
 
         val result = runner.run(null)
 

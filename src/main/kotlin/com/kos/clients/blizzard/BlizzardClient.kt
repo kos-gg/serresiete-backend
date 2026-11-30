@@ -4,7 +4,7 @@ import arrow.core.Either
 import com.kos.clients.ClientError
 import com.kos.datacache.domain.*
 import com.kos.entities.domain.GuildRoster
-import com.kos.entities.domain.WowRealm
+import com.kos.entities.domain.WowClassicMode
 import com.kos.sources.wowclassic.WowEquippedItemRef
 import com.kos.sources.wowclassic.WowItemDetails
 import com.kos.entities.domain.WowCharacter
@@ -15,6 +15,7 @@ import com.kos.sources.wowforever.WowForeverEquippedItem
 
 interface BlizzardClient {
     suspend fun getClassicProfile(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         character: String
@@ -77,33 +78,37 @@ interface BlizzardClient {
     suspend fun getForeverProfessionMedia(region: String, id: Long): Either<ClientError, String?>
 
     suspend fun getCharacterMedia(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         character: String
     ): Either<ClientError, String?>
 
     suspend fun getCharacterEquipment(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         character: String
     ): Either<ClientError, List<WowEquippedItemRef>>
 
     suspend fun getCharacterSpecializations(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         character: String
     ): Either<ClientError, List<WowSpecialization>>
 
     suspend fun getCharacterStats(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         character: String
     ): Either<ClientError, WowStats>
 
-    suspend fun getItemMedia(region: String, id: Long): Either<ClientError, String?>
-    suspend fun getItem(region: String, id: Long): Either<ClientError, WowItemDetails>
-    suspend fun getRealm(region: String, id: Long): Either<ClientError, WowRealm>
+    suspend fun getItemMedia(mode: WowClassicMode, region: String, id: Long): Either<ClientError, String?>
+    suspend fun getItem(mode: WowClassicMode, region: String, id: Long): Either<ClientError, WowItemDetails>
     suspend fun getClassicGuildRoster(
+        mode: WowClassicMode,
         region: String,
         realm: String,
         guild: String

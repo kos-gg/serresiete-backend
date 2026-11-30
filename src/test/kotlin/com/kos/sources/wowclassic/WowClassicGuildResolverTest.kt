@@ -5,14 +5,13 @@ import arrow.core.Either
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toGuildRoster
-import com.kos.clients.blizzard.toWowRealm
 import com.kos.clients.domain.GetWowRosterResponse
 import com.kos.clients.domain.WowCharacterResponse
 import com.kos.clients.domain.WowGuildResponse
 import com.kos.clients.domain.WowMemberResponse
 import com.kos.datacache.BlizzardMockHelper
-import com.kos.datacache.BlizzardMockHelper.hardcoreRealm
-import com.kos.entities.EntitiesTestHelper.basicWowRequest
+import com.kos.entities.EntitiesTestHelper.basicWowClassicRequest
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import kotlinx.coroutines.runBlocking
@@ -29,12 +28,14 @@ class WowClassicGuildResolverTest {
         blizzardClient,
         WowClassicEntityResolver(entitiesRepository, blizzardClient)
     )
-    private val guildRequest = WowEntityRequest("Sanxei Guild", basicWowRequest.region, basicWowRequest.realm)
+    private val basicWowRequest = basicWowClassicRequest
+    private val mode = WowClassicMode.ERA_HARDCORE
+    private val guildRequest = WowEntityRequest("Sanxei Guild", basicWowRequest.region, basicWowRequest.realm, mode = mode)
 
     @Test
-    fun `resolves the roster members as hardcore characters and returns the guild payload`() {
+    fun `resolves the roster members in the guild's mode and returns the guild payload`() {
         runBlocking {
-            `when`(blizzardClient.getClassicGuildRoster(guildRequest.region, guildRequest.realm, guildRequest.name))
+            `when`(blizzardClient.getClassicGuildRoster(mode, guildRequest.region, guildRequest.realm, guildRequest.name))
                 .thenReturn(
                     Either.Right(
                         GetWowRosterResponse(
@@ -44,13 +45,13 @@ class WowClassicGuildResolverTest {
                     )
                 )
             `when`(
-                blizzardClient.getClassicProfile(basicWowRequest.region, basicWowRequest.realm, basicWowRequest.name)
+                blizzardClient.getClassicProfile(mode, basicWowRequest.region, basicWowRequest.realm, basicWowRequest.name)
             ).thenReturn(BlizzardMockHelper.getCharacterProfile(basicWowRequest))
-            `when`(blizzardClient.getRealm(basicWowRequest.region, 5220)).thenReturn(Either.Right(hardcoreRealm.toWowRealm()))
 
             guildResolver.resolve(guildRequest)
                 .let { res ->
                     assertEquals(listOf(basicWowRequest.name), res.newMembers.map { it.name })
+                    assertEquals(listOf(mode), res.newMembers.map { (it as WowEntityRequest).mode })
                     assertEquals(WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999), res.guild)
                 }
         }
@@ -59,7 +60,7 @@ class WowClassicGuildResolverTest {
     @Test
     fun `filters out roster members below the minimum level before resolving them`() {
         runBlocking {
-            `when`(blizzardClient.getClassicGuildRoster(guildRequest.region, guildRequest.realm, guildRequest.name))
+            `when`(blizzardClient.getClassicGuildRoster(mode, guildRequest.region, guildRequest.realm, guildRequest.name))
                 .thenReturn(
                     Either.Right(
                         GetWowRosterResponse(
@@ -72,14 +73,14 @@ class WowClassicGuildResolverTest {
             guildResolver.resolve(guildRequest)
                 .let { res -> assertEquals(listOf(), res.newMembers) }
 
-            verify(blizzardClient, never()).getClassicProfile(anyString(), anyString(), anyString())
+            verify(blizzardClient, never()).getClassicProfile(org.mockito.kotlin.any(), anyString(), anyString(), anyString())
         }
     }
 
     @Test
     fun `resolving a guild fails with blizzard's error when its roster cannot be fetched`() {
         runBlocking {
-            `when`(blizzardClient.getClassicGuildRoster(guildRequest.region, guildRequest.realm, guildRequest.name))
+            `when`(blizzardClient.getClassicGuildRoster(mode, guildRequest.region, guildRequest.realm, guildRequest.name))
                 .thenReturn(Either.Left(TimeoutError("Request timeout has expired")))
 
             val error = assertFailsWith<IllegalStateException> { guildResolver.resolve(guildRequest) }

@@ -30,7 +30,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
                 ViewsTestHelper.id,
                 ViewsTestHelper.name,
                 ViewsTestHelper.owner,
-                listOf(EntitiesTestHelper.basicWowEntity.id),
+                listOf(EntitiesTestHelper.basicWowClassicEntity.id),
                 true,
                 Game.WOW_CLASSIC,
                 ViewsTestHelper.featured,
@@ -49,7 +49,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
         val spied = spyk(wowClassicEntityCacheService)
         assertWowClassicCacheInvocation(
 
-            EntitiesTestHelper.basicWowEntity,
+            EntitiesTestHelper.basicWowClassicEntity,
             eventWithVersion,
             charactersService,
             dataCacheRepository,
@@ -69,7 +69,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
             ViewEditedEvent(
                 ViewsTestHelper.id,
                 ViewsTestHelper.name,
-                listOf(EntitiesTestHelper.basicWowEntity.id),
+                listOf(EntitiesTestHelper.basicWowClassicEntity.id),
                 true,
                 Game.WOW_CLASSIC,
                 ViewsTestHelper.featured
@@ -87,7 +87,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
         val spied = spyk(wowClassicEntityCacheService)
         assertWowClassicCacheInvocation(
 
-            EntitiesTestHelper.basicWowEntity,
+            EntitiesTestHelper.basicWowClassicEntity,
             eventWithVersion,
             charactersService,
             dataCacheRepository,
@@ -108,7 +108,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
             ViewPatchedEvent(
                 ViewsTestHelper.id,
                 ViewsTestHelper.name,
-                listOf(EntitiesTestHelper.basicWowEntity.id),
+                listOf(EntitiesTestHelper.basicWowClassicEntity.id),
                 true,
                 Game.WOW_CLASSIC,
                 ViewsTestHelper.featured
@@ -127,7 +127,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
         val spied = spyk(wowClassicEntityCacheService)
         assertWowClassicCacheInvocation(
 
-            EntitiesTestHelper.basicWowEntity,
+            EntitiesTestHelper.basicWowClassicEntity,
             eventWithVersion,
             charactersService,
             dataCacheRepository,
@@ -147,7 +147,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
                     ViewsTestHelper.id,
                     ViewsTestHelper.name,
                     false,
-                    listOf(EntitiesTestHelper.basicWowRequest),
+                    listOf(EntitiesTestHelper.basicWowClassicRequest),
                     Game.WOW_CLASSIC,
                     owner,
                     ViewsTestHelper.featured,
@@ -167,7 +167,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
             val spied = spyk(wowClassicEntityCacheService)
             assertWowClassicCacheInvocation(
 
-                EntitiesTestHelper.basicWowEntity,
+                EntitiesTestHelper.basicWowClassicEntity,
                 eventWithVersion,
                 charactersService,
                 dataCacheRepository,
@@ -179,20 +179,20 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
     }
 
     private suspend fun stubWowClassicEntitySync() {
-        val entity = EntitiesTestHelper.basicWowEntity
-        `when`(blizzardClient.getClassicProfile(entity.region, entity.realm, entity.name))
+        val entity = EntitiesTestHelper.basicWowClassicEntity
+        `when`(blizzardClient.getClassicProfile(entity.mode!!, entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterProfile(entity))
-        `when`(blizzardClient.getCharacterMedia(entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterMedia(entity.mode!!, entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterMedia(entity))
-        `when`(blizzardClient.getCharacterEquipment(entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterEquipment(entity.mode!!, entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterEquipment())
-        `when`(blizzardClient.getCharacterStats(entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterStats(entity.mode!!, entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterStats())
-        `when`(blizzardClient.getCharacterSpecializations(entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterSpecializations(entity.mode!!, entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterSpecializations())
-        `when`(blizzardClient.getItemMedia(entity.region, 18421))
+        `when`(blizzardClient.getItemMedia(entity.mode!!, entity.region, 18421))
             .thenReturn(BlizzardMockHelper.getItemMedia())
-        `when`(blizzardClient.getItem(entity.region, 18421))
+        `when`(blizzardClient.getItem(entity.mode!!, entity.region, 18421))
             .thenReturn(BlizzardMockHelper.getWowItemResponse())
         `when`(raiderIoClient.wowheadEmbeddedCalculator(entity.region, entity.realm, entity.name))
             .thenReturn(Either.Right("030030303-02020202-"))

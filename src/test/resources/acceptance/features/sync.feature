@@ -25,6 +25,13 @@ Feature: Sync
     When the WOW HC sync subscription processes pending events
     Then "Sanxei" "Silvermoon" "eu" is marked as dead in the WOW_CLASSIC data cache
 
+  Scenario: WOW Classic sync keeps an ERA character and its data when Blizzard returns 404
+    Given a WOW_CLASSIC entity "Sanxei" on realm "Silvermoon" region "eu" in mode "ERA" exists with cached data "wowClassicEntity"
+    And the Blizzard profile API returns 404
+    And a WOW_CLASSIC sync event is posted for "Sanxei" "Silvermoon" "eu" in mode "ERA"
+    When the WOW HC sync subscription processes pending events
+    Then the WOW_CLASSIC data cache for "Sanxei" "Silvermoon" "eu" in mode "ERA" has not been updated
+
   Scenario: WOW Classic sync skips a character that is already dead
     Given a "WOW_CLASSIC" entity "Sanxei" on realm "Silvermoon" region "eu" exists with cached data "wowClassicDeadEntity"
     And a "WOW_CLASSIC" sync event is posted for "Sanxei" "Silvermoon" "eu"

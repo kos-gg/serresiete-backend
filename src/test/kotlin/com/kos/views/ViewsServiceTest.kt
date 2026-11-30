@@ -7,6 +7,8 @@ import com.kos.entities.guilds.GuildUpdater
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
 import com.kos.common.error.EntitiesDoNotMatchGame
+import com.kos.common.error.ClassicModeRequired
+import com.kos.common.error.ExtraArgumentsWrongType
 import com.kos.common.error.GuildSurnameNotAllowed
 import com.kos.common.error.GuildViewMoreThanOneEntity
 import com.kos.common.error.MissingSurname
@@ -30,7 +32,10 @@ import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
 import com.kos.entities.EntitiesTestHelper.basicLolEntity2
+import com.kos.entities.EntitiesTestHelper.basicWowRequest
+import com.kos.entities.EntitiesTestHelper.basicWowRequest2
 import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.EntityResolverProvider
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.EntityWithAlias
@@ -570,6 +575,100 @@ class ViewsServiceTest {
                 }.onLeft {
                     assertTrue(it is EntitiesDoNotMatchGame)
                 }
+
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `creating a wow classic view without a mode does not store an event`() {
+            runBlocking {
+                listOf(null, WowExtraArguments(isGuild = false)).forEach { extraArguments ->
+                    val (eventStore, viewsService) = createService(
+                        ViewsState(listOf(), listOf()),
+                        emptyEntitiesState,
+                        listOf(),
+                        defaultCredentialsState
+                    )
+
+                    viewsService.create(
+                        owner,
+                        ViewRequest(name, published, listOf(basicWowRequest), Game.WOW_CLASSIC, false, extraArguments)
+                    ).onRight { fail() }.onLeft { assertEquals(ClassicModeRequired, it) }
+
+                    assertNoEventsStored(eventStore)
+                }
+            }
+        }
+
+        @Test
+        fun `creating a wow classic view with a mode stores an event carrying the mode`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+                val extraArguments = WowClassicExtraArguments(WowClassicMode.ANNIVERSARY)
+
+                viewsService.create(
+                    owner,
+                    ViewRequest(name, published, listOf(basicWowRequest), Game.WOW_CLASSIC, false, extraArguments)
+                ).onLeft { fail(it.toString()) }
+
+                val event = eventStore.getEvents(null).toList().single().event.eventData as ViewToBeCreatedEvent
+                assertEquals(extraArguments, event.extraArguments)
+            }
+        }
+
+        @Test
+        fun `creating a wow classic guild view with more than one entity does not store an event`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+
+                viewsService.create(
+                    owner,
+                    ViewRequest(
+                        name,
+                        published,
+                        listOf(basicWowRequest, basicWowRequest2),
+                        Game.WOW_CLASSIC,
+                        false,
+                        WowClassicExtraArguments(WowClassicMode.ERA, isGuild = true)
+                    )
+                ).onRight { fail() }.onLeft { assertEquals(GuildViewMoreThanOneEntity, it) }
+
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `creating a wow view with wow classic extra arguments does not store an event`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+
+                viewsService.create(
+                    owner,
+                    ViewRequest(
+                        name,
+                        published,
+                        listOf(basicWowRequest),
+                        Game.WOW,
+                        false,
+                        WowClassicExtraArguments(WowClassicMode.ERA)
+                    )
+                ).onRight { fail() }.onLeft { assertEquals(ExtraArgumentsWrongType, it) }
 
                 assertNoEventsStored(eventStore)
             }

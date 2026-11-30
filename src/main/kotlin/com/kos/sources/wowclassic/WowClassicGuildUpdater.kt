@@ -7,6 +7,7 @@ import com.kos.entities.PartialFailure
 import com.kos.entities.guilds.WowGuild
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.views.Game
+import com.kos.views.classicMode
 import com.kos.views.repository.ViewsRepository
 
 class WowClassicGuildUpdater(
@@ -26,7 +27,10 @@ class WowClassicGuildUpdater(
         }
 
     private suspend fun updateGuild(guild: WowGuild, viewId: String) {
-        val (_, roster) = guildResolver.resolveRoster(guild.region, guild.realm, guild.name)
+        val mode = checkNotNull(viewsRepository.get(viewId)?.extraArguments.classicMode) {
+            "view $viewId of WoW Classic guild ${guild.name} has no mode"
+        }
+        val (_, roster) = guildResolver.resolveRoster(mode, guild.region, guild.realm, guild.name)
         val resolved = resolver.resolve(roster)
         val inserted = entitiesRepository.insert(resolved.entities.map { it.first }, Game.WOW_CLASSIC)
         val entitiesToAssociate =

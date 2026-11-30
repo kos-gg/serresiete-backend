@@ -2,6 +2,22 @@
 
 ## [7.10.0] - 30-11-2026
 
+### Added
+
+- **WoW Classic game modes**: `WowClassicMode` is one of `PROGRESSION` (MoP Classic today), `ANNIVERSARY` (TBC),
+  `ERA` (Classic Era, including Seasonal realms) or `ERA_HARDCORE`. Blizzard doesn't tell which mode a character is
+  in (realm slugs repeat across modes and Hardcore realms are no longer marked), so the user picks it per view:
+  - A `WOW_CLASSIC` view requires `extraArguments: { "type": "wow_classic", "mode": "ERA", "isGuild": false }`
+    (`isGuild` defaults to `false`); without it, or with the `wow` type, creating the view answers
+    `400 CLASSIC_MODE_REQUIRED`. Guild views keep the one-entity and no-surname rules. The mode can't be changed
+    afterwards, and `GET /api/views` / `GET /api/views/{id}` return it in `extraArguments`. `WOW` and `WOW_FOREVER`
+    views keep `{ "type": "wow", "isGuild": ... }`.
+  - A WoW Classic entity belongs to a mode: the same name, realm and region in another mode is a different entity.
+    WoW Classic entities have a `mode` in JSON (absent for retail WoW). The characters of a view are resolved and
+    stored in the view's mode, whatever mode is sent with them.
+  - `GET /api/entities?game=wow_classic` requires a `mode` query parameter and `POST /api/entities/exists` with game
+    `WOW_CLASSIC` requires a `mode` in the body; without a valid one they answer `400 BAD_REQUEST`.
+
 ### Changed
 
 - **WoW Hardcore is now WoW Classic**: the game is `WOW_CLASSIC` in JSON (was `WOW_HC`) and `wow_classic` in the
@@ -9,6 +25,16 @@
   `CACHE_WOW_CLASSIC_DATA_TASK` / `cacheWowClassicDataTask` (was `CACHE_WOW_HC_DATA_TASK` / `cacheWowHcDataTask`) and
   `UPDATE_WOW_CLASSIC_GUILDS` / `updateWowClassicGuilds` (was `UPDATE_WOW_HARDCORE_GUILDS` /
   `updateWowHardcoreGuilds`). The old names are no longer accepted. Behaviour is unchanged.
+
+### Fixed
+
+- **WoW Classic calls to Blizzard work again**: they all answered `403`, because they used namespaces without region
+  (`profile-classic1x`, `dynamic-classic1x`, `static-classic`) and some hardcoded `eu`. Every call now uses the
+  namespace of the entity's mode and its region (`profile-classic1x-eu`, `static-classicann-us`,
+  `profile-classic-kr`...), item and item media included; the local items database is still the fallback for items.
+- **Only `ERA_HARDCORE` characters die**: marking a character as dead, and deleting it when Blizzard no longer finds
+  it, now only happens in `ERA_HARDCORE`. In the other modes a character Blizzard doesn't find is a failed sync that
+  keeps its entity and its last data. Characters are no longer filtered by their realm's category, the mode decides.
 
 ### Deploy notes
 
@@ -20,6 +46,12 @@
 - The Fly secret `WOW_HC_SYNC_BUDGET` must be recreated as `WOW_CLASSIC_SYNC_BUDGET` with the same value
   (`WOW_HC_SYNC_CONCURRENCY` is now `WOW_CLASSIC_SYNC_CONCURRENCY` too, if set).
 - Clients (backoffice, o7gg) must use the new names.
+- Migration `V1795100000__Add_mode_to_wow_classic_entities.sql` adds the required `mode` column to
+  `wow_classic_entities` (existing rows, none in production, become `ERA_HARDCORE`), makes the unique constraint `uchc`
+  `(blizzard_id, mode)` instead of `(blizzard_id)`, and gives every existing `wow_classic` view the extra arguments
+  `{"type":"wow_classic","mode":"ERA_HARDCORE","isGuild":...}`, keeping its `isGuild`.
+- Clients (backoffice, o7gg) must send the mode when creating WoW Classic views, searching WoW Classic entities and
+  checking whether they exist.
 
 ## [7.9.0] - 30-11-2026
 

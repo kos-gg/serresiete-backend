@@ -21,6 +21,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         serializersModule = SerializersModule {
             polymorphic(ViewExtraArguments::class) {
                 subclass(WowExtraArguments::class, WowExtraArguments.serializer())
+                subclass(WowClassicExtraArguments::class, WowClassicExtraArguments.serializer())
             }
         }
         ignoreUnknownKeys = true
@@ -37,6 +38,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
                 this[Views.game] = it.game.toString()
                 this[Views.featured] = it.featured
                 this[Views.lastSyncedAt] = it.lastSyncedAt?.toString()
+                this[Views.extraArguments] = it.extraArguments?.let { ea -> json.encodeToString<ViewExtraArguments>(ea) }
             }
             ViewEntities.batchInsert(initialState.viewEntities) {
                 this[ViewEntities.viewId] = it.viewId

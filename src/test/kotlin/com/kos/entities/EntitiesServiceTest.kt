@@ -5,14 +5,11 @@ import com.kos.clients.NotFound
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toGuildRoster
-import com.kos.clients.blizzard.toWowRealm
 import com.kos.clients.domain.GetWowRosterResponse
 import com.kos.clients.domain.WowGuildResponse
 import com.kos.clients.riot.RiotClient
 import com.kos.common.error.ThirdPartyUnavailable
 import com.kos.datacache.BlizzardMockHelper
-import com.kos.datacache.BlizzardMockHelper.hardcoreRealm
-import com.kos.datacache.BlizzardMockHelper.notHardcoreRealm
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
 import com.kos.entities.EntitiesTestHelper.basicLolEntity2
 import com.kos.entities.EntitiesTestHelper.basicLolSummoner
@@ -87,18 +84,17 @@ class EntitiesServiceTest {
     @Test
     fun `resolving two characters over an empty wow classic repository resolves both as new`() {
         runBlocking {
+            val mode = WowClassicMode.ERA
             val request1 =
-                WowEntityRequest(basicWowEntity.name, basicWowEntity.region, basicWowEntity.realm)
-            val request2 = WowEntityRequest("kakarøna", basicWowEntity.region, basicWowEntity.realm)
+                WowEntityRequest(basicWowEntity.name, basicWowEntity.region, basicWowEntity.realm, mode = mode)
+            val request2 = WowEntityRequest("kakarøna", basicWowEntity.region, basicWowEntity.realm, mode = mode)
 
-            `when`(blizzardClient.getClassicProfile(request1.region, request1.realm, request1.name)).thenReturn(
+            `when`(blizzardClient.getClassicProfile(mode, request1.region, request1.realm, request1.name)).thenReturn(
                 BlizzardMockHelper.getCharacterProfile(request1)
             )
-            `when`(blizzardClient.getClassicProfile(request2.region, request2.realm, request2.name)).thenReturn(
+            `when`(blizzardClient.getClassicProfile(mode, request2.region, request2.realm, request2.name)).thenReturn(
                 BlizzardMockHelper.getCharacterProfile(request2)
             )
-            `when`(blizzardClient.getRealm(request1.region, 5220)).thenReturn(Either.Right(hardcoreRealm.toWowRealm()))
-            `when`(blizzardClient.getRealm(request2.region, 5220)).thenReturn(Either.Right(hardcoreRealm.toWowRealm()))
 
             val entitiesService = createService(emptyEntitiesState)
 
@@ -107,35 +103,6 @@ class EntitiesServiceTest {
             val expected = ResolvedEntities(
                 entities = listOf(request1 to null, request2 to null),
                 existing = listOf(),
-            )
-
-            entitiesService.resolveEntities(request, Game.WOW_CLASSIC)
-                .let { res -> assertResolvedEntities(expected, res) }
-        }
-    }
-
-    @Test
-    fun `resolving a character from a non hardcore realm does not get inserted over an empty wow classic repository`() {
-        runBlocking {
-            val request1 =
-                WowEntityRequest(basicWowEntity.name, basicWowEntity.region, basicWowEntity.realm)
-
-            `when`(blizzardClient.getClassicProfile(request1.region, request1.realm, request1.name)).thenReturn(
-                BlizzardMockHelper.getCharacterProfile(request1)
-            )
-            `when`(
-                blizzardClient.getRealm(
-                    request1.region,
-                    5220
-                )
-            ).thenReturn(Either.Right(notHardcoreRealm.toWowRealm()))
-
-            val entitiesService = createService(emptyEntitiesState)
-
-            val request = listOf(request1)
-            val expected = ResolvedEntities(
-                listOf(),
-                listOf()
             )
 
             entitiesService.resolveEntities(request, Game.WOW_CLASSIC)
@@ -176,11 +143,13 @@ class EntitiesServiceTest {
             val request = WowEntityRequest(
                 basicWowClassicEntity.name,
                 basicWowClassicEntity.region,
-                basicWowClassicEntity.realm
+                basicWowClassicEntity.realm,
+                mode = basicWowClassicEntity.mode
             )
 
             `when`(
                 blizzardClient.getClassicProfile(
+                    basicWowClassicEntity.mode!!,
                     basicWowClassicEntity.region,
                     basicWowClassicEntity.realm,
                     basicWowClassicEntity.name
@@ -189,7 +158,6 @@ class EntitiesServiceTest {
                 .thenReturn(
                     BlizzardMockHelper.getCharacterProfile(request)
                         .map { it.copy(id = basicWowClassicEntity.blizzardId ?: 12345) })
-            `when`(blizzardClient.getRealm(request.region, 5220)).thenReturn(Either.Right(hardcoreRealm.toWowRealm()))
 
             val initialState = EntitiesState(listOf(), listOf(basicWowClassicEntity), listOf())
 

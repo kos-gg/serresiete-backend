@@ -5,6 +5,7 @@ import com.kos.datacache.DataCache
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.entities.domain.LolEnrichedEntityRequest
 import com.kos.entities.domain.Entity
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.repository.EntitiesDatabaseRepository
@@ -49,6 +50,22 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
 
         runBlocking {
             dataCacheRepo.insert(listOf(DataCache(entity.id, data, OffsetDateTime.now(), resolvedGame)))
+        }
+    }
+
+    @Given("a WOW_CLASSIC entity {string} on realm {string} region {string} in mode {string} exists with cached data {string}")
+    fun wowClassicEntityExistsWithCachedData(name: String, realm: String, region: String, mode: String, jsonFile: String) {
+        val entity = runBlocking {
+            EntitiesDatabaseRepository(db).insert(
+                listOf(wowClassicEntityRequest(name, realm, region, WowClassicMode.valueOf(mode))),
+                Game.WOW_CLASSIC
+            )
+        }.first()
+        val data = javaClass.getResourceAsStream("/acceptance/files/entity/$jsonFile.json")!!
+            .bufferedReader()
+            .readText()
+        runBlocking {
+            DataCacheDatabaseRepository(db).insert(listOf(DataCache(entity.id, data, OffsetDateTime.now(), Game.WOW_CLASSIC)))
         }
     }
 
@@ -169,6 +186,20 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
                 parameter("name", name)
                 parameter("realm", realm)
                 parameter("region", region)
+            }
+        }
+    }
+
+    @When("they search for a WOW_CLASSIC entity {string} on realm {string} region {string} in mode {string}")
+    fun searchWowClassicEntity(name: String, realm: String, region: String, mode: String) {
+        scenarioVariables.response = runBlocking {
+            client.get("/api/entities") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+                parameter("game", Game.WOW_CLASSIC.toString())
+                parameter("name", name)
+                parameter("realm", realm)
+                parameter("region", region)
+                parameter("mode", mode)
             }
         }
     }
@@ -413,6 +444,20 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
                             data.request == WowForeverEntityRequest(name, surname, region)
                 },
                 "Expected a sync event for WOW_FOREVER entity $name $surname on $region but none found"
+            )
+        }
+    }
+
+    @And("a sync event exists for WOW_CLASSIC entity {string} on realm {string} region {string} in mode {string}")
+    fun syncEventExistsForWowClassicEntity(name: String, realm: String, region: String, mode: String) {
+        val expected = wowClassicEntityRequest(name, realm, region, WowClassicMode.valueOf(mode))
+        runBlocking {
+            assertTrue(
+                EventStoreDatabase(db).state().any { eventWithVersion ->
+                    val data = eventWithVersion.event.eventData
+                    data is RequestToBeSynced && data.game == Game.WOW_CLASSIC && data.request == expected
+                },
+                "Expected a sync event for WOW_CLASSIC entity $expected but none found"
             )
         }
     }

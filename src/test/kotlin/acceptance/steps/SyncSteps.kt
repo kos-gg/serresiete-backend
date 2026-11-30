@@ -3,6 +3,8 @@ package acceptance.steps
 import acceptance.MockConfig
 import acceptance.SharedInfrastructure
 import acceptance.toGame
+import acceptance.acceptanceClassicMode
+import acceptance.wowClassicEntityRequest
 import acceptance.wowEntityRequest
 import acceptance.wowForeverEntityRequest
 import com.kos.datacache.domain.WowForeverData
@@ -10,6 +12,7 @@ import com.kos.datacache.domain.WowClassicData
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.LolEntityRequest
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.repository.EntitiesDatabaseRepository
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.EventType
@@ -162,9 +165,23 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
         MockConfig.blizzardProfileStatusOverride = HttpStatusCode.InternalServerError
     }
 
+    @Given("a WOW_CLASSIC sync event is posted for {string} {string} {string} in mode {string}")
+    fun wowClassicSyncEventPosted(name: String, realm: String, region: String, mode: String) {
+        val request = wowClassicEntityRequest(name, realm, region, WowClassicMode.valueOf(mode))
+        val operationId = UUID.randomUUID().toString()
+        scenarioVariables.operationId = operationId
+        runBlocking {
+            eventStore.save(Event("/entity/-1", operationId, RequestToBeSynced(request, Game.WOW_CLASSIC), "owner"))
+        }
+    }
+
     @Then("the WOW_CLASSIC data cache for {string} {string} {string} has not been updated")
-    fun wowClassicCacheHasNotBeenUpdated(name: String, realm: String, region: String) {
-        val request = wowEntityRequest(name, realm, region)
+    fun wowClassicCacheHasNotBeenUpdated(name: String, realm: String, region: String) =
+        wowClassicCacheHasNotBeenUpdated(name, realm, region, acceptanceClassicMode.name)
+
+    @Then("the WOW_CLASSIC data cache for {string} {string} {string} in mode {string} has not been updated")
+    fun wowClassicCacheHasNotBeenUpdated(name: String, realm: String, region: String, mode: String) {
+        val request = wowClassicEntityRequest(name, realm, region, WowClassicMode.valueOf(mode))
         runBlocking {
             val entity = entitiesRepo.get(request as EntityRequest, Game.WOW_CLASSIC)
             assertNotNull(entity, "Entity $name not found in database")
@@ -175,7 +192,7 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
 
     @Then("{string} {string} {string} is marked as dead in the WOW_CLASSIC data cache")
     fun characterIsMarkedAsDeadInCache(name: String, realm: String, region: String) {
-        val request = wowEntityRequest(name, realm, region)
+        val request = wowClassicEntityRequest(name, realm, region)
         runBlocking {
             val entity = entitiesRepo.get(request as EntityRequest, Game.WOW_CLASSIC)
             assertNotNull(entity, "Entity $name not found in database")
@@ -229,7 +246,8 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
     ): Pair<Game, EntityRequest> {
         val resolvedGame = game.toGame()
         val request: EntityRequest = when (resolvedGame) {
-            Game.WOW, Game.WOW_CLASSIC -> wowEntityRequest(name, realmOrTag, region)
+            Game.WOW -> wowEntityRequest(name, realmOrTag, region)
+            Game.WOW_CLASSIC -> wowClassicEntityRequest(name, realmOrTag, region)
             Game.WOW_FOREVER -> wowForeverEntityRequest(name, realmOrTag, region)
             else -> throw IllegalArgumentException("Unknown game $resolvedGame")
         }

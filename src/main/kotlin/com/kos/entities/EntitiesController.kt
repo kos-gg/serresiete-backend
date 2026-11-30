@@ -21,6 +21,8 @@ import com.kos.entities.domain.EntityDataResponse
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.GetTrackedEntitiesQuery
 import com.kos.entities.domain.GetTrackedEntitiesResponse
+import com.kos.entities.domain.WowClassicMode
+import com.kos.entities.domain.inClassicMode
 import com.kos.entities.domain.belongsTo
 import com.kos.entities.domain.hasValidRegion
 import com.kos.entities.domain.isBlizzardRegion
@@ -52,13 +54,21 @@ class EntitiesController(
         activities: Set<Activity>,
         entities: List<EntityRequest>,
         game: Game,
+        mode: WowClassicMode? = null,
     ): Either<ControllerError, EntitiesExistResponse> = either {
         ensureNotNull(client) { NotAuthorized }
         ensure(activities.contains(Activities.checkEntitiesExist)) { NotEnoughPermissions(client) }
         ensure(entities.all { it.belongsTo(game) }) { EntitiesDoNotMatchGame }
         ensure(entities.all { it.hasValidRegion() }) { InvalidRegion }
         ensure(entities.none { it.missesSurname() }) { MissingSurname }
-        entitiesService.exists(entities, game)
+        val requested = when (game) {
+            Game.WOW_CLASSIC -> entities.inClassicMode(
+                ensureNotNull(mode) { BadRequest("mode is required to check wow classic entities") }
+            )
+
+            Game.WOW, Game.LOL, Game.WOW_FOREVER -> entities
+        }
+        entitiesService.exists(requested, game)
     }
 
     suspend fun getTrackedEntities(

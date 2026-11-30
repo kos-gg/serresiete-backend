@@ -32,7 +32,8 @@ class WowClassicEntityInMemoryRepository(
                         normalized.name,
                         normalized.region,
                         normalized.realm,
-                        normalized.blizzardId ?: 0
+                        normalized.blizzardId ?: 0,
+                        normalized.classicMode
                     )
                     this.entities.add(entity)
                     acc + entity
@@ -61,7 +62,8 @@ class WowClassicEntityInMemoryRepository(
                         entity.name.lowercase(),
                         entity.region,
                         entity.realm,
-                        entity.blizzardId ?: current.blizzardId
+                        entity.blizzardId ?: current.blizzardId,
+                        current.mode
                     )
                 )
                 1
@@ -77,7 +79,8 @@ class WowClassicEntityInMemoryRepository(
         return entities.find {
             it.name == request.name.lowercase() &&
                     it.realm == request.realm &&
-                    it.region == request.region
+                    it.region == request.region &&
+                    it.mode == request.classicMode
         }
     }
 

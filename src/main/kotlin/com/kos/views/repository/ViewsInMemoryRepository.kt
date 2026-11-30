@@ -42,7 +42,10 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         views.removeAt(index)
         views.add(
             index,
-            SimpleView(id, name, oldView.owner, published, entities.map { it.first }, oldView.game, featured)
+            SimpleView(
+                id, name, oldView.owner, published, entities.map { it.first }, oldView.game, featured,
+                oldView.extraArguments
+            )
         )
         viewEntities.removeIf { it.viewId == id }
         viewEntities.addAll(entities.map { ViewEntity(it.first, id, it.second) })
@@ -66,7 +69,8 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
             published ?: oldView.published,
             entities?.map { it.first } ?: oldView.entitiesIds,
             oldView.game,
-            featured ?: oldView.featured
+            featured ?: oldView.featured,
+            oldView.extraArguments
         )
         views.add(
             index,

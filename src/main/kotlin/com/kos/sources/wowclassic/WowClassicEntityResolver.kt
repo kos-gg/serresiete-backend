@@ -12,6 +12,7 @@ import com.kos.entities.EntityResolver
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.ResolvedEntities
 import com.kos.entities.domain.WowEntityRequest
+import com.kos.entities.domain.classicMode
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.entities.repository.getCurrentAndNewEntities
 import com.kos.views.Game
@@ -45,10 +46,8 @@ class WowClassicEntityResolver(
     ): Either<EntityRequest, Pair<WowEntityRequest, String?>?> =
         either {
             recover({
-                val profile = blizzardClient.getClassicProfile(req.region, req.realm, req.name).bind()
-                val realm = blizzardClient.getRealm(req.region, profile.realmId).bind()
-                if (realm.isHardcore) WowEntityRequest(req.name, req.region, req.realm, profile.id) to req.alias
-                else null
+                val profile = blizzardClient.getClassicProfile(req.classicMode, req.region, req.realm, req.name).bind()
+                WowEntityRequest(req.name, req.region, req.realm, profile.id, mode = req.mode) to req.alias
             }) { error ->
                 if (error is NotFound) null
                 else {

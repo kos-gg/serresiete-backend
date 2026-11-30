@@ -9,7 +9,6 @@ import com.kos.datacache.BlizzardMockHelper.getWowItemResponseString
 import com.kos.datacache.BlizzardMockHelper.getWowRetailGuildRosterResponse
 import com.kos.datacache.BlizzardMockHelper.getWowSpecializationsResponseString
 import com.kos.datacache.BlizzardMockHelper.getWowStatsResponse
-import com.kos.datacache.BlizzardMockHelper.notHardcoreRealm
 import io.ktor.client.*
 import io.ktor.client.engine.mock.*
 import io.ktor.client.plugins.contentnegotiation.*
@@ -201,9 +200,6 @@ object BlizzardHttpClientHelper {
 
                     "/data/wow/item/18421" ->
                         respond(getWowItemResponseString, HttpStatusCode.OK)
-
-                    "/data/wow/realm/1" ->
-                        respond(json.encodeToString(notHardcoreRealm), HttpStatusCode.OK)
 
                     "/data/wow/guild/realm/guild/roster" ->
                         when (request.url.parameters["namespace"]) {

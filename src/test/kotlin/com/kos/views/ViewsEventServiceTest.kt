@@ -8,6 +8,12 @@ import com.kos.entities.guilds.GuildUpdater
 import arrow.core.Either
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
+import com.kos.clients.blizzard.toGuildRoster
+import com.kos.clients.domain.GetWowRosterResponse
+import com.kos.clients.domain.WowCharacterResponse
+import com.kos.clients.domain.WowGuildResponse
+import com.kos.clients.domain.WowMemberResponse
+import com.kos.entities.domain.WowClassicMode
 import com.kos.datacache.BlizzardMockHelper
 import com.kos.entities.domain.LolSummoner
 import com.kos.clients.riot.RiotClient
@@ -416,6 +422,102 @@ class ViewsEventServiceTest {
                         ViewToBePatchedEvent(id, null, null, listOf(checked, unchecked), Game.WOW, false)
                     )
                 )
+            }
+        }
+    }
+
+    @Nested
+    inner class BehaviorOfWowClassicModes {
+        private val request = WowEntityRequest("kakarona", "eu", "zuljin")
+
+        private suspend fun blizzardKnowsTheCharacterIn(mode: WowClassicMode) {
+            `when`(blizzardClient.getClassicProfile(mode, request.region, request.realm, request.name))
+                .thenReturn(BlizzardMockHelper.getCharacterProfile(request))
+        }
+
+        @Test
+        fun `creating a wow classic view resolves its characters in the view's mode`() {
+            runBlocking {
+                blizzardKnowsTheCharacterIn(WowClassicMode.ANNIVERSARY)
+                val viewsEventService = createService(ViewsState(listOf(), listOf()), emptyEntitiesState)
+                val extraArguments = WowClassicExtraArguments(WowClassicMode.ANNIVERSARY)
+
+                val created = viewsEventService.createView(
+                    ViewToBeCreatedEvent(id, name, published, listOf(request), Game.WOW_CLASSIC, owner, false, extraArguments)
+                )
+
+                assertEquals(listOf(1L), created.entities)
+                assertEquals(extraArguments, created.extraArguments)
+                verify(blizzardClient).getClassicProfile(WowClassicMode.ANNIVERSARY, request.region, request.realm, request.name)
+            }
+        }
+
+        @Test
+        fun `the view's mode overrides the mode sent with the characters`() {
+            runBlocking {
+                blizzardKnowsTheCharacterIn(WowClassicMode.ERA)
+                val viewsEventService = createService(ViewsState(listOf(), listOf()), emptyEntitiesState)
+
+                val created = viewsEventService.createView(
+                    ViewToBeCreatedEvent(
+                        id, name, published, listOf(request.copy(mode = WowClassicMode.PROGRESSION)), Game.WOW_CLASSIC,
+                        owner, false, WowClassicExtraArguments(WowClassicMode.ERA)
+                    )
+                )
+
+                assertEquals(listOf(1L), created.entities)
+                verify(blizzardClient, never()).getClassicProfile(WowClassicMode.PROGRESSION, request.region, request.realm, request.name)
+            }
+        }
+
+        @Test
+        fun `editing and patching a wow classic view resolve its characters in the stored view's mode`() {
+            runBlocking {
+                blizzardKnowsTheCharacterIn(WowClassicMode.PROGRESSION)
+                val classicView = basicSimpleWowView.copy(
+                    game = Game.WOW_CLASSIC,
+                    entitiesIds = listOf(),
+                    extraArguments = WowClassicExtraArguments(WowClassicMode.PROGRESSION)
+                )
+                val viewsEventService = createService(ViewsState(listOf(classicView), listOf()), emptyEntitiesState)
+
+                val edited = viewsEventService.editView(
+                    ViewToBeEditedEvent(id, name, published, listOf(request), Game.WOW_CLASSIC, false)
+                )
+                val patched = viewsEventService.patchView(
+                    ViewToBePatchedEvent(id, null, null, listOf(request), Game.WOW_CLASSIC, false)
+                )
+
+                assertEquals(listOf(1L), edited.entities)
+                assertEquals(listOf(1L), patched.entities)
+                verify(blizzardClient).getClassicProfile(WowClassicMode.PROGRESSION, request.region, request.realm, request.name)
+            }
+        }
+
+        @Test
+        fun `creating a wow classic guild view fetches the roster and its members in the view's mode`() {
+            runBlocking {
+                val mode = WowClassicMode.ERA_HARDCORE
+                `when`(blizzardClient.getClassicGuildRoster(mode, "eu", "zuljin", "guild"))
+                    .thenReturn(
+                        Either.Right(
+                            GetWowRosterResponse(
+                                listOf(WowMemberResponse(WowCharacterResponse(request.name, 60))),
+                                WowGuildResponse(999)
+                            ).toGuildRoster()
+                        )
+                    )
+                blizzardKnowsTheCharacterIn(mode)
+                val viewsEventService = createService(ViewsState(listOf(), listOf()), emptyEntitiesState)
+
+                val created = viewsEventService.createView(
+                    ViewToBeCreatedEvent(
+                        id, name, published, listOf(WowEntityRequest("guild", "eu", "zuljin")), Game.WOW_CLASSIC,
+                        owner, false, WowClassicExtraArguments(mode, isGuild = true)
+                    )
+                )
+
+                assertEquals(listOf(1L), created.entities)
             }
         }
     }

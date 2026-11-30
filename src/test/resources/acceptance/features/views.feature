@@ -41,6 +41,11 @@ Feature: Views
     And the views subscription processes pending events
     Then both guild views have the same entities
 
+  Scenario: Creating a WOW_CLASSIC view without a mode is rejected
+    When they create a WOW_CLASSIC view without a mode
+    Then the response status is 400
+    And the response error code is "CLASSIC_MODE_REQUIRED"
+
   Scenario: Creating a WOW_FOREVER guild view with a surname is rejected
     When they create a WOW_FOREVER guild view for "TSALAB" with surname "zugzug"
     Then the response status is 400
