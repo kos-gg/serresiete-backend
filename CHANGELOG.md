@@ -1,5 +1,68 @@
 # Changelog
 
+## [7.9.0] - 30-11-2026
+
+### Added
+
+- **Admins can see the events the subscriptions skipped**: `GET /api/skipped-events` lists, newest version first, the
+  events that could not be deserialized as
+  `{ version, operationId, aggregateRoot, owner, eventType, data, reason, skippedAt }` (`owner` is who started the
+  operation, `data` is the payload as it was stored, `reason` the deserialization error). New activity
+  `get skipped events` (granted to `admin`); without it the endpoint answers `403 FORBIDDEN`.
+
+### Changed
+
+- **The backend can run on more than one instance**: a new `leases` table gives one instance at a time each event
+  subscription (renewed on every event, expiring after 5 minutes if the instance dies) and each run of a scheduled
+  task. A scheduled task runs once per period across instances, checking the `tasks` table, and never while another
+  run of it is in progress. Instances identify themselves by `FLY_MACHINE_ID`, so a restarted machine gets its
+  leases back right away; on shutdown they are released.
+- **Subscriptions react to new events right away**: they read events in batches of 100 and are woken up as soon as
+  any instance saves an event (Postgres `LISTEN/NOTIFY` on channel `new_events`, over a connection of its own outside
+  the pool), instead of waiting up to 10s. While an instance can't listen it retries every 5s and its subscriptions
+  keep polling every 10s; when it listens again it wakes them up for the events saved meanwhile.
+- **Event cleanup only waits for the subscriptions the application runs**: a row left behind by a removed
+  subscription no longer keeps every event forever.
+- **Event and task timestamps are stored as `timestamptz`** instead of text compared as strings.
+- **Events record who started their operation in a new, required `owner` column**, instead of encoding it in `aggregate_root` as
+  `/credentials/{owner}`. `aggregate_root` is now what the event is about: `/views/{id}` for view operations and
+  `/entity/{id}` for entity syncs. `GET /api/operations/{id}` finds the caller's own operations by `owner`, so the
+  syncs started by `GET /api/entities` (owned by the caller) can now be followed by their owner, not only by callers
+  with `get any operation status`.
+
+### Fixed
+
+- **Characters that couldn't be checked no longer vanish silently from a view**: when creating, editing or patching a
+  view, new characters the third party couldn't check (still failing after the client retries) are left out as before,
+  but the completed operation now lists them in `uncheckedEntities` (same shape as `unchecked` in
+  `POST /api/entities/exists`) on `GET /api/operations/{id}`. The key is omitted when there are none.
+- **An unreadable event no longer blocks every subscription behind it**: it is skipped, recorded once in the new
+  `skipped_events` table and its operation is marked as failed, so `GET /api/operations/{id}` answers `FAILED`
+  (without `error`) instead of staying `PENDING`.
+- **Subscriptions could miss events saved concurrently**: an event could become visible after a higher version had
+  already been processed, and the subscription's checkpoint moved past it. Events are now written one at a time, in
+  version order.
+- **Shutting down no longer loses work in progress**: once an event is processed, its emitted event and the
+  subscription checkpoint are saved even if the instance is stopping, and shutdown waits (up to 2s) for them. Tasks
+  still running when the instance stops are marked `ERROR` with detail
+  `Interrupted: the instance shut down before the task finished` instead of staying `PENDING` forever, and a scheduled
+  task whose last run was interrupted runs again as soon as the instance starts instead of waiting for its period.
+
+### Deploy notes
+
+- Migration `V1794700000__Events_operation_id_index.sql` adds an index on `events.operation_id`.
+- Migration `V1794700001__Events_owner.sql` adds `events.owner`, fills it from the `/credentials/{owner}` aggregate
+  roots of the stored events and attributes the stored entity syncs (`/entity/{id}`) to `service`, then makes it
+  `not null`. Only `admin` and `service` could start those syncs, and both can see any operation.
+- Migration `V1794800000__Create_skipped_events_table.sql` creates `skipped_events`.
+- Migration `V1794800001__Get_skipped_events.sql` creates `get skipped events` and grants it to `admin`.
+- Migration `V1794900000__Timestamps_with_time_zone.sql` turns `events.timestamp` and `tasks.inserted` into
+  `timestamptz`.
+- Migration `V1794900001__Create_leases_table.sql` creates `leases`.
+- Migration `V1794900002__Drop_events_aggregate_root_index.sql` drops the unused index on `events.aggregate_root`.
+- Each instance now holds one more database connection (the event listener). Supabase's session pooler allows 15
+  clients, so with two machines `POSTGRES_MAX_POOL_SIZE` is set to `6` (2 × 6 pooled + 2 listeners = 14).
+
 ## [7.8.0] - 29-11-2026
 
 ### Added

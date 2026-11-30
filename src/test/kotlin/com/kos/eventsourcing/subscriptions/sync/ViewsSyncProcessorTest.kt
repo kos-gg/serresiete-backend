@@ -56,7 +56,7 @@ class ViewsSyncProcessorTest {
                 ViewToBeCreatedEvent(ViewsTestHelper.id, "name", true, listOf(), Game.LOL, "owner", false, null)
             val eventWithVersion = EventWithVersion(
                 1L,
-                Event(aggregateRoot, operationId, eventData)
+                Event(aggregateRoot, operationId, eventData, "owner")
             )
 
             val outcome = ViewsEventProcessor(eventWithVersion, spiedService).process()
@@ -99,7 +99,7 @@ class ViewsSyncProcessorTest {
             val eventData = ViewToBeEditedEvent(ViewsTestHelper.id, newName, true, listOf(), Game.LOL, false)
             val eventWithVersion = EventWithVersion(
                 1L,
-                Event(aggregateRoot, operationId, eventData)
+                Event(aggregateRoot, operationId, eventData, "owner")
             )
 
             val outcome = ViewsEventProcessor(eventWithVersion, spiedService).process()
@@ -137,7 +137,7 @@ class ViewsSyncProcessorTest {
             val eventData = ViewToBePatchedEvent(ViewsTestHelper.id, newName, null, null, Game.LOL, false)
             val eventWithVersion = EventWithVersion(
                 1L,
-                Event(aggregateRoot, operationId, eventData)
+                Event(aggregateRoot, operationId, eventData, "owner")
             )
 
             val outcome = ViewsEventProcessor(eventWithVersion, spiedService).process()

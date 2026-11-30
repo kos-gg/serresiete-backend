@@ -1,5 +1,6 @@
 package com.kos.eventsourcing.events.repository
 
+import com.kos.common.WithLogger
 import com.kos.common._fold
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.LolEntityRequest
@@ -7,19 +8,23 @@ import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.eventsourcing.events.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.lessEq
-import org.jetbrains.exposed.sql.transactions.TransactionManager
 import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
 import java.time.OffsetDateTime
 import kotlin.sequences.Sequence
 
-class EventStoreDatabase(private val db: Database) : EventStore {
+class EventStoreDatabase(
+    private val db: Database,
+    private val newEvents: NewEventsSignal = NewEventsSignal()
+) : EventStore, WithLogger("eventStore") {
 
     private val json = Json {
         serializersModule = SerializersModule {
@@ -52,9 +57,23 @@ class EventStoreDatabase(private val db: Database) : EventStore {
         val version = long("version")
         val aggregateRoot = varchar("aggregate_root", 128)
         val operationId = varchar("operation_id", 128)
+        val owner = varchar("owner", 128)
         val eventType = varchar("event_type", 48)
         val data = text("data")
-        val timestamp = text("timestamp")
+        val timestamp = timestampWithTimeZone("timestamp")
+
+        override val primaryKey = PrimaryKey(version)
+    }
+
+    object SkippedEvents : Table("skipped_events") {
+        val version = long("version")
+        val aggregateRoot = varchar("aggregate_root", 128)
+        val operationId = varchar("operation_id", 128)
+        val owner = varchar("owner", 128)
+        val eventType = varchar("event_type", 128)
+        val data = text("data")
+        val reason = text("reason")
+        val skippedAt = timestampWithTimeZone("skipped_at")
 
         override val primaryKey = PrimaryKey(version)
     }
@@ -62,7 +81,48 @@ class EventStoreDatabase(private val db: Database) : EventStore {
     private fun resultRowToEventWithVersion(row: ResultRow): EventWithVersion =
         EventWithVersion(
             row[Events.version],
-            Event(row[Events.aggregateRoot], row[Events.operationId], json.decodeFromString(row[Events.data]))
+            Event(row[Events.aggregateRoot], row[Events.operationId], json.decodeFromString(row[Events.data]), row[Events.owner])
+        )
+
+    private suspend fun readableEventOrNull(row: ResultRow): EventWithVersion? =
+        try {
+            resultRowToEventWithVersion(row)
+        } catch (e: SerializationException) {
+            skip(row, e)
+            null
+        }
+
+    private suspend fun skip(row: ResultRow, error: SerializationException) {
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            lockEventWrites()
+            val firstTime = SkippedEvents.insertIgnore {
+                it[version] = row[Events.version]
+                it[aggregateRoot] = row[Events.aggregateRoot]
+                it[operationId] = row[Events.operationId]
+                it[owner] = row[Events.owner]
+                it[eventType] = row[Events.eventType]
+                it[data] = row[Events.data]
+                it[reason] = error.message ?: error.javaClass.simpleName
+                it[skippedAt] = OffsetDateTime.now()
+            }.insertedCount == 1
+            if (firstTime) {
+                logger.error("Skipping event v{} ({}): it cannot be read", row[Events.version], row[Events.eventType], error)
+                val operationId = row[Events.operationId]
+                insertEvent(Event(row[Events.aggregateRoot], operationId, OperationFailedEvent(operationId), row[Events.owner]))
+            }
+        }
+    }
+
+    private fun resultRowToSkippedEvent(row: ResultRow): SkippedEvent =
+        SkippedEvent(
+            row[SkippedEvents.version],
+            row[SkippedEvents.operationId],
+            row[SkippedEvents.aggregateRoot],
+            row[SkippedEvents.owner],
+            row[SkippedEvents.eventType],
+            row[SkippedEvents.data],
+            row[SkippedEvents.reason],
+            row[SkippedEvents.skippedAt]
         )
 
     private fun resultRowToOperation(row: ResultRow): Operation =
@@ -74,41 +134,57 @@ class EventStoreDatabase(private val db: Database) : EventStore {
 
     override suspend fun save(event: Event): Operation {
         return newSuspendedTransaction(Dispatchers.IO, db) {
-            val id = selectNextId()
-            Events.insert {
-                it[aggregateRoot] = event.aggregateRoot
-                it[operationId] = event.operationId
-                it[version] = id
-                it[eventType] = event.eventData.eventType.toString()
-                it[data] = json.encodeToString(event.eventData)
-                it[timestamp] = OffsetDateTime.now().toString()
-            }.resultedValues?.map { resultRowToOperation(it) }?.singleOrNull() ?: throw Exception(":(")
-        }
+            lockEventWrites()
+            insertEvent(event)
+        }.also { newEvents.signal() }
     }
 
-    override suspend fun getEvents(version: Long?): Sequence<EventWithVersion> {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+    // nextval isn't transactional: without serializing writers, a subscription could see version N+1 committed,
+    // checkpoint past it and never see N.
+    private fun Transaction.lockEventWrites() {
+        exec("select pg_advisory_xact_lock($EVENTS_WRITE_LOCK)")
+    }
+
+    private fun Transaction.insertEvent(event: Event): Operation {
+        exec("notify ${NewEventsListener.CHANNEL}")
+        val id = nextVersion()
+        return Events.insert {
+            it[aggregateRoot] = event.aggregateRoot
+            it[operationId] = event.operationId
+            it[owner] = event.owner
+            it[version] = id
+            it[eventType] = event.eventData.eventType.toString()
+            it[data] = json.encodeToString(event.eventData)
+            it[timestamp] = OffsetDateTime.now()
+        }.resultedValues?.map { resultRowToOperation(it) }?.singleOrNull() ?: throw Exception(":(")
+    }
+
+    override suspend fun getEvents(version: Long?, limit: Int): Sequence<EventWithVersion> {
+        val rows = newSuspendedTransaction(Dispatchers.IO, db) {
             version._fold(
-                left = { Events.selectAll().map { resultRowToEventWithVersion(it) }.asSequence() },
-                right = {
-                    Events.selectAll().where { Events.version greater it }.orderBy(Events.version)
-                        .map { resultRowToEventWithVersion(it) }.asSequence()
-                })
+                left = { Events.selectAll() },
+                right = { Events.selectAll().where { Events.version greater it } }
+            ).orderBy(Events.version).limit(limit).toList()
         }
+        return rows.mapNotNull { readableEventOrNull(it) }.asSequence()
     }
 
     override suspend fun getEventsByOperationId(operationId: String): List<EventWithVersion> {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
-            Events.selectAll().where { Events.operationId eq operationId }
-                .orderBy(Events.version)
-                .map { resultRowToEventWithVersion(it) }
+        val rows = newSuspendedTransaction(Dispatchers.IO, db) {
+            Events.selectAll().where { Events.operationId eq operationId }.orderBy(Events.version).toList()
         }
+        return rows.mapNotNull { readableEventOrNull(it) }
     }
+
+    override suspend fun getSkippedEvents(): List<SkippedEvent> =
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            SkippedEvents.selectAll().orderBy(SkippedEvents.version, SortOrder.DESC).map { resultRowToSkippedEvent(it) }
+        }
 
     override suspend fun deleteEventsOlderThan(timestamp: OffsetDateTime, upToVersion: Long): Int {
         return newSuspendedTransaction(Dispatchers.IO, db) {
             Events.deleteWhere {
-                Events.timestamp.less(timestamp.toString()) and Events.version.lessEq(upToVersion)
+                Events.timestamp.less(timestamp) and Events.version.lessEq(upToVersion)
             }
         }
     }
@@ -120,11 +196,12 @@ class EventStoreDatabase(private val db: Database) : EventStore {
     }
 
     override suspend fun withState(initialState: List<EventWithVersion>): EventStore {
-        val now = OffsetDateTime.now().toString()
+        val now = OffsetDateTime.now()
         newSuspendedTransaction(Dispatchers.IO, db) {
             Events.batchInsert(initialState) {
                 this[Events.aggregateRoot] = it.event.aggregateRoot
                 this[Events.operationId] = it.event.operationId
+                this[Events.owner] = it.event.owner
                 this[Events.version] = it.version
                 this[Events.eventType] = it.event.eventData.eventType.toString()
                 this[Events.data] = json.encodeToString(it.event.eventData)
@@ -134,11 +211,13 @@ class EventStoreDatabase(private val db: Database) : EventStore {
         return this
     }
 
-    private suspend fun selectNextId(): Long =
-        newSuspendedTransaction(Dispatchers.IO, db) {
-            TransactionManager.current().exec("""select nextval('event_versions') as id""") { rs ->
-                if (rs.next()) rs.getLong("id")
-                else -1
-            }
+    private fun Transaction.nextVersion(): Long =
+        exec("""select nextval('event_versions') as id""") { rs ->
+            if (rs.next()) rs.getLong("id")
+            else -1
         } ?: -1
+
+    private companion object {
+        const val EVENTS_WRITE_LOCK = 1_726_001L
+    }
 }

@@ -6,6 +6,7 @@ import com.kos.entities.guilds.WowGuild
 import com.kos.entities.guilds.Guild
 import com.kos.entities.guilds.GuildUpdater
 import arrow.core.Either
+import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.datacache.BlizzardMockHelper
 import com.kos.entities.domain.LolSummoner
@@ -349,6 +350,70 @@ class ViewsEventServiceTest {
                     ViewPatchedEvent(id, null, listOf(1, 2, 3, 4), null, Game.WOW, false),
                     viewsEventService.patchView(
                         ViewToBePatchedEvent(id, null, null, charactersRequest, Game.WOW, false)
+                    )
+                )
+            }
+        }
+    }
+
+    @Nested
+    inner class BehaviorOfUncheckedEntities {
+        private val checked = WowEntityRequest("a", "r", "r")
+        private val unchecked = WowEntityRequest("b", "r", "r")
+
+        private suspend fun blizzardChecksOnlyTheFirst() {
+            `when`(blizzardClient.getRetailProfile(checked.region, checked.realm, checked.name))
+                .thenReturn(BlizzardMockHelper.getCharacterProfile(checked))
+            `when`(blizzardClient.getRetailProfile(unchecked.region, unchecked.realm, unchecked.name))
+                .thenReturn(Either.Left(TimeoutError("blizzard timed out")))
+        }
+
+        @Test
+        fun `a created view leaves out the characters that could not be checked and reports them`() {
+            runBlocking {
+                blizzardChecksOnlyTheFirst()
+                val viewsEventService = createService(ViewsState(listOf(), listOf()), emptyEntitiesState)
+
+                assertEquals(
+                    ViewCreatedEvent(id, name, owner, listOf(1), published, Game.WOW, false, null, listOf(unchecked)),
+                    viewsEventService.createView(
+                        ViewToBeCreatedEvent(id, name, published, listOf(checked, unchecked), Game.WOW, owner, false, null)
+                    )
+                )
+            }
+        }
+
+        @Test
+        fun `an edited view leaves out the characters that could not be checked and reports them`() {
+            runBlocking {
+                blizzardChecksOnlyTheFirst()
+                val viewsEventService = createService(
+                    ViewsState(listOf(basicSimpleWowView.copy(entitiesIds = listOf())), listOf()),
+                    emptyEntitiesState
+                )
+
+                assertEquals(
+                    ViewEditedEvent(id, name, listOf(1), published, Game.WOW, false, listOf(unchecked)),
+                    viewsEventService.editView(
+                        ViewToBeEditedEvent(id, name, published, listOf(checked, unchecked), Game.WOW, false)
+                    )
+                )
+            }
+        }
+
+        @Test
+        fun `a patched view leaves out the characters that could not be checked and reports them`() {
+            runBlocking {
+                blizzardChecksOnlyTheFirst()
+                val viewsEventService = createService(
+                    ViewsState(listOf(basicSimpleWowView.copy(entitiesIds = listOf())), listOf()),
+                    emptyEntitiesState
+                )
+
+                assertEquals(
+                    ViewPatchedEvent(id, null, listOf(1), null, Game.WOW, false, listOf(unchecked)),
+                    viewsEventService.patchView(
+                        ViewToBePatchedEvent(id, null, null, listOf(checked, unchecked), Game.WOW, false)
                     )
                 )
             }

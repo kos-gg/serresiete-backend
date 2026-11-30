@@ -6,6 +6,7 @@ import com.kos.common.error.NotEnoughPermissions
 import com.kos.common.error.NotFound
 import com.kos.common.getLeftOrNull
 import com.kos.eventsourcing.events.Event
+import com.kos.eventsourcing.events.EventData
 import com.kos.eventsourcing.events.OperationFailedEvent
 import com.kos.eventsourcing.events.ViewSyncCompletedEvent
 import com.kos.eventsourcing.events.ViewToBeCreatedEvent
@@ -23,7 +24,9 @@ class OperationsControllerTest {
     private val controller = OperationsController(OperationsService(eventStore))
 
     private val operationId = UUID.randomUUID().toString()
-    private val aggregateRoot = "/credentials/sanxei"
+    private val aggregateRoot = "/views/view-id"
+
+    private fun ownedEvent(data: EventData) = Event(aggregateRoot, operationId, data, owner = "sanxei")
 
     @BeforeTest
     fun beforeEach() {
@@ -64,7 +67,7 @@ class OperationsControllerTest {
     @Test
     fun `returns not found when the operation belongs to another user`() {
         runBlocking {
-            eventStore.save(Event(aggregateRoot, operationId, OperationFailedEvent(operationId)))
+            eventStore.save(ownedEvent(OperationFailedEvent(operationId)))
 
             assertEquals(
                 NotFound(operationId),
@@ -77,7 +80,7 @@ class OperationsControllerTest {
     @Test
     fun `returns another user's operation when the client can see any operation`() {
         runBlocking {
-            eventStore.save(Event(aggregateRoot, operationId, OperationFailedEvent(operationId)))
+            eventStore.save(ownedEvent(OperationFailedEvent(operationId)))
 
             assertEquals(
                 OperationStatus(operationId, OperationStatusType.FAILED),
@@ -91,8 +94,7 @@ class OperationsControllerTest {
     fun `returns pending status for an in-progress operation`() {
         runBlocking {
             eventStore.save(
-                Event(
-                    aggregateRoot, operationId, ViewToBeCreatedEvent(
+                ownedEvent(ViewToBeCreatedEvent(
                         UUID.randomUUID().toString(), "view-name", false, listOf(), Game.WOW, "sanxei", false, null
                     )
                 )
@@ -109,7 +111,7 @@ class OperationsControllerTest {
     fun `returns completed status when sync is done`() {
         runBlocking {
             val viewId = UUID.randomUUID().toString()
-            eventStore.save(Event(aggregateRoot, operationId, ViewSyncCompletedEvent(viewId)))
+            eventStore.save(ownedEvent(ViewSyncCompletedEvent(viewId)))
 
             assertEquals(
                 OperationStatus(operationId, OperationStatusType.COMPLETED),
@@ -121,7 +123,7 @@ class OperationsControllerTest {
     @Test
     fun `returns failed status when operation failed`() {
         runBlocking {
-            eventStore.save(Event(aggregateRoot, operationId, OperationFailedEvent(operationId)))
+            eventStore.save(ownedEvent(OperationFailedEvent(operationId)))
 
             assertEquals(
                 OperationStatus(operationId, OperationStatusType.FAILED),

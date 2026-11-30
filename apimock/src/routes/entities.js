@@ -60,6 +60,7 @@ module.exports = (store) => {
       ? startOperation(store, {
           type: 'REQUEST_TO_BE_SYNCED',
           aggregateRoot: `/entity/${entity ? entity.id : -1}`,
+          owner: req.user.name,
           subscription: syncSubscription(game),
           syncSubscription: 'entities',
           // Unknown characters are simply not inserted; the operation still completes.

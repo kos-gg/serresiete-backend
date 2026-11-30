@@ -4,6 +4,7 @@ import com.kos.common.InMemoryRepository
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.EventWithVersion
 import com.kos.eventsourcing.events.Operation
+import com.kos.eventsourcing.events.SkippedEvent
 import java.time.OffsetDateTime
 
 class EventStoreInMemory : EventStore, InMemoryRepository {
@@ -18,15 +19,15 @@ class EventStoreInMemory : EventStore, InMemoryRepository {
         return Operation(event.operationId, event.eventData.eventType)
     }
 
-    override suspend fun getEvents(version: Long?): Sequence<EventWithVersion> {
-        return version?.let { v ->
-            events.filter { it.version > v }.asSequence()
-        } ?: events.asSequence()
-    }
+    override suspend fun getEvents(version: Long?, limit: Int): Sequence<EventWithVersion> =
+        events.filter { version == null || it.version > version }.take(limit).asSequence()
 
     override suspend fun getEventsByOperationId(operationId: String): List<EventWithVersion> {
         return events.filter { it.event.operationId == operationId }
     }
+
+    // Events in memory are never deserialized, so none can be unreadable.
+    override suspend fun getSkippedEvents(): List<SkippedEvent> = emptyList()
 
     override suspend fun deleteEventsOlderThan(timestamp: OffsetDateTime, upToVersion: Long): Int {
         fun isExpired(event: EventWithVersion) =

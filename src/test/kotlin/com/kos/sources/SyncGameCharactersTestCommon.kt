@@ -99,7 +99,7 @@ abstract class SyncGameCharactersTestCommon {
             is ViewPatchedEvent -> eventType.copy(game = game)
             else -> eventType
         }
-        return EventWithVersion(1L, Event("/credentials/owner", ViewsTestHelper.id, payload))
+        return EventWithVersion(1L, Event("/credentials/owner", ViewsTestHelper.id, payload, "owner"))
     }
 
     protected suspend fun assertLolCacheInvocation(

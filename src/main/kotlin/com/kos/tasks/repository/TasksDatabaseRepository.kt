@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
 import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
@@ -22,7 +23,7 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
         val id = text("id")
         val type = text("type")
         val taskStatus = text("status")
-        val inserted = text("inserted")
+        val inserted = timestampWithTimeZone("inserted")
         val error = text("error").nullable()
 
         override val primaryKey = PrimaryKey(id)
@@ -32,7 +33,7 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
         row[Tasks.id],
         TaskType.fromString(row[Tasks.type]).getOrThrow(),
         json.decodeFromString(row[Tasks.taskStatus]),
-        OffsetDateTime.parse(row[Tasks.inserted]),
+        row[Tasks.inserted],
         row[Tasks.error]?.let { json.decodeFromString(it) }
     )
 
@@ -42,7 +43,7 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
                 it[id] = task.id
                 it[type] = task.type.toString()
                 it[taskStatus] = json.encodeToString(task.taskStatus)
-                it[inserted] = task.inserted.toString()
+                it[inserted] = task.inserted
                 it[error] = task.error?.let { json.encodeToString(it) }
             }
         }
@@ -76,7 +77,7 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
 
     override suspend fun deleteOldTasks(olderThanDays: Long): Int {
         return newSuspendedTransaction(Dispatchers.IO, db) {
-            Tasks.deleteWhere { inserted.less(OffsetDateTime.now().minusDays(olderThanDays).toString()) }
+            Tasks.deleteWhere { inserted.less(OffsetDateTime.now().minusDays(olderThanDays)) }
         }
     }
 
@@ -99,7 +100,7 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
                 this[Tasks.id] = it.id
                 this[Tasks.type] = it.type.toString()
                 this[Tasks.taskStatus] = json.encodeToString(it.taskStatus)
-                this[Tasks.inserted] = it.inserted.toString()
+                this[Tasks.inserted] = it.inserted
                 this[Tasks.error] = it.error?.let { error -> json.encodeToString(error) }
             }
         }

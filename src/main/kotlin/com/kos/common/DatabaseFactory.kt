@@ -4,6 +4,8 @@ import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.sql.Database
+import java.sql.Connection
+import java.sql.DriverManager
 import javax.sql.DataSource
 
 object DatabaseFactory {
@@ -13,6 +15,8 @@ object DatabaseFactory {
     private val password = System.getenv("POSTGRES_PASSWORD") ?: ""
     private val driver = System.getenv("POSTGRES_DRIVER") ?: "org.h2.Driver"
     private val maxPoolSize = System.getenv("POSTGRES_MAX_POOL_SIZE")?.toInt() ?: 10
+
+    fun unpooledConnection(): Connection = DriverManager.getConnection(url, user, password)
 
     fun pooledDatabase(): Database {
 

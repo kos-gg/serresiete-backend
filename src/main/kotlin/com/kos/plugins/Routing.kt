@@ -8,6 +8,8 @@ import com.kos.credentials.CredentialsController
 import com.kos.credentials.credentialsRouting
 import com.kos.entities.EntitiesController
 import com.kos.entities.entitiesRouting
+import com.kos.eventsourcing.events.SkippedEventsController
+import com.kos.eventsourcing.events.skippedEventsRouting
 import com.kos.eventsourcing.subscriptions.EventSubscriptionController
 import com.kos.eventsourcing.subscriptions.subscriptionsRouting
 import com.kos.operations.OperationsController
@@ -32,6 +34,7 @@ fun Application.configureRouting(
     viewsController: ViewsController,
     tasksController: TasksController,
     eventSubscriptionController: EventSubscriptionController,
+    skippedEventsController: SkippedEventsController,
     entitiesController: EntitiesController,
     sourcesController: SourcesController,
     operationsController: OperationsController
@@ -47,6 +50,7 @@ fun Application.configureRouting(
             credentialsRouting(credentialsController)
             tasksRouting(tasksController)
             subscriptionsRouting(eventSubscriptionController)
+            skippedEventsRouting(skippedEventsController)
             entitiesRouting(entitiesController)
             sourcesRouting(sourcesController)
             operationsRouting(operationsController)

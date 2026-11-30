@@ -1,16 +1,17 @@
 package com.kos.tasks.runnables
 
+import com.kos.tasks.ScheduledTasks
 import com.kos.tasks.TaskType
-import com.kos.tasks.TasksService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 data class ScheduledTaskRunnable(
-    val tasksService: TasksService,
+    val scheduledTasks: ScheduledTasks,
     val taskType: TaskType,
+    val periodMinutes: Int,
     val coroutineScope: CoroutineScope
 ) : Runnable {
     override fun run() {
-        coroutineScope.launch { tasksService.runTask(taskType, null) }
+        coroutineScope.launch { scheduledTasks.runIfDue(taskType, periodMinutes) }
     }
 }

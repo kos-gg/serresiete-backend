@@ -117,7 +117,7 @@ class EntitiesSyncProcessorTest {
 
             val eventWithVersion = EventWithVersion(
                 1L,
-                Event(aggregateRoot, ViewsTestHelper.id, eventData)
+                Event(aggregateRoot, ViewsTestHelper.id, eventData, "owner")
             )
 
             EntitiesEventProcessor(eventWithVersion, service).process()
@@ -134,7 +134,7 @@ class EntitiesSyncProcessorTest {
             val service = mockk<EntitiesService>()
             coEvery { service.getViewsFromEntity(1, Game.WOW_HC) } throws IllegalStateException("database is down")
             val eventData = ViewDeletedEvent("deleted", "name", "owner", listOf(1), true, Game.WOW_HC, false)
-            val eventWithVersion = EventWithVersion(1L, Event(aggregateRoot, ViewsTestHelper.id, eventData))
+            val eventWithVersion = EventWithVersion(1L, Event(aggregateRoot, ViewsTestHelper.id, eventData, "owner"))
 
             assertThrows<IllegalStateException> {
                 EntitiesEventProcessor(eventWithVersion, service).process()

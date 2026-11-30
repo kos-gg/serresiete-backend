@@ -41,7 +41,7 @@ class EntitiesController(
             null -> Either.Left(NotAuthorized)
             else -> {
                 if (activities.contains(Activities.searchEntity)) {
-                    Either.Right(dataCacheService.getOrSync(maybeSearchRequestAndGame))
+                    Either.Right(dataCacheService.getOrSync(maybeSearchRequestAndGame, client))
                 } else Either.Left(NotEnoughPermissions(client))
             }
         }

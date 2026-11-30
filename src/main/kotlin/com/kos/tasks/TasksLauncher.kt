@@ -14,7 +14,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
 data class TasksLauncher(
-    private val tasksService: TasksService,
+    private val scheduledTasks: ScheduledTasks,
     private val tasksRepository: TasksRepository,
     private val executorService: ScheduledExecutorService,
     private val authService: AuthService,
@@ -31,11 +31,7 @@ data class TasksLauncher(
         val threeDaysDelay = oneDayDelay * 3
 
         suspend fun getTaskInitialDelay(now: OffsetDateTime, taskType: TaskType, timeDelay: Int): Long =
-            tasksRepository.getLastExecution(taskType)?.inserted?.let {
-                val differenceBetweenNowAndLastExecutionTime = Duration.between(it, now).toMinutes()
-                return if (differenceBetweenNowAndLastExecutionTime >= timeDelay) 0
-                else timeDelay - differenceBetweenNowAndLastExecutionTime
-            } ?: 0
+            initialDelayMinutes(tasksRepository.getLastExecution(taskType), now, timeDelay)
 
         val cacheWowDataTaskInitDelay: Long = getTaskInitialDelay(now, TaskType.CACHE_WOW_DATA_TASK, twoHoursDelay)
         val cacheWowHcDataTaskInitDelay: Long =
@@ -65,81 +61,85 @@ data class TasksLauncher(
         logger.info("Setting $eventCleanupInitDelay minutes of delay before launching ${TaskType.EVENT_CLEANUP_TASK}")
 
         executorService.scheduleAtFixedRate(
-            ScheduledTaskRunnable(tasksService, TaskType.TOKEN_CLEANUP_TASK, coroutineScope),
+            ScheduledTaskRunnable(scheduledTasks, TaskType.TOKEN_CLEANUP_TASK, fifteenMinutesDelay, coroutineScope),
             tokenCleanupInitDelay, fifteenMinutesDelay.toLong(), TimeUnit.MINUTES
         )
 
         executorService.scheduleAtFixedRate(
             CacheGameDataRunnable(
-                tasksService,
+                scheduledTasks,
                 dataCacheService,
                 coroutineScope,
                 Game.LOL,
-                TaskType.CACHE_LOL_DATA_TASK
+                TaskType.CACHE_LOL_DATA_TASK,
+                thirtyMinutesDelay
             ),
             cacheLolDataTaskInitDelay, thirtyMinutesDelay.toLong(), TimeUnit.MINUTES
         )
 
         executorService.scheduleAtFixedRate(
             CacheGameDataRunnable(
-                tasksService,
+                scheduledTasks,
                 dataCacheService,
                 coroutineScope,
                 Game.WOW,
-                TaskType.CACHE_WOW_DATA_TASK
+                TaskType.CACHE_WOW_DATA_TASK,
+                twoHoursDelay
             ),
             cacheWowDataTaskInitDelay, twoHoursDelay.toLong(), TimeUnit.MINUTES
         )
 
         executorService.scheduleAtFixedRate(
             CacheGameDataRunnable(
-                tasksService,
+                scheduledTasks,
                 dataCacheService,
                 coroutineScope,
                 Game.WOW_HC,
-                TaskType.CACHE_WOW_HC_DATA_TASK
+                TaskType.CACHE_WOW_HC_DATA_TASK,
+                twoHoursDelay
             ),
             cacheWowHcDataTaskInitDelay, twoHoursDelay.toLong(), TimeUnit.MINUTES
         )
 
         executorService.scheduleAtFixedRate(
             CacheGameDataRunnable(
-                tasksService,
+                scheduledTasks,
                 dataCacheService,
                 coroutineScope,
                 Game.WOW_FOREVER,
-                TaskType.CACHE_WOW_FOREVER_DATA_TASK
+                TaskType.CACHE_WOW_FOREVER_DATA_TASK,
+                twoHoursDelay
             ),
             cacheWowForeverDataTaskInitDelay, twoHoursDelay.toLong(), TimeUnit.MINUTES
         )
 
         executorService.scheduleAtFixedRate(
-            ScheduledTaskRunnable(tasksService, TaskType.TASK_CLEANUP_TASK, coroutineScope),
+            ScheduledTaskRunnable(scheduledTasks, TaskType.TASK_CLEANUP_TASK, oneWeekDelay, coroutineScope),
             tasksCleanupInitDelay, oneWeekDelay.toLong(), TimeUnit.MINUTES
         )
 
         executorService.scheduleAtFixedRate(
-            ScheduledTaskRunnable(tasksService, TaskType.UPDATE_LOL_ENTITIES_TASK, coroutineScope),
+            ScheduledTaskRunnable(scheduledTasks, TaskType.UPDATE_LOL_ENTITIES_TASK, oneDayDelay, coroutineScope),
             updateLolEntitiesInitDelay, oneDayDelay.toLong(), TimeUnit.MINUTES
         )
 
         executorService.scheduleAtFixedRate(
-            ScheduledTaskRunnable(tasksService, TaskType.UPDATE_WOW_HARDCORE_GUILDS, coroutineScope),
+            ScheduledTaskRunnable(scheduledTasks, TaskType.UPDATE_WOW_HARDCORE_GUILDS, oneDayDelay, coroutineScope),
             updateWowGuildsInitDelay, oneDayDelay.toLong(), TimeUnit.MINUTES
         )
 
         executorService.scheduleAtFixedRate(
-            ScheduledTaskRunnable(tasksService, TaskType.UPDATE_WOW_GUILDS, coroutineScope),
+            ScheduledTaskRunnable(scheduledTasks, TaskType.UPDATE_WOW_GUILDS, oneDayDelay, coroutineScope),
             updateWowRetailGuildsInitDelay, oneDayDelay.toLong(), TimeUnit.MINUTES
         )
 
         executorService.scheduleAtFixedRate(
-            ScheduledTaskRunnable(tasksService, TaskType.UPDATE_WOW_FOREVER_GUILDS, coroutineScope),
+            ScheduledTaskRunnable(scheduledTasks, TaskType.UPDATE_WOW_FOREVER_GUILDS, oneDayDelay, coroutineScope),
             updateWowForeverGuildsInitDelay, oneDayDelay.toLong(), TimeUnit.MINUTES
         )
 
         executorService.scheduleAtFixedRate(
-            ScheduledTaskRunnable(tasksService, TaskType.EVENT_CLEANUP_TASK, coroutineScope),
+            ScheduledTaskRunnable(scheduledTasks, TaskType.EVENT_CLEANUP_TASK, threeDaysDelay, coroutineScope),
             eventCleanupInitDelay, threeDaysDelay.toLong(), TimeUnit.MINUTES
         )
 
@@ -148,3 +148,10 @@ data class TasksLauncher(
         })
     }
 }
+
+internal fun initialDelayMinutes(lastExecution: Task?, now: OffsetDateTime, periodMinutes: Int): Long =
+    lastExecution?.takeUnless { it.wasInterrupted() }?.inserted?.let {
+        val differenceBetweenNowAndLastExecutionTime = Duration.between(it, now).toMinutes()
+        if (differenceBetweenNowAndLastExecutionTime >= periodMinutes) 0
+        else periodMinutes - differenceBetweenNowAndLastExecutionTime
+    } ?: 0

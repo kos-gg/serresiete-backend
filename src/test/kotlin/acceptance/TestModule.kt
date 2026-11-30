@@ -35,6 +35,10 @@ import com.kos.entities.sync.SyncEntitySelector
 import com.kos.entities.sync.rules.StalenessSyncRule
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
 import com.kos.eventsourcing.subscriptions.EventSubscription
+import com.kos.leases.Lease
+import java.time.Duration
+import com.kos.leases.LeasesDatabaseRepository
+import com.kos.eventsourcing.events.SkippedEventsController
 import com.kos.eventsourcing.subscriptions.EventSubscriptionController
 import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
@@ -267,8 +271,12 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val tasksController = TasksController(tasksService)
 
     val subscriptionsRepository = SubscriptionsDatabaseRepository(db)
+    val leasesRepository = LeasesDatabaseRepository(db)
+    fun testLease(subscription: String) =
+        Lease(leasesRepository, "subscription:$subscription", "test-instance", Duration.ofMinutes(5))
     val eventSubscriptionsService = EventSubscriptionService(subscriptionsRepository)
     val eventSubscriptionController = EventSubscriptionController(eventSubscriptionsService)
+    val skippedEventsController = SkippedEventsController(eventStore)
 
     val operationsService = com.kos.operations.OperationsService(eventStore)
     val operationsController = com.kos.operations.OperationsController(operationsService)
@@ -285,28 +293,29 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         viewsController,
         tasksController,
         eventSubscriptionController,
+        skippedEventsController,
         entitiesController,
         sourcesController,
         operationsController
     )
 
     return TestSubscriptions(
-        views = EventSubscription("views", eventStore, subscriptionsRepository) {
+        views = EventSubscription("views", eventStore, subscriptionsRepository, testLease("views")) {
             ViewsEventProcessor(it, viewsEventService).process()
         },
-        syncLol = EventSubscription("sync-lol", eventStore, subscriptionsRepository) {
+        syncLol = EventSubscription("sync-lol", eventStore, subscriptionsRepository, testLease("sync-lol")) {
             GameSyncEventProcessor(it, entitiesService, lolEntitySynchronizer).process()
         },
-        syncWow = EventSubscription("sync-wow", eventStore, subscriptionsRepository) {
+        syncWow = EventSubscription("sync-wow", eventStore, subscriptionsRepository, testLease("sync-wow")) {
             GameSyncEventProcessor(it, entitiesService, wowEntitySynchronizer).process()
         },
-        syncWowHc = EventSubscription("sync-wow-hc", eventStore, subscriptionsRepository) {
+        syncWowHc = EventSubscription("sync-wow-hc", eventStore, subscriptionsRepository, testLease("sync-wow-hc")) {
             GameSyncEventProcessor(it, entitiesService, wowHardcoreEntitySynchronizer).process()
         },
-        syncWowForever = EventSubscription("sync-wow-forever", eventStore, subscriptionsRepository) {
+        syncWowForever = EventSubscription("sync-wow-forever", eventStore, subscriptionsRepository, testLease("sync-wow-forever")) {
             GameSyncEventProcessor(it, entitiesService, wowForeverEntitySynchronizer).process()
         },
-        entities = EventSubscription("entities", eventStore, subscriptionsRepository) {
+        entities = EventSubscription("entities", eventStore, subscriptionsRepository, testLease("entities")) {
             EntitiesEventProcessor(it, entitiesService).process()
         },
     )

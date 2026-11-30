@@ -8,6 +8,9 @@ import com.kos.eventsourcing.events.EventData
 import com.kos.eventsourcing.events.EventWithVersion
 import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsRepository
+import com.kos.leases.Lease
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
 
@@ -37,9 +40,10 @@ data class SubscriptionState(
 )
 
 class EventSubscription(
-    private val subscriptionName: String,
+    val subscriptionName: String,
     private val eventStore: EventStore,
     private val subscriptionsRepository: SubscriptionsRepository,
+    private val lease: Lease,
     private val process: suspend (EventWithVersion) -> EventProcessOutcome,
 ) : WithLogger("event-subscription-$subscriptionName") {
 
@@ -48,36 +52,52 @@ class EventSubscription(
     }
 
     suspend fun processPendingEvents(): Unit {
+        if (!lease.acquireOrRenew()) return
+
         val initialState: SubscriptionState =
             subscriptionsRepository.getState(subscriptionName)
                 ?: throw Exception("Not found subscription $subscriptionName")
 
-        val (finalVersion, lastError) = eventStore.getEvents(initialState.version)
-            .fold(Pair(initialState.version, initialState.lastError)) { (_, currentLastError), event ->
-                val error: String? = catch({ handle(event); null }) { saveFailedEvent(event, it) }
-
-                subscriptionsRepository.setState(
-                    subscriptionName,
-                    SubscriptionState(
-                        SubscriptionStatus.RUNNING,
-                        event.version,
-                        OffsetDateTime.now(),
-                        error ?: currentLastError
-                    )
-                )
-                Pair(event.version, error ?: currentLastError)
+        var version = initialState.version
+        var lastError = initialState.lastError
+        do {
+            val batch = eventStore.getEvents(version, BATCH_SIZE).toList()
+            for (event in batch) {
+                if (!lease.acquireOrRenew()) return
+                lastError = processEvent(event, lastError) ?: lastError
+                version = event.version
             }
+            val caughtUp = batch.size < BATCH_SIZE
+        } while (!caughtUp)
 
         subscriptionsRepository.setState(
             subscriptionName,
-            SubscriptionState(SubscriptionStatus.WAITING, finalVersion, OffsetDateTime.now(), lastError)
+            SubscriptionState(SubscriptionStatus.WAITING, version, OffsetDateTime.now(), lastError)
         )
     }
 
-    private suspend fun handle(event: EventWithVersion) {
-        val outcome = process(event)
+    suspend fun release() = lease.release()
+
+    private suspend fun processEvent(event: EventWithVersion, lastError: String?): String? {
+        val processed = catch({ Result.success(process(event)) }) { Result.failure(it) }
+
+        // A shutdown from here on would lose the outcome and the event would be processed again on restart.
+        return withContext(NonCancellable) {
+            val error: String? = processed.fold(
+                { outcome -> catch({ handle(event, outcome); null }) { saveFailedEvent(event, it) } },
+                { saveFailedEvent(event, it) }
+            )
+            subscriptionsRepository.setState(
+                subscriptionName,
+                SubscriptionState(SubscriptionStatus.RUNNING, event.version, OffsetDateTime.now(), error ?: lastError)
+            )
+            error
+        }
+    }
+
+    private suspend fun handle(event: EventWithVersion, outcome: EventProcessOutcome) {
         if (outcome is EventProcessOutcome.Processed) outcome.emitted?.let {
-            eventStore.save(Event(event.event.aggregateRoot, event.event.operationId, it))
+            eventStore.save(Event(event.event.aggregateRoot, event.event.operationId, it, event.event.owner))
         }
         logger.info("Event v{} ({}) {}", event.version, event.event.eventData.eventType, outcome)
     }
@@ -88,5 +108,8 @@ class EventSubscription(
         eventStore.saveFailedEvent(event, throwable.stackTraceToString(), message)
         return message
     }
-}
 
+    private companion object {
+        const val BATCH_SIZE = 100
+    }
+}

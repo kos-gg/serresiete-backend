@@ -1,4 +1,4 @@
-// /operations, /subscriptions and /sources/wow/static.
+// /operations, /subscriptions, /skipped-events and /sources/wow/static.
 const express = require('express');
 const A = require('../activities');
 const { requireAccessToken, can, ensure } = require('../auth');
@@ -14,11 +14,12 @@ module.exports = (store) => {
     const canSeeAny = can(req, A.getAnyOperationStatus);
     if (!canSeeAny) ensure(req, A.getOperationStatus);
     const op = store.operations.get(req.params.id);
-    if (!op || (!canSeeAny && op.aggregateRoot !== `/credentials/${req.user.name}`)) {
+    if (!op || (!canSeeAny && op.owner !== req.user.name)) {
       throw Problems.notFound(req.params.id);
     }
     const json = { id: op.id, status: op.status };
     if (op.status === 'FAILED' && op.error) json.error = op.error;
+    if (op.status === 'COMPLETED' && op.uncheckedEntities?.length) json.uncheckedEntities = op.uncheckedEntities;
     res.json(json);
   });
 
@@ -28,6 +29,20 @@ module.exports = (store) => {
       const state = { status: s.status, version: s.version, time: s.time.toISOString() };
       if (s.lastError) state.lastError = s.lastError;
       return [name, state];
+    })));
+  });
+
+  router.get('/skipped-events', jwt, (req, res) => {
+    ensure(req, A.getSkippedEvents);
+    res.json([...store.skippedEvents].sort((a, b) => b.version - a.version).map((e) => ({
+      version: e.version,
+      operationId: e.operationId,
+      aggregateRoot: e.aggregateRoot,
+      owner: e.owner,
+      eventType: e.eventType,
+      data: e.data,
+      reason: e.reason,
+      skippedAt: e.skippedAt.toISOString(),
     })));
   });
 

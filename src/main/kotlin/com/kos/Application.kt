@@ -37,6 +37,15 @@ import com.kos.entities.sync.SyncEntitySelector
 import com.kos.entities.sync.rules.StalenessSyncRule
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
 import com.kos.eventsourcing.subscriptions.EventSubscription
+import com.kos.eventsourcing.events.EventWithVersion
+import com.kos.eventsourcing.events.NewEventsListener
+import com.kos.eventsourcing.events.NewEventsSignal
+import com.kos.eventsourcing.subscriptions.EventProcessOutcome
+import com.kos.leases.Lease
+import com.kos.leases.LeasesDatabaseRepository
+import com.kos.tasks.ScheduledTasks
+import java.util.UUID
+import com.kos.eventsourcing.events.SkippedEventsController
 import com.kos.eventsourcing.subscriptions.EventSubscriptionController
 import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
@@ -89,6 +98,9 @@ import io.ktor.server.netty.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Duration
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 
@@ -124,7 +136,9 @@ fun Application.module() {
         BlizzardHttpClient(HttpClient(CIO) { blizzardHttpClientConfig(defaultRetryConfig, blizzardAuthClient) })
     val wowheadClient = WowheadHttpClient(HttpClient(CIO) { wowheadHttpClientConfig(defaultRetryConfig) })
 
-    val eventStore = EventStoreDatabase(db)
+    val newEvents = NewEventsSignal()
+    val eventStore = EventStoreDatabase(db, newEvents)
+    launch { NewEventsListener(DatabaseFactory::unpooledConnection, newEvents).listen() }
 
     val credentialsRepository = CredentialsDatabaseRepository(db)
     val credentialsService = CredentialsService(credentialsRepository)
@@ -267,12 +281,37 @@ fun Application.module() {
     val executorService: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
     val tasksRepository = TasksDatabaseRepository(db)
     val subscriptionsRepository = SubscriptionsDatabaseRepository(db)
+    val leasesRepository = LeasesDatabaseRepository(db)
+    // Stable across restarts, so a restarted machine gets its leases back instead of waiting for them to expire.
+    val instanceId = System.getenv("FLY_MACHINE_ID") ?: UUID.randomUUID().toString()
+
+    fun eventSubscription(name: String, process: suspend (EventWithVersion) -> EventProcessOutcome) =
+        EventSubscription(
+            name,
+            eventStore,
+            subscriptionsRepository,
+            Lease(leasesRepository, "subscription:$name", instanceId, Duration.ofMinutes(5)),
+            process
+        )
+
+    val eventSubscriptions = listOf(
+        eventSubscription("views") { ViewsEventProcessor(it, viewsEventService).process() },
+        eventSubscription("sync-lol") { GameSyncEventProcessor(it, entitiesService, lolEntitySynchronizer).process() },
+        eventSubscription("sync-wow") { GameSyncEventProcessor(it, entitiesService, wowEntitySynchronizer).process() },
+        eventSubscription("sync-wow-hc") {
+            GameSyncEventProcessor(it, entitiesService, wowHardcoreEntitySynchronizer).process()
+        },
+        eventSubscription("sync-wow-forever") {
+            GameSyncEventProcessor(it, entitiesService, wowForeverEntitySynchronizer).process()
+        },
+        eventSubscription("entities") { EntitiesEventProcessor(it, entitiesService).process() }
+    )
 
     val taskRunnerProvider = TaskRunnerProvider(
         listOf(
             TokenCleanupTaskRunner(authService),
             TaskCleanupTaskRunner(tasksRepository),
-            EventCleanupTaskRunner(eventStore, subscriptionsRepository),
+            EventCleanupTaskRunner(eventStore, subscriptionsRepository, eventSubscriptions.map { it.subscriptionName }.toSet()),
             UpdateLolEntitiesTaskRunner(entitiesService),
             CacheClearTaskRunner(dataCacheService),
             UpdateWowHardcoreGuildsTaskRunner(entitiesService),
@@ -312,11 +351,14 @@ fun Application.module() {
         )
     )
     val tasksService = TasksService(tasksRepository, taskRunnerProvider)
+    environment.monitor.subscribe(ApplicationStopped) {
+        runBlocking { withTimeoutOrNull(Duration.ofSeconds(2).toMillis()) { tasksService.shutdown() } }
+    }
     val tasksController = TasksController(tasksService)
 
     coroutineScope.launch {
         TasksLauncher(
-            tasksService,
+            ScheduledTasks(tasksService, tasksRepository, leasesRepository),
             tasksRepository,
             executorService,
             authService,
@@ -327,49 +369,9 @@ fun Application.module() {
 
     val eventSubscriptionsService = EventSubscriptionService(subscriptionsRepository)
     val eventSubscriptionController = EventSubscriptionController(eventSubscriptionsService)
+    val skippedEventsController = SkippedEventsController(eventStore)
 
-    val viewsEventSubscription = EventSubscription(
-        "views",
-        eventStore,
-        subscriptionsRepository
-    ) { ViewsEventProcessor(it, viewsEventService).process() }
-
-    val syncLolEventSubscription = EventSubscription(
-        "sync-lol",
-        eventStore,
-        subscriptionsRepository
-    ) { GameSyncEventProcessor(it, entitiesService, lolEntitySynchronizer).process() }
-
-    val syncWowEventSubscription = EventSubscription(
-        "sync-wow",
-        eventStore,
-        subscriptionsRepository
-    ) { GameSyncEventProcessor(it, entitiesService, wowEntitySynchronizer).process() }
-
-    val syncWowHardcoreEventSubscription = EventSubscription(
-        "sync-wow-hc",
-        eventStore,
-        subscriptionsRepository
-    ) { GameSyncEventProcessor(it, entitiesService, wowHardcoreEntitySynchronizer).process() }
-
-    val syncWowForeverEventSubscription = EventSubscription(
-        "sync-wow-forever",
-        eventStore,
-        subscriptionsRepository
-    ) { GameSyncEventProcessor(it, entitiesService, wowForeverEntitySynchronizer).process() }
-
-    val entitiesEventSubscription = EventSubscription(
-        "entities",
-        eventStore,
-        subscriptionsRepository
-    ) { EntitiesEventProcessor(it, entitiesService).process() }
-
-    launchSubscription(viewsEventSubscription)
-    launchSubscription(syncLolEventSubscription)
-    launchSubscription(syncWowEventSubscription)
-    launchSubscription(syncWowHardcoreEventSubscription)
-    launchSubscription(syncWowForeverEventSubscription)
-    launchSubscription(entitiesEventSubscription)
+    eventSubscriptions.forEach { launchSubscription(it, newEvents) }
 
     configureAuthentication(credentialsService, jwtConfig)
     configureCors()
@@ -381,6 +383,7 @@ fun Application.module() {
         viewsController,
         tasksController,
         eventSubscriptionController,
+        skippedEventsController,
         entitiesController,
         sourcesController,
         operationsController

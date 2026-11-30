@@ -72,6 +72,7 @@ sealed interface ViewSyncTriggerEvent : EventData {
     val id: String
     val entities: List<Long>?
     val game: Game
+    val unchecked: List<EntityRequest>
 }
 
 @Serializable
@@ -122,12 +123,13 @@ data class ViewCreatedEvent(
     val published: Boolean,
     override val game: Game,
     val featured: Boolean,
-    val extraArguments: ViewExtraArguments?
+    val extraArguments: ViewExtraArguments?,
+    override val unchecked: List<EntityRequest> = emptyList()
 ) : ViewSyncTriggerEvent {
     override val eventType: EventType = EventType.VIEW_CREATED
 
     companion object {
-        fun fromSimpleView(simpleView: SimpleView) = ViewCreatedEvent(
+        fun fromSimpleView(simpleView: SimpleView, unchecked: List<EntityRequest>) = ViewCreatedEvent(
             simpleView.id,
             simpleView.name,
             simpleView.owner,
@@ -135,7 +137,8 @@ data class ViewCreatedEvent(
             simpleView.published,
             simpleView.game,
             simpleView.featured,
-            simpleView.extraArguments
+            simpleView.extraArguments,
+            unchecked
         )
     }
 }
@@ -148,18 +151,21 @@ data class ViewEditedEvent(
     override val entities: List<Long>,
     val published: Boolean,
     override val game: Game,
-    val featured: Boolean
+    val featured: Boolean,
+    override val unchecked: List<EntityRequest> = emptyList()
 ) : ViewSyncTriggerEvent {
     override val eventType: EventType = EventType.VIEW_EDITED
 
     companion object {
-        fun fromViewModified(id: String, game: Game, viewModified: ViewModified) = ViewEditedEvent(
+        fun fromViewModified(id: String, game: Game, viewModified: ViewModified, unchecked: List<EntityRequest>) =
+            ViewEditedEvent(
             id,
             viewModified.name,
             viewModified.entities,
             viewModified.published,
             game,
-            viewModified.featured
+            viewModified.featured,
+            unchecked
         )
     }
 }
@@ -172,18 +178,21 @@ data class ViewPatchedEvent(
     override val entities: List<Long>?,
     val published: Boolean?,
     override val game: Game,
-    val featured: Boolean?
+    val featured: Boolean?,
+    override val unchecked: List<EntityRequest> = emptyList()
 ) : ViewSyncTriggerEvent {
     override val eventType: EventType = EventType.VIEW_PATCHED
 
     companion object {
-        fun fromViewPatched(id: String, game: Game, viewPatched: ViewPatched) = ViewPatchedEvent(
+        fun fromViewPatched(id: String, game: Game, viewPatched: ViewPatched, unchecked: List<EntityRequest>) =
+            ViewPatchedEvent(
             id,
             viewPatched.name,
             viewPatched.entities,
             viewPatched.published,
             game,
-            viewPatched.featured
+            viewPatched.featured,
+            unchecked
         )
     }
 }
@@ -254,11 +263,13 @@ data class EntitySyncCompletedEvent(
     override val eventType: EventType = EventType.ENTITY_SYNC_COMPLETED
 }
 
+// aggregateRoot is what the event is about, e.g. /views/{id} or /entity/{id}.
 @Serializable
 data class Event(
     val aggregateRoot: String,
     val operationId: String,
-    val eventData: EventData
+    val eventData: EventData,
+    val owner: String
 )
 
 @Serializable
