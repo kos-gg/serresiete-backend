@@ -29,6 +29,10 @@ data class TaskError(
     val detail: String
 )
 
+const val INTERRUPTED_DETAIL = "Interrupted: the instance shut down before the task finished"
+
+fun Task.wasInterrupted(): Boolean = taskStatus.status == Status.ERROR && error?.detail == INTERRUPTED_DETAIL
+
 data class TaskCompleted(val retryAfter: OffsetDateTime? = null)
 
 data class TaskFailed(val detail: String, val retryAfter: OffsetDateTime? = null)

@@ -62,11 +62,11 @@ data class DataCacheService(
     suspend fun deleteByEntity(entityId: Long, game: Game): Int =
         dataCacheRepository.deleteByEntity(entityId, game)
 
-    suspend fun getOrSync(request: Pair<EntityRequest, Game>): EntityDataResponse {
+    suspend fun getOrSync(request: Pair<EntityRequest, Game>, owner: String): EntityDataResponse {
 
         suspend fun syncOperation(entityId: Long): Operation {
             val eventData = RequestToBeSynced(request.first, request.second)
-            return eventStore.save(Event("/entity/$entityId", UUID.randomUUID().toString(), eventData))
+            return eventStore.save(Event("/entity/$entityId", UUID.randomUUID().toString(), eventData, owner))
         }
 
         return when (val maybeEntity = entitiesRepository.get(request.first, request.second)) {

@@ -80,7 +80,6 @@ class ViewsServiceTest {
     private val riotClient = mock(RiotClient::class.java)
     private val blizzardClient = mock(BlizzardClient::class.java)
 
-    private val aggregateRoot = "/credentials/owner"
     private val defaultCredentialsState = CredentialsRepositoryState(
         listOf(Credentials(owner, password)),
         mapOf(owner to listOf(Role.USER))
@@ -268,7 +267,6 @@ class ViewsServiceTest {
 
                 assertEventStoredCorrectly(
                     eventStore,
-                    aggregateRoot,
                     name,
                     published,
                     listOf(),
@@ -298,7 +296,6 @@ class ViewsServiceTest {
 
                 assertEventStoredCorrectly(
                     eventStore,
-                    aggregateRoot,
                     name,
                     published,
                     listOf(),
@@ -331,7 +328,6 @@ class ViewsServiceTest {
 
                 assertEventStoredCorrectly(
                     eventStore,
-                    aggregateRoot,
                     name,
                     published,
                     charactersRequest,
@@ -383,7 +379,7 @@ class ViewsServiceTest {
                     fail(it.toStr())
                 }
 
-                assertEventStoredCorrectly(eventStore, aggregateRoot, name, published, listOf(), Game.WOW, false)
+                assertEventStoredCorrectly(eventStore, name, published, listOf(), Game.WOW, false)
             }
         }
 
@@ -636,7 +632,6 @@ class ViewsServiceTest {
 
                 assertEventStoredCorrectly(
                     eventStore,
-                    aggregateRoot,
                     name,
                     published,
                     listOf(),
@@ -1004,7 +999,8 @@ class ViewsServiceTest {
                 assertEquals(1, events.size)
                 val actual = events.first().event
                 assertTrue(actual.operationId.isNotEmpty())
-                assertEquals(aggregateRoot, actual.aggregateRoot)
+                assertEquals("/views/$id", actual.aggregateRoot)
+                assertEquals(owner, actual.owner)
                 assertEquals(ViewToBePatchedEvent(id, null, null, characterRequests, Game.WOW, false), actual.eventData)
 
             }
@@ -1123,7 +1119,6 @@ class ViewsServiceTest {
 
     private suspend fun assertEventStoredCorrectly(
         eventStore: EventStore,
-        aggregateRoot: String,
         viewName: String,
         published: Boolean,
         characters: List<EntityRequest>,
@@ -1136,8 +1131,8 @@ class ViewsServiceTest {
         val data = actual.eventData as ViewToBeCreatedEvent
 
         assertTrue(actual.operationId.isNotEmpty())
-        assertEquals(aggregateRoot, actual.aggregateRoot)
-        assertTrue(actual.operationId.isNotEmpty())
+        assertEquals("/views/${data.id}", actual.aggregateRoot)
+        assertEquals(owner, actual.owner)
         assertTrue(data.id != actual.operationId)
         assertEquals(viewName, data.name)
         assertEquals(published, data.published)
@@ -1151,8 +1146,15 @@ class ViewsServiceTest {
         val events = eventStore.getEvents(null).toList()
         assertEquals(1, events.size)
         val actual = events.first().event
+        val viewId = when (eventData) {
+            is ViewToBeEditedEvent -> eventData.id
+            is ViewToBePatchedEvent -> eventData.id
+            is ViewToBeDeletedEvent -> eventData.id
+            else -> fail("$eventData is not a view command")
+        }
         assertTrue(actual.operationId.isNotEmpty())
-        assertEquals(aggregateRoot, actual.aggregateRoot)
+        assertEquals("/views/$viewId", actual.aggregateRoot)
+        assertEquals(owner, actual.owner)
         assertEquals(eventData, actual.eventData)
     }
 

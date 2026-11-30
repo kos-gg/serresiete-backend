@@ -76,11 +76,12 @@ class ViewsService(
 
             val operationId = UUID.randomUUID().toString()
             val viewId = UUID.randomUUID().toString()
-            val aggregateRoot = "/credentials/$owner"
+            val aggregateRoot = "/views/$viewId"
             val event = Event(
                 aggregateRoot,
                 operationId,
-                ViewToBeCreatedEvent(
+                owner = owner,
+                eventData = ViewToBeCreatedEvent(
                     viewId,
                     request.name,
                     request.published,
@@ -103,11 +104,12 @@ class ViewsService(
             ensureSurnames(request.entities).bind()
 
             val operationId = UUID.randomUUID().toString()
-            val aggregateRoot = "/credentials/$owner"
+            val aggregateRoot = "/views/$id"
             val event = Event(
                 aggregateRoot,
                 operationId,
-                ViewToBeEditedEvent(
+                owner = owner,
+                eventData = ViewToBeEditedEvent(
                     id,
                     request.name,
                     request.published,
@@ -128,11 +130,12 @@ class ViewsService(
             ensureSurnames(request.entities).bind()
 
             val operationId = UUID.randomUUID().toString()
-            val aggregateRoot = "/credentials/$owner"
+            val aggregateRoot = "/views/$id"
             val event = Event(
                 aggregateRoot,
                 operationId,
-                ViewToBePatchedEvent(
+                owner = owner,
+                eventData = ViewToBePatchedEvent(
                     id,
                     request.name,
                     request.published,
@@ -148,11 +151,12 @@ class ViewsService(
 
     suspend fun delete(owner: String, viewToDelete: SimpleView): Operation {
         val operationId = UUID.randomUUID().toString()
-        val aggregateRoot = "/credentials/$owner"
+        val aggregateRoot = "/views/${viewToDelete.id}"
         val event = Event(
             aggregateRoot,
             operationId,
-            ViewToBeDeletedEvent(
+            owner = owner,
+            eventData = ViewToBeDeletedEvent(
                 viewToDelete.id,
                 viewToDelete.name,
                 viewToDelete.owner,

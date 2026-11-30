@@ -44,7 +44,7 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
         val operationId = UUID.randomUUID().toString()
         scenarioVariables.operationId = operationId
         runBlocking {
-            eventStore.save(Event("/entity/-1", operationId, RequestToBeSynced(request, resolvedGame)))
+            eventStore.save(Event("/entity/-1", operationId, RequestToBeSynced(request, resolvedGame), "owner"))
         }
     }
 
@@ -54,7 +54,7 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
         val operationId = UUID.randomUUID().toString()
         scenarioVariables.operationId = operationId
         runBlocking {
-            eventStore.save(Event("/entity/-1", operationId, RequestToBeSynced(request, Game.LOL)))
+            eventStore.save(Event("/entity/-1", operationId, RequestToBeSynced(request, Game.LOL), "owner"))
         }
     }
 

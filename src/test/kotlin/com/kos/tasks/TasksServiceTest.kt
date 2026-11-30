@@ -124,6 +124,26 @@ class TasksServiceTest {
         assertEquals(TaskStatus(Status.PENDING), tasksRepo.getTask(taskId)?.taskStatus)
     }
 
+    @Test
+    fun `a task still running when the service shuts down is marked as interrupted`() = runBlocking {
+        val runner = mockk<TaskRunner>()
+        val service = TasksService(tasksRepo, TaskRunnerProvider(listOf(runner)))
+        val started = CompletableDeferred<Unit>()
+        every { runner.type } returns TaskType.CACHE_WOW_DATA_TASK
+        coEvery { runner.run(any()) } coAnswers {
+            started.complete(Unit)
+            awaitCancellation()
+        }
+
+        val taskId = service.runTask(TaskType.CACHE_WOW_DATA_TASK, null)
+        started.await()
+        service.shutdown()
+
+        val interrupted = tasksRepo.getTask(taskId)
+        assertEquals(Status.ERROR, interrupted?.taskStatus?.status)
+        assertEquals(TaskError(null, "Interrupted: the instance shut down before the task finished"), interrupted?.error)
+    }
+
     private suspend fun awaitStatus(id: String, status: Status): Task =
         withTimeout(2000) { pollStatus(id, status) }
 

@@ -13,7 +13,9 @@ import java.time.OffsetDateTime
 
 class EventCleanupTaskRunner(
     private val eventStore: EventStore,
-    private val subscriptionsRepository: SubscriptionsRepository
+    private val subscriptionsRepository: SubscriptionsRepository,
+    // Only the subscriptions the application runs: a row left behind by a removed one must not hold events forever.
+    private val subscriptionNames: Set<String>
 ) : TaskRunner, WithLogger("eventCleanupTaskRunner") {
 
     override val type = TaskType.EVENT_CLEANUP_TASK
@@ -22,7 +24,7 @@ class EventCleanupTaskRunner(
     override suspend fun run(arguments: Map<String, String>?): Either<TaskFailed, TaskCompleted> = either {
         logger.info("Running event cleanup task")
         val cutoff = OffsetDateTime.now().minusDays(olderThanDays)
-        val message = subscriptionsRepository.getEventSubscriptions().values.minOfOrNull { it.version }
+        val message = subscriptionsRepository.getEventSubscriptions().filterKeys { it in subscriptionNames }.values.minOfOrNull { it.version }
             .fold(
                 left = { "No subscriptions found, nothing deleted" },
                 right = { minProcessedVersion ->

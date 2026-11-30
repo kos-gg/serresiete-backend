@@ -41,7 +41,7 @@ class ViewsEventService(
             entitiesService.insertGuild(it, view.id, viewToBeCreatedEvent.game)
         }
 
-        return ViewCreatedEvent.fromSimpleView(view)
+        return ViewCreatedEvent.fromSimpleView(view, resolved.unchecked)
     }
 
     private fun guildRequestOf(event: ViewToBeCreatedEvent): EntityRequest? =
@@ -101,22 +101,22 @@ class ViewsEventService(
             viewToBeEditedEvent.featured
         )
 
-        return ViewEditedEvent.fromViewModified(viewToBeEditedEvent.id, viewToBeEditedEvent.game, viewModified)
+        return ViewEditedEvent.fromViewModified(
+            viewToBeEditedEvent.id,
+            viewToBeEditedEvent.game,
+            viewModified,
+            resolved.unchecked
+        )
     }
 
     suspend fun patchView(viewToBePatchedEvent: ViewToBePatchedEvent): ViewPatchedEvent {
-        val entitiesToInsert = viewToBePatchedEvent.entities?.let { entitiesToInsert ->
-            val resolved =
-                entitiesService.resolveEntities(
-                    entitiesToInsert,
-                    viewToBePatchedEvent.game
-                )
-
+        val resolved = viewToBePatchedEvent.entities?.let { entitiesService.resolveEntities(it, viewToBePatchedEvent.game) }
+        val entitiesToInsert = resolved?.let { resolvedEntities ->
             val inserted = entitiesService
-                .insert(resolved.entities.map { it.first }, viewToBePatchedEvent.game)
+                .insert(resolvedEntities.entities.map { it.first }, viewToBePatchedEvent.game)
 
-            inserted.zip(resolved.entities.map { it.second }) +
-                    resolved.existing
+            inserted.zip(resolvedEntities.entities.map { it.second }) +
+                    resolvedEntities.existing
         }
         val patchedView = viewsRepository.patch(
             viewToBePatchedEvent.id,
@@ -126,7 +126,12 @@ class ViewsEventService(
             viewToBePatchedEvent.featured
         )
 
-        return ViewPatchedEvent.fromViewPatched(viewToBePatchedEvent.id, viewToBePatchedEvent.game, patchedView)
+        return ViewPatchedEvent.fromViewPatched(
+            viewToBePatchedEvent.id,
+            viewToBePatchedEvent.game,
+            patchedView,
+            resolved?.unchecked.orEmpty()
+        )
     }
 
     suspend fun deleteView(event: ViewToBeDeletedEvent): ViewDeletedEvent {
