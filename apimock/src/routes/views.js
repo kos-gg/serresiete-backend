@@ -9,8 +9,8 @@ const { startOperation, failIfRequested } = require('../operations');
 const { syncSubscription } = require('../store');
 const { guildRoster } = require('../generators');
 const {
-  GAMES, GAME_NAMES, gameFromParam, ROLE_LIMITS, schemas, normalize, belongsTo, hasValidRegion,
-  missesSurname, hasSurname, entityJson, toEntityResponse,
+  GAMES, GAME_NAMES, gameFromParam, ROLE_LIMITS, schemas, normalize, withMode, belongsTo, hasValidRegion,
+  missesSurname, hasSurname, entityJson, toEntityResponse, isWowClassicMode,
 } = require('../games');
 const { positiveInt } = require('../query');
 
@@ -74,7 +74,15 @@ module.exports = (store) => {
   const ensureSurnames = (entities) => {
     if ((entities ?? []).some(missesSurname)) throw Problems.missingSurname();
   };
+  const ensureExtraArgumentsType = ({ game, extraArguments }) => {
+    if (game === 'WOW_CLASSIC') {
+      if (extraArguments?.type !== 'wow_classic' || !isWowClassicMode(extraArguments.mode)) {
+        throw Problems.classicModeRequired('WoW Classic views need extraArguments of type wow_classic with a mode');
+      }
+    } else if (extraArguments?.type === 'wow_classic') throw Problems.extraArgumentsWrongType();
+  };
   const ensureRequest = (request) => {
+    ensureExtraArgumentsType(request);
     const extra = request.extraArguments;
     if (extra && request.game !== 'LOL' && extra.isGuild && request.entities.length !== 1) {
       throw Problems.guildViewMoreThanOneEntity();
@@ -88,9 +96,9 @@ module.exports = (store) => {
   // A guild view tracks every member of the guild's roster.
   const gameApiCantCheck = (r) => r.name.toLowerCase().includes('unchecked');
 
-  const resolveViewEntities = (game, requests, isGuild, op) => {
+  const resolveViewEntities = (game, mode, requests, isGuild, op) => {
     failIfRequested(requests.map((r) => r.name));
-    const expanded = isGuild ? guildRoster(game, requests[0]) : requests;
+    const expanded = (isGuild ? guildRoster(game, requests[0]) : requests).map((r) => withMode(r, mode));
     const unchecked = expanded.filter((r) => !store.findEntity(game, r) && gameApiCantCheck(r));
     op.uncheckedEntities = unchecked.map(toEntityResponse);
     return expanded
@@ -99,6 +107,8 @@ module.exports = (store) => {
       .filter(({ entity }) => entity)
       .map(({ entity, alias }) => ({ id: entity.id, alias }));
   };
+
+  const modeOf = (view) => view.extraArguments?.mode;
 
   const syncView = (viewId) => {
     const view = store.views.get(viewId);
@@ -173,6 +183,9 @@ module.exports = (store) => {
 
     const viewId = crypto.randomUUID();
     const isGuild = request.game !== 'LOL' && !!request.extraArguments?.isGuild;
+    const extraArguments = request.game === 'WOW_CLASSIC'
+      ? { type: 'wow_classic', mode: request.extraArguments.mode, isGuild }
+      : request.extraArguments ?? null;
     res.json(startOperation(store, {
       type: 'VIEW_TO_BE_CREATED',
       aggregateRoot: `/views/${viewId}`,
@@ -186,8 +199,8 @@ module.exports = (store) => {
           published: request.published,
           featured: request.featured,
           game: request.game,
-          entities: resolveViewEntities(request.game, request.entities, isGuild, op),
-          extraArguments: request.extraArguments ?? null,
+          entities: resolveViewEntities(request.game, extraArguments?.mode, request.entities, isGuild, op),
+          extraArguments,
           lastSyncedAt: null,
         });
       },
@@ -215,7 +228,7 @@ module.exports = (store) => {
       owner: req.user.name,
       apply: (op) => {
         // extraArguments are not editable: a guild view keeps tracking its guild.
-        const entities = resolveViewEntities(request.game, request.entities, false, op);
+        const entities = resolveViewEntities(request.game, modeOf(view), request.entities, false, op);
         Object.assign(getView(view.id), {
           name: request.name, published: request.published, featured: request.featured, game: request.game, entities,
         });
@@ -241,7 +254,7 @@ module.exports = (store) => {
       owner: req.user.name,
       apply: (op) => {
         const current = getView(view.id);
-        if (request.entities) current.entities = resolveViewEntities(current.game, request.entities, false, op);
+        if (request.entities) current.entities = resolveViewEntities(current.game, modeOf(current), request.entities, false, op);
         if (request.name != null) current.name = request.name;
         if (request.published != null) current.published = request.published;
         if (request.featured != null) current.featured = request.featured;

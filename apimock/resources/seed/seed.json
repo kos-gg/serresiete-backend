@@ -17,6 +17,7 @@
       "published": true,
       "featured": false,
       "game": "WOW_CLASSIC",
+      "mode": "ERA_HARDCORE",
       "lastSyncedMinutesAgo": 10,
       "entities": [
         { "type": "wow", "name": "marielle", "region": "eu", "realm": "soulseeker", "blizzardId": 51871001 },
@@ -73,9 +74,24 @@
       "published": true,
       "featured": false,
       "game": "WOW_CLASSIC",
+      "mode": "ERA_HARDCORE",
       "lastSyncedMinutesAgo": 180,
       "entities": [
         { "type": "wow", "name": "omero", "region": "eu", "realm": "soulseeker" }
+      ]
+    },
+    {
+      "id": "7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d",
+      "name": "Anniversary friends",
+      "owner": "weewee",
+      "published": true,
+      "featured": false,
+      "game": "WOW_CLASSIC",
+      "mode": "ANNIVERSARY",
+      "lastSyncedMinutesAgo": 30,
+      "entities": [
+        { "type": "wow", "name": "brumbeard", "region": "eu", "realm": "thunderstrike" },
+        { "type": "wow", "name": "lunavale", "region": "eu", "realm": "thunderstrike" }
       ]
     },
     {

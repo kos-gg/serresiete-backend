@@ -11,6 +11,9 @@ const GAMES = {
 const GAME_NAMES = Object.keys(GAMES);
 const gameFromParam = (param) => GAME_NAMES.find((g) => GAMES[g].param === param);
 
+const WOW_CLASSIC_MODES = ['PROGRESSION', 'ANNIVERSARY', 'ERA', 'ERA_HARDCORE'];
+const isWowClassicMode = (mode) => WOW_CLASSIC_MODES.includes(mode);
+
 const BLIZZARD_REGIONS = ['eu', 'us', 'kr', 'tw'];
 const isBlizzardRegion = (region) => BLIZZARD_REGIONS.includes(region.toLowerCase());
 
@@ -31,6 +34,7 @@ const entityRequest = {
       realm: required('string'),
       blizzardId: optional('integer'),
       alias: optional('string'),
+      mode: optional({ enum: WOW_CLASSIC_MODES }),
     },
     lol: {
       name: required('string'),
@@ -47,7 +51,12 @@ const entityRequest = {
   },
 };
 
-const extraArguments = { poly: { wow: { isGuild: required('boolean') } } };
+const extraArguments = {
+  poly: {
+    wow: { isGuild: required('boolean') },
+    wow_classic: { mode: optional('string'), isGuild: field('boolean', { optional: true }) },
+  },
+};
 const game = { enum: GAME_NAMES };
 
 const viewRequest = {
@@ -72,7 +81,7 @@ const viewPatchRequest = {
 };
 
 const entitiesExistRequest = {
-  object: { entities: required({ array: entityRequest }), game: required(game) },
+  object: { entities: required({ array: entityRequest }), game: required(game), mode: optional('string') },
 };
 
 const guildExistsRequest = {
@@ -95,6 +104,12 @@ const normalize = (req) => {
   return r;
 };
 
+const withMode = (req, mode) => {
+  if (req.type !== 'wow') return req;
+  const { mode: _ignored, ...rest } = req;
+  return mode ? { ...rest, mode } : rest;
+};
+
 const belongsTo = (req, gameName) => GAMES[gameName].entityType === req.type;
 const hasValidRegion = (req) => (req.type === 'lol' ? true : isBlizzardRegion(req.region));
 const isBlank = (s) => s.trim() === '';
@@ -111,6 +126,7 @@ const toEntityResponse = (req) => {
 // Whether an entity request designates an already tracked entity (EntityRequest.same).
 const sameEntity = (req, entity) => {
   if (req.type !== entity.type) return false;
+  if ((req.mode ?? null) !== (entity.mode ?? null)) return false;
   if (req.blizzardId != null && entity.blizzardId != null) return req.blizzardId === entity.blizzardId;
   if (req.type === 'wow') return req.name === entity.name && req.region === entity.region && req.realm === entity.realm;
   if (req.type === 'lol') return req.name === entity.name && req.tag === entity.tag;
@@ -119,7 +135,10 @@ const sameEntity = (req, entity) => {
 
 // Entity JSON, field order as in the Kotlin data classes.
 const entityJson = (e) => {
-  if (e.type === 'wow') return { type: 'wow', id: e.id, name: e.name, region: e.region, realm: e.realm, blizzardId: e.blizzardId };
+  if (e.type === 'wow') {
+    const json = { type: 'wow', id: e.id, name: e.name, region: e.region, realm: e.realm, blizzardId: e.blizzardId };
+    return e.mode ? { ...json, mode: e.mode } : json;
+  }
   if (e.type === 'lol') {
     return { type: 'lol', id: e.id, name: e.name, tag: e.tag, puuid: e.puuid, summonerIcon: e.summonerIcon, summonerLevel: e.summonerLevel };
   }
@@ -130,11 +149,14 @@ module.exports = {
   GAMES,
   GAME_NAMES,
   gameFromParam,
+  WOW_CLASSIC_MODES,
+  isWowClassicMode,
   isBlizzardRegion,
   ROLE_LIMITS,
   ROLE_NAMES,
   schemas: { entityRequest, viewRequest, viewPatchRequest, entitiesExistRequest, guildExistsRequest },
   normalize,
+  withMode,
   belongsTo,
   hasValidRegion,
   missesSurname,

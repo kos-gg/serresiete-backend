@@ -25,6 +25,7 @@ const Problems = {
   entitiesDoNotMatchGame: p(400, 'ENTITIES_DO_NOT_MATCH_GAME', "Entities don't match the view's game"),
   invalidRegion: p(400, 'INVALID_REGION', 'Region must be one of eu, us, kr, tw'),
   missingSurname: p(400, 'MISSING_SURNAME', 'WoW Forever characters must have a surname'),
+  classicModeRequired: p(400, 'CLASSIC_MODE_REQUIRED', 'WoW Classic mode required'),
   invalidQueryParameter: (param, value, allowed) =>
     new ProblemError(400, 'INVALID_QUERY_PARAMETER', 'Invalid query parameter',
       `invalid query param[${param}]: ${value}` + (allowed ? `\nallowed values: [${allowed.join(', ')}]` : '')),
