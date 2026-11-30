@@ -5,7 +5,7 @@ const { required, optional, nullable, field } = require('./schema');
 const GAMES = {
   WOW: { param: 'wow', entityType: 'wow' },
   LOL: { param: 'lol', entityType: 'lol' },
-  WOW_HC: { param: 'wow_hc', entityType: 'wow' },
+  WOW_CLASSIC: { param: 'wow_classic', entityType: 'wow' },
   WOW_FOREVER: { param: 'wow_forever', entityType: 'wow_forever' },
 };
 const GAME_NAMES = Object.keys(GAMES);

@@ -121,7 +121,7 @@ test('invalid query params answer INVALID_QUERY_PARAMETER with the allowed value
   const token = await login('weewee');
   const game = await call('GET', '/views?game=WOW', { token });
   problem(game, 400, 'INVALID_QUERY_PARAMETER');
-  assert.equal(game.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  assert.equal(game.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_classic, wow_forever]');
   problem(await call('GET', '/views?limit=0', { token }), 400, 'INVALID_QUERY_PARAMETER');
 });
 
@@ -277,7 +277,7 @@ test('users cannot edit or delete views of others', async () => {
 test('view data: typed payload per game, unpublished views and missing activity', async () => {
   const service = await login('service');
   const games = {
-    'wow-hardcore-view': 'wow_hc',
+    'wow-classic-view': 'wow_classic',
     'lol-view': 'lol',
     '685567f7-e991-4674-baf4-086f26944bee': 'wow',
     '9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d': 'wow_forever',
@@ -328,10 +328,10 @@ test('tracked entities need get any entities and validate query params first', a
   const eric = await login('eric');
   const missing = await call('GET', '/entities/tracked', { token: eric });
   problem(missing, 400, 'INVALID_QUERY_PARAMETER');
-  assert.equal(missing.body.detail, 'invalid query param[game]: null\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  assert.equal(missing.body.detail, 'invalid query param[game]: null\nallowed values: [wow, lol, wow_classic, wow_forever]');
   const invalid = await call('GET', '/entities/tracked?game=WOW', { token: eric });
   problem(invalid, 400, 'INVALID_QUERY_PARAMETER');
-  assert.equal(invalid.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  assert.equal(invalid.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_classic, wow_forever]');
   problem(await call('GET', '/entities/tracked?game=wow&limit=0', { token: eric }), 400, 'INVALID_QUERY_PARAMETER');
   problem(await call('GET', '/entities/tracked?game=wow&page=x', { token: eric }), 400, 'INVALID_QUERY_PARAMETER');
 });
@@ -351,9 +351,9 @@ test('tracked entities: shape, never cached first, then oldest cache, ties by id
   const ids = cached.map((r) => r.entity.id);
   assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
 
-  const hc = (await call('GET', '/entities/tracked?game=wow_hc', { token })).body.records;
-  assert.equal(hc[0].entity.name, 'omero');
-  const times = hc.map((r) => Date.parse(r.lastCachedAt));
+  const classic = (await call('GET', '/entities/tracked?game=wow_classic', { token })).body.records;
+  assert.equal(classic[0].entity.name, 'omero');
+  const times = classic.map((r) => Date.parse(r.lastCachedAt));
   assert.deepEqual(times, [...times].sort((a, b) => a - b));
   assert.ok(times[0] < times[times.length - 1]);
 });
@@ -396,7 +396,7 @@ test('deleting an entity needs delete any entity and validates path params first
   problem(await call('DELETE', `/entities/wow/${id}`, { token: eric }), 403, 'FORBIDDEN');
   const invalid = await call('DELETE', `/entities/WOW/${id}`, { token: eric });
   problem(invalid, 400, 'INVALID_QUERY_PARAMETER');
-  assert.equal(invalid.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_hc, wow_forever]');
+  assert.equal(invalid.body.detail, 'invalid query param[game]: WOW\nallowed values: [wow, lol, wow_classic, wow_forever]');
   const nan = await call('DELETE', '/entities/wow/abc', { token: eric });
   problem(nan, 404, 'NOT_FOUND');
   assert.equal(nan.body.detail, 'abc');

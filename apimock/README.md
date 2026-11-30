@@ -56,16 +56,16 @@ limits and a `SERVICE` can't create views.
 
 | View | Game | Owner | Notes |
 | --- | --- | --- | --- |
-| `wow-hardcore-view` | WOW_HC | eric | Real Blizzard data for 5 Soulseeker characters. |
+| `wow-classic-view` | WOW_CLASSIC | eric | Real Blizzard data for 5 Soulseeker characters. |
 | `lol-view` | LOL | weewee | LEC players, real Riot-derived data, featured. |
 | `4aec2617-…` | LOL | kakoshi | 2 summoners, one with an alias. |
 | `685567f7-…` | WOW | kakoshi | 6 characters, one with an alias, featured. |
-| `cf73f057-…` | WOW_HC | kakoshi | Synced 3 hours ago. |
+| `cf73f057-…` | WOW_CLASSIC | kakoshi | Synced 3 hours ago. |
 | `9b1f3c2e-…` | WOW_FOREVER | eric | 3 characters. |
 | `0c8e7a6b-…` | WOW_FOREVER | weewee | Guild view of `TSALAB`. |
 | `3d2c1b0a-…` | WOW | eric | Unpublished, never synced. `tarjador` is only here, so it's never cached. |
 
-WoW Hardcore and League of Legends data come from `resources/wow-hc-data.json`, `resources/lol-data.json` and
+WoW Classic and League of Legends data come from `resources/wow-classic-data.json`, `resources/lol-data.json` and
 `resources/lol-cached-data.json` (an older snapshot, served by `/cached-data`). Other characters get generated
 data that stays the same between syncs.
 

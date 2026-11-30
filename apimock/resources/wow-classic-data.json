@@ -1,8 +1,8 @@
 {
-  "viewName": "wow-hardcore-view-example",
+  "viewName": "wow-classic-view-example",
   "data": [
     {
-      "type": "wow_hc",
+      "type": "wow_classic",
       "id": 51871001,
       "name": "Marielle",
       "level": 60,
@@ -620,7 +620,7 @@
       "lastLogin": "2025-01-09T00:25:55+01:00"
     },
     {
-      "type": "wow_hc",
+      "type": "wow_classic",
       "id": 50881097,
       "name": "Pikante",
       "level": 60,
@@ -1249,7 +1249,7 @@
       "lastLogin": "2025-01-06T23:59:29+01:00"
     },
     {
-      "type": "wow_hc",
+      "type": "wow_classic",
       "id": 55064246,
       "name": "Surmana",
       "level": 49,
@@ -1828,7 +1828,7 @@
       "lastLogin": "2025-01-09T11:00:15+01:00"
     },
     {
-      "type": "wow_hc",
+      "type": "wow_classic",
       "id": 50971785,
       "name": "GelatoAlbert",
       "level": 26,
@@ -2250,7 +2250,7 @@
       "lastLogin": "2024-11-29T13:00:50+01:00"
     },
     {
-      "type": "wow_hc",
+      "type": "wow_classic",
       "id": 50885014,
       "name": "Kakoshi",
       "level": 60,

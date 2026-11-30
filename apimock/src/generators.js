@@ -5,7 +5,7 @@ const path = require('path');
 
 const resources = path.join(__dirname, '..', 'resources');
 const season = require(path.join(resources, 'season.json'));
-const hcTemplates = require(path.join(resources, 'wow-hc-data.json')).data;
+const classicTemplates = require(path.join(resources, 'wow-classic-data.json')).data;
 const lolTemplates = require(path.join(resources, 'lol-data.json')).data;
 const lolCachedTemplates = require(path.join(resources, 'lol-cached-data.json')).data;
 
@@ -140,13 +140,13 @@ const wow = (entity) => {
   return data;
 };
 
-// WoW Hardcore: real Blizzard payloads from the fixture. Fixture characters keep their exact data,
+// WoW Classic: real Blizzard payloads from the fixture. Fixture characters keep their exact data,
 // anyone else gets a fixture character renamed after them.
-const wowHc = (entity) => {
-  const exact = hcTemplates.find((t) => t.name.toLowerCase() === entity.name && t.realm.toLowerCase() === entity.realm);
+const wowClassic = (entity) => {
+  const exact = classicTemplates.find((t) => t.name.toLowerCase() === entity.name && t.realm.toLowerCase() === entity.realm);
   if (exact) return clone(exact);
-  const r = rng(`wow_hc-${entity.id}-${entity.name}`);
-  const template = clone(hcTemplates[hash(entity.name) % hcTemplates.length]);
+  const r = rng(`wow_classic-${entity.id}-${entity.name}`);
+  const template = clone(classicTemplates[hash(entity.name) % classicTemplates.length]);
   return {
     ...template,
     id: entity.blizzardId ?? entity.id,
@@ -179,7 +179,7 @@ const wowForever = (entity) => {
   const characterClass = pick(r, FOREVER_CLASSES);
   const faction = pick(r, ['Alliance', 'Horde']);
   const level = int(r, 5, 60);
-  const template = hcTemplates[hash(entity.name) % hcTemplates.length];
+  const template = classicTemplates[hash(entity.name) % classicTemplates.length];
   const ilvl = Math.max(1, Math.round(level * (0.9 + r() * 0.3)));
   const data = {
     type: 'wow_forever',
@@ -244,8 +244,8 @@ const generateData = (game, entity, { older = false } = {}) => {
   switch (game) {
     case 'WOW':
       return wow(entity);
-    case 'WOW_HC':
-      return wowHc(entity);
+    case 'WOW_CLASSIC':
+      return wowClassic(entity);
     case 'WOW_FOREVER':
       return wowForever(entity);
     case 'LOL':

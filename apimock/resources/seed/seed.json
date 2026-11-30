@@ -11,12 +11,12 @@
   },
   "views": [
     {
-      "id": "wow-hardcore-view",
-      "name": "wow-hardcore-view-example",
+      "id": "wow-classic-view",
+      "name": "wow-classic-view-example",
       "owner": "eric",
       "published": true,
       "featured": false,
-      "game": "WOW_HC",
+      "game": "WOW_CLASSIC",
       "lastSyncedMinutesAgo": 10,
       "entities": [
         { "type": "wow", "name": "marielle", "region": "eu", "realm": "soulseeker", "blizzardId": 51871001 },
@@ -72,7 +72,7 @@
       "owner": "kakoshi",
       "published": true,
       "featured": false,
-      "game": "WOW_HC",
+      "game": "WOW_CLASSIC",
       "lastSyncedMinutesAgo": 180,
       "entities": [
         { "type": "wow", "name": "omero", "region": "eu", "realm": "soulseeker" }
@@ -128,7 +128,7 @@
     {
       "version": 1234, "operationId": "3f1c9a2e-7b4d-4e8f-a1c6-5d2e8f9b0a17", "aggregateRoot": "/entity/3", "owner": "service",
       "eventType": "requestToBeSynced", "minutesAgo": 90,
-      "data": "{\"type\":\"com.kos.eventsourcing.events.RequestToBeSynced\",\"request\":{\"type\":\"com.kos.entities.WowEntityRequest\",\"name\":\"surmana\",\"region\":\"eu\",\"realm\":\"soulseeker\"},\"game\":\"WOW_HC\"}",
+      "data": "{\"type\":\"com.kos.eventsourcing.events.RequestToBeSynced\",\"request\":{\"type\":\"com.kos.entities.WowEntityRequest\",\"name\":\"surmana\",\"region\":\"eu\",\"realm\":\"soulseeker\"},\"game\":\"WOW_CLASSIC\"}",
       "reason": "Polymorphic serializer was not found for class discriminator 'com.kos.entities.WowEntityRequest'"
     },
     {

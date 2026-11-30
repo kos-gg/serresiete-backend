@@ -20,9 +20,9 @@ const entityRequestFromQuery = (q) => {
   const game = gameFromParam(q.game);
   const { name, region, realm, surname, tag } = q;
   let request;
-  if (game === 'WOW_HC' || game === 'WOW') {
+  if (game === 'WOW_CLASSIC' || game === 'WOW') {
     if (name === undefined || realm === undefined || region === undefined) {
-      const label = game === 'WOW' ? 'wow' : 'wow hardcore';
+      const label = game === 'WOW' ? 'wow' : 'wow classic';
       throw Problems.badRequest(`Incorrect search parameters for ${label} entity: name: ${str(name)}, realm: ${str(realm)}, region: ${str(region)}`);
     }
     request = { type: 'wow', name, region, realm };
@@ -152,8 +152,8 @@ module.exports = (store) => {
     if (!isBlizzardRegion(body.region)) throw Problems.invalidRegion();
     if (game === 'WOW' && realm === null) throw Problems.badRequest('Realm is required to check a wow guild');
     if (game === 'WOW_FOREVER' && realm !== null) throw Problems.badRequest('Wow forever guilds have no realm');
-    if (game === 'WOW_HC' || game === 'LOL') {
-      throw Problems.badRequest(`Guild existence can't be checked for ${game === 'WOW_HC' ? 'wow_hc' : 'lol'}`);
+    if (game === 'WOW_CLASSIC' || game === 'LOL') {
+      throw Problems.badRequest(`Guild existence can't be checked for ${game === 'WOW_CLASSIC' ? 'wow_classic' : 'lol'}`);
     }
     if (name.includes('unavailable')) throw Problems.thirdPartyUnavailable();
     if (isNotFound(name)) return res.json({ guild: null });
