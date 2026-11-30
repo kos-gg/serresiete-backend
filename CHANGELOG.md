@@ -35,6 +35,10 @@
 - **Only `ERA_HARDCORE` characters die**: marking a character as dead, and deleting it when Blizzard no longer finds
   it, now only happens in `ERA_HARDCORE`. In the other modes a character Blizzard doesn't find is a failed sync that
   keeps its entity and its last data. Characters are no longer filtered by their realm's category, the mode decides.
+- **MoP Classic characters sync**: Blizzard answers MoP without defense, resistances nor specialization groups, and
+  with enchantments that have no text (socket bonuses). Those no longer fail the sync: in WoW Classic data
+  `stats.defense` and the `stats.resistances` values are omitted when Blizzard doesn't send them, specializations are
+  empty, and enchantments without text are skipped. Checked against the real API in every mode.
 
 ### Deploy notes
 

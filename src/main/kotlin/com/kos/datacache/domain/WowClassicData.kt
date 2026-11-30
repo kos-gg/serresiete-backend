@@ -48,11 +48,11 @@ data class WowWeaponStats(
 
 @Serializable
 data class WowResistances(
-    val fire: Int,
+    val fire: Int? = null,
     val holy: Int? = null,
-    val shadow: Int,
-    val nature: Int,
-    val arcane: Int,
+    val shadow: Int? = null,
+    val nature: Int? = null,
+    val arcane: Int? = null,
     val frost: Int? = null
 )
 
@@ -79,7 +79,7 @@ data class WowStats(
     val block: Double,
     val rangedCrit: Double,
     val spirit: Int,
-    val defense: Int,
+    val defense: Int? = null,
     val resistances: WowResistances
 )
 
