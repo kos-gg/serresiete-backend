@@ -22,7 +22,7 @@ fun Application.launchSubscription(subscription: EventSubscription, newEvents: N
         while (isActive) {
             Either.catch { subscription.processPendingEvents() }
                 .onLeft { log.error("Error processing subscription: ${it.message}", it) }
-            // Polls for events saved by other instances; this instance's own wake it up right away.
+            // Woken up as soon as any instance saves an event; the poll covers the listener being down.
             withTimeoutOrNull(Duration.ofSeconds(10).toMillis()) { wakeUps.receive() }
         }
     }

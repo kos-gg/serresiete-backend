@@ -148,6 +148,8 @@ class EventStoreDatabase(
     }
 
     private fun Transaction.insertEvent(event: Event): Operation {
+        // Sent on commit only, to every instance's NewEventsListener.
+        exec("notify ${NewEventsListener.CHANNEL}")
         val id = nextVersion()
         return Events.insert {
             it[aggregateRoot] = event.aggregateRoot

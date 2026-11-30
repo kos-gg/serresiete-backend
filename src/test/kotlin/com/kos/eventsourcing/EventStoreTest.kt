@@ -5,6 +5,7 @@ import com.kos.eventsourcing.events.EventError
 import com.kos.eventsourcing.events.EventType
 import com.kos.eventsourcing.events.OperationFailedEvent
 import com.kos.eventsourcing.events.EventWithVersion
+import com.kos.eventsourcing.events.NewEventsListener
 import com.kos.eventsourcing.events.NewEventsSignal
 import com.kos.eventsourcing.events.ViewCreatedEvent
 import com.kos.eventsourcing.events.ViewEditedEvent
@@ -17,6 +18,8 @@ import com.kos.views.Game
 import com.kos.views.ViewsTestHelper.basicSimpleWowView
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -253,6 +256,30 @@ class EventStoreDatabaseTest : EventStoreTest() {
             store.save(Event("/views/view-id", "op", OperationFailedEvent("op"), "client1"))
 
             assertTrue(wakeUps.tryReceive().isSuccess)
+        }
+    }
+
+    @Test
+    fun `an event saved by another instance wakes up this instance's listener`() {
+        runBlocking {
+            val thisInstance = NewEventsSignal()
+            val wakeUps = thisInstance.listen()
+            val listening = launch(Dispatchers.IO) {
+                NewEventsListener({ embeddedPostgres.postgresDatabase.connection }, thisInstance).listen()
+            }
+            val otherInstance = EventStoreDatabase(db, NewEventsSignal())
+
+            // Saves until the listener, which starts asynchronously, hears one.
+            val heard = withTimeoutOrNull(10_000) {
+                while (true) {
+                    otherInstance.save(Event("/views/view-id", "op", OperationFailedEvent("op"), "client1"))
+                    if (withTimeoutOrNull(200) { wakeUps.receive() } != null) break
+                }
+                true
+            }
+            listening.cancelAndJoin()
+
+            assertEquals(true, heard)
         }
     }
 

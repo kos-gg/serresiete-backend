@@ -18,8 +18,9 @@
   run of it is in progress. Instances identify themselves by `FLY_MACHINE_ID`, so a restarted machine gets its
   leases back right away; on shutdown they are released.
 - **Subscriptions react to new events right away**: they read events in batches of 100 and are woken up as soon as
-  their instance saves an event, instead of waiting up to 10s. Events saved by another instance are still noticed by
-  the 10s poll.
+  any instance saves an event (Postgres `LISTEN/NOTIFY` on channel `new_events`, over a connection of its own outside
+  the pool), instead of waiting up to 10s. While an instance can't listen it retries every 5s and its subscriptions
+  keep polling every 10s.
 - **Event cleanup only waits for the subscriptions the application runs**: a row left behind by a removed
   subscription no longer keeps every event forever.
 - **Event and task timestamps are stored as `timestamptz`** instead of text compared as strings.

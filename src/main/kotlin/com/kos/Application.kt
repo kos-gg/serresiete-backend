@@ -38,6 +38,7 @@ import com.kos.entities.sync.rules.StalenessSyncRule
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
 import com.kos.eventsourcing.subscriptions.EventSubscription
 import com.kos.eventsourcing.events.EventWithVersion
+import com.kos.eventsourcing.events.NewEventsListener
 import com.kos.eventsourcing.events.NewEventsSignal
 import com.kos.eventsourcing.subscriptions.EventProcessOutcome
 import com.kos.leases.Lease
@@ -137,6 +138,7 @@ fun Application.module() {
 
     val newEvents = NewEventsSignal()
     val eventStore = EventStoreDatabase(db, newEvents)
+    launch { NewEventsListener(DatabaseFactory::unpooledConnection, newEvents).listen() }
 
     val credentialsRepository = CredentialsDatabaseRepository(db)
     val credentialsService = CredentialsService(credentialsRepository)
