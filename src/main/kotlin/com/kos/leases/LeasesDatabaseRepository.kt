@@ -23,10 +23,8 @@ class LeasesDatabaseRepository(private val db: Database) : LeasesRepository {
         override val primaryKey = PrimaryKey(name)
     }
 
-    // A single statement, so two instances racing for the same lease can't both get it. READ COMMITTED makes a
-    // concurrent renewal re-check the condition on the latest row instead of failing to serialize, as the pool's
-    // REPEATABLE READ would.
-    override suspend fun tryAcquire(name: String, holder: String, ttl: Duration): Boolean =
+    // Under the pool's REPEATABLE READ, racing a concurrent renewal fails to serialize instead of re-checking the row.
+    override suspend fun tryAcquireOrRenew(name: String, holder: String, ttl: Duration): Boolean =
         newSuspendedTransaction(Dispatchers.IO, db, Connection.TRANSACTION_READ_COMMITTED) {
             exec(
                 """

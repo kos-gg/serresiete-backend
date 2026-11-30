@@ -72,8 +72,6 @@ sealed interface ViewSyncTriggerEvent : EventData {
     val id: String
     val entities: List<Long>?
     val game: Game
-
-    // Requested characters left out of the view because the third party couldn't check them.
     val unchecked: List<EntityRequest>
 }
 
@@ -265,7 +263,7 @@ data class EntitySyncCompletedEvent(
     override val eventType: EventType = EventType.ENTITY_SYNC_COMPLETED
 }
 
-// aggregateRoot is what the event is about (e.g. /views/{id}, /entity/{id}); owner is who started its operation.
+// aggregateRoot is what the event is about, e.g. /views/{id} or /entity/{id}.
 @Serializable
 data class Event(
     val aggregateRoot: String,

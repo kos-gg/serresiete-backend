@@ -72,9 +72,10 @@ class EventSubscriptionTest {
         runBlocking {
             val eventStore = EventStoreInMemory().withState(events(3))
             val subscriptionsRepository = waiting()
-            var grants = 2 // the run and the first event
+            var grantsForTheRunAndTheFirstEvent = 2
             val losingLeases = object : LeasesRepository {
-                override suspend fun tryAcquire(name: String, holder: String, ttl: Duration) = grants-- > 0
+                override suspend fun tryAcquireOrRenew(name: String, holder: String, ttl: Duration) =
+                    grantsForTheRunAndTheFirstEvent-- > 0
                 override suspend fun release(name: String, holder: String) {}
             }
             val processed = mutableListOf<Long>()

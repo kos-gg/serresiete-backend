@@ -149,7 +149,6 @@ data class TasksLauncher(
     }
 }
 
-// A task cut short by a shutdown didn't do its job, so it doesn't delay the next run.
 internal fun initialDelayMinutes(lastExecution: Task?, now: OffsetDateTime, periodMinutes: Int): Long =
     lastExecution?.takeUnless { it.wasInterrupted() }?.inserted?.let {
         val differenceBetweenNowAndLastExecutionTime = Duration.between(it, now).toMinutes()

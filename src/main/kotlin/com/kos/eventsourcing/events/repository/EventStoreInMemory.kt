@@ -26,7 +26,7 @@ class EventStoreInMemory : EventStore, InMemoryRepository {
         return events.filter { it.event.operationId == operationId }
     }
 
-    // Events kept in memory are never serialized, so none can be unreadable.
+    // Events in memory are never deserialized, so none can be unreadable.
     override suspend fun getSkippedEvents(): List<SkippedEvent> = emptyList()
 
     override suspend fun deleteEventsOlderThan(timestamp: OffsetDateTime, upToVersion: Long): Int {

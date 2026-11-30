@@ -43,7 +43,6 @@ class EventSubscription(
     val subscriptionName: String,
     private val eventStore: EventStore,
     private val subscriptionsRepository: SubscriptionsRepository,
-    // Only the instance holding it processes the subscription.
     private val lease: Lease,
     private val process: suspend (EventWithVersion) -> EventProcessOutcome,
 ) : WithLogger("event-subscription-$subscriptionName") {
@@ -53,7 +52,7 @@ class EventSubscription(
     }
 
     suspend fun processPendingEvents(): Unit {
-        if (!lease.acquire()) return
+        if (!lease.acquireOrRenew()) return
 
         val initialState: SubscriptionState =
             subscriptionsRepository.getState(subscriptionName)
@@ -64,13 +63,12 @@ class EventSubscription(
         do {
             val batch = eventStore.getEvents(version, BATCH_SIZE).toList()
             for (event in batch) {
-                // Renewed on every event; if another instance took it over, stop and leave the rest to it.
-                if (!lease.acquire()) return
-                lastError = processEvent(event, lastError)
+                if (!lease.acquireOrRenew()) return
+                lastError = processEvent(event, lastError) ?: lastError
                 version = event.version
             }
-        // A short batch means it caught up; events emitted meanwhile are left for the next run.
-        } while (batch.size == BATCH_SIZE)
+            val caughtUp = batch.size < BATCH_SIZE
+        } while (!caughtUp)
 
         subscriptionsRepository.setState(
             subscriptionName,
@@ -78,15 +76,12 @@ class EventSubscription(
         )
     }
 
-    // Lets another instance take the subscription over right away, e.g. on shutdown.
     suspend fun release() = lease.release()
 
-    // Returns the subscription's last error after processing the event.
     private suspend fun processEvent(event: EventWithVersion, lastError: String?): String? {
         val processed = catch({ Result.success(process(event)) }) { Result.failure(it) }
 
-        // Once processed, a shutdown must not drop the outcome or the checkpoint,
-        // or the event would be processed again on the next start.
+        // A shutdown from here on would lose the outcome and the event would be processed again on restart.
         return withContext(NonCancellable) {
             val error: String? = processed.fold(
                 { outcome -> catch({ handle(event, outcome); null }) { saveFailedEvent(event, it) } },
@@ -96,7 +91,7 @@ class EventSubscription(
                 subscriptionName,
                 SubscriptionState(SubscriptionStatus.RUNNING, event.version, OffsetDateTime.now(), error ?: lastError)
             )
-            error ?: lastError
+            error
         }
     }
 

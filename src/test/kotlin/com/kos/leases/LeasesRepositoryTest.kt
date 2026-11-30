@@ -26,46 +26,46 @@ abstract class LeasesRepositoryTest {
 
     @Test
     fun `a free lease can be acquired`() = runBlocking {
-        assertTrue(repository.tryAcquire("lease", "a", ttl))
+        assertTrue(repository.tryAcquireOrRenew("lease", "a", ttl))
     }
 
     @Test
     fun `a lease held by someone else cannot be acquired`() = runBlocking {
-        repository.tryAcquire("lease", "a", ttl)
-        assertFalse(repository.tryAcquire("lease", "b", ttl))
+        repository.tryAcquireOrRenew("lease", "a", ttl)
+        assertFalse(repository.tryAcquireOrRenew("lease", "b", ttl))
     }
 
     @Test
     fun `its holder can renew a lease`() = runBlocking {
-        repository.tryAcquire("lease", "a", ttl)
-        assertTrue(repository.tryAcquire("lease", "a", ttl))
+        repository.tryAcquireOrRenew("lease", "a", ttl)
+        assertTrue(repository.tryAcquireOrRenew("lease", "a", ttl))
     }
 
     @Test
     fun `an expired lease can be taken by someone else`() = runBlocking {
-        repository.tryAcquire("lease", "a", expired)
-        assertTrue(repository.tryAcquire("lease", "b", ttl))
-        assertFalse(repository.tryAcquire("lease", "a", ttl))
+        repository.tryAcquireOrRenew("lease", "a", expired)
+        assertTrue(repository.tryAcquireOrRenew("lease", "b", ttl))
+        assertFalse(repository.tryAcquireOrRenew("lease", "a", ttl))
     }
 
     @Test
     fun `a released lease can be acquired by someone else`() = runBlocking {
-        repository.tryAcquire("lease", "a", ttl)
+        repository.tryAcquireOrRenew("lease", "a", ttl)
         repository.release("lease", "a")
-        assertTrue(repository.tryAcquire("lease", "b", ttl))
+        assertTrue(repository.tryAcquireOrRenew("lease", "b", ttl))
     }
 
     @Test
     fun `only its holder can release a lease`() = runBlocking {
-        repository.tryAcquire("lease", "a", ttl)
+        repository.tryAcquireOrRenew("lease", "a", ttl)
         repository.release("lease", "b")
-        assertFalse(repository.tryAcquire("lease", "b", ttl))
+        assertFalse(repository.tryAcquireOrRenew("lease", "b", ttl))
     }
 
     @Test
     fun `leases with different names are independent`() = runBlocking {
-        repository.tryAcquire("lease", "a", ttl)
-        assertTrue(repository.tryAcquire("other-lease", "b", ttl))
+        repository.tryAcquireOrRenew("lease", "a", ttl)
+        assertTrue(repository.tryAcquireOrRenew("other-lease", "b", ttl))
     }
 }
 
@@ -94,10 +94,10 @@ class LeasesDatabaseRepositoryTest : LeasesRepositoryTest() {
 
     @Test
     fun `its holder renewing while someone else tries to take it never fails`() = runBlocking {
-        repository.tryAcquire("lease", "a", Duration.ofMinutes(5))
+        repository.tryAcquireOrRenew("lease", "a", Duration.ofMinutes(5))
 
         val attempts = (1..20).map { i ->
-            async(Dispatchers.IO) { repository.tryAcquire("lease", if (i % 2 == 0) "a" else "b", Duration.ofMinutes(5)) }
+            async(Dispatchers.IO) { repository.tryAcquireOrRenew("lease", if (i % 2 == 0) "a" else "b", Duration.ofMinutes(5)) }
         }.awaitAll()
 
         assertEquals(List(10) { true }, attempts.filterIndexed { i, _ -> i % 2 == 1 })

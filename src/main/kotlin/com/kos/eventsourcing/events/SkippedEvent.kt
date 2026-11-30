@@ -4,7 +4,6 @@ import com.kos.common.OffsetDateTimeSerializer
 import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
 
-// An event the subscriptions skipped because it could not be read. `data` is the payload as it was stored.
 @Serializable
 data class SkippedEvent(
     val version: Long,

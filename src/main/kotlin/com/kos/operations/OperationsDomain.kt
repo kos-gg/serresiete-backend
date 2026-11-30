@@ -11,6 +11,5 @@ data class OperationStatus(
     val status: OperationStatusType,
     val resourceId: String? = null,
     val error: String? = null,
-    // Characters a completed view operation left out because they couldn't be checked.
     val uncheckedEntities: List<EntityResponse> = emptyList()
 )

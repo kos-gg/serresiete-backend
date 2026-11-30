@@ -282,7 +282,7 @@ fun Application.module() {
     val tasksRepository = TasksDatabaseRepository(db)
     val subscriptionsRepository = SubscriptionsDatabaseRepository(db)
     val leasesRepository = LeasesDatabaseRepository(db)
-    // The same machine restarting gets its leases back right away instead of waiting for them to expire.
+    // Stable across restarts, so a restarted machine gets its leases back instead of waiting for them to expire.
     val instanceId = System.getenv("FLY_MACHINE_ID") ?: UUID.randomUUID().toString()
 
     fun eventSubscription(name: String, process: suspend (EventWithVersion) -> EventProcessOutcome) =

@@ -84,8 +84,6 @@ class EventStoreDatabase(
             Event(row[Events.aggregateRoot], row[Events.operationId], json.decodeFromString(row[Events.data]), row[Events.owner])
         )
 
-    // An unreadable event (e.g. a payload whose classes were renamed) is skipped, so it does not block
-    // every subscription behind it. It is recorded in skipped_events and its operation is marked as failed.
     private suspend fun readableEventOrNull(row: ResultRow): EventWithVersion? =
         try {
             resultRowToEventWithVersion(row)
@@ -141,14 +139,13 @@ class EventStoreDatabase(
         }.also { newEvents.signal() }
     }
 
-    // Writers take the version and commit one at a time, so a version only becomes visible
-    // after every lower one. Otherwise a subscription could checkpoint past an uncommitted event.
+    // nextval isn't transactional: without serializing writers, a subscription could see version N+1 committed,
+    // checkpoint past it and never see N.
     private fun Transaction.lockEventWrites() {
         exec("select pg_advisory_xact_lock($EVENTS_WRITE_LOCK)")
     }
 
     private fun Transaction.insertEvent(event: Event): Operation {
-        // Sent on commit only, to every instance's NewEventsListener.
         exec("notify ${NewEventsListener.CHANNEL}")
         val id = nextVersion()
         return Events.insert {

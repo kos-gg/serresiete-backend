@@ -32,7 +32,6 @@ module.exports = (store) => {
     })));
   });
 
-  // Events the subscriptions skipped because they couldn't be deserialized, newest first.
   router.get('/skipped-events', jwt, (req, res) => {
     ensure(req, A.getSkippedEvents);
     res.json([...store.skippedEvents].sort((a, b) => b.version - a.version).map((e) => ({

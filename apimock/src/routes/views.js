@@ -86,12 +86,12 @@ module.exports = (store) => {
 
   // Resolves requests into view entities (unknown characters are skipped, like the backend).
   // A guild view tracks every member of the guild's roster.
-  // New characters the game's API can't check ("unchecked" convention) are left out of the view and reported in
-  // the operation's uncheckedEntities, like ViewsEventService.
+  const gameApiCantCheck = (r) => r.name.toLowerCase().includes('unchecked');
+
   const resolveViewEntities = (game, requests, isGuild, op) => {
     failIfRequested(requests.map((r) => r.name));
     const expanded = isGuild ? guildRoster(game, requests[0]) : requests;
-    const unchecked = expanded.filter((r) => !store.findEntity(game, r) && r.name.toLowerCase().includes('unchecked'));
+    const unchecked = expanded.filter((r) => !store.findEntity(game, r) && gameApiCantCheck(r));
     op.uncheckedEntities = unchecked.map(toEntityResponse);
     return expanded
       .filter((r) => !unchecked.includes(r))

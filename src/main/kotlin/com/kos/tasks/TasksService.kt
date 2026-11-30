@@ -31,7 +31,6 @@ data class TasksService(
 
     suspend fun runTask(taskType: TaskType, arguments: Map<String, String>?): String = runTask(taskType, arguments) {}
 
-    // onFinish runs once the task is over, however it ended (including a shutdown).
     suspend fun runTask(taskType: TaskType, arguments: Map<String, String>?, onFinish: suspend () -> Unit): String {
         val taskRunner = checkNotNull(taskRunnerProvider.taskRunnerFor(taskType)) {
             "No runner found for task type $taskType"
@@ -79,7 +78,6 @@ data class TasksService(
         tasksRepository.updateTask(task)
     }
 
-    // Cancels the running tasks and waits until they are recorded as interrupted, instead of leaving them pending.
     suspend fun shutdown() = scope.coroutineContext.job.cancelAndJoin()
 
     private fun failed(id: String, type: TaskType, arguments: Map<String, String>?, failure: TaskFailed) =

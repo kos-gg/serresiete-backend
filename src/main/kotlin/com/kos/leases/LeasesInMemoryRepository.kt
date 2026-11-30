@@ -7,7 +7,7 @@ import java.time.Instant
 class LeasesInMemoryRepository : LeasesRepository, InMemoryRepository {
     private val leases = mutableMapOf<String, Pair<String, Instant>>()
 
-    override suspend fun tryAcquire(name: String, holder: String, ttl: Duration): Boolean = synchronized(leases) {
+    override suspend fun tryAcquireOrRenew(name: String, holder: String, ttl: Duration): Boolean = synchronized(leases) {
         val now = Instant.now()
         val current = leases[name]
         if (current != null && current.first != holder && !current.second.isBefore(now)) return false

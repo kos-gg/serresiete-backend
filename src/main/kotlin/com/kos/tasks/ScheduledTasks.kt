@@ -8,18 +8,16 @@ import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.*
 
-// Runs each scheduled task at most once per period across instances, and never while another run of it is in progress.
 class ScheduledTasks(
     private val tasksService: TasksService,
     private val tasksRepository: TasksRepository,
     private val leases: LeasesRepository
 ) : WithLogger("scheduledTasks") {
 
-    // Returns the id of the task it started, or null when it wasn't due.
     suspend fun runIfDue(taskType: TaskType, periodMinutes: Int): String? {
-        // Held by this run only, so it doesn't overlap even with an earlier run of the same instance.
-        val lease = Lease(leases, "task:$taskType", UUID.randomUUID().toString(), Duration.ofMinutes(periodMinutes.toLong()))
-        if (!lease.acquire()) {
+        val thisRun = UUID.randomUUID().toString()
+        val lease = Lease(leases, "task:$taskType", thisRun, Duration.ofMinutes(periodMinutes.toLong()))
+        if (!lease.acquireOrRenew()) {
             logger.info("Skipping {}: another run of it is in progress", taskType)
             return null
         }

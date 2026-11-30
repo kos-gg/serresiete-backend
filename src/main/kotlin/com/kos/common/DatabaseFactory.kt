@@ -16,7 +16,6 @@ object DatabaseFactory {
     private val driver = System.getenv("POSTGRES_DRIVER") ?: "org.h2.Driver"
     private val maxPoolSize = System.getenv("POSTGRES_MAX_POOL_SIZE")?.toInt() ?: 10
 
-    // A connection outside the pool, for NewEventsListener to keep listening on.
     fun unpooledConnection(): Connection = DriverManager.getConnection(url, user, password)
 
     fun pooledDatabase(): Database {

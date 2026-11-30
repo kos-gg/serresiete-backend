@@ -19,8 +19,8 @@ data class CacheGameDataRunnable(
 
     override fun run() {
         coroutineScope.launch {
-            // The instance that runs the task clears the expired records too.
-            scheduledTasks.runIfDue(task, periodMinutes) ?: return@launch
+            val ranHere = scheduledTasks.runIfDue(task, periodMinutes) != null
+            if (!ranHere) return@launch
             logger.info("Running filling cache data task")
             val deletedRecords = dataCacheService.clearExpired(game, false)
             val deletionMessage = "Deleted $deletedRecords cached records"

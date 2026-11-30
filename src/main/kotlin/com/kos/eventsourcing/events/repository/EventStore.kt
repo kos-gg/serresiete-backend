@@ -11,7 +11,7 @@ import java.time.OffsetDateTime
 
 interface EventStore : WithState<List<EventWithVersion>, EventStore> {
     suspend fun save(event: Event): Operation
-    // The events after version, at most limit of them (unreadable ones are skipped, so it may return fewer).
+    // Unreadable events are skipped, so it may return fewer than limit even when more follow.
     suspend fun getEvents(version: Long?, limit: Int = Int.MAX_VALUE): Sequence<EventWithVersion>
     suspend fun getEventsByOperationId(operationId: String): List<EventWithVersion>
     suspend fun deleteEventsOlderThan(timestamp: OffsetDateTime, upToVersion: Long): Int

@@ -35,21 +35,20 @@ class ScheduledTasksTest {
     }
     private val tasksService = TasksService(tasksRepo, TaskRunnerProvider(listOf(runner)))
 
-    // Two instances share the tasks table and the leases.
-    private val scheduledTasks = ScheduledTasks(tasksService, tasksRepo, leases)
+    private val thisInstance = ScheduledTasks(tasksService, tasksRepo, leases)
     private val otherInstance = ScheduledTasks(tasksService, tasksRepo, leases)
 
     @Test
     fun `a task that never ran runs`() = runBlocking {
-        assertNotNull(scheduledTasks.runIfDue(type, period))
+        assertNotNull(thisInstance.runIfDue(type, period))
         finish.complete(Unit)
     }
 
     @Test
     fun `a task does not run while another run of it is in progress, here or in another instance`() = runBlocking {
-        assertNotNull(scheduledTasks.runIfDue(type, period))
+        assertNotNull(thisInstance.runIfDue(type, period))
 
-        assertNull(scheduledTasks.runIfDue(type, period))
+        assertNull(thisInstance.runIfDue(type, period))
         assertNull(otherInstance.runIfDue(type, period))
         finish.complete(Unit)
     }
@@ -59,14 +58,14 @@ class ScheduledTasksTest {
         tasksRepo.withState(listOf(task(OffsetDateTime.now().minusMinutes(30))))
 
         assertNull(otherInstance.runIfDue(type, period))
-        assertTrue(leases.tryAcquire("task:$type", "someone-else", Duration.ofMinutes(1)), "the lease is released")
+        assertTrue(leases.tryAcquireOrRenew("task:$type", "someone-else", Duration.ofMinutes(1)), "the lease is released")
     }
 
     @Test
     fun `a task whose period has passed runs`() = runBlocking {
         tasksRepo.withState(listOf(task(OffsetDateTime.now().minusMinutes(period.toLong()))))
 
-        assertNotNull(scheduledTasks.runIfDue(type, period))
+        assertNotNull(thisInstance.runIfDue(type, period))
         finish.complete(Unit)
     }
 
@@ -81,21 +80,21 @@ class ScheduledTasksTest {
             )
         )
 
-        assertNotNull(scheduledTasks.runIfDue(type, period))
+        assertNotNull(thisInstance.runIfDue(type, period))
         finish.complete(Unit)
     }
 
     @Test
     fun `the lease is released once the task finishes`() = runBlocking {
-        val taskId = scheduledTasks.runIfDue(type, period)!!
-        assertFalse(leases.tryAcquire("task:$type", "someone-else", Duration.ofMinutes(1)))
+        val taskId = thisInstance.runIfDue(type, period)!!
+        assertFalse(leases.tryAcquireOrRenew("task:$type", "someone-else", Duration.ofMinutes(1)))
 
         finish.complete(Unit)
         withTimeout(2000) {
             while (tasksRepo.getTask(taskId)?.taskStatus?.status == Status.PENDING) delay(10)
         }
         withTimeout(2000) {
-            while (!leases.tryAcquire("task:$type", "someone-else", Duration.ofMinutes(1))) delay(10)
+            while (!leases.tryAcquireOrRenew("task:$type", "someone-else", Duration.ofMinutes(1))) delay(10)
         }
         assertEquals(Status.SUCCESSFUL, tasksRepo.getTask(taskId)?.taskStatus?.status)
     }

@@ -16,20 +16,20 @@ import java.time.Duration
 
 fun UserPasswordCredential.toCredentials() = Credentials(this.name, this.password)
 
+private val FALLBACK_POLL_INTERVAL = Duration.ofSeconds(10)
+
 fun Application.launchSubscription(subscription: EventSubscription, newEvents: NewEventsSignal) {
-    val wakeUps = newEvents.listen()
+    val eventsSaved = newEvents.listen()
     val backgroundJob = launch(Dispatchers.IO) {
         while (isActive) {
             Either.catch { subscription.processPendingEvents() }
                 .onLeft { log.error("Error processing subscription: ${it.message}", it) }
-            // Woken up as soon as any instance saves an event; the poll covers the listener being down.
-            withTimeoutOrNull(Duration.ofSeconds(10).toMillis()) { wakeUps.receive() }
+            withTimeoutOrNull(FALLBACK_POLL_INTERVAL.toMillis()) { eventsSaved.receive() }
         }
     }
 
     environment.monitor.subscribe(ApplicationStopped) {
-        // Waits for the event being persisted, so the JVM does not exit halfway through it,
-        // then lets another instance take the subscription over right away.
+        // Joins so the JVM doesn't exit while an event's outcome is being saved.
         runBlocking {
             withTimeoutOrNull(Duration.ofSeconds(2).toMillis()) {
                 backgroundJob.cancelAndJoin()
