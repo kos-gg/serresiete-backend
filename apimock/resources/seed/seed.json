@@ -123,5 +123,19 @@
       "error": { "arguments": null, "detail": "java.lang.IllegalStateException: Blizzard API returned 503 for guild roster tsalab\n\tat com.kos.sources.wowforever.WowForeverGuildResolver.resolveGuild(WowForeverGuildResolver.kt:58)\n\tat com.kos.sources.wowforever.WowForeverGuildResolver.updateGuilds(WowForeverGuildResolver.kt:31)\n\tat com.kos.tasks.TasksService.updateWowForeverGuilds(TasksService.kt:214)\n\tat com.kos.tasks.TasksService.runTask(TasksService.kt:87)\n\tat com.kos.tasks.TasksLauncher$launchTasks$1.invokeSuspend(TasksLauncher.kt:42)\n\tat kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)\n\tat kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:108)\n\tat java.base/java.lang.Thread.run(Thread.java:1583)" }
     },
     { "type": "TOKEN_CLEANUP_TASK", "status": "SUCCESSFUL", "minutesAgo": 30 }
+  ],
+  "skippedEvents": [
+    {
+      "version": 1234, "operationId": "3f1c9a2e-7b4d-4e8f-a1c6-5d2e8f9b0a17", "aggregateRoot": "/entity/3", "owner": "service",
+      "eventType": "requestToBeSynced", "minutesAgo": 90,
+      "data": "{\"type\":\"com.kos.eventsourcing.events.RequestToBeSynced\",\"request\":{\"type\":\"com.kos.entities.WowEntityRequest\",\"name\":\"surmana\",\"region\":\"eu\",\"realm\":\"soulseeker\"},\"game\":\"WOW_HC\"}",
+      "reason": "Polymorphic serializer was not found for class discriminator 'com.kos.entities.WowEntityRequest'"
+    },
+    {
+      "version": 1250, "operationId": "8e2d4b6a-1c3f-4a5e-9b7d-0f6a2c4e8d31", "aggregateRoot": "/views/5b7e2c1d-4a3f-4e6b-8d9c-2f1a0e3b4c5d", "owner": "eric",
+      "eventType": "viewToBeCreated", "minutesAgo": 25,
+      "data": "{\"type\":\"com.kos.eventsourcing.events.ViewToBeCreatedEvent\",\"id\":\"5b7e2c1d-4a3f-4e6b-8d9c-2f1a0e3b4c5d\",\"name\":\"Old raid\",\"published\":true,\"entitiesIds\":[1,2],\"game\":\"WOW_CLASSIC\",\"owner\":\"eric\",\"featured\":false}",
+      "reason": "com.kos.views.Game does not contain element with name 'WOW_CLASSIC' at path $.game"
+    }
   ]
 }

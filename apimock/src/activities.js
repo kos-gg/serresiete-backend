@@ -44,4 +44,5 @@ module.exports = {
   checkEntitiesExist: 'check entities exist',
   getAnyEntities: 'get any entities',
   deleteAnyEntity: 'delete any entity',
+  getSkippedEvents: 'get skipped events',
 };

@@ -161,6 +161,22 @@ test('creating a view is async: operation pending, then the view exists and is s
   assert.ok(view.body.lastSyncedAt);
 });
 
+test('characters that cannot be checked are left out of the view and listed in the completed operation', async () => {
+  const token = await login('eric');
+  const res = await call('POST', '/views', {
+    token,
+    body: wowView({ entities: [
+      { type: 'wow', name: 'Thrall', region: 'eu', realm: 'zuljin' },
+      { type: 'wow', name: 'Unchecked', region: 'eu', realm: 'zuljin' },
+    ] }),
+  });
+  assert.deepEqual(await settle(token, res.body.id), {
+    id: res.body.id, status: 'COMPLETED', uncheckedEntities: [{ name: 'unchecked', region: 'eu', realm: 'zuljin' }],
+  });
+  const view = await call('GET', `/views/${res.body.resourceId}`, { token });
+  assert.deepEqual(view.body.entities.map((e) => e.name), ['thrall']);
+});
+
 test('a failing operation reports FAILED with the reason', async () => {
   const token = await login('eric');
   const res = await call('POST', '/views', {
@@ -562,6 +578,36 @@ test('subscriptions and static data', async () => {
   const season = (await call('GET', '/sources/wow/static', { token })).body;
   assert.ok(season.dungeons.length > 0);
   problem(await call('GET', '/subscriptions', { token: await login('eric') }), 403, 'FORBIDDEN');
+});
+
+test('skipped events need get skipped events and are listed newest first', async () => {
+  assert.equal((await call('GET', '/skipped-events')).status, 401);
+  assert.equal((await call('GET', '/skipped-events', { token: 'garbage' })).status, 401);
+  problem(await call('GET', '/skipped-events', { token: await login('eric') }), 403, 'FORBIDDEN');
+  problem(await call('GET', '/skipped-events', { token: await login('service') }), 403, 'FORBIDDEN');
+
+  const res = await call('GET', '/skipped-events', { token: await login('weewee') });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.length, 2);
+  for (const e of res.body) {
+    assert.deepEqual(Object.keys(e), ['version', 'operationId', 'aggregateRoot', 'owner', 'eventType', 'data', 'reason', 'skippedAt']);
+    assert.equal(typeof e.data, 'string');
+    assert.equal(typeof JSON.parse(e.data).type, 'string');
+    assert.ok(e.reason);
+    assert.equal(new Date(e.skippedAt).toISOString(), e.skippedAt);
+  }
+  assert.ok(res.body[0].version > res.body[1].version);
+  assert.deepEqual(res.body.map((e) => [e.eventType, e.aggregateRoot, e.owner]),
+    [['viewToBeCreated', '/views/5b7e2c1d-4a3f-4e6b-8d9c-2f1a0e3b4c5d', 'eric'], ['requestToBeSynced', '/entity/3', 'service']]);
+});
+
+test('the operation of a skipped event is FAILED with no error', async () => {
+  const [viewEvent, entityEvent] = (await call('GET', '/skipped-events', { token: await login('weewee') })).body;
+  const eric = await login('eric');
+  assert.deepEqual((await call('GET', `/operations/${viewEvent.operationId}`, { token: eric })).body,
+    { id: viewEvent.operationId, status: 'FAILED' });
+  assert.deepEqual((await call('GET', `/operations/${entityEvent.operationId}`, { token: await login('weewee') })).body,
+    { id: entityEvent.operationId, status: 'FAILED' });
 });
 
 test('unknown routes answer 404 with no body', async () => {

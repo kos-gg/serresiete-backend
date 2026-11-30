@@ -50,6 +50,12 @@ class Store {
       const id = crypto.randomUUID();
       this.tasks.set(id, { id, type: t.type, status: t.status, inserted: minutesAgo(t.minutesAgo), error: t.error });
     }
+    // Events the subscriptions couldn't deserialize: skipped, and their operation FAILED with no error.
+    this.skippedEvents = seed.skippedEvents.map(({ minutesAgo: m, ...e }) => ({ ...e, skippedAt: minutesAgo(m) }));
+    for (const e of this.skippedEvents) {
+      const type = e.eventType.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase();
+      this.operations.set(e.operationId, { id: e.operationId, type, aggregateRoot: e.aggregateRoot, owner: e.owner, status: 'FAILED', error: null });
+    }
   }
 
   seedView(v) {

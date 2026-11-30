@@ -10,7 +10,7 @@ const { syncSubscription } = require('../store');
 const { guildRoster } = require('../generators');
 const {
   GAMES, GAME_NAMES, gameFromParam, ROLE_LIMITS, schemas, normalize, belongsTo, hasValidRegion,
-  missesSurname, hasSurname, entityJson,
+  missesSurname, hasSurname, entityJson, toEntityResponse,
 } = require('../games');
 const { positiveInt } = require('../query');
 
@@ -86,10 +86,15 @@ module.exports = (store) => {
 
   // Resolves requests into view entities (unknown characters are skipped, like the backend).
   // A guild view tracks every member of the guild's roster.
-  const resolveViewEntities = (game, requests, isGuild) => {
+  // New characters the game's API can't check ("unchecked" convention) are left out of the view and reported in
+  // the operation's uncheckedEntities, like ViewsEventService.
+  const resolveViewEntities = (game, requests, isGuild, op) => {
     failIfRequested(requests.map((r) => r.name));
     const expanded = isGuild ? guildRoster(game, requests[0]) : requests;
+    const unchecked = expanded.filter((r) => !store.findEntity(game, r) && r.name.toLowerCase().includes('unchecked'));
+    op.uncheckedEntities = unchecked.map(toEntityResponse);
     return expanded
+      .filter((r) => !unchecked.includes(r))
       .map((req) => ({ entity: store.resolveEntity(game, req), alias: req.alias ?? null }))
       .filter(({ entity }) => entity)
       .map(({ entity, alias }) => ({ id: entity.id, alias }));
@@ -170,9 +175,10 @@ module.exports = (store) => {
     const isGuild = request.game !== 'LOL' && !!request.extraArguments?.isGuild;
     res.json(startOperation(store, {
       type: 'VIEW_TO_BE_CREATED',
-      aggregateRoot: `/credentials/${owner}`,
+      aggregateRoot: `/views/${viewId}`,
+      owner,
       resourceId: viewId,
-      apply: () => {
+      apply: (op) => {
         store.views.set(viewId, {
           id: viewId,
           name: request.name,
@@ -180,7 +186,7 @@ module.exports = (store) => {
           published: request.published,
           featured: request.featured,
           game: request.game,
-          entities: resolveViewEntities(request.game, request.entities, isGuild),
+          entities: resolveViewEntities(request.game, request.entities, isGuild, op),
           extraArguments: request.extraArguments ?? null,
           lastSyncedAt: null,
         });
@@ -205,10 +211,11 @@ module.exports = (store) => {
 
     res.json(startOperation(store, {
       type: 'VIEW_TO_BE_EDITED',
-      aggregateRoot: `/credentials/${req.user.name}`,
-      apply: () => {
+      aggregateRoot: `/views/${view.id}`,
+      owner: req.user.name,
+      apply: (op) => {
         // extraArguments are not editable: a guild view keeps tracking its guild.
-        const entities = resolveViewEntities(request.game, request.entities, false);
+        const entities = resolveViewEntities(request.game, request.entities, false, op);
         Object.assign(getView(view.id), {
           name: request.name, published: request.published, featured: request.featured, game: request.game, entities,
         });
@@ -230,10 +237,11 @@ module.exports = (store) => {
 
     res.json(startOperation(store, {
       type: 'VIEW_TO_BE_PATCHED',
-      aggregateRoot: `/credentials/${req.user.name}`,
-      apply: () => {
+      aggregateRoot: `/views/${view.id}`,
+      owner: req.user.name,
+      apply: (op) => {
         const current = getView(view.id);
-        if (request.entities) current.entities = resolveViewEntities(current.game, request.entities, false);
+        if (request.entities) current.entities = resolveViewEntities(current.game, request.entities, false, op);
         if (request.name != null) current.name = request.name;
         if (request.published != null) current.published = request.published;
         if (request.featured != null) current.featured = request.featured;
@@ -249,7 +257,8 @@ module.exports = (store) => {
     if (!allowed) throw Problems.forbidden();
     res.json(startOperation(store, {
       type: 'VIEW_TO_BE_DELETED',
-      aggregateRoot: `/credentials/${req.user.name}`,
+      aggregateRoot: `/views/${view.id}`,
+      owner: req.user.name,
       // VIEW_DELETED completes the operation; entities stay tracked, like the backend.
       apply: () => store.views.delete(view.id),
     }));

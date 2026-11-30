@@ -77,7 +77,7 @@ Names in requests drive the paths that depend on third parties:
 | --- | --- |
 | `fail` | The operation processing it ends `FAILED`, with the reason in `error`. |
 | `notfound` | The character or guild doesn't exist: it's skipped in views, listed in `nonExisting` by `/entities/exists`, and `/entities/exists/guild` returns `{ "guild": null }`. |
-| `unchecked` | `/entities/exists` lists it in `unchecked`. |
+| `unchecked` | `/entities/exists` lists it in `unchecked`. A new one in a view is left out of it and listed in the completed operation's `uncheckedEntities`. |
 | `unavailable` | `/entities/exists/guild` answers `503 THIRD_PARTY_UNAVAILABLE`. |
 
 ## Endpoints
@@ -110,6 +110,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | PUT | `/roles/{role}` | `add activity to role` |
 | GET | `/activities` | `get any activities` |
 | GET | `/subscriptions` | `get event subscriptions` |
+| GET | `/skipped-events` | `get skipped events` |
 | GET | `/sources/wow/static` | `get wow static data` |
 
 Things that behave like the backend and can surprise:
@@ -123,6 +124,9 @@ Things that behave like the backend and can surprise:
   `extraArguments` on views, `retryAfter` on tasks, `error` on operations.
 - **Task errors:** a failed task has `error` (`{ arguments, detail }`: the arguments it ran with, or `null`, and
   the failure message) only for callers with `get task errors` (`ADMIN`). For everyone else the key is omitted.
+- **Skipped events:** events the subscriptions can't deserialize are skipped and listed by `GET /skipped-events`
+  (newest `version` first, `data` is the raw stored JSON as a string). Their operation is `FAILED` with no `error`.
+  The seed has two: a `requestToBeSynced` on `/entity/3` started by `service` and a `viewToBeCreated` on a view of `eric`.
 - **Normalized names:** WoW and WoW Forever names (and surnames) are lowercased.
 - **Stale entity data:** `GET /entities` returns cached data. If the data is older than 15 minutes, or missing, it
   also returns a sync operation.

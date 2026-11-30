@@ -14,15 +14,15 @@ const failIfRequested = (names) => {
   if (name) throw new Error(`Simulated failure processing "${name}"`);
 };
 
-const startOperation = (store, { type, aggregateRoot, resourceId, apply, sync, subscription = 'views', syncSubscription }) => {
+const startOperation = (store, { type, aggregateRoot, owner, resourceId, apply, sync, subscription = 'views', syncSubscription }) => {
   const id = crypto.randomUUID();
-  const op = { id, type, aggregateRoot, status: 'PENDING', error: null };
+  const op = { id, type, aggregateRoot, owner, status: 'PENDING', error: null };
   store.operations.set(id, op);
 
   const run = (step, sub) => {
     if (op.status !== 'PENDING') return false;
     try {
-      step?.();
+      step?.(op);
       store.processed(sub);
       return true;
     } catch (e) {
