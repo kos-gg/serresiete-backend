@@ -22,13 +22,19 @@ class NewEventsListener(
         while (isActive) {
             try {
                 connect().use { connection ->
-                    connection.createStatement().use { it.execute("LISTEN $CHANNEL") }
-                    logger.info("Listening for new events")
-                    // Events saved while it wasn't listening.
-                    newEvents.signal()
-                    val notifications = connection.unwrap(PGConnection::class.java)
-                    while (isActive) {
-                        if (!notifications.getNotifications(WAIT.toMillis().toInt()).isNullOrEmpty()) newEvents.signal()
+                    connection.createStatement().use { statement ->
+                        statement.execute("LISTEN $CHANNEL")
+                        logger.info("Listening for new events")
+                        // Events saved while it wasn't listening.
+                        newEvents.signal()
+                        val notifications = connection.unwrap(PGConnection::class.java)
+                        while (isActive) {
+                            // A query instead of blocking on getNotifications(timeout): the pooler sends status
+                            // messages that the driver only accepts while running one, and they'd break the connection.
+                            statement.execute("select 1")
+                            if (!notifications.notifications.isNullOrEmpty()) newEvents.signal()
+                            delay(CHECK_EVERY.toMillis())
+                        }
                     }
                 }
             } catch (e: SQLException) {
@@ -41,7 +47,7 @@ class NewEventsListener(
     companion object {
         // Notified by EventStoreDatabase when an event is saved.
         const val CHANNEL = "new_events"
-        private val WAIT = Duration.ofSeconds(1)
+        private val CHECK_EVERY = Duration.ofSeconds(1)
         private val RETRY = Duration.ofSeconds(5)
     }
 }
