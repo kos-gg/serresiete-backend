@@ -49,10 +49,12 @@
 - **WoW Classic guild views follow their roster like retail ones**: members are identified by their Blizzard id,
   renamed members are updated, and members that left the roster leave the view, except dead `ERA_HARDCORE` members,
   which stay.
-- **MoP Classic characters sync**: Blizzard answers MoP without defense, resistances nor specialization groups, and
-  with enchantments that have no text (socket bonuses). Those no longer fail the sync: in WoW Classic data
-  `stats.defense` and the `stats.resistances` values are omitted when Blizzard doesn't send them, specializations are
-  empty, and enchantments without text are skipped. Checked against the real API in every mode.
+- **MoP Classic characters sync**: `PROGRESSION` characters have their own Blizzard readers and are cached with type
+  `wow_classic_progression`: the character's profile, avatar and items like WoW Classic data (no `isDead` nor
+  `isSelfFound`), MoP `stats` (attributes, health and resource, attack and spell power, crit, haste and mastery,
+  dodge, parry, block, armor, bonus armor, weapons) and `talents` (`activeSpecialization`, and each specialization
+  with its chosen talents and its glyphs). Socket bonuses, which Blizzard sends without text, are left out of the
+  enchantments, and a character without specializations has none. WoW Classic data of the other modes is unchanged.
 
 ### Deploy notes
 

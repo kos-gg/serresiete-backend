@@ -10,6 +10,8 @@ import com.kos.common.WithLogger
 import com.kos.datacache.domain.WowForeverProfessions
 import com.kos.datacache.domain.WowForeverPvp
 import com.kos.datacache.domain.WowForeverSpecialization
+import com.kos.datacache.domain.WowMopStats
+import com.kos.datacache.domain.WowMopTalents
 import com.kos.datacache.domain.WowSpecialization
 import com.kos.datacache.domain.WowStats
 import com.kos.entities.domain.*
@@ -315,6 +317,45 @@ class BlizzardHttpClient(
         }.map { it.toWowStats() }
     }
 
+    override suspend fun getMopCharacterEquipment(
+        region: String,
+        realm: String,
+        character: String
+    ): Either<ClientError, List<WowEquippedItemRef>> {
+        logger.debug("getMopCharacterEquipment for $region $realm $character")
+        return fetchFromApi<GetMopEquipmentResponse> {
+            client.get(classicCharacterUrl(region, realm, character, "equipment")) {
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.PROFILE, WowClassicMode.PROGRESSION, region))
+            }
+        }.map { it.toEquippedItemRefs() }
+    }
+
+    override suspend fun getMopCharacterStats(
+        region: String,
+        realm: String,
+        character: String
+    ): Either<ClientError, WowMopStats> {
+        logger.debug("getMopCharacterStats for $region $realm $character")
+        return fetchFromApi<GetMopCharacterStatsResponse> {
+            client.get(classicCharacterUrl(region, realm, character, "statistics")) {
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.PROFILE, WowClassicMode.PROGRESSION, region))
+            }
+        }.map { it.toWowMopStats() }
+    }
+
+    override suspend fun getMopCharacterSpecializations(
+        region: String,
+        realm: String,
+        character: String
+    ): Either<ClientError, WowMopTalents> {
+        logger.debug("getMopCharacterSpecializations for $region $realm $character")
+        return fetchFromApi<GetMopSpecializationsResponse> {
+            client.get(classicCharacterUrl(region, realm, character, "specializations")) {
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.PROFILE, WowClassicMode.PROGRESSION, region))
+            }
+        }.map { it.toWowMopTalents() }
+    }
+
     override suspend fun getItemMedia(
         mode: WowClassicMode,
         region: String,
@@ -390,6 +431,9 @@ class BlizzardHttpClient(
             }
         }.flatMap { it.toMythicKeystoneProfile() }
     }
+
+    private fun classicCharacterUrl(region: String, realm: String, character: String, resource: String) =
+        url(region, "/profile/wow/character/${encodedName(realm)}/${encodedName(character)}/$resource?locale=en_US")
 
     private fun url(region: String, path: String) = (baseURI(region).toString() + URI(path).toString()).lowercase()
 

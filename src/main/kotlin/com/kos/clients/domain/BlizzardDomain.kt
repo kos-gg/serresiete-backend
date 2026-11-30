@@ -65,7 +65,7 @@ object DescriptionListSerializer : ListFieldSerializer<String>(
 
 object DisplayStringListSerializer : ListFieldSerializer<String>(
     elementSerializer = DisplayableStringExtractorSerializer,
-    extractElement = { it["display_string"]?.jsonPrimitive?.contentOrNull }
+    extractElement = { it.requireString("display_string") }
 )
 
 object NestedDisplayableStringListSerializer : ListFieldSerializer<String>(
@@ -241,22 +241,22 @@ data class GetWowCharacterStatsResponse(
     @Serializable(with = EffectiveExtractorSerializer::class)
     val spirit: Int,
     @Serializable(with = EffectiveExtractorSerializer::class)
-    val defense: Int? = null,
+    val defense: Int,
     @SerialName("fire_resistance")
     @Serializable(with = EffectiveExtractorSerializer::class)
-    val fireResistance: Int? = null,
+    val fireResistance: Int,
     @SerialName("holy_resistance")
     @Serializable(with = EffectiveExtractorSerializer::class)
     val holyResistance: Int? = null,
     @SerialName("shadow_resistance")
     @Serializable(with = EffectiveExtractorSerializer::class)
-    val shadowResistance: Int? = null,
+    val shadowResistance: Int,
     @Serializable(with = EffectiveExtractorSerializer::class)
     @SerialName("nature_resistance")
-    val natureResistance: Int? = null,
+    val natureResistance: Int,
     @Serializable(with = EffectiveExtractorSerializer::class)
     @SerialName("arcane_resistance")
-    val arcaneResistance: Int? = null,
+    val arcaneResistance: Int,
     @Serializable(with = EffectiveExtractorSerializer::class)
     @SerialName("frost_resistance")
     val frostResistance: Int? = null
@@ -469,7 +469,7 @@ data class GetWowForeverSpecializationsResponse(
 @Serializable
 data class GetWowSpecializationsResponse(
     @SerialName("specialization_groups")
-    val specializationGroups: List<SpecializationGroup> = emptyList()
+    val specializationGroups: List<SpecializationGroup>
 )
 
 @Serializable

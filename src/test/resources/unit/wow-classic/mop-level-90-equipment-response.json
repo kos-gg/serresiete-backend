@@ -1,0 +1,3525 @@
+{
+  "character": {
+    "name": "Nurfme",
+    "id": 100708252,
+    "realm": {
+      "name": "Ra-den",
+      "id": 6361,
+      "slug": "raden"
+    }
+  },
+  "equipped_items": [
+    {
+      "item": {
+        "id": 100287
+      },
+      "enchantments": [
+        {
+          "display_string": "+665 PvP Power and +775 PvP Resilience",
+          "source_item": {
+            "name": "Tyrannical Primal Diamond",
+            "id": 95348
+          },
+          "enchantment_id": 5034,
+          "enchantment_slot": {
+            "id": 2
+          }
+        },
+        {
+          "display_string": "+160 Intellect",
+          "source_item": {
+            "name": "Brilliant Primordial Ruby",
+            "id": 76694
+          },
+          "enchantment_id": 4644,
+          "enchantment_slot": {
+            "id": 3
+          }
+        },
+        {
+          "display_string": "+180 PvP Power",
+          "enchantment_id": 4865,
+          "enchantment_slot": {
+            "id": 5
+          }
+        }
+      ],
+      "slot": {
+        "type": "HEAD",
+        "name": "Head"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Wyrmhide Helm",
+      "media": {
+        "id": 100287
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Leather",
+        "id": 2
+      },
+      "inventory_type": {
+        "type": "HEAD",
+        "name": "Head"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "armor": {
+        "value": 2558,
+        "display": {
+          "display_string": "2,558 Armor",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 1.0
+          }
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 2337,
+          "display": {
+            "display_string": "+2,337 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 1318,
+          "display": {
+            "display_string": "+1,318 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "HASTE_RATING",
+            "name": "Increases your haste by %s."
+          },
+          "value": 799,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your haste by 799.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "MASTERY_RATING",
+            "name": "Mastery"
+          },
+          "value": 1039,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Mastery",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 622,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 326550,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "32",
+          "silver": "65",
+          "copper": "50"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Druid",
+              "id": 11
+            }
+          ],
+          "display_string": "Classes: Druid"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "set": {
+        "item_set": {
+          "name": "Gladiator's Wildhide",
+          "id": 1107
+        },
+        "items": [
+          {
+            "item": {
+              "name": "Gladiator's Wyrmhide Gloves",
+              "id": 88256
+            }
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Wyrmhide Helm",
+              "id": 100287
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Gladiator's Wyrmhide Legguards",
+              "id": 88258
+            }
+          },
+          {
+            "item": {
+              "name": "Gladiator's Wyrmhide Robes",
+              "id": 88259
+            }
+          },
+          {
+            "item": {
+              "name": "Gladiator's Wyrmhide Spaulders",
+              "id": 88260
+            }
+          }
+        ],
+        "effects": [
+          {
+            "display_string": "(2) Set: Increases PvP power by 500.",
+            "required_count": 2
+          },
+          {
+            "display_string": "(2) Set: While not in an Eclipse state critical attacks done to you restore 20 Solar or 20 Lunar energy whichever is more beneficial to you. This effect can only occur once every 6 sec.",
+            "required_count": 2
+          },
+          {
+            "display_string": "(4) Set: Increases PvP Power by 1,000.",
+            "required_count": 4
+          },
+          {
+            "display_string": "(4) Set: Your Astral Communion ability can be used while moving.",
+            "required_count": 4
+          }
+        ],
+        "display_string": "Gladiator's Wildhide (1/5)"
+      },
+      "transmog": {
+        "item": {
+          "name": "Hidden Helm",
+          "id": 134110
+        },
+        "display_string": "Transmogrified to:\nHidden Helm",
+        "item_modified_appearance_id": 77344
+      },
+      "durability": {
+        "value": 75,
+        "display_string": "Durability 75 / 100"
+      }
+    },
+    {
+      "item": {
+        "id": 100232
+      },
+      "slot": {
+        "type": "NECK",
+        "name": "Neck"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Pendant of Alacrity",
+      "media": {
+        "id": 100232
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Miscellaneous",
+        "id": 0
+      },
+      "inventory_type": {
+        "type": "NECK",
+        "name": "Neck"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 1302,
+          "display": {
+            "display_string": "+1,302 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 868,
+          "display": {
+            "display_string": "+868 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "HASTE_RATING",
+            "name": "Increases your haste by %s."
+          },
+          "value": 621,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your haste by 621.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "MASTERY_RATING",
+            "name": "Mastery"
+          },
+          "value": 508,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Mastery",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 347,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 166552,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "16",
+          "silver": "65",
+          "copper": "52"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Paladin",
+              "id": 2
+            },
+            {
+              "name": "Priest",
+              "id": 5
+            },
+            {
+              "name": "Shaman",
+              "id": 7
+            },
+            {
+              "name": "Mage",
+              "id": 8
+            },
+            {
+              "name": "Warlock",
+              "id": 9
+            },
+            {
+              "name": "Druid",
+              "id": 11
+            },
+            {
+              "name": "Monk",
+              "id": 10
+            }
+          ],
+          "display_string": "Classes: Paladin, Priest, Shaman, Mage, Warlock, Druid, Monk"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "is_subclass_hidden": true
+    },
+    {
+      "item": {
+        "id": 100276
+      },
+      "enchantments": [
+        {
+          "display_string": "Enchanted: +200 Intellect and +100 Critical Strike",
+          "source_item": {
+            "name": "Greater Crane Wing Inscription",
+            "id": 87559
+          },
+          "enchantment_id": 4806,
+          "enchantment_slot": {
+            "id": 0,
+            "type": "PERMANENT"
+          }
+        },
+        {
+          "display_string": "+80 Intellect and +160 Mastery",
+          "source_item": {
+            "name": "Artful Vermilion Onyx",
+            "id": 76672
+          },
+          "enchantment_id": 4623,
+          "enchantment_slot": {
+            "id": 2
+          }
+        },
+        {
+          "display_string": "+60 Intellect",
+          "enchantment_id": 4831,
+          "enchantment_slot": {
+            "id": 5
+          }
+        }
+      ],
+      "slot": {
+        "type": "SHOULDER",
+        "name": "Shoulders"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Kodohide Spaulders",
+      "media": {
+        "id": 100276
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Leather",
+        "id": 2
+      },
+      "inventory_type": {
+        "type": "SHOULDER",
+        "name": "Shoulder"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "armor": {
+        "value": 2361,
+        "display": {
+          "display_string": "2,361 Armor",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 1.0
+          }
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 1736,
+          "display": {
+            "display_string": "+1,736 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 1078,
+          "display": {
+            "display_string": "+1,078 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "SPIRIT",
+            "name": "Spirit"
+          },
+          "value": 692,
+          "display": {
+            "display_string": "+692 Spirit",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "MASTERY_RATING",
+            "name": "Mastery"
+          },
+          "value": 772,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Mastery",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 462,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 332446,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "33",
+          "silver": "24",
+          "copper": "46"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Druid",
+              "id": 11
+            }
+          ],
+          "display_string": "Classes: Druid"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "set": {
+        "item_set": {
+          "name": "Gladiator's Refuge",
+          "id": 1105
+        },
+        "items": [
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Gloves",
+              "id": 100268
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Gladiator's Kodohide Helm",
+              "id": 88202
+            }
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Legguards",
+              "id": 100272
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Robes",
+              "id": 100274
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Spaulders",
+              "id": 100276
+            },
+            "is_equipped": true
+          }
+        ],
+        "effects": [
+          {
+            "display_string": "Set: Increases PvP power by 500.",
+            "required_count": 2,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Reduces the cooldown of your Swiftmend ability by 2 sec.",
+            "required_count": 2,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Increases PvP Power by 1,000.",
+            "required_count": 4,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Reduces the cooldown of your Ironbark ability by 30 sec.",
+            "required_count": 4,
+            "is_active": true
+          }
+        ],
+        "display_string": "Gladiator's Refuge (4/5)"
+      },
+      "transmog": {
+        "item": {
+          "name": "Hidden Shoulder",
+          "id": 134112
+        },
+        "display_string": "Transmogrified to:\nHidden Shoulder\nHidden Shoulder",
+        "item_modified_appearance_id": 77343,
+        "second_item": {
+          "name": "Hidden Shoulder",
+          "id": 134112
+        },
+        "second_item_modified_appearance_id": 77343
+      },
+      "durability": {
+        "value": 37,
+        "display_string": "Durability 37 / 100"
+      }
+    },
+    {
+      "item": {
+        "id": 100274
+      },
+      "enchantments": [
+        {
+          "display_string": "Enchanted: +80 All Stats",
+          "source_item": {
+            "name": "Enchant Chest - Glorious Stats",
+            "id": 74708
+          },
+          "enchantment_id": 4419,
+          "enchantment_slot": {
+            "id": 0,
+            "type": "PERMANENT"
+          }
+        },
+        {
+          "display_string": "+160 Intellect",
+          "source_item": {
+            "name": "Brilliant Primordial Ruby",
+            "id": 76694
+          },
+          "enchantment_id": 4644,
+          "enchantment_slot": {
+            "id": 2
+          }
+        },
+        {
+          "display_string": "+80 Intellect and +160 Mastery",
+          "source_item": {
+            "name": "Artful Vermilion Onyx",
+            "id": 76672
+          },
+          "enchantment_id": 4623,
+          "enchantment_slot": {
+            "id": 3
+          }
+        },
+        {
+          "display_string": "+120 PvP Power",
+          "enchantment_id": 4851,
+          "enchantment_slot": {
+            "id": 5
+          }
+        }
+      ],
+      "slot": {
+        "type": "CHEST",
+        "name": "Chest"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Kodohide Robes",
+      "media": {
+        "id": 100274
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Leather",
+        "id": 2
+      },
+      "inventory_type": {
+        "type": "ROBE",
+        "name": "Chest"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "armor": {
+        "value": 3148,
+        "display": {
+          "display_string": "3,148 Armor",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 1.0
+          }
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 2337,
+          "display": {
+            "display_string": "+2,337 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 1398,
+          "display": {
+            "display_string": "+1,398 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "SPIRIT",
+            "name": "Spirit"
+          },
+          "value": 879,
+          "display": {
+            "display_string": "+879 Spirit",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "HASTE_RATING",
+            "name": "Increases your haste by %s."
+          },
+          "value": 1039,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your haste by 1,039.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 622,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 442549,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "44",
+          "silver": "25",
+          "copper": "49"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Druid",
+              "id": 11
+            }
+          ],
+          "display_string": "Classes: Druid"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "set": {
+        "item_set": {
+          "name": "Gladiator's Refuge",
+          "id": 1105
+        },
+        "items": [
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Gloves",
+              "id": 100268
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Gladiator's Kodohide Helm",
+              "id": 88202
+            }
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Legguards",
+              "id": 100272
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Robes",
+              "id": 100274
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Spaulders",
+              "id": 100276
+            },
+            "is_equipped": true
+          }
+        ],
+        "effects": [
+          {
+            "display_string": "Set: Increases PvP power by 500.",
+            "required_count": 2,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Reduces the cooldown of your Swiftmend ability by 2 sec.",
+            "required_count": 2,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Increases PvP Power by 1,000.",
+            "required_count": 4,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Reduces the cooldown of your Ironbark ability by 30 sec.",
+            "required_count": 4,
+            "is_active": true
+          }
+        ],
+        "display_string": "Gladiator's Refuge (4/5)"
+      },
+      "transmog": {
+        "item": {
+          "name": "Hidden Chestpiece",
+          "id": 168659
+        },
+        "display_string": "Transmogrified to:\nHidden Chestpiece",
+        "item_modified_appearance_id": 104602
+      },
+      "durability": {
+        "value": 76,
+        "display_string": "Durability 76 / 165"
+      }
+    },
+    {
+      "item": {
+        "id": 100263
+      },
+      "enchantments": [
+        {
+          "display_string": "+80 Intellect and +160 Spirit",
+          "source_item": {
+            "name": "Perfect Purified Roguestone",
+            "id": 76620
+          },
+          "enchantment_id": 4571,
+          "enchantment_slot": {
+            "id": 2
+          }
+        },
+        {
+          "display_string": "+160 Intellect",
+          "source_item": {
+            "name": "Brilliant Primordial Ruby",
+            "id": 76694
+          },
+          "enchantment_id": 4644,
+          "enchantment_slot": {
+            "id": 3
+          }
+        },
+        {
+          "display_string": "+60 Intellect",
+          "enchantment_id": 4831,
+          "enchantment_slot": {
+            "id": 5
+          }
+        },
+        {
+          "source_item": {
+            "name": "Living Steel Belt Buckle",
+            "id": 90046
+          },
+          "enchantment_id": 5002,
+          "enchantment_slot": {
+            "id": 6,
+            "type": "BONUS_SOCKETS"
+          }
+        }
+      ],
+      "slot": {
+        "type": "WAIST",
+        "name": "Waist"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Belt of Meditation",
+      "media": {
+        "id": 100263
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Leather",
+        "id": 2
+      },
+      "inventory_type": {
+        "type": "WAIST",
+        "name": "Waist"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "armor": {
+        "value": 1771,
+        "display": {
+          "display_string": "1,771 Armor",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 1.0
+          }
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 1736,
+          "display": {
+            "display_string": "+1,736 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 1078,
+          "display": {
+            "display_string": "+1,078 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "SPIRIT",
+            "name": "Spirit"
+          },
+          "value": 748,
+          "display": {
+            "display_string": "+748 Spirit",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "HASTE_RATING",
+            "name": "Increases your haste by %s."
+          },
+          "value": 677,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your haste by 677.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 462,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 217643,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "21",
+          "silver": "76",
+          "copper": "43"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Druid",
+              "id": 11
+            },
+            {
+              "name": "Monk",
+              "id": 10
+            }
+          ],
+          "display_string": "Classes: Druid, Monk"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "transmog": {
+        "item": {
+          "name": "Hidden Belt",
+          "id": 143539
+        },
+        "display_string": "Transmogrified to:\nHidden Belt",
+        "item_modified_appearance_id": 84223
+      },
+      "durability": {
+        "value": 28,
+        "display_string": "Durability 28 / 60"
+      }
+    },
+    {
+      "item": {
+        "id": 100272
+      },
+      "enchantments": [
+        {
+          "display_string": "Enchanted: +285 Intellect and +165 Spirit",
+          "source_item": {
+            "name": "Greater Pearlescent Spellthread",
+            "id": 82444
+          },
+          "enchantment_id": 4826,
+          "enchantment_slot": {
+            "id": 0,
+            "type": "PERMANENT"
+          }
+        },
+        {
+          "display_string": "+160 Intellect",
+          "source_item": {
+            "name": "Brilliant Primordial Ruby",
+            "id": 76694
+          },
+          "enchantment_id": 4644,
+          "enchantment_slot": {
+            "id": 2
+          }
+        },
+        {
+          "display_string": "+80 Intellect and +160 Spirit",
+          "source_item": {
+            "name": "Perfect Purified Roguestone",
+            "id": 76620
+          },
+          "enchantment_id": 4571,
+          "enchantment_slot": {
+            "id": 3
+          }
+        },
+        {
+          "display_string": "+120 PvP Power",
+          "enchantment_id": 4851,
+          "enchantment_slot": {
+            "id": 5
+          }
+        }
+      ],
+      "slot": {
+        "type": "LEGS",
+        "name": "Legs"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Kodohide Legguards",
+      "media": {
+        "id": 100272
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Leather",
+        "id": 2
+      },
+      "inventory_type": {
+        "type": "LEGS",
+        "name": "Legs"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "armor": {
+        "value": 2755,
+        "display": {
+          "display_string": "2,755 Armor",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 1.0
+          }
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 2337,
+          "display": {
+            "display_string": "+2,337 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 1398,
+          "display": {
+            "display_string": "+1,398 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "CRIT_RATING",
+            "name": "Increases your critical strike by %s."
+          },
+          "value": 879,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your critical strike by 879.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "HASTE_RATING",
+            "name": "Increases your haste by %s."
+          },
+          "value": 1039,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your haste by 1,039.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 622,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 440948,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "44",
+          "silver": "9",
+          "copper": "48"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Druid",
+              "id": 11
+            }
+          ],
+          "display_string": "Classes: Druid"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "set": {
+        "item_set": {
+          "name": "Gladiator's Refuge",
+          "id": 1105
+        },
+        "items": [
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Gloves",
+              "id": 100268
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Gladiator's Kodohide Helm",
+              "id": 88202
+            }
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Legguards",
+              "id": 100272
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Robes",
+              "id": 100274
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Spaulders",
+              "id": 100276
+            },
+            "is_equipped": true
+          }
+        ],
+        "effects": [
+          {
+            "display_string": "Set: Increases PvP power by 500.",
+            "required_count": 2,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Reduces the cooldown of your Swiftmend ability by 2 sec.",
+            "required_count": 2,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Increases PvP Power by 1,000.",
+            "required_count": 4,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Reduces the cooldown of your Ironbark ability by 30 sec.",
+            "required_count": 4,
+            "is_active": true
+          }
+        ],
+        "display_string": "Gladiator's Refuge (4/5)"
+      },
+      "transmog": {
+        "item": {
+          "name": "Hidden Pants",
+          "id": 216696
+        },
+        "display_string": "Transmogrified to:\nHidden Pants",
+        "item_modified_appearance_id": 198608
+      },
+      "durability": {
+        "value": 49,
+        "display_string": "Durability 49 / 120"
+      }
+    },
+    {
+      "item": {
+        "id": 100265
+      },
+      "enchantments": [
+        {
+          "display_string": "Enchanted: +140 Mastery & Minor Speed Increase",
+          "source_item": {
+            "name": "Enchant Boots - Pandaren's Step",
+            "id": 74718
+          },
+          "enchantment_id": 4429,
+          "enchantment_slot": {
+            "id": 0,
+            "type": "PERMANENT"
+          }
+        },
+        {
+          "display_string": "+80 Intellect and +160 Mastery",
+          "source_item": {
+            "name": "Artful Vermilion Onyx",
+            "id": 76672
+          },
+          "enchantment_id": 4623,
+          "enchantment_slot": {
+            "id": 2
+          }
+        },
+        {
+          "display_string": "+60 PvP Power",
+          "enchantment_id": 4842,
+          "enchantment_slot": {
+            "id": 5
+          }
+        }
+      ],
+      "slot": {
+        "type": "FEET",
+        "name": "Feet"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Footguards of Meditation",
+      "media": {
+        "id": 100265
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Leather",
+        "id": 2
+      },
+      "inventory_type": {
+        "type": "FEET",
+        "name": "Feet"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "armor": {
+        "value": 2164,
+        "display": {
+          "display_string": "2,164 Armor",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 1.0
+          }
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 1736,
+          "display": {
+            "display_string": "+1,736 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 1078,
+          "display": {
+            "display_string": "+1,078 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "SPIRIT",
+            "name": "Spirit"
+          },
+          "value": 748,
+          "display": {
+            "display_string": "+748 Spirit",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "MASTERY_RATING",
+            "name": "Mastery"
+          },
+          "value": 677,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Mastery",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 462,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 309609,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "30",
+          "silver": "96",
+          "copper": "9"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Druid",
+              "id": 11
+            },
+            {
+              "name": "Monk",
+              "id": 10
+            }
+          ],
+          "display_string": "Classes: Druid, Monk"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "transmog": {
+        "item": {
+          "name": "Hidden Boots",
+          "id": 168664
+        },
+        "display_string": "Transmogrified to:\nHidden Boots",
+        "item_modified_appearance_id": 104603
+      },
+      "durability": {
+        "value": 19,
+        "display_string": "Durability 19 / 80"
+      }
+    },
+    {
+      "item": {
+        "id": 100284
+      },
+      "enchantments": [
+        {
+          "display_string": "Enchanted: +180 Intellect",
+          "source_item": {
+            "name": "Enchant Bracer - Super Intellect",
+            "id": 74703
+          },
+          "enchantment_id": 4414,
+          "enchantment_slot": {
+            "id": 0,
+            "type": "PERMANENT"
+          }
+        },
+        {
+          "display_string": "+160 Intellect",
+          "source_item": {
+            "name": "Brilliant Primordial Ruby",
+            "id": 76694
+          },
+          "enchantment_id": 4644,
+          "enchantment_slot": {
+            "id": 2
+          }
+        },
+        {
+          "enchantment_id": 3717,
+          "enchantment_slot": {
+            "id": 6,
+            "type": "BONUS_SOCKETS"
+          }
+        }
+      ],
+      "slot": {
+        "type": "WRIST",
+        "name": "Wrist"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Bindings of Prowess",
+      "media": {
+        "id": 100284
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Leather",
+        "id": 2
+      },
+      "inventory_type": {
+        "type": "WRIST",
+        "name": "Wrist"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "armor": {
+        "value": 1377,
+        "display": {
+          "display_string": "1,377 Armor",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 1.0
+          }
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 1302,
+          "display": {
+            "display_string": "+1,302 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 868,
+          "display": {
+            "display_string": "+868 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "HASTE_RATING",
+            "name": "Increases your haste by %s."
+          },
+          "value": 508,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your haste by 508.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "MASTERY_RATING",
+            "name": "Mastery"
+          },
+          "value": 621,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Mastery",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 347,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 219253,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "21",
+          "silver": "92",
+          "copper": "53"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Druid",
+              "id": 11
+            },
+            {
+              "name": "Monk",
+              "id": 10
+            }
+          ],
+          "display_string": "Classes: Druid, Monk"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "transmog": {
+        "item": {
+          "name": "Hidden Bracers",
+          "id": 168665
+        },
+        "display_string": "Transmogrified to:\nHidden Bracers",
+        "item_modified_appearance_id": 104604
+      },
+      "durability": {
+        "value": 24,
+        "display_string": "Durability 24 / 60"
+      }
+    },
+    {
+      "item": {
+        "id": 100268
+      },
+      "enchantments": [
+        {
+          "display_string": "Enchanted: +170 Mastery",
+          "source_item": {
+            "name": "Enchant Gloves - Superior Mastery",
+            "id": 74722
+          },
+          "enchantment_id": 4433,
+          "enchantment_slot": {
+            "id": 0,
+            "type": "PERMANENT"
+          }
+        },
+        {
+          "display_string": "+80 Intellect and +160 Spirit",
+          "source_item": {
+            "name": "Perfect Purified Roguestone",
+            "id": 76620
+          },
+          "enchantment_id": 4571,
+          "enchantment_slot": {
+            "id": 2
+          }
+        },
+        {
+          "display_string": "+160 Intellect",
+          "source_item": {
+            "name": "Brilliant Primordial Ruby",
+            "id": 76694
+          },
+          "enchantment_id": 4644,
+          "enchantment_slot": {
+            "id": 3
+          }
+        },
+        {
+          "display_string": "+60 Intellect",
+          "enchantment_id": 4831,
+          "enchantment_slot": {
+            "id": 5
+          }
+        },
+        {
+          "enchantment_id": 3723,
+          "enchantment_slot": {
+            "id": 6,
+            "type": "BONUS_SOCKETS"
+          }
+        }
+      ],
+      "slot": {
+        "type": "HANDS",
+        "name": "Hands"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Kodohide Gloves",
+      "media": {
+        "id": 100268
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Leather",
+        "id": 2
+      },
+      "inventory_type": {
+        "type": "HAND",
+        "name": "Hands"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "armor": {
+        "value": 1968,
+        "display": {
+          "display_string": "1,968 Armor",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 1.0
+          }
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 1736,
+          "display": {
+            "display_string": "+1,736 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 1078,
+          "display": {
+            "display_string": "+1,078 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "SPIRIT",
+            "name": "Spirit"
+          },
+          "value": 692,
+          "display": {
+            "display_string": "+692 Spirit",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "HASTE_RATING",
+            "name": "Increases your haste by %s."
+          },
+          "value": 772,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your haste by 772.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 462,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "spells": [
+        {
+          "spell": {
+            "name": "Cyclone Range Increase",
+            "id": 33830
+          },
+          "description": "Equip: Increases the range of your Cyclone spell by 5 yards."
+        }
+      ],
+      "sell_price": {
+        "value": 220145,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "22",
+          "silver": "1",
+          "copper": "45"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Druid",
+              "id": 11
+            }
+          ],
+          "display_string": "Classes: Druid"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "set": {
+        "item_set": {
+          "name": "Gladiator's Refuge",
+          "id": 1105
+        },
+        "items": [
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Gloves",
+              "id": 100268
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Gladiator's Kodohide Helm",
+              "id": 88202
+            }
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Legguards",
+              "id": 100272
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Robes",
+              "id": 100274
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Kodohide Spaulders",
+              "id": 100276
+            },
+            "is_equipped": true
+          }
+        ],
+        "effects": [
+          {
+            "display_string": "Set: Increases PvP power by 500.",
+            "required_count": 2,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Reduces the cooldown of your Swiftmend ability by 2 sec.",
+            "required_count": 2,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Increases PvP Power by 1,000.",
+            "required_count": 4,
+            "is_active": true
+          },
+          {
+            "display_string": "Set: Reduces the cooldown of your Ironbark ability by 30 sec.",
+            "required_count": 4,
+            "is_active": true
+          }
+        ],
+        "display_string": "Gladiator's Refuge (4/5)"
+      },
+      "transmog": {
+        "item": {
+          "name": "Hidden Gloves",
+          "id": 158329
+        },
+        "display_string": "Transmogrified to:\nHidden Gloves",
+        "item_modified_appearance_id": 94331
+      },
+      "durability": {
+        "value": 27,
+        "display_string": "Durability 27 / 60"
+      }
+    },
+    {
+      "item": {
+        "id": 100234
+      },
+      "slot": {
+        "type": "FINGER_1",
+        "name": "Ring 1"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Band of Cruelty",
+      "media": {
+        "id": 100234
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Miscellaneous",
+        "id": 0
+      },
+      "inventory_type": {
+        "type": "FINGER",
+        "name": "Finger"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "unique_equipped": "Unique-Equipped",
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 1302,
+          "display": {
+            "display_string": "+1,302 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 868,
+          "display": {
+            "display_string": "+868 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "CRIT_RATING",
+            "name": "Increases your critical strike by %s."
+          },
+          "value": 621,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your critical strike by 621.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "MASTERY_RATING",
+            "name": "Mastery"
+          },
+          "value": 508,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Mastery",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 347,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 166552,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "16",
+          "silver": "65",
+          "copper": "52"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Paladin",
+              "id": 2
+            },
+            {
+              "name": "Priest",
+              "id": 5
+            },
+            {
+              "name": "Shaman",
+              "id": 7
+            },
+            {
+              "name": "Mage",
+              "id": 8
+            },
+            {
+              "name": "Warlock",
+              "id": 9
+            },
+            {
+              "name": "Druid",
+              "id": 11
+            },
+            {
+              "name": "Monk",
+              "id": 10
+            }
+          ],
+          "display_string": "Classes: Paladin, Priest, Shaman, Mage, Warlock, Druid, Monk"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "is_subclass_hidden": true
+    },
+    {
+      "item": {
+        "id": 100236
+      },
+      "slot": {
+        "type": "FINGER_2",
+        "name": "Ring 2"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Band of Meditation",
+      "media": {
+        "id": 100236
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Miscellaneous",
+        "id": 0
+      },
+      "inventory_type": {
+        "type": "FINGER",
+        "name": "Finger"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "unique_equipped": "Unique-Equipped",
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 1302,
+          "display": {
+            "display_string": "+1,302 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 868,
+          "display": {
+            "display_string": "+868 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "SPIRIT",
+            "name": "Spirit"
+          },
+          "value": 621,
+          "display": {
+            "display_string": "+621 Spirit",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "HASTE_RATING",
+            "name": "Increases your haste by %s."
+          },
+          "value": 508,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your haste by 508.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 347,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 166552,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "16",
+          "silver": "65",
+          "copper": "52"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Paladin",
+              "id": 2
+            },
+            {
+              "name": "Priest",
+              "id": 5
+            },
+            {
+              "name": "Shaman",
+              "id": 7
+            },
+            {
+              "name": "Druid",
+              "id": 11
+            },
+            {
+              "name": "Monk",
+              "id": 10
+            }
+          ],
+          "display_string": "Classes: Paladin, Priest, Shaman, Druid, Monk"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "is_subclass_hidden": true
+    },
+    {
+      "item": {
+        "id": 100618
+      },
+      "slot": {
+        "type": "TRINKET_1",
+        "name": "Trinket 1"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Medallion of Meditation",
+      "media": {
+        "id": 100618
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Miscellaneous",
+        "id": 0
+      },
+      "inventory_type": {
+        "type": "TRINKET",
+        "name": "Trinket"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "unique_equipped": "Unique-Equipped",
+      "stats": [
+        {
+          "type": {
+            "type": "SPIRIT",
+            "name": "Spirit"
+          },
+          "value": 1467,
+          "display": {
+            "display_string": "+1,467 Spirit",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 462,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "spells": [
+        {
+          "spell": {
+            "name": "PvP Trinket",
+            "id": 42292
+          },
+          "description": "Use: Removes all movement impairing effects and all effects which cause loss of control of your character. (2 Min Cooldown)"
+        }
+      ],
+      "sell_price": {
+        "value": 200751,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "20",
+          "silver": "7",
+          "copper": "51"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "set": {
+        "item_set": {
+          "name": "Gladiator's Distinction",
+          "id": 1203
+        },
+        "items": [
+          {
+            "item": {
+              "name": "Grievous Gladiator's Medallion of Meditation",
+              "id": 100618
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Insignia of Dominance",
+              "id": 100491
+            },
+            "is_equipped": true
+          }
+        ],
+        "effects": [
+          {
+            "display_string": "Set: Increases PvP Resilience by 5,280.",
+            "required_count": 2,
+            "is_active": true
+          }
+        ],
+        "display_string": "Gladiator's Distinction (2/2)"
+      },
+      "is_subclass_hidden": true
+    },
+    {
+      "item": {
+        "id": 100491
+      },
+      "slot": {
+        "type": "TRINKET_2",
+        "name": "Trinket 2"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Insignia of Dominance",
+      "media": {
+        "id": 100491
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Miscellaneous",
+        "id": 0
+      },
+      "inventory_type": {
+        "type": "TRINKET",
+        "name": "Trinket"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 1930,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "spells": [
+        {
+          "spell": {
+            "name": "Surge of Dominance",
+            "id": 126706
+          },
+          "description": "Equip: When you deal damage or heal a target you have a chance to gain 5,179 Intellect for 20 sec."
+        }
+      ],
+      "sell_price": {
+        "value": 200751,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "20",
+          "silver": "7",
+          "copper": "51"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "set": {
+        "item_set": {
+          "name": "Gladiator's Distinction",
+          "id": 1203
+        },
+        "items": [
+          {
+            "item": {
+              "name": "Grievous Gladiator's Medallion of Meditation",
+              "id": 100618
+            },
+            "is_equipped": true
+          },
+          {
+            "item": {
+              "name": "Grievous Gladiator's Insignia of Dominance",
+              "id": 100491
+            },
+            "is_equipped": true
+          }
+        ],
+        "effects": [
+          {
+            "display_string": "Set: Increases PvP Resilience by 5,280.",
+            "required_count": 2,
+            "is_active": true
+          }
+        ],
+        "display_string": "Gladiator's Distinction (2/2)"
+      },
+      "is_subclass_hidden": true
+    },
+    {
+      "item": {
+        "id": 100221
+      },
+      "enchantments": [
+        {
+          "display_string": "Enchanted: Lightweave Embroidery",
+          "enchantment_id": 4892,
+          "enchantment_slot": {
+            "id": 0,
+            "type": "PERMANENT"
+          }
+        }
+      ],
+      "slot": {
+        "type": "BACK",
+        "name": "Back"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Drape of Prowess",
+      "media": {
+        "id": 100221
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Cloth",
+        "id": 1
+      },
+      "inventory_type": {
+        "type": "CLOAK",
+        "name": "Back"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "armor": {
+        "value": 1237,
+        "display": {
+          "display_string": "1,237 Armor",
+          "color": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 1.0
+          }
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 1302,
+          "display": {
+            "display_string": "+1,302 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 868,
+          "display": {
+            "display_string": "+868 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "HASTE_RATING",
+            "name": "Increases your haste by %s."
+          },
+          "value": 508,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your haste by 508.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "MASTERY_RATING",
+            "name": "Mastery"
+          },
+          "value": 621,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Mastery",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 347,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 315602,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "31",
+          "silver": "56",
+          "copper": "2"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "playable_classes": {
+          "links": [
+            {
+              "name": "Paladin",
+              "id": 2
+            },
+            {
+              "name": "Priest",
+              "id": 5
+            },
+            {
+              "name": "Shaman",
+              "id": 7
+            },
+            {
+              "name": "Mage",
+              "id": 8
+            },
+            {
+              "name": "Warlock",
+              "id": 9
+            },
+            {
+              "name": "Druid",
+              "id": 11
+            },
+            {
+              "name": "Monk",
+              "id": 10
+            }
+          ],
+          "display_string": "Classes: Paladin, Priest, Shaman, Mage, Warlock, Druid, Monk"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "transmog": {
+        "item": {
+          "name": "Hidden Cloak",
+          "id": 134111
+        },
+        "display_string": "Transmogrified to:\nHidden Cloak",
+        "item_modified_appearance_id": 77345
+      },
+      "is_subclass_hidden": true
+    },
+    {
+      "item": {
+        "id": 100227
+      },
+      "enchantments": [
+        {
+          "display_string": "Enchanted: Jade Spirit",
+          "source_item": {
+            "name": "Enchant Weapon - Jade Spirit",
+            "id": 74724
+          },
+          "enchantment_id": 4442,
+          "enchantment_slot": {
+            "id": 0,
+            "type": "PERMANENT"
+          }
+        }
+      ],
+      "slot": {
+        "type": "MAIN_HAND",
+        "name": "Main Hand"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Spellblade",
+      "media": {
+        "id": 100227
+      },
+      "item_class": {
+        "name": "Weapon",
+        "id": 2
+      },
+      "item_subclass": {
+        "name": "Dagger",
+        "id": 15
+      },
+      "inventory_type": {
+        "type": "WEAPON",
+        "name": "One-Hand"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "weapon": {
+        "damage": {
+          "min_value": 4728,
+          "max_value": 8782,
+          "display_string": "4,728 - 8,782 Damage",
+          "damage_class": {
+            "type": "PHYSICAL",
+            "name": "Physical"
+          }
+        },
+        "attack_speed": {
+          "value": 1600,
+          "display_string": "Speed 1.60"
+        },
+        "dps": {
+          "value": 4221.875,
+          "display_string": "(4221.9 damage per second)"
+        }
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 1002,
+          "display": {
+            "display_string": "+1,002 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 668,
+          "display": {
+            "display_string": "+668 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "CRIT_RATING",
+            "name": "Increases your critical strike by %s."
+          },
+          "value": 445,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Increases your critical strike by 445.",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "SPELL_POWER",
+            "name": "Spell Power"
+          },
+          "value": 8926,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Spell Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "MASTERY_RATING",
+            "name": "Mastery"
+          },
+          "value": 445,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Mastery",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 3874,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 597719,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "59",
+          "silver": "77",
+          "copper": "19"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "durability": {
+        "value": 73,
+        "display_string": "Durability 73 / 80"
+      }
+    },
+    {
+      "item": {
+        "id": 100237
+      },
+      "enchantments": [
+        {
+          "display_string": "Enchanted: +165 Intellect",
+          "source_item": {
+            "name": "Enchant Off-Hand - Major Intellect",
+            "id": 74729
+          },
+          "enchantment_id": 4434,
+          "enchantment_slot": {
+            "id": 0,
+            "type": "PERMANENT"
+          }
+        }
+      ],
+      "slot": {
+        "type": "OFF_HAND",
+        "name": "Off Hand"
+      },
+      "quantity": 1,
+      "quality": {
+        "type": "EPIC",
+        "name": "Epic"
+      },
+      "name": "Grievous Gladiator's Reprieve",
+      "media": {
+        "id": 100237
+      },
+      "item_class": {
+        "name": "Armor",
+        "id": 4
+      },
+      "item_subclass": {
+        "name": "Miscellaneous",
+        "id": 0
+      },
+      "inventory_type": {
+        "type": "HOLDABLE",
+        "name": "Held In Off-hand"
+      },
+      "binding": {
+        "type": "ON_ACQUIRE",
+        "name": "Binds when picked up"
+      },
+      "stats": [
+        {
+          "type": {
+            "type": "STAMINA",
+            "name": "Stamina"
+          },
+          "value": 1302,
+          "display": {
+            "display_string": "+1,302 Stamina",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "INTELLECT",
+            "name": "Intellect"
+          },
+          "value": 868,
+          "display": {
+            "display_string": "+868 Intellect",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "SPIRIT",
+            "name": "Spirit"
+          },
+          "value": 579,
+          "display": {
+            "display_string": "+579 Spirit",
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "MASTERY_RATING",
+            "name": "Mastery"
+          },
+          "value": 579,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: Mastery",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        },
+        {
+          "type": {
+            "type": "PVP_POWER",
+            "name": "PvP Power"
+          },
+          "value": 3872,
+          "is_equip_bonus": true,
+          "display": {
+            "display_string": "Equip: PvP Power",
+            "color": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 1.0
+            }
+          }
+        }
+      ],
+      "sell_price": {
+        "value": 373876,
+        "display_strings": {
+          "header": "Sell Price:",
+          "gold": "37",
+          "silver": "38",
+          "copper": "76"
+        }
+      },
+      "requirements": {
+        "level": {
+          "value": 90,
+          "display_string": "Requires Level 90"
+        },
+        "faction": {
+          "value": {
+            "type": "ALLIANCE",
+            "name": "Alliance"
+          },
+          "display_string": "Alliance Only"
+        }
+      },
+      "is_subclass_hidden": true
+    }
+  ],
+  "equipped_item_sets": [
+    {},
+    {
+      "item_set": {
+        "name": "Gladiator's Distinction",
+        "id": 1203
+      },
+      "items": [
+        {
+          "item": {
+            "name": "Grievous Gladiator's Medallion of Meditation",
+            "id": 100618
+          },
+          "is_equipped": true
+        },
+        {
+          "item": {
+            "name": "Grievous Gladiator's Insignia of Dominance",
+            "id": 100491
+          },
+          "is_equipped": true
+        }
+      ],
+      "effects": [
+        {
+          "display_string": "Set: Increases PvP Resilience by 5,280.",
+          "required_count": 2,
+          "is_active": true
+        }
+      ],
+      "display_string": "Gladiator's Distinction (2/2)"
+    },
+    {
+      "item_set": {
+        "name": "Gladiator's Refuge",
+        "id": 1105
+      },
+      "items": [
+        {
+          "item": {
+            "name": "Grievous Gladiator's Kodohide Gloves",
+            "id": 100268
+          },
+          "is_equipped": true
+        },
+        {
+          "item": {
+            "name": "Gladiator's Kodohide Helm",
+            "id": 88202
+          }
+        },
+        {
+          "item": {
+            "name": "Grievous Gladiator's Kodohide Legguards",
+            "id": 100272
+          },
+          "is_equipped": true
+        },
+        {
+          "item": {
+            "name": "Grievous Gladiator's Kodohide Robes",
+            "id": 100274
+          },
+          "is_equipped": true
+        },
+        {
+          "item": {
+            "name": "Grievous Gladiator's Kodohide Spaulders",
+            "id": 100276
+          },
+          "is_equipped": true
+        }
+      ],
+      "effects": [
+        {
+          "display_string": "Set: Increases PvP power by 500.",
+          "required_count": 2,
+          "is_active": true
+        },
+        {
+          "display_string": "Set: Reduces the cooldown of your Swiftmend ability by 2 sec.",
+          "required_count": 2,
+          "is_active": true
+        },
+        {
+          "display_string": "Set: Increases PvP Power by 1,000.",
+          "required_count": 4,
+          "is_active": true
+        },
+        {
+          "display_string": "Set: Reduces the cooldown of your Ironbark ability by 30 sec.",
+          "required_count": 4,
+          "is_active": true
+        }
+      ],
+      "display_string": "Gladiator's Refuge (4/5)"
+    },
+    {
+      "item_set": {
+        "name": "Gladiator's Wildhide",
+        "id": 1107
+      },
+      "items": [
+        {
+          "item": {
+            "name": "Gladiator's Wyrmhide Gloves",
+            "id": 88256
+          }
+        },
+        {
+          "item": {
+            "name": "Grievous Gladiator's Wyrmhide Helm",
+            "id": 100287
+          },
+          "is_equipped": true
+        },
+        {
+          "item": {
+            "name": "Gladiator's Wyrmhide Legguards",
+            "id": 88258
+          }
+        },
+        {
+          "item": {
+            "name": "Gladiator's Wyrmhide Robes",
+            "id": 88259
+          }
+        },
+        {
+          "item": {
+            "name": "Gladiator's Wyrmhide Spaulders",
+            "id": 88260
+          }
+        }
+      ],
+      "effects": [
+        {
+          "display_string": "(2) Set: Increases PvP power by 500.",
+          "required_count": 2
+        },
+        {
+          "display_string": "(2) Set: While not in an Eclipse state critical attacks done to you restore 20 Solar or 20 Lunar energy whichever is more beneficial to you. This effect can only occur once every 6 sec.",
+          "required_count": 2
+        },
+        {
+          "display_string": "(4) Set: Increases PvP Power by 1,000.",
+          "required_count": 4
+        },
+        {
+          "display_string": "(4) Set: Your Astral Communion ability can be used while moving.",
+          "required_count": 4
+        }
+      ],
+      "display_string": "Gladiator's Wildhide (1/5)"
+    }
+  ]
+}

@@ -1,0 +1,249 @@
+{
+  "specializations": [
+    {
+      "specialization": {
+        "name": "Balance",
+        "id": 102
+      },
+      "talents": [
+        {
+          "talent": {
+            "name": "Displacer Beast",
+            "id": 18570
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Displacer Beast",
+              "id": 102280
+            },
+            "description": "Teleports the Druid up to 20 yards forward, activates Cat Form, and increases movement speed by 50% for 4 sec.",
+            "cast_time": "Instant",
+            "cooldown": "30 sec cooldown"
+          }
+        },
+        {
+          "talent": {
+            "name": "Typhoon",
+            "id": 18577
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Typhoon",
+              "id": 132469
+            },
+            "description": "Summons a violent Typhoon that strikes targets in front of the caster within 30 yards, knocking them back and dazing them for 6 sec.  Useable in all shapeshift forms.",
+            "cast_time": "Instant",
+            "cooldown": "30 sec cooldown"
+          }
+        },
+        {
+          "talent": {
+            "name": "Heart of the Wild",
+            "id": 18584
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Heart of the Wild",
+              "id": 108288
+            },
+            "description": "Increases Stamina, Agility, and Intellect by 6%.\r\n\r\nWhen activated, increases all healing done and dramatically improves the Druid's ability to perform roles outside of their specialization for 45 sec. \r\n\r\nGrants the following benefits based on current specialization:\r\n\r\nNon-Guardian\r\nWhile in Bear Form, Agility, Expertise, Hit Chance, and armor bonuses increased, Vengeance granted, chance to be hit by melee critical strikes reduced.\r\n\r\nNon-Feral\r\nWhile in Cat Form, Agility, Hit Chance, and Expertise increased.\r\n\r\nNon-Restoration\r\nMana cost of all healing spells reduced by 100%. Guardian Druids may also cast Rejuvenation while shapeshifted.\r\n\r\nNon-Balance\r\nSpell Damage and Hit Chance increased. Mana cost of all damage spells reduced by 100%.",
+            "cast_time": "Instant",
+            "cooldown": "6 min cooldown"
+          }
+        },
+        {
+          "talent": {
+            "name": "Force of Nature",
+            "id": 18580
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Force of Nature",
+              "id": 106737
+            },
+            "description": "Summons a Treant to assist in the Druid's current combat role for 15 sec.  Useable in all shapeshift forms.\r\n\r\nBalance\r\nCasts Wrath for 12,369 to 12,615 Nature damage every 2 sec and will cast Entangling Roots.\r\n  \r\nFeral\r\nMelees for 2,251 Physical damage every 2 sec and will cast Entangling Roots and Rake.\r\n\r\nGuardian\r\nMelees for 11 Physical damage every 2 sec and will use Taunt.\r\n\r\nRestoration\r\nHeals a nearby injured ally for 12,857 to 15,906 every 2.5 sec and will use Swiftmend.",
+            "cast_time": "Instant",
+            "range": "40 yd range"
+          }
+        },
+        {
+          "talent": {
+            "name": "Ursol's Vortex",
+            "id": 18582
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Ursol's Vortex",
+              "id": 102793
+            },
+            "description": "Conjures a vortex of wind at the destination location that reduces the movement speed of all enemies within 8 yards by 50%.\r\n\r\nThe first time an enemy attempts to leave the vortex, winds will pull that enemy back to its center.\r\n\r\nLasts 10 sec.  Useable in all shapeshift forms.",
+            "cast_time": "Instant",
+            "range": "30 yd range",
+            "cooldown": "1 min cooldown"
+          }
+        },
+        {
+          "talent": {
+            "name": "Ysera's Gift",
+            "id": 18572
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Ysera's Gift",
+              "id": 145108
+            },
+            "description": "Every 5 sec, heals you for 5% of your maximum health.  If you are at full health, the most injured nearby ally will be healed instead.",
+            "cast_time": "Passive"
+          }
+        }
+      ],
+      "specialization_name": "Balance"
+    },
+    {
+      "specialization": {
+        "name": "Restoration",
+        "id": 105
+      },
+      "talents": [
+        {
+          "talent": {
+            "name": "Displacer Beast",
+            "id": 18570
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Displacer Beast",
+              "id": 102280
+            },
+            "description": "Teleports the Druid up to 20 yards forward, activates Cat Form, and increases movement speed by 50% for 4 sec.",
+            "cast_time": "Instant",
+            "cooldown": "30 sec cooldown"
+          }
+        },
+        {
+          "talent": {
+            "name": "Heart of the Wild",
+            "id": 18584
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Heart of the Wild",
+              "id": 108288
+            },
+            "description": "Increases Stamina, Agility, and Intellect by 6%.\r\n\r\nWhen activated, increases all healing done and dramatically improves the Druid's ability to perform roles outside of their specialization for 45 sec. \r\n\r\nGrants the following benefits based on current specialization:\r\n\r\nNon-Guardian\r\nWhile in Bear Form, Agility, Expertise, Hit Chance, and armor bonuses increased, Vengeance granted, chance to be hit by melee critical strikes reduced.\r\n\r\nNon-Feral\r\nWhile in Cat Form, Agility, Hit Chance, and Expertise increased.\r\n\r\nNon-Restoration\r\nMana cost of all healing spells reduced by 100%. Guardian Druids may also cast Rejuvenation while shapeshifted.\r\n\r\nNon-Balance\r\nSpell Damage and Hit Chance increased. Mana cost of all damage spells reduced by 100%.",
+            "cast_time": "Instant",
+            "cooldown": "6 min cooldown"
+          }
+        },
+        {
+          "talent": {
+            "name": "Typhoon",
+            "id": 18577
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Typhoon",
+              "id": 132469
+            },
+            "description": "Summons a violent Typhoon that strikes targets in front of the caster within 30 yards, knocking them back and dazing them for 6 sec.  Useable in all shapeshift forms.",
+            "cast_time": "Instant",
+            "cooldown": "30 sec cooldown"
+          }
+        },
+        {
+          "talent": {
+            "name": "Cenarion Ward",
+            "id": 18574
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Cenarion Ward",
+              "id": 102351
+            },
+            "description": "Protects a friendly target, causing any damage taken to heal the target for 47,495 every 2 sec for 6 sec.  Gaining the healing effect consumes the Cenarion Ward.  Useable in all shapeshift forms.  Lasts 30 sec.",
+            "cast_time": "Instant",
+            "power_cost": "8,880 Mana",
+            "range": "40 yd range",
+            "cooldown": "30 sec cooldown"
+          }
+        },
+        {
+          "talent": {
+            "name": "Disorienting Roar",
+            "id": 18581
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Disorienting Roar",
+              "id": 99
+            },
+            "description": "Invokes the spirit of Ursol to roar, disorienting all enemies within 10 yards for 3 sec.  Any damage caused will remove the effect.  Useable in all shapeshift forms.",
+            "cast_time": "Instant",
+            "power_cost": null,
+            "cooldown": "30 sec cooldown"
+          }
+        },
+        {
+          "talent": {
+            "name": "Soul of the Forest",
+            "id": 19677
+          },
+          "spell_tooltip": {
+            "spell": {
+              "name": "Soul of the Forest",
+              "id": 114107
+            },
+            "description": "Aessina's blessing grants a benefit which varies by your combat specialization.\r\n\r\nBalance\r\nYour Wrath, Starfire, and Starsurge casts have a 8% chance to cause your next Astral Communion to instantly grant 100 Lunar or Solar Power.\r\n\r\nFeral\r\nYour finishing moves grant 4 Energy per combo point.\r\n\r\nGuardian\r\nMangle (Bear) now generates 30% more Rage and deals 15% more damage.\r\n\r\nRestoration\r\nYou gain 100% haste for your next spell when you cast Swiftmend.",
+            "cast_time": "Passive"
+          }
+        }
+      ],
+      "specialization_name": "Restoration"
+    }
+  ],
+  "active_specialization": {
+    "name": "Restoration",
+    "id": 105
+  },
+  "character": {
+    "name": "Nurfme",
+    "id": 100708252,
+    "realm": {
+      "name": "Ra-den",
+      "id": 6361,
+      "slug": "raden"
+    }
+  },
+  "specialization_groups": [
+    {
+      "is_active": false,
+      "glyphs": [
+        {
+          "name": "Glyph of Barkskin",
+          "id": 676
+        },
+        {
+          "name": "Glyph of Cyclone",
+          "id": 675
+        }
+      ]
+    },
+    {
+      "is_active": true,
+      "glyphs": [
+        {
+          "name": "Glyph of Cyclone",
+          "id": 675
+        },
+        {
+          "name": "Glyph of Barkskin",
+          "id": 676
+        },
+        {
+          "name": "Glyph of Efflorescence",
+          "id": 1062
+        }
+      ]
+    }
+  ]
+}

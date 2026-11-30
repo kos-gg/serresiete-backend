@@ -34,7 +34,7 @@ open class SingleFieldSerializer<T>(
 
 open class ListFieldSerializer<T>(
     private val elementSerializer: KSerializer<T>,
-    private val extractElement: (JsonObject) -> T?
+    private val extractElement: (JsonObject) -> T
 ) : KSerializer<List<T>> {
     override val descriptor: SerialDescriptor =
         ListSerializer(elementSerializer).descriptor
@@ -42,7 +42,7 @@ open class ListFieldSerializer<T>(
     override fun deserialize(decoder: Decoder): List<T> {
         require(decoder is JsonDecoder)
         val jsonArray = decoder.decodeJsonElement().jsonArray
-        return jsonArray.mapNotNull { element -> extractElement(element.jsonObject) }
+        return jsonArray.map { element -> extractElement(element.jsonObject) }
     }
 
     override fun serialize(encoder: Encoder, value: List<T>) {

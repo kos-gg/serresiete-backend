@@ -11,10 +11,11 @@ import com.kos.datacache.BlizzardMockHelper.getWowSpecializationsResponse
 import com.kos.datacache.BlizzardMockHelper.getWowSpecializationsResponseString
 import com.kos.datacache.BlizzardMockHelper.getWowStatsResponse
 import com.kos.datacache.BlizzardMockHelper.getWowStatsResponseString
-import com.kos.datacache.domain.WowResistances
-import com.kos.datacache.domain.WowSpecialization
+import com.kos.datacache.BlizzardMockHelper.wowClassicResponse
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.assertThrows
 import kotlin.test.Test
 
 class BlizzardDomainTest {
@@ -69,30 +70,24 @@ class BlizzardDomainTest {
         )
     }
 
-    private fun mopResponse(file: String) =
-        javaClass.classLoader.getResourceAsStream("unit/wow-classic/$file")!!.bufferedReader().readText()
-
     @Test
-    fun `a mop classic stats response has no defense nor resistances`() {
-        val stats = json.decodeFromString<GetWowCharacterStatsResponse>(mopResponse("mop-statistics-response.json")).toWowStats()
-
-        assertEquals(null, stats.defense)
-        assertEquals(WowResistances(), stats.resistances)
+    fun `the era stats reader rejects a response without defense nor resistances`() {
+        assertThrows<SerializationException> {
+            json.decodeFromString<GetWowCharacterStatsResponse>(wowClassicResponse("mop-level-90-statistics-response.json"))
+        }
     }
 
     @Test
-    fun `a mop classic specializations response without specialization groups has no active specializations`() {
-        val specializations = json.decodeFromString<GetWowSpecializationsResponse>(mopResponse("mop-specializations-response.json"))
-
-        assertEquals(emptyList<WowSpecialization>(), specializations.toActiveSpecializations())
+    fun `the era specializations reader rejects a response without specialization groups`() {
+        assertThrows<SerializationException> {
+            json.decodeFromString<GetWowSpecializationsResponse>(wowClassicResponse("mop-specializations-response.json"))
+        }
     }
 
     @Test
-    fun `a mop classic equipment response skips the enchantments blizzard gives no text`() {
-        val equipment = json.decodeFromString<GetWowEquipmentResponse>(mopResponse("mop-equipment-response.json"))
-
-        val waist = equipment.equippedItems.single { it.slot.name == "Waist" }
-        assertEquals(true, waist.enchantments.none { it.isBlank() })
-        assertEquals(15, equipment.equippedItems.size)
+    fun `the era equipment reader rejects an enchantment without text`() {
+        assertThrows<IllegalArgumentException> {
+            json.decodeFromString<GetWowEquipmentResponse>(wowClassicResponse("mop-level-90-equipment-response.json"))
+        }
     }
 }

@@ -113,6 +113,24 @@ interface BlizzardClient {
         character: String
     ): Either<ClientError, WowStats>
 
+    suspend fun getMopCharacterEquipment(
+        region: String,
+        realm: String,
+        character: String
+    ): Either<ClientError, List<WowEquippedItemRef>>
+
+    suspend fun getMopCharacterStats(
+        region: String,
+        realm: String,
+        character: String
+    ): Either<ClientError, WowMopStats>
+
+    suspend fun getMopCharacterSpecializations(
+        region: String,
+        realm: String,
+        character: String
+    ): Either<ClientError, WowMopTalents>
+
     suspend fun getItemMedia(mode: WowClassicMode, region: String, id: Long): Either<ClientError, String?>
     suspend fun getItem(mode: WowClassicMode, region: String, id: Long): Either<ClientError, WowItemDetails>
     suspend fun getClassicGuildRoster(

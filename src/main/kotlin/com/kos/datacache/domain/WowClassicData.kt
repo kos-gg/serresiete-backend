@@ -48,11 +48,11 @@ data class WowWeaponStats(
 
 @Serializable
 data class WowResistances(
-    val fire: Int? = null,
+    val fire: Int,
     val holy: Int? = null,
-    val shadow: Int? = null,
-    val nature: Int? = null,
-    val arcane: Int? = null,
+    val shadow: Int,
+    val nature: Int,
+    val arcane: Int,
     val frost: Int? = null
 )
 
@@ -79,7 +79,7 @@ data class WowStats(
     val block: Double,
     val rangedCrit: Double,
     val spirit: Int,
-    val defense: Int? = null,
+    val defense: Int,
     val resistances: WowResistances
 )
 
@@ -102,6 +102,10 @@ data class WowTalents(
     val specializations: List<WowSpecialization>
 )
 
+sealed interface WowClassicCharacterData : Data {
+    val items: List<WowItem>
+}
+
 @Serializable
 @SerialName("wow_classic")
 data class WowClassicData(
@@ -119,11 +123,11 @@ data class WowClassicData(
     val region: String,
     val guild: String?,
     val experience: Int,
-    val items: List<WowItem>,
+    override val items: List<WowItem>,
     val faction: String,
     val avatar: String?,
     val stats: WowStats,
     val specializations: WowTalents,
     @Serializable(with = OffsetDateTimeSerializer::class)
     val lastLogin: OffsetDateTime
-) : Data
+) : WowClassicCharacterData

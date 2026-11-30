@@ -1,6 +1,11 @@
 package com.kos.datacache
 
+import com.kos.datacache.domain.Data
 import com.kos.datacache.domain.WowData
+import com.kos.sources.wowclassic.toWowClassicProgressionData
+import com.kos.views.Game
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import com.kos.datacache.domain.LolData
 import com.kos.datacache.TestHelper.lolDataCache
 import com.kos.datacache.TestHelper.wowDataCache
@@ -65,6 +70,25 @@ class DataCacheServiceTest {
             val data = createService(repo).getData(listOf(1), oldFirst = true)
             assertEquals(1, data.size)
             assertEquals(listOf(0.0), (data as List<WowData>).map { it.score })
+        }
+    }
+
+    @Test
+    fun `i can get wow classic progression data`() {
+        runBlocking {
+            val progressionData = BlizzardMockHelper.getCharacterProfile(basicWowClassicEntity).getOrNull()!!
+                .toWowClassicProgressionData(
+                    "eu",
+                    null,
+                    emptyList(),
+                    BlizzardMockHelper.getMopCharacterStats().getOrNull()!!,
+                    BlizzardMockHelper.getMopCharacterSpecializations().getOrNull()!!
+                )
+            val repo = DataCacheInMemoryRepository().withState(
+                listOf(wowDataCache.copy(data = Json.encodeToString<Data>(progressionData), game = Game.WOW_CLASSIC))
+            )
+
+            assertEquals(listOf<Data>(progressionData), createService(repo).getData(listOf(1), oldFirst = true))
         }
     }
 
