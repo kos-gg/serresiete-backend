@@ -64,6 +64,9 @@ val ViewExtraArguments?.isGuild: Boolean
 val ViewExtraArguments?.classicMode: WowClassicMode?
     get() = (this as? WowClassicExtraArguments)?.mode
 
+val ViewExtraArguments?.hasClassicMode: Boolean
+    get() = this is WowClassicExtraArguments && mode.isClassic
+
 @Serializable
 data class GetViewsResponse(val metadata: ViewMetadata? = null, val records: List<SimpleView>)
 
