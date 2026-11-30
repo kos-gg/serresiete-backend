@@ -190,7 +190,6 @@ fun Application.module() {
 
     val wowClassicEntitySynchronizer = WowClassicEntitySynchronizer(
         dataCacheRepository,
-        entitiesRepository,
         raiderIoHttpClient,
         blizzardClient,
         WowItemsDatabaseRepository(db),
@@ -229,7 +228,7 @@ fun Application.module() {
         )
 
     val wowClassicGuildUpdater =
-        WowClassicGuildUpdater(wowClassicGuildResolver, wowClassicResolver, entitiesRepository, viewsRepository)
+        WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
     val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
     val wowForeverGuildUpdater = GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
 

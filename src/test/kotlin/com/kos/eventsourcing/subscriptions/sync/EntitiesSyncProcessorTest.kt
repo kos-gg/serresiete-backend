@@ -1,5 +1,6 @@
 package com.kos.eventsourcing.subscriptions.sync
 
+import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
 import com.kos.entities.guilds.GuildUpdater
 import org.mockito.Mockito.mock
@@ -78,7 +79,7 @@ class EntitiesSyncProcessorTest {
 
             val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
             val wowClassicGuildUpdater =
-                WowClassicGuildUpdater(wowClassicGuildResolver, wowClassicResolver, entitiesRepository, viewsRepository)
+                WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository())
             val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
             val entitiesResolver = EntityResolverProvider(

@@ -8,6 +8,7 @@ import com.kos.entities.domain.WowClassicMode
 import com.kos.sources.wowclassic.WowEquippedItemRef
 import com.kos.sources.wowclassic.WowItemDetails
 import com.kos.entities.domain.WowCharacter
+import com.kos.entities.domain.WowCharacterStatus
 import com.kos.entities.domain.WowForeverCharacter
 import com.kos.entities.domain.WowForeverGuildRoster
 import com.kos.sources.wow.MythicKeystoneProfile
@@ -20,6 +21,13 @@ interface BlizzardClient {
         realm: String,
         character: String
     ): Either<ClientError, WowCharacter>
+
+    suspend fun getClassicCharacterStatus(
+        mode: WowClassicMode,
+        region: String,
+        realm: String,
+        character: String
+    ): Either<ClientError, WowCharacterStatus>
 
     suspend fun getRetailProfile(
         region: String,

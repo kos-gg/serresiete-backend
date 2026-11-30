@@ -1,41 +1,47 @@
 package com.kos.sources.wowclassic
 
 import arrow.core.Either
+import com.kos.datacache.repository.DataCacheRepository
 import com.kos.entities.EntityUpdater
 import com.kos.entities.GuildUpdateFailed
 import com.kos.entities.PartialFailure
+import com.kos.entities.domain.WowClassicMode
+import com.kos.entities.domain.WowEntityRequest
+import com.kos.entities.guilds.GuildUpdater
 import com.kos.entities.guilds.WowGuild
 import com.kos.entities.repository.EntitiesRepository
-import com.kos.views.Game
 import com.kos.views.classicMode
 import com.kos.views.repository.ViewsRepository
 
 class WowClassicGuildUpdater(
-    private val guildResolver: WowClassicGuildResolver,
-    private val resolver: WowClassicEntityResolver,
-    private val entitiesRepository: EntitiesRepository,
-    private val viewsRepository: ViewsRepository
+    guildResolver: WowClassicGuildResolver,
+    entitiesRepository: EntitiesRepository,
+    private val viewsRepository: ViewsRepository,
+    dataCacheRepository: DataCacheRepository
 ) : EntityUpdater<Pair<WowGuild, String>> {
+
+    private val guildUpdater = GuildUpdater(guildResolver, entitiesRepository, viewsRepository)
+    private val cachedData = WowClassicCachedData(dataCacheRepository)
 
     override suspend fun update(
         entities: List<Pair<WowGuild, String>>
     ): List<PartialFailure> =
         entities.mapNotNull { (guild, viewId) ->
-            Either.catch { updateGuild(guild, viewId) }
-                .leftOrNull()
-                ?.let { GuildUpdateFailed(guild, it) }
+            Either.catch { modeOf(viewId, guild) }.fold(
+                ifLeft = { GuildUpdateFailed(guild, it) },
+                ifRight = { mode ->
+                    val request = WowEntityRequest(guild.name, guild.region, guild.realm, mode = mode)
+                    guildUpdater.update(guild, request, listOf(viewId), canLeaveView(mode))
+                }
+            )
         }
 
-    private suspend fun updateGuild(guild: WowGuild, viewId: String) {
-        val mode = checkNotNull(viewsRepository.get(viewId)?.extraArguments.classicMode) {
+    private suspend fun modeOf(viewId: String, guild: WowGuild): WowClassicMode =
+        checkNotNull(viewsRepository.get(viewId)?.extraArguments.classicMode) {
             "view $viewId of WoW Classic guild ${guild.name} has no mode"
         }
-        val (_, roster) = guildResolver.resolveRoster(mode, guild.region, guild.realm, guild.name)
-        val resolved = resolver.resolve(roster)
-        val inserted = entitiesRepository.insert(resolved.entities.map { it.first }, Game.WOW_CLASSIC)
-        val entitiesToAssociate =
-            inserted.map { it.id to null } + resolved.existing.map { it.first.id to it.second }
 
-        viewsRepository.associateEntitiesIdsToView(entitiesToAssociate, viewId)
-    }
+    private fun canLeaveView(mode: WowClassicMode): suspend (entityId: Long) -> Boolean =
+        if (mode == WowClassicMode.ERA_HARDCORE) { entityId -> !cachedData.isDead(entityId) }
+        else { _ -> true }
 }

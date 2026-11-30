@@ -1,5 +1,6 @@
 package com.kos.tasks.runners
 
+import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.guilds.repository.WowGuildsState
 import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
 import com.kos.entities.guilds.WowGuild
@@ -41,7 +42,7 @@ class UpdateWowClassicGuildsTaskRunnerTest {
         EntityResolverProvider(wowResolver = mock(), wowGuildResolver = mock(), wowClassicResolver = wowClassicResolver, wowClassicGuildResolver = wowClassicGuildResolver, lolResolver = mock(), wowForeverResolver = mock(), wowForeverGuildResolver = mock()),
         mock(),
         mock(),
-        WowClassicGuildUpdater(wowClassicGuildResolver, wowClassicResolver, entitiesRepository, viewsRepository),
+        WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository()),
         mock(),
         mock(),
         mock()

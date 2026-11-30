@@ -160,7 +160,6 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val lolEntitySynchronizer = LolEntitySynchronizer(dataCacheRepository, riotHttpClient)
     val wowClassicEntitySynchronizer = WowClassicEntitySynchronizer(
         dataCacheRepository,
-        entitiesRepository,
         raiderIoHttpClient,
         blizzardClient,
         wowItemsDatabaseRepository
@@ -187,7 +186,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val dataCacheService = DataCacheService(dataCacheRepository, entitiesRepository, eventStore)
 
     val wowClassicGuildUpdater =
-        WowClassicGuildUpdater(wowClassicGuildResolver, wowClassicResolver, entitiesRepository, viewsRepository)
+        WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
     val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
     val wowForeverGuildUpdater = GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
     val entitiesService = EntitiesService(

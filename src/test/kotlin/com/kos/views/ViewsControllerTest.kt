@@ -113,7 +113,7 @@ class ViewsControllerTest {
 
         val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
         val wowClassicGuildUpdater =
-            WowClassicGuildUpdater(wowClassicGuildResolver, wowClassicResolver, entitiesRepository, viewsRepositoryWithState)
+            WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepositoryWithState, dataCacheRepository)
         val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepositoryWithState)
 
         val entitiesService = EntitiesService(

@@ -17,10 +17,12 @@ import com.kos.entities.repository.EntitiesDatabaseRepository
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.EventType
 import com.kos.eventsourcing.events.RequestToBeSynced
+import com.kos.eventsourcing.events.ViewCreatedEvent
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
 import com.kos.sources.wowforever.media.WowForeverMediaDatabaseRepository
 import com.kos.sources.wowforever.media.WowForeverMediaKind
 import com.kos.views.Game
+import com.kos.views.WowClassicExtraArguments
 import io.cucumber.java.en.And
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
@@ -172,6 +174,21 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
         scenarioVariables.operationId = operationId
         runBlocking {
             eventStore.save(Event("/entity/-1", operationId, RequestToBeSynced(request, Game.WOW_CLASSIC), "owner"))
+        }
+    }
+
+    @Given("a WOW_CLASSIC view sync event is posted for {string} {string} {string}")
+    fun wowClassicViewSyncEventPosted(name: String, realm: String, region: String) {
+        val operationId = UUID.randomUUID().toString()
+        scenarioVariables.operationId = operationId
+        runBlocking {
+            val entity = entitiesRepo.get(wowClassicEntityRequest(name, realm, region) as EntityRequest, Game.WOW_CLASSIC)
+            assertNotNull(entity, "Entity $name not found in database")
+            val view = ViewCreatedEvent(
+                "view-of-$name", "view", "owner", listOf(entity.id), true, Game.WOW_CLASSIC, false,
+                WowClassicExtraArguments(acceptanceClassicMode)
+            )
+            eventStore.save(Event("/views/${view.id}", operationId, view, "owner"))
         }
     }
 

@@ -1,5 +1,6 @@
 package com.kos.entities
 
+import com.kos.datacache.repository.DataCacheInMemoryRepository
 import arrow.core.Either
 import com.kos.clients.NotFound
 import com.kos.clients.TimeoutError
@@ -662,7 +663,7 @@ class EntitiesServiceTest {
 
         val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
         val wowClassicGuildUpdater =
-            WowClassicGuildUpdater(wowClassicGuildResolver, wowClassicResolver, entitiesRepository, viewsRepository)
+            WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository())
         val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
         return EntitiesService(

@@ -10,6 +10,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.math.absoluteValue
 
 private fun readResource(path: String): String =
     object {}.javaClass.classLoader.getResourceAsStream(path)!!
@@ -24,6 +25,10 @@ private fun HttpRequestData.hasClassicNamespace(): Boolean =
 
 private fun HttpRequestData.hasMalformedClassicNamespace(): Boolean =
     battlenetNamespace()?.let { it.contains("classic") && !classicNamespace.matches(it) } == true
+
+private fun mockedClassicCharacterId(name: String): Long =
+    if (name.equals("sanxei", ignoreCase = true)) mockedClassicCharacterId
+    else name.lowercase().hashCode().toLong().absoluteValue
 
 val mockHttpClient = HttpClient(MockEngine) {
     engine {
@@ -176,6 +181,25 @@ val mockHttpClient = HttpClient(MockEngine) {
                     }
                 }
 
+                path.contains("/profile/wow/character/") && path.endsWith("/status") -> {
+                    val status = MockConfig.blizzardProfileStatusOverride ?: HttpStatusCode.OK
+                    val characterName = path.removeSuffix("/status").substringAfterLast("/")
+                    when {
+                        status != HttpStatusCode.OK -> respond("", status, json)
+                        characterName.equals("NonExistentEntity", ignoreCase = true) ->
+                            respond("", HttpStatusCode.NotFound, json)
+
+                        characterName.equals("UncheckedEntity", ignoreCase = true) ->
+                            respond("", HttpStatusCode.InternalServerError, json)
+
+                        else -> respond(
+                            """{"id": ${mockedClassicCharacterId(characterName)}, "is_valid": true}""",
+                            HttpStatusCode.OK,
+                            json
+                        )
+                    }
+                }
+
                 path.contains("/profile/wow/character/") -> {
                     val status = MockConfig.blizzardProfileStatusOverride ?: HttpStatusCode.OK
                     val characterName = path.substringAfterLast("/")
@@ -186,6 +210,13 @@ val mockHttpClient = HttpClient(MockEngine) {
 
                         characterName.equals("UncheckedEntity", ignoreCase = true) ->
                             respond("", HttpStatusCode.InternalServerError, json)
+                        request.hasClassicNamespace() -> respond(
+                            readResource("acceptance/files/responses/wow-classic/blizzard-character-profile-response.json")
+                                .replaceFirst("$mockedClassicCharacterId", "${mockedClassicCharacterId(characterName)}"),
+                            status,
+                            json
+                        )
+
                         else -> respond(
                             readResource("acceptance/files/responses/wow-classic/blizzard-character-profile-response.json"),
                             status,

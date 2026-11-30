@@ -420,3 +420,5 @@ data class WowCharacter(
     val lastLogin: OffsetDateTime
 )
 
+data class WowCharacterStatus(val id: Long, val isValid: Boolean)
+

@@ -80,7 +80,11 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
 
     override suspend fun get(request: EntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
         request as WowEntityRequest
-        WowClassicEntities.selectAll().where { sameCharacter(request) }.map { resultRowToEntity(it) }.singleOrNull()
+        WowClassicEntities.selectAll().where { sameCharacter(request) }
+            .orderBy(WowClassicEntities.id, SortOrder.DESC)
+            .limit(1)
+            .map { resultRowToEntity(it) }
+            .singleOrNull()
     }
 
     override suspend fun get(entity: InsertEntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {

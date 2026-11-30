@@ -16,6 +16,8 @@ fun String.toGame(): Game = Game.valueOf(uppercase())
 
 val acceptanceClassicMode = WowClassicMode.ERA_HARDCORE
 
+const val mockedClassicCharacterId = 30758927L
+
 fun wowEntityRequest(name: String, realm: String, region: String): WowEntityRequest =
     WowEntityRequest(name, region, realm)
 
@@ -29,7 +31,7 @@ fun wowClassicEntityRequest(
 fun storedWowEntityRequest(game: Game, name: String, realm: String, region: String): WowEntityRequest =
     when (game) {
         Game.WOW -> WowEntityRequest(name, region, realm, 1L)
-        Game.WOW_CLASSIC -> wowClassicEntityRequest(name, realm, region)
+        Game.WOW_CLASSIC -> wowClassicEntityRequest(name, realm, region).copy(blizzardId = mockedClassicCharacterId)
         else -> wowEntityRequest(name, realm, region)
     }
 

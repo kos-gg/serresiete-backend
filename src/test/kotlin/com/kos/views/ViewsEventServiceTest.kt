@@ -1,5 +1,6 @@
 package com.kos.views
 
+import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.guilds.repository.WowGuildsState
 import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
 import com.kos.entities.guilds.WowGuild
@@ -25,6 +26,7 @@ import com.kos.entities.EntitiesTestHelper.basicWowEntity2
 import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
 import com.kos.entities.EntityResolverProvider
 import com.kos.entities.domain.LolEntityRequest
+import com.kos.entities.domain.WowEntity
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntity
 import com.kos.entities.domain.WowForeverEntityRequest
@@ -495,6 +497,35 @@ class ViewsEventServiceTest {
         }
 
         @Test
+        fun `a hardcore view gets the character that now has the name while other views keep the old one`() {
+            runBlocking {
+                val mode = WowClassicMode.ERA_HARDCORE
+                `when`(blizzardClient.getClassicProfile(mode, request.region, request.realm, request.name))
+                    .thenReturn(Either.Right(BlizzardMockHelper.getCharacterProfile(request).getOrNull()!!.copy(id = 999)))
+                val oldPepe = WowEntity(1, request.name, request.region, request.realm, 12345, mode)
+                val oldView = basicSimpleWowView.copy(
+                    id = "old-view",
+                    game = Game.WOW_CLASSIC,
+                    entitiesIds = listOf(oldPepe.id),
+                    extraArguments = WowClassicExtraArguments(mode)
+                )
+                val viewsEventService = createService(
+                    ViewsState(listOf(oldView), listOf()),
+                    EntitiesState(listOf(), listOf(oldPepe), listOf())
+                )
+
+                val created = viewsEventService.createView(
+                    ViewToBeCreatedEvent(
+                        id, name, published, listOf(request), Game.WOW_CLASSIC, owner, false,
+                        WowClassicExtraArguments(mode)
+                    )
+                )
+
+                assertEquals(listOf(2L), created.entities)
+            }
+        }
+
+        @Test
         fun `creating a wow classic guild view fetches the roster and its members in the view's mode`() {
             runBlocking {
                 val mode = WowClassicMode.ERA_HARDCORE
@@ -553,7 +584,7 @@ class ViewsEventServiceTest {
         )
 
         val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
-        val wowClassicGuildUpdater = WowClassicGuildUpdater(wowClassicGuildResolver, wowClassicResolver, entitiesRepository, viewsRepository)
+        val wowClassicGuildUpdater = WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository())
         val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
         val entitiesService = EntitiesService(

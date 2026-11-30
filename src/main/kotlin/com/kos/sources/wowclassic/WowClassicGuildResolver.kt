@@ -10,6 +10,7 @@ import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.GuildRoster
 import com.kos.entities.domain.InsertEntityRequest
 import com.kos.entities.domain.WowClassicMode
+import com.kos.entities.domain.WowEntity
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.classicMode
 import com.kos.entities.repository.EntitiesRepository
@@ -35,7 +36,8 @@ class WowClassicGuildResolver(
     override suspend fun resolveRoster(newMembers: List<WowEntityRequest>): List<InsertEntityRequest> =
         characterResolver.resolve(newMembers).entities.map { (request, _) -> request }
 
-    override fun hasGuildMemberChanged(member: WowEntityRequest, tracked: Entity): Boolean = false
+    override fun hasGuildMemberChanged(member: WowEntityRequest, tracked: Entity): Boolean =
+        (tracked as WowEntity).let { member.name != it.name || member.realm != it.realm }
 
     private fun payload(guildRoster: GuildRoster, guild: WowEntityRequest): WowGuild =
         WowGuild(
@@ -58,7 +60,7 @@ class WowClassicGuildResolver(
         val memberReqs = roster.members
             .asSequence()
             .filter { it.level >= MIN_MEMBER_LEVEL }
-            .map { WowEntityRequest(it.name.lowercase(), region, it.realmSlug ?: realm, mode = mode) }
+            .map { WowEntityRequest(it.name.lowercase(), region, it.realmSlug ?: realm, it.id, mode = mode) }
             .toList()
 
         return Pair(roster, memberReqs)

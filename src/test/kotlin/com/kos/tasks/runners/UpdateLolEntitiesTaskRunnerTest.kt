@@ -1,5 +1,6 @@
 package com.kos.tasks.runners
 
+import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
 import com.kos.tasks.TaskFailed
 import com.kos.tasks.TaskCompleted
@@ -40,7 +41,7 @@ class UpdateLolEntitiesTaskRunnerTest {
         ),
         mock(),
         LolEntityUpdater(riotClient, entitiesRepository),
-        WowClassicGuildUpdater(mock(), mock(), entitiesRepository, ViewsInMemoryRepository()),
+        WowClassicGuildUpdater(mock(), entitiesRepository, ViewsInMemoryRepository(), DataCacheInMemoryRepository()),
         mock(),
         mock(),
         mock()

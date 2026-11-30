@@ -14,6 +14,7 @@ import java.time.ZoneId
 import com.kos.sources.wowclassic.WowEquippedItemRef
 import com.kos.sources.wowclassic.WowItemDetails
 import com.kos.entities.domain.WowCharacter
+import com.kos.entities.domain.WowCharacterStatus
 import com.kos.entities.domain.WowForeverCharacter
 import com.kos.entities.domain.WowForeverGuildMember
 import com.kos.entities.domain.WowForeverGuildRoster
@@ -40,6 +41,8 @@ fun GetWowCharacterResponse.toWowCharacter() = WowCharacter(
     experience = experience,
     lastLogin = OffsetDateTime.ofInstant(Instant.ofEpochMilli(lastLogin), ZoneId.systemDefault())
 )
+
+fun GetWowCharacterStatusResponse.toWowCharacterStatus() = WowCharacterStatus(id = id, isValid = isValid)
 
 fun GetWowForeverCharacterResponse.toWowForeverCharacter() = WowForeverCharacter(
     id = id,

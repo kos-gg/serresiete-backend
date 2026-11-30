@@ -67,7 +67,6 @@ class CacheGameViewDataTaskRunnerTest {
         wowSynchronizer = mock(),
         wowClassicSynchronizer = WowClassicEntitySynchronizer(
             dataCacheRepo,
-            entitiesRepo,
             raiderIoClient,
             blizzardClient,
             wowItemsDatabaseRepository

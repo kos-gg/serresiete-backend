@@ -146,6 +146,13 @@ data class GetWowCharacterResponse(
 )
 
 @Serializable
+data class GetWowCharacterStatusResponse(
+    val id: Long,
+    @SerialName("is_valid")
+    val isValid: Boolean
+)
+
+@Serializable
 data class GetWowForeverCharacterResponse(
     val id: Long,
     val name: String,

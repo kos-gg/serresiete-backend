@@ -52,6 +52,25 @@ class BlizzardHttpClient(
         }.map { it.toWowCharacter() }
     }
 
+    override suspend fun getClassicCharacterStatus(
+        mode: WowClassicMode,
+        region: String,
+        realm: String,
+        character: String
+    ): Either<ClientError, WowCharacterStatus> {
+        logger.debug("getClassicCharacterStatus for $region $realm $character")
+        return fetchFromApi<GetWowCharacterStatusResponse> {
+            client.get(
+                url(
+                    region,
+                    "/profile/wow/character/${encodedName(realm)}/${encodedName(character)}/status?locale=en_US"
+                )
+            ) {
+                header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.PROFILE, mode, region))
+            }
+        }.map { it.toWowCharacterStatus() }
+    }
+
     override suspend fun getRetailProfile(
         region: String,
         realm: String,

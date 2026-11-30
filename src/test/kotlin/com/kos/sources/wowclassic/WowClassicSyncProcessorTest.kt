@@ -3,7 +3,7 @@ package com.kos.sources.wowclassic
 import arrow.core.Either
 import com.kos.datacache.BlizzardMockHelper
 import com.kos.entities.EntitiesTestHelper
-import com.kos.entities.repository.EntitiesInMemoryRepository
+import com.kos.entities.domain.WowCharacterStatus
 import com.kos.eventsourcing.events.ViewCreatedEvent
 import com.kos.eventsourcing.events.ViewEditedEvent
 import com.kos.eventsourcing.events.ViewPatchedEvent
@@ -40,7 +40,6 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
 
         val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
             dataCacheRepository,
-            entitiesRepository = EntitiesInMemoryRepository(),
             raiderIoClient,
             blizzardClient,
             blizzardDatabaseClient,
@@ -78,7 +77,6 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
 
         val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
             dataCacheRepository,
-            entitiesRepository = EntitiesInMemoryRepository(),
             raiderIoClient,
             blizzardClient,
             blizzardDatabaseClient,
@@ -118,7 +116,6 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
 
         val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
             dataCacheRepository,
-            entitiesRepository = EntitiesInMemoryRepository(),
             raiderIoClient,
             blizzardClient,
             blizzardDatabaseClient,
@@ -158,7 +155,6 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
 
             val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
                 dataCacheRepository,
-                entitiesRepository = EntitiesInMemoryRepository(),
                 raiderIoClient,
                 blizzardClient,
                 blizzardDatabaseClient,
@@ -180,6 +176,8 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
 
     private suspend fun stubWowClassicEntitySync() {
         val entity = EntitiesTestHelper.basicWowClassicEntity
+        `when`(blizzardClient.getClassicCharacterStatus(entity.mode!!, entity.region, entity.realm, entity.name))
+            .thenReturn(Either.Right(WowCharacterStatus(entity.blizzardId!!, true)))
         `when`(blizzardClient.getClassicProfile(entity.mode!!, entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterProfile(entity))
         `when`(blizzardClient.getCharacterMedia(entity.mode!!, entity.region, entity.realm, entity.name))

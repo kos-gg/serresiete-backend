@@ -76,7 +76,7 @@ class WowClassicEntityInMemoryRepository(
 
     override suspend fun get(request: EntityRequest): Entity? {
         request as WowEntityRequest
-        return entities.find {
+        return entities.lastOrNull {
             it.name == request.name.lowercase() &&
                     it.realm == request.realm &&
                     it.region == request.region &&

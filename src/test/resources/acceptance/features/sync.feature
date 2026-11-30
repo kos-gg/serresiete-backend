@@ -18,10 +18,10 @@ Feature: Sync
     When the WOW HC sync subscription processes pending events
     Then the data cache contains a "WOW_CLASSIC" entry for "Sanxei" "Silvermoon" "eu"
 
-  Scenario: WOW Classic sync marks a character as dead when Blizzard returns 404
+  Scenario: WOW Classic sync marks a character of a view as dead when Blizzard returns 404
     Given a "WOW_CLASSIC" entity "Sanxei" on realm "Silvermoon" region "eu" exists with cached data "wowClassicEntity"
     And the Blizzard profile API returns 404
-    And a "WOW_CLASSIC" sync event is posted for "Sanxei" "Silvermoon" "eu"
+    And a WOW_CLASSIC view sync event is posted for "Sanxei" "Silvermoon" "eu"
     When the WOW HC sync subscription processes pending events
     Then "Sanxei" "Silvermoon" "eu" is marked as dead in the WOW_CLASSIC data cache
 

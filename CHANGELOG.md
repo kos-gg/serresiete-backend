@@ -32,9 +32,21 @@
   (`profile-classic1x`, `dynamic-classic1x`, `static-classic`) and some hardcoded `eu`. Every call now uses the
   namespace of the entity's mode and its region (`profile-classic1x-eu`, `static-classicann-us`,
   `profile-classic-kr`...), item and item media included; the local items database is still the fallback for items.
-- **Only `ERA_HARDCORE` characters die**: marking a character as dead, and deleting it when Blizzard no longer finds
-  it, now only happens in `ERA_HARDCORE`. In the other modes a character Blizzard doesn't find is a failed sync that
-  keeps its entity and its last data. Characters are no longer filtered by their realm's category, the mode decides.
+- **Hardcore rules, only in `ERA_HARDCORE`**: a Hardcore character is its Blizzard id, and death is final. The sync
+  asks Blizzard's `/status` of the character's name before its profile: a ghost profile stores that last full
+  snapshot with `isDead: true`; a name that now answers another id or `is_valid: false` (deleted, maybe re-created by
+  someone else), or that answers `404` on both `/status` and the profile (died and transferred, or deleted), copies
+  the newest data with `isDead: true`. A `404` on only one of them, or any other error, is a failed sync retried
+  later. Dead characters are never synced again and stay in their views; entities are no longer deleted (one without
+  any data to mark as dead is left as is). Characters are no longer filtered by their realm's category, the mode
+  decides; in the other modes a character Blizzard doesn't find is a failed sync that keeps its entity and its data.
+- **Two Hardcore characters can share a name**: adding a character to an `ERA_HARDCORE` view, searching it or
+  updating a guild resolves it by its profile's id, reusing the entity with that id (renamed if needed) or creating a
+  new one, never by name alone, so a dead character keeps its entity while a new one takes its name. A character
+  request with a `blizzardId` of a tracked Hardcore character keeps that character without asking Blizzard.
+- **WoW Classic guild views follow their roster like retail ones**: members are identified by their Blizzard id,
+  renamed members are updated, and members that left the roster leave the view, except dead `ERA_HARDCORE` members,
+  which stay.
 - **MoP Classic characters sync**: Blizzard answers MoP without defense, resistances nor specialization groups, and
   with enchantments that have no text (socket bonuses). Those no longer fail the sync: in WoW Classic data
   `stats.defense` and the `stats.resistances` values are omitted when Blizzard doesn't send them, specializations are

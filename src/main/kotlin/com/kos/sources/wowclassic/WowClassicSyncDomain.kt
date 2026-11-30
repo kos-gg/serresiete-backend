@@ -77,3 +77,8 @@ fun WowCharacter.toWowClassicData(
     talents,
     lastLogin
 )
+
+sealed interface HardcoreCharacterLookup {
+    data class Found(val character: WowCharacter) : HardcoreCharacterLookup
+    data object Gone : HardcoreCharacterLookup
+}
