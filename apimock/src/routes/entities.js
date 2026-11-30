@@ -10,17 +10,14 @@ const { isNotFound, syncSubscription } = require('../store');
 const { blizzardId } = require('../generators');
 const {
   GAMES, GAME_NAMES, gameFromParam, isBlizzardRegion, schemas, normalize, withMode, belongsTo, hasValidRegion, missesSurname,
-  toEntityResponse, entityJson, WOW_CLASSIC_MODES, isWowClassicMode,
+  toEntityResponse, entityJson, isWowClassicMode,
 } = require('../games');
 const { positiveInt } = require('../query');
 
 // parametersToEntityRequest: messages print Kotlin's "null" for missing params.
 const str = (v) => (v === undefined ? 'null' : v);
-const modesHint = `\nallowed modes: [${WOW_CLASSIC_MODES.join(', ')}]`;
 const ensureClassicMode = (game, mode) => {
-  if (game === 'WOW_CLASSIC' && !isWowClassicMode(mode)) {
-    throw Problems.badRequest(`Incorrect parameters for wow classic entities: mode: ${mode ?? 'null'}${modesHint}`);
-  }
+  if (game === 'WOW_CLASSIC' && !mode) throw Problems.badRequest('mode is required to check wow classic entities');
 };
 
 const entityRequestFromQuery = (q) => {
@@ -35,7 +32,7 @@ const entityRequestFromQuery = (q) => {
   } else if (game === 'WOW_CLASSIC') {
     const { mode } = q;
     if (name === undefined || realm === undefined || region === undefined || !isWowClassicMode(mode)) {
-      throw Problems.badRequest(`Incorrect search parameters for wow classic entity: name: ${str(name)}, realm: ${str(realm)}, region: ${str(region)}, mode: ${str(mode)}${modesHint}`);
+      throw Problems.badRequest(`Incorrect search parameters for wow classic entity: name: ${str(name)}, realm: ${str(realm)}, region: ${str(region)}, mode: ${str(mode)}`);
     }
     request = { type: 'wow', name, region, realm, mode };
   } else if (game === 'WOW_FOREVER') {

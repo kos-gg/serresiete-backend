@@ -251,13 +251,14 @@ const classicView = (extraArguments, overrides = {}) => wowView({
 
 test('classic views need extraArguments of type wow_classic with a known mode', async () => {
   const token = await login('weewee');
-  for (const extra of [undefined, null, { type: 'wow', isGuild: false }, { type: 'wow_classic' }, { type: 'wow_classic', mode: 'TBC' }]) {
+  for (const extra of [undefined, null, { type: 'wow', isGuild: false }]) {
     const res = await call('POST', '/views', { token, body: classicView(extra) });
-    problem(res, 400, 'CLASSIC_MODE_REQUIRED');
     assert.deepEqual(res.body, {
-      status: 400, code: 'CLASSIC_MODE_REQUIRED', title: 'WoW Classic mode required',
-      detail: 'WoW Classic views need extraArguments of type wow_classic with a mode',
+      status: 400, code: 'CLASSIC_MODE_REQUIRED', title: 'WoW Classic views require wow_classic extra arguments with a mode',
     });
+  }
+  for (const extra of [{ type: 'wow_classic' }, { type: 'wow_classic', mode: 'TBC' }]) {
+    problem(await call('POST', '/views', { token, body: classicView(extra) }), 400, 'BAD_REQUEST');
   }
   problem(await call('POST', '/views', {
     token, body: wowView({ extraArguments: { type: 'wow_classic', mode: 'ERA' } }),
@@ -411,7 +412,7 @@ test('classic entity search needs a mode', async () => {
 
   const missing = await call('GET', '/entities?game=wow_classic&name=marielle&region=eu&realm=soulseeker', { token });
   problem(missing, 400, 'BAD_REQUEST');
-  assert.equal(missing.body.detail, 'Incorrect search parameters for wow classic entity: name: marielle, realm: soulseeker, region: eu, mode: null\nallowed modes: [PROGRESSION, ANNIVERSARY, ERA, ERA_HARDCORE]');
+  assert.equal(missing.body.detail, 'Incorrect search parameters for wow classic entity: name: marielle, realm: soulseeker, region: eu, mode: null');
   problem(await call('GET', '/entities?game=wow_classic&name=marielle&region=eu&realm=soulseeker&mode=era', { token }), 400, 'BAD_REQUEST');
 });
 
@@ -557,7 +558,7 @@ test('classic exists needs a mode and checks entities of that mode', async () =>
   const marielle = { type: 'wow', name: 'Marielle', region: 'eu', realm: 'soulseeker' };
   const missing = await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', entities: [marielle] } });
   problem(missing, 400, 'BAD_REQUEST');
-  assert.equal(missing.body.detail, 'Incorrect parameters for wow classic entities: mode: null\nallowed modes: [PROGRESSION, ANNIVERSARY, ERA, ERA_HARDCORE]');
+  assert.equal(missing.body.detail, 'mode is required to check wow classic entities');
   problem(await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', mode: 'TBC', entities: [marielle] } }), 400, 'BAD_REQUEST');
   const res = await call('POST', '/entities/exists', { token, body: { game: 'WOW_CLASSIC', mode: 'ERA', entities: [marielle] } });
   assert.deepEqual(res.body, { exist: [{ name: 'marielle', region: 'eu', realm: 'soulseeker' }], nonExisting: [], unchecked: [] });

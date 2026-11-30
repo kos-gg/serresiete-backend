@@ -75,8 +75,8 @@ data that stays the same between syncs.
 WoW Classic has several modes: `PROGRESSION` (MoP Classic today), `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
 
 - A `WOW_CLASSIC` view needs `"extraArguments": { "type": "wow_classic", "mode": "ERA_HARDCORE", "isGuild": false }`
-  (`isGuild` is optional, `false` by default). Without it, with `"type": "wow"` or with an unknown mode it answers
-  `400 CLASSIC_MODE_REQUIRED`. `WOW` and `WOW_FOREVER` keep `{ "type": "wow", "isGuild": ... }`. Guild rules are the
+  (`isGuild` is optional, `false` by default). Without it or with `"type": "wow"` it answers
+  `400 CLASSIC_MODE_REQUIRED`; a missing or unknown `mode` is a malformed body (`400 BAD_REQUEST`). `WOW` and `WOW_FOREVER` keep `{ "type": "wow", "isGuild": ... }`. Guild rules are the
   same as for WoW. The mode can't be changed: `PUT` and `PATCH` don't edit `extraArguments`.
 - WoW Classic entities carry their mode (`"mode": "ERA_HARDCORE"`, absent for retail WoW) and take the mode of their
   view, whatever the request says. The same name, realm and region in another mode is a different entity.

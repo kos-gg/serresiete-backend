@@ -54,7 +54,7 @@ const entityRequest = {
 const extraArguments = {
   poly: {
     wow: { isGuild: required('boolean') },
-    wow_classic: { mode: optional('string'), isGuild: field('boolean', { optional: true }) },
+    wow_classic: { mode: required({ enum: WOW_CLASSIC_MODES }), isGuild: field('boolean', { optional: true }) },
   },
 };
 const game = { enum: GAME_NAMES };
@@ -81,7 +81,7 @@ const viewPatchRequest = {
 };
 
 const entitiesExistRequest = {
-  object: { entities: required({ array: entityRequest }), game: required(game), mode: optional('string') },
+  object: { entities: required({ array: entityRequest }), game: required(game), mode: optional({ enum: WOW_CLASSIC_MODES }) },
 };
 
 const guildExistsRequest = {

@@ -10,7 +10,7 @@ const { syncSubscription } = require('../store');
 const { guildRoster } = require('../generators');
 const {
   GAMES, GAME_NAMES, gameFromParam, ROLE_LIMITS, schemas, normalize, withMode, belongsTo, hasValidRegion,
-  missesSurname, hasSurname, entityJson, toEntityResponse, isWowClassicMode,
+  missesSurname, hasSurname, entityJson, toEntityResponse,
 } = require('../games');
 const { positiveInt } = require('../query');
 
@@ -76,9 +76,7 @@ module.exports = (store) => {
   };
   const ensureExtraArgumentsType = ({ game, extraArguments }) => {
     if (game === 'WOW_CLASSIC') {
-      if (extraArguments?.type !== 'wow_classic' || !isWowClassicMode(extraArguments.mode)) {
-        throw Problems.classicModeRequired('WoW Classic views need extraArguments of type wow_classic with a mode');
-      }
+      if (extraArguments?.type !== 'wow_classic') throw Problems.classicModeRequired();
     } else if (extraArguments?.type === 'wow_classic') throw Problems.extraArgumentsWrongType();
   };
   const ensureRequest = (request) => {
