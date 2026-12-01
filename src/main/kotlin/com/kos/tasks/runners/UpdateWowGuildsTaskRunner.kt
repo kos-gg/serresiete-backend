@@ -18,7 +18,7 @@ class UpdateWowGuildsTaskRunner(
     override suspend fun run(arguments: Map<String, String>?): Either<TaskFailed, TaskCompleted> = either {
         logger.info("Updating wow guild entities")
         val errors = entitiesService.updateWowGuilds()
-        ensure(errors.isEmpty()) { TaskFailed(errors.joinToString(",\n") { it.error() }) }
+        ensure(errors.isEmpty()) { TaskFailed(errors.joinToString(",\n") { it.error() }, isWarning = true) }
         TaskCompleted()
     }
 }

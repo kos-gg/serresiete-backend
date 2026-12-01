@@ -97,6 +97,6 @@ class CacheGameDataTaskRunnerTest {
 
             val result = runner.run(null)
 
-            assertEquals(Either.Left(TaskFailed("Entity 1: TimeoutError(message=boom)")), result)
+            assertEquals(Either.Left(TaskFailed("Entity 1: TimeoutError(message=boom)", isWarning = true)), result)
         }
 }

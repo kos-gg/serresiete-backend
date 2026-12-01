@@ -116,13 +116,14 @@ class CacheGameViewDataTaskRunnerTest {
     }
 
     @Test
-    fun `task fails with retryAfter when view synced recently`(): Unit = runBlocking {
+    fun `task warns with retryAfter when view synced recently`(): Unit = runBlocking {
         val recentlySynced = lolView.copy(lastSyncedAt = OffsetDateTime.now().minusSeconds(10))
         viewsRepo.withState(ViewsState(listOf(recentlySynced), emptyList()))
 
         val result = runner.run(mapOf("viewId" to recentlySynced.id))
 
         assertNotNull(result.leftOrNull()?.retryAfter)
+        assertEquals(true, result.leftOrNull()?.isWarning)
     }
 
     @Test

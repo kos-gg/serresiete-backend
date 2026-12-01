@@ -97,13 +97,30 @@ class TasksServiceTest {
         val arguments = mapOf("viewId" to "1")
         val retryAfter = OffsetDateTime.now().plusMinutes(5)
         every { runner.type } returns TaskType.CACHE_GAME_VIEW_DATA_TASK
-        coEvery { runner.run(arguments) } returns Either.Left(TaskFailed("view 1 was synced recently", retryAfter))
+        coEvery { runner.run(arguments) } returns Either.Left(TaskFailed("view 1 not found", retryAfter))
 
         val taskId = service.runTask(TaskType.CACHE_GAME_VIEW_DATA_TASK, arguments)
 
         val failed = awaitStatus(taskId, Status.ERROR)
         assertEquals(TaskStatus(Status.ERROR, retryAfter), failed.taskStatus)
-        assertEquals(TaskError(arguments, "view 1 was synced recently"), failed.error)
+        assertEquals(TaskError(arguments, "view 1 not found"), failed.error)
+    }
+
+    @Test
+    fun `a task whose runner fails with a warning is marked as warning with the runner's detail, arguments and retryAfter`() = runBlocking {
+        val runner = mockk<TaskRunner>()
+        val service = TasksService(tasksRepo, TaskRunnerProvider(listOf(runner)))
+        val arguments = mapOf("viewId" to "1")
+        val retryAfter = OffsetDateTime.now().plusMinutes(5)
+        every { runner.type } returns TaskType.CACHE_GAME_VIEW_DATA_TASK
+        coEvery { runner.run(arguments) } returns
+            Either.Left(TaskFailed("view 1 was synced recently", retryAfter, isWarning = true))
+
+        val taskId = service.runTask(TaskType.CACHE_GAME_VIEW_DATA_TASK, arguments)
+
+        val warned = awaitStatus(taskId, Status.WARNING)
+        assertEquals(TaskStatus(Status.WARNING, retryAfter), warned.taskStatus)
+        assertEquals(TaskError(arguments, "view 1 was synced recently"), warned.error)
     }
 
     @Test
@@ -140,7 +157,7 @@ class TasksServiceTest {
         service.shutdown()
 
         val interrupted = tasksRepo.getTask(taskId)
-        assertEquals(Status.ERROR, interrupted?.taskStatus?.status)
+        assertEquals(Status.WARNING, interrupted?.taskStatus?.status)
         assertEquals(TaskError(null, "Interrupted: the instance shut down before the task finished"), interrupted?.error)
     }
 

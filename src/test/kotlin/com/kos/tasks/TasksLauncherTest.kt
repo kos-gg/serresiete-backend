@@ -37,7 +37,7 @@ class TasksLauncherTest {
     @Test
     fun `a task interrupted by a shutdown starts right away`() {
         val interrupted = task(now.minusMinutes(30)).copy(
-            taskStatus = TaskStatus(Status.ERROR),
+            taskStatus = TaskStatus(Status.WARNING),
             error = TaskError(null, INTERRUPTED_DETAIL)
         )
         assertEquals(0, initialDelayMinutes(interrupted, now, period))

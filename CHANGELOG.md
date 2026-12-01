@@ -1,5 +1,16 @@
 # Changelog
 
+## [7.11.0] - 01-12-2026
+
+### Added
+
+- **`WARNING` task status**: a task that ran but couldn't do all of its work is now `WARNING` instead of `ERROR`,
+  with the same `error` (`arguments`, `detail`) shown to callers with `get task errors`:
+  - a `cacheGameViewDataTask` skipped because the view was synced recently (keeps its `retryAfter`),
+  - a cache or update task where some entities or guilds failed to sync,
+  - a task still running when the instance shut down.
+
+  `ERROR` is left for tasks that crashed or got invalid arguments (missing `viewId`, unknown view).
 ## [7.10.0] - 30-11-2026
 
 ### Added

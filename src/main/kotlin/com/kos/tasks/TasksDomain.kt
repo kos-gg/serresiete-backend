@@ -31,11 +31,11 @@ data class TaskError(
 
 const val INTERRUPTED_DETAIL = "Interrupted: the instance shut down before the task finished"
 
-fun Task.wasInterrupted(): Boolean = taskStatus.status == Status.ERROR && error?.detail == INTERRUPTED_DETAIL
+fun Task.wasInterrupted(): Boolean = error?.detail == INTERRUPTED_DETAIL
 
 data class TaskCompleted(val retryAfter: OffsetDateTime? = null)
 
-data class TaskFailed(val detail: String, val retryAfter: OffsetDateTime? = null)
+data class TaskFailed(val detail: String, val retryAfter: OffsetDateTime? = null, val isWarning: Boolean = false)
 
 @Serializable
 enum class Status {
@@ -47,6 +47,9 @@ enum class Status {
     },
     ERROR {
         override fun toString(): String = "error"
+    },
+    WARNING {
+        override fun toString(): String = "warning"
     };
 
     companion object {
@@ -54,6 +57,7 @@ enum class Status {
             "pending" -> PENDING
             "successful" -> SUCCESSFUL
             "error" -> ERROR
+            "warning" -> WARNING
             else -> throw IllegalArgumentException("Unknown status: $value")
         }
     }
