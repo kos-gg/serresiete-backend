@@ -7,10 +7,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-class DynamicCache<T> : WithLogger("dynamicCache") {
+class DynamicCache<T>(private val maxSize: Int = 10_000) : WithLogger("dynamicCache") {
 
-    //TODO: Add size limit. We don't want to fuck up heap because we stored millions of values.
-    private val cache: MutableMap<String, T> = mutableMapOf()
+    private val cache = object : LinkedHashMap<String, T>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, T>): Boolean = size > maxSize
+    }
     private val inFlight: MutableMap<String, CompletableDeferred<T>> = mutableMapOf()
     private val mutex = Mutex()
     private val hits = Atomic<Int>(0)
