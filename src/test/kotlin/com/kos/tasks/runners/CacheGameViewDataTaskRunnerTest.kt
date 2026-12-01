@@ -5,7 +5,6 @@ import com.kos.tasks.TaskFailed
 import com.kos.tasks.TaskCompleted
 import arrow.core.Either
 import com.kos.clients.blizzard.BlizzardClient
-import com.kos.clients.raiderio.RaiderIoClient
 import com.kos.clients.riot.RiotClient
 import com.kos.credentials.CredentialsService
 import com.kos.credentials.repository.CredentialsInMemoryRepository
@@ -39,7 +38,6 @@ class CacheGameViewDataTaskRunnerTest {
 
     private val viewsRepo = ViewsInMemoryRepository()
     private val riotClient = mock(RiotClient::class.java)
-    private val raiderIoClient = mock(RaiderIoClient::class.java)
     private val blizzardClient = mock(BlizzardClient::class.java)
     private val wowItemsDatabaseRepository = mock(WowItemsDatabaseRepository::class.java)
     private val dataCacheRepo = DataCacheInMemoryRepository()
@@ -67,7 +65,6 @@ class CacheGameViewDataTaskRunnerTest {
         wowSynchronizer = mock(),
         wowClassicSynchronizer = WowClassicEntitySynchronizer(
             dataCacheRepo,
-            raiderIoClient,
             blizzardClient,
             wowItemsDatabaseRepository
         ),

@@ -6,8 +6,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.descriptors.PrimitiveKind
-import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
@@ -195,29 +193,4 @@ data class RaiderIoProfile(
     val mythicPlusRecentRuns: List<MythicPlusRunResponse> = emptyList(),
     val gear: GearResponse,
     val guild: GuildResponse? = null
-)
-
-object CodeExtractorSerializer : KSerializer<String> {
-    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("CodeExtractor", PrimitiveKind.STRING)
-
-    override fun deserialize(decoder: Decoder): String {
-        require(decoder is JsonDecoder)
-        val jsonObject = decoder.decodeJsonElement().jsonObject
-        return jsonObject["code"]!!.jsonPrimitive.content
-    }
-
-    override fun serialize(encoder: Encoder, value: String) {
-        encoder.encodeString(value)
-    }
-}
-
-@Serializable
-data class TalentLoadout(
-    @Serializable(with = CodeExtractorSerializer::class)
-    val wowheadCalculator: String
-)
-
-@Serializable
-data class RaiderioWowHeadEmbeddedResponse(
-    val talentLoadout: TalentLoadout
 )

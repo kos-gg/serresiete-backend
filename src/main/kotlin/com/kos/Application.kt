@@ -190,7 +190,6 @@ fun Application.module() {
 
     val wowClassicEntitySynchronizer = WowClassicEntitySynchronizer(
         dataCacheRepository,
-        raiderIoHttpClient,
         blizzardClient,
         WowItemsDatabaseRepository(db),
         System.getenv("WOW_CLASSIC_SYNC_CONCURRENCY")?.toInt() ?: 10,

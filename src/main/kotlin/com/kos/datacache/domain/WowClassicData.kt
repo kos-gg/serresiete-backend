@@ -98,7 +98,6 @@ data class WowSpecialization(
 
 @Serializable
 data class WowTalents(
-    val wowHeadEmbeddedTalents: String?,
     val specializations: List<WowSpecialization>
 )
 

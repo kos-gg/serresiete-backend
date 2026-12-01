@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.15.0] - 01-12-2026
+
+### Removed
+
+- **`specializations.wowHeadEmbeddedTalents` in WoW Classic data**: the Wowhead talent calculator code came from
+  Raider.IO, which no longer returns it for Era Hardcore characters. The sync no longer calls Raider.IO for classic
+  characters; clients build the calculator code from `specializations.specializations[].talents` (Wowhead's talent
+  ids and ranks).
+
 ## [7.14.1] - 01-12-2026
 
 ### Fixed

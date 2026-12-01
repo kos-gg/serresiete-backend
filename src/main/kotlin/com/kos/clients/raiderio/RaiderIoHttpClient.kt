@@ -5,11 +5,9 @@ import arrow.core.raise.either
 import com.kos.clients.ClientError
 import com.kos.clients.domain.ExpansionSeasons
 import com.kos.clients.domain.RaiderIoProfile
-import com.kos.clients.domain.RaiderioWowHeadEmbeddedResponse
 import com.kos.clients.fetchFromApi
 import com.kos.clients.raiderio.RaiderIoHttpClient.RaiderIoHttpClientConstants.BASE_URI
 import com.kos.clients.raiderio.RaiderIoHttpClient.RaiderIoHttpClientConstants.CHARACTERS_PROFILE_PATH
-import com.kos.clients.raiderio.RaiderIoHttpClient.RaiderIoHttpClientConstants.CLASSIC_BASE_URI
 import com.kos.clients.raiderio.RaiderIoHttpClient.RaiderIoHttpClientConstants.MYTHIC_PLUS_CUTOFFS_PATH
 import com.kos.clients.raiderio.RaiderIoHttpClient.RaiderIoHttpClientConstants.MYTHIC_PLUS_STATIC_DATA_PATH
 import com.kos.common.WithLogger
@@ -27,7 +25,6 @@ class RaiderIoHttpClient(
 ) : RaiderIoClient, WithLogger("raiderIoClient") {
     object RaiderIoHttpClientConstants {
         val BASE_URI = URI("https://raider.io/api/v1")
-        val CLASSIC_BASE_URI = URI("https://era.raider.io/api/v1")
 
         const val CHARACTERS_PROFILE_PATH = "/characters/profile"
         const val MYTHIC_PLUS_STATIC_DATA_PATH = "/mythic-plus/static-data"
@@ -71,21 +68,5 @@ class RaiderIoHttpClient(
                 RaiderIoProtocol.parseCutoffJson(cutoff)
             }
         )
-    }
-
-    override suspend fun wowheadEmbeddedCalculator(
-        region: String,
-        realm: String,
-        name: String
-    ): Either<ClientError, String> {
-        logger.debug("Getting Wowhead talents for {}/{}/{}", region, realm, name)
-        return fetchFromApi<RaiderioWowHeadEmbeddedResponse> {
-            client.get(CLASSIC_BASE_URI.toString() + CHARACTERS_PROFILE_PATH) {
-                parameter("region", region)
-                parameter("realm", realm)
-                parameter("name", name)
-                parameter("fields", "talents")
-            }
-        }.map { it.talentLoadout.wowheadCalculator }
     }
 }

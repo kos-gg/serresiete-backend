@@ -40,7 +40,6 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
 
         val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
             dataCacheRepository,
-            raiderIoClient,
             blizzardClient,
             blizzardDatabaseClient,
 
@@ -77,7 +76,6 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
 
         val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
             dataCacheRepository,
-            raiderIoClient,
             blizzardClient,
             blizzardDatabaseClient,
 
@@ -116,7 +114,6 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
 
         val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
             dataCacheRepository,
-            raiderIoClient,
             blizzardClient,
             blizzardDatabaseClient,
 
@@ -155,7 +152,6 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
 
             val wowClassicEntityCacheService = WowClassicEntitySynchronizer(
                 dataCacheRepository,
-                raiderIoClient,
                 blizzardClient,
                 blizzardDatabaseClient,
 
@@ -192,7 +188,5 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
             .thenReturn(BlizzardMockHelper.getItemMedia())
         `when`(blizzardClient.getItem(entity.mode!!, entity.region, 18421))
             .thenReturn(BlizzardMockHelper.getWowItemResponse())
-        `when`(raiderIoClient.wowheadEmbeddedCalculator(entity.region, entity.realm, entity.name))
-            .thenReturn(Either.Right("030030303-02020202-"))
     }
 }

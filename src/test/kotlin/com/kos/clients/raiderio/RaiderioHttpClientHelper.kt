@@ -46,10 +46,7 @@ object RaiderIoHttpClientHelper {
                     }
 
                     "/api/v1/characters/profile" -> {
-                        val response = when (request.url.parameters["fields"]) {
-                            "talents" -> ResourceLoader.readResource("unit/wow/raiderio-classic-talents-response.json")
-                            else -> ResourceLoader.readResource("unit/wow/raiderio-profile-response.json")
-                        }
+                        val response = ResourceLoader.readResource("unit/wow/raiderio-profile-response.json")
                         respond(
                             content = response,
                             status = HttpStatusCode.OK,

@@ -65,17 +65,4 @@ class RaiderIoHttpClientTest {
             assertEquals(Either.Right(SeasonCutoff(1860760)), raiderIoClient.cutoff("season-tww-1"))
         }
     }
-
-    @Test
-    fun `test wowheadEmbeddedCalculator() method with successful response`() {
-        runBlocking {
-            val result: Either<ClientError, String> =
-                raiderIoClient.wowheadEmbeddedCalculator("eu", "Soulseeker", "Surmana")
-            result.onLeft { fail() }
-            result.onRight {
-                assertTrue(it.isNotEmpty())
-            }
-        }
-    }
-
 }

@@ -9,7 +9,6 @@ import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toWowCharacter
 import com.kos.clients.blizzard.toWowItemDetails
 import com.kos.datacache.domain.WowClassicData
-import com.kos.clients.raiderio.RaiderIoClient
 import com.kos.datacache.BlizzardMockHelper.getCharacterEquipment
 import com.kos.datacache.BlizzardMockHelper.getCharacterMedia
 import com.kos.datacache.BlizzardMockHelper.getCharacterProfile
@@ -46,7 +45,6 @@ import com.kos.entities.domain.WowCharacter
 import com.kos.entities.domain.WowCharacterStatus
 
 class WowClassicEntitySynchronizerTest {
-    private val raiderIoClient = mock(RaiderIoClient::class.java)
     private val blizzardClient = mock(BlizzardClient::class.java)
     private val wowItemsDatabaseRepository = mock(WowItemsDatabaseRepository::class.java)
 
@@ -240,7 +238,7 @@ class WowClassicEntitySynchronizerTest {
     }
 
     private fun synchronizer(dataCacheRepository: DataCacheInMemoryRepository) =
-        WowClassicEntitySynchronizer(dataCacheRepository, raiderIoClient, blizzardClient, wowItemsDatabaseRepository)
+        WowClassicEntitySynchronizer(dataCacheRepository, blizzardClient, wowItemsDatabaseRepository)
 
     private suspend fun stubStatus(entity: WowEntity, status: Either<ClientError, WowCharacterStatus>) {
         `when`(blizzardClient.getClassicCharacterStatus(entity.mode!!, entity.region, entity.realm, entity.name))
@@ -264,7 +262,6 @@ class WowClassicEntitySynchronizerTest {
 
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
-                raiderIoClient,
                 blizzardClient,
                 wowItemsDatabaseRepository
             ).synchronize(listOf(basicWowClassicEntity))
@@ -285,7 +282,6 @@ class WowClassicEntitySynchronizerTest {
 
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
-                raiderIoClient,
                 blizzardClient,
                 wowItemsDatabaseRepository
             ).synchronize(listOf(basicWowClassicEntity))
@@ -307,7 +303,6 @@ class WowClassicEntitySynchronizerTest {
 
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
-                raiderIoClient,
                 blizzardClient,
                 wowItemsDatabaseRepository
             ).synchronize(listOf(eraEntity))
@@ -336,7 +331,6 @@ class WowClassicEntitySynchronizerTest {
 
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
-                raiderIoClient,
                 blizzardClient,
                 wowItemsDatabaseRepository
             ).synchronize(listOf(anniversaryEntity))
@@ -355,7 +349,6 @@ class WowClassicEntitySynchronizerTest {
 
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
-                raiderIoClient,
                 blizzardClient,
                 wowItemsDatabaseRepository
             ).synchronize(listOf(eraEntity))
@@ -376,7 +369,6 @@ class WowClassicEntitySynchronizerTest {
 
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
-                raiderIoClient,
                 blizzardClient,
                 wowItemsDatabaseRepository
             ).synchronize(listOf(anniversaryEntity))
@@ -435,7 +427,5 @@ class WowClassicEntitySynchronizerTest {
             .thenReturn(getItemMedia())
         `when`(blizzardClient.getItem(entity.mode!!, entity.region, 18421))
             .thenReturn(getWowItemResponse())
-        `when`(raiderIoClient.wowheadEmbeddedCalculator(entity.region, entity.realm, entity.name))
-            .thenReturn(Either.Right("030030303-02020202-"))
     }
 }

@@ -871,7 +871,6 @@ object TestHelper {
         			}
         		},
         		"specializations": {
-        			"wowHeadEmbeddedTalents": "025303105000000-3200552120050100231-",
         			"specializations": [
         				{
         					"name": "Assassination",

@@ -523,7 +523,6 @@
         }
       },
       "specializations": {
-        "wowHeadEmbeddedTalents": "504200130500100-2052500303000550-",
         "specializations": [
           {
             "name": "Discipline",
@@ -1166,7 +1165,6 @@
         }
       },
       "specializations": {
-        "wowHeadEmbeddedTalents": "023050113020000000-05050005525010051-",
         "specializations": [
           {
             "name": "Fury",
@@ -1749,7 +1747,6 @@
         }
       },
       "specializations": {
-        "wowHeadEmbeddedTalents": "024000000000000-3200552120050100231-",
         "specializations": [
           {
             "name": "Combat",
@@ -2205,7 +2202,6 @@
         }
       },
       "specializations": {
-        "wowHeadEmbeddedTalents": "--20300231132000000",
         "specializations": [
           {
             "name": "Frost",
@@ -2814,7 +2810,6 @@
         }
       },
       "specializations": {
-        "wowHeadEmbeddedTalents": "025303105000000-3200552120050100231-",
         "specializations": [
           {
             "name": "Assassination",
