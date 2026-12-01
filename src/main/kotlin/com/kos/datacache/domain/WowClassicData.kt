@@ -102,10 +102,6 @@ data class WowTalents(
     val specializations: List<WowSpecialization>
 )
 
-sealed interface WowClassicCharacterData : Data {
-    val items: List<WowItem>
-}
-
 @Serializable
 @SerialName("wow_classic")
 data class WowClassicData(
@@ -123,11 +119,11 @@ data class WowClassicData(
     val region: String,
     val guild: String?,
     val experience: Int,
-    override val items: List<WowItem>,
+    val items: List<WowItem>,
     val faction: String,
     val avatar: String?,
     val stats: WowStats,
     val specializations: WowTalents,
     @Serializable(with = OffsetDateTimeSerializer::class)
     val lastLogin: OffsetDateTime
-) : WowClassicCharacterData
+) : Data

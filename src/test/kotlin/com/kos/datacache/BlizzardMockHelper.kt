@@ -7,12 +7,8 @@ import com.kos.clients.blizzard.toActiveSpecializations
 import com.kos.clients.blizzard.toEquippedItemRefs
 import com.kos.clients.blizzard.toWowCharacter
 import com.kos.clients.blizzard.toWowItemDetails
-import com.kos.clients.blizzard.toWowMopStats
-import com.kos.clients.blizzard.toWowMopTalents
 import com.kos.clients.blizzard.toWowStats
 import com.kos.clients.domain.*
-import com.kos.datacache.domain.WowMopStats
-import com.kos.datacache.domain.WowMopTalents
 import com.kos.datacache.domain.WowSpecialization
 import com.kos.datacache.domain.WowStats
 import com.kos.entities.domain.WowEntity
@@ -76,27 +72,6 @@ object BlizzardMockHelper {
     }
 
     private val json = Json { ignoreUnknownKeys = true }
-
-    fun wowClassicResponse(file: String): String =
-        javaClass.classLoader.getResourceAsStream("unit/wow-classic/$file")!!.bufferedReader().readText()
-
-    val getMopLevel90StatsResponse: GetMopCharacterStatsResponse =
-        json.decodeFromString(wowClassicResponse("mop-level-90-statistics-response.json"))
-
-    val getMopLevel90SpecializationsResponse: GetMopSpecializationsResponse =
-        json.decodeFromString(wowClassicResponse("mop-level-90-specializations-response.json"))
-
-    val getMopLevel90EquipmentResponse: GetMopEquipmentResponse =
-        json.decodeFromString(wowClassicResponse("mop-level-90-equipment-response.json"))
-
-    fun getMopCharacterStats(): Either<ClientError, WowMopStats> =
-        Either.Right(getMopLevel90StatsResponse.toWowMopStats())
-
-    fun getMopCharacterSpecializations(): Either<ClientError, WowMopTalents> =
-        Either.Right(getMopLevel90SpecializationsResponse.toWowMopTalents())
-
-    fun getMopCharacterEquipment(): Either<ClientError, List<WowEquippedItemRef>> =
-        Either.Right(getMopLevel90EquipmentResponse.toEquippedItemRefs())
 
     fun getWowItemResponse(): Either<ClientError, WowItemDetails> {
         return Either.Right(getWowItemResponse.toWowItemDetails())

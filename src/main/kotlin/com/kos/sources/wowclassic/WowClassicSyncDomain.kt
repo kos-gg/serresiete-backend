@@ -1,10 +1,7 @@
 package com.kos.sources.wowclassic
 
 import com.kos.datacache.domain.WowClassicData
-import com.kos.datacache.domain.WowClassicMopData
 import com.kos.datacache.domain.WowItem
-import com.kos.datacache.domain.WowMopStats
-import com.kos.datacache.domain.WowMopTalents
 import com.kos.datacache.domain.WowPrice
 import com.kos.datacache.domain.WowStats
 import com.kos.datacache.domain.WowTalents
@@ -81,32 +78,6 @@ fun WowCharacter.toWowClassicData(
     lastLogin
 )
 
-fun WowCharacter.toWowClassicMopData(
-    region: String,
-    avatar: String?,
-    items: List<WowItem>,
-    stats: WowMopStats,
-    talents: WowMopTalents
-) = WowClassicMopData(
-    id = id,
-    name = name,
-    level = level,
-    averageItemLevel = averageItemLevel,
-    equippedItemLevel = equippedItemLevel,
-    characterClass = characterClass,
-    race = race,
-    gender = gender,
-    realm = realm,
-    region = region,
-    guild = guild,
-    experience = experience,
-    items = items,
-    faction = faction,
-    avatar = avatar,
-    stats = stats,
-    talents = talents,
-    lastLogin = lastLogin
-)
 
 sealed interface HardcoreCharacterLookup {
     data class Found(val character: WowCharacter) : HardcoreCharacterLookup

@@ -462,24 +462,24 @@ class ViewsEventServiceTest {
 
                 val created = viewsEventService.createView(
                     ViewToBeCreatedEvent(
-                        id, name, published, listOf(request.copy(mode = WowClassicMode.PROGRESSION)), Game.WOW_CLASSIC,
+                        id, name, published, listOf(request.copy(mode = WowClassicMode.ANNIVERSARY)), Game.WOW_CLASSIC,
                         owner, false, WowClassicExtraArguments(WowClassicMode.ERA)
                     )
                 )
 
                 assertEquals(listOf(1L), created.entities)
-                verify(blizzardClient, never()).getClassicProfile(WowClassicMode.PROGRESSION, request.region, request.realm, request.name)
+                verify(blizzardClient, never()).getClassicProfile(WowClassicMode.ANNIVERSARY, request.region, request.realm, request.name)
             }
         }
 
         @Test
         fun `editing and patching a wow classic view resolve its characters in the stored view's mode`() {
             runBlocking {
-                blizzardKnowsTheCharacterIn(WowClassicMode.PROGRESSION)
+                blizzardKnowsTheCharacterIn(WowClassicMode.ANNIVERSARY)
                 val classicView = basicSimpleWowView.copy(
                     game = Game.WOW_CLASSIC,
                     entitiesIds = listOf(),
-                    extraArguments = WowClassicExtraArguments(WowClassicMode.PROGRESSION)
+                    extraArguments = WowClassicExtraArguments(WowClassicMode.ANNIVERSARY)
                 )
                 val viewsEventService = createService(ViewsState(listOf(classicView), listOf()), emptyEntitiesState)
 
@@ -492,7 +492,7 @@ class ViewsEventServiceTest {
 
                 assertEquals(listOf(1L), edited.entities)
                 assertEquals(listOf(1L), patched.entities)
-                verify(blizzardClient).getClassicProfile(WowClassicMode.PROGRESSION, request.region, request.realm, request.name)
+                verify(blizzardClient).getClassicProfile(WowClassicMode.ANNIVERSARY, request.region, request.realm, request.name)
             }
         }
 

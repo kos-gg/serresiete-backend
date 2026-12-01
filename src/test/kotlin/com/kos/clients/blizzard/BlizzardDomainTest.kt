@@ -11,11 +11,8 @@ import com.kos.datacache.BlizzardMockHelper.getWowSpecializationsResponse
 import com.kos.datacache.BlizzardMockHelper.getWowSpecializationsResponseString
 import com.kos.datacache.BlizzardMockHelper.getWowStatsResponse
 import com.kos.datacache.BlizzardMockHelper.getWowStatsResponseString
-import com.kos.datacache.BlizzardMockHelper.wowClassicResponse
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.assertThrows
 import kotlin.test.Test
 
 class BlizzardDomainTest {
@@ -68,26 +65,5 @@ class BlizzardDomainTest {
             WowWeaponStatsResponse(damage = "1 - 2 Damage"),
             json.decodeFromString<WowWeaponStatsResponse>(weapon)
         )
-    }
-
-    @Test
-    fun `the era stats reader rejects a response without defense nor resistances`() {
-        assertThrows<SerializationException> {
-            json.decodeFromString<GetWowCharacterStatsResponse>(wowClassicResponse("mop-level-90-statistics-response.json"))
-        }
-    }
-
-    @Test
-    fun `the era specializations reader rejects a response without specialization groups`() {
-        assertThrows<SerializationException> {
-            json.decodeFromString<GetWowSpecializationsResponse>(wowClassicResponse("mop-specializations-response.json"))
-        }
-    }
-
-    @Test
-    fun `the era equipment reader rejects an enchantment without text`() {
-        assertThrows<IllegalArgumentException> {
-            json.decodeFromString<GetWowEquipmentResponse>(wowClassicResponse("mop-level-90-equipment-response.json"))
-        }
     }
 }

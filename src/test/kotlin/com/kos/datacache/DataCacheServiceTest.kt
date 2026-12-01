@@ -2,7 +2,6 @@ package com.kos.datacache
 
 import com.kos.datacache.domain.Data
 import com.kos.datacache.domain.WowData
-import com.kos.sources.wowclassic.toWowClassicMopData
 import com.kos.views.Game
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -70,25 +69,6 @@ class DataCacheServiceTest {
             val data = createService(repo).getData(listOf(1), oldFirst = true)
             assertEquals(1, data.size)
             assertEquals(listOf(0.0), (data as List<WowData>).map { it.score })
-        }
-    }
-
-    @Test
-    fun `i can get wow classic mop data`() {
-        runBlocking {
-            val mopData = BlizzardMockHelper.getCharacterProfile(basicWowClassicEntity).getOrNull()!!
-                .toWowClassicMopData(
-                    "eu",
-                    null,
-                    emptyList(),
-                    BlizzardMockHelper.getMopCharacterStats().getOrNull()!!,
-                    BlizzardMockHelper.getMopCharacterSpecializations().getOrNull()!!
-                )
-            val repo = DataCacheInMemoryRepository().withState(
-                listOf(wowDataCache.copy(data = Json.encodeToString<Data>(mopData), game = Game.WOW_CLASSIC))
-            )
-
-            assertEquals(listOf<Data>(mopData), createService(repo).getData(listOf(1), oldFirst = true))
         }
     }
 

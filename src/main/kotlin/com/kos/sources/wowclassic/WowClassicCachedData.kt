@@ -1,8 +1,6 @@
 package com.kos.sources.wowclassic
 
 import com.kos.common.WithLogger
-import com.kos.datacache.domain.Data
-import com.kos.datacache.domain.WowClassicCharacterData
 import com.kos.datacache.domain.WowClassicData
 import com.kos.datacache.repository.DataCacheRepository
 import kotlinx.serialization.SerializationException
@@ -14,12 +12,12 @@ class WowClassicCachedData(
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun newest(entityId: Long): WowClassicCharacterData? =
+    suspend fun newest(entityId: Long): WowClassicData? =
         dataCacheRepository.get(entityId)
             .maxByOrNull { it.inserted }
             ?.let {
                 try {
-                    json.decodeFromString<Data>(it.data) as? WowClassicCharacterData
+                    json.decodeFromString<WowClassicData>(it.data)
                 } catch (e: SerializationException) {
                     logger.warn(
                         "Couldn't deserialize entity $entityId while trying to obtain newest cached record.\n${e.message}"
@@ -28,5 +26,5 @@ class WowClassicCachedData(
                 }
             }
 
-    suspend fun isDead(entityId: Long): Boolean = (newest(entityId) as? WowClassicData)?.isDead == true
+    suspend fun isDead(entityId: Long): Boolean = newest(entityId)?.isDead == true
 }
