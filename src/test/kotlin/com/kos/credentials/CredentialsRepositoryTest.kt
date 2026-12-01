@@ -70,6 +70,23 @@ abstract class CredentialsRepositoryTest {
     }
 
     @Test
+    open fun `given an empty repository i can insert credentials without password`() {
+        runBlocking {
+            assertTrue(repository.insertCredentials("bot", null))
+            assertEquals(listOf(Credentials("bot", null)), repository.state().users)
+        }
+    }
+
+    @Test
+    open fun `given a repository with credentials i can remove their password`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(basicCredentialsInitialState)
+            repositoryWithState.editCredentials(user, null)
+            assertEquals(listOf(Credentials(user, null)), repositoryWithState.state().users)
+        }
+    }
+
+    @Test
     open fun `given a repository with credentials i can edit them`() {
         runBlocking {
             val repositoryWithState = repository.withState(basicCredentialsInitialState)

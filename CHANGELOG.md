@@ -1,5 +1,24 @@
 # Changelog
 
+## [8.1.0] - 01-12-2026
+
+### Added
+
+- **Service account tokens**: `POST /api/credentials/{user}/tokens` returns `201 { "token" }` with a non-expiring
+  access token for a service account, carrying the activities of its roles. Needs the new `create credential tokens`
+  activity (admin only). Tokens aren't stored. Answers `404 NOT_FOUND` for an unknown user and
+  `400 NOT_A_SERVICE_ACCOUNT` for a user without the `SERVICE` role.
+
+### Changed
+
+- **Service accounts have no password**: an account has the `SERVICE` role if and only if it has no password, and
+  existing service accounts lose theirs. In `POST /api/credentials` and `PUT /api/credentials/{user}` the `password` is
+  optional: sending one with the `SERVICE` role answers `400 SERVICE_ACCOUNT_WITH_PASSWORD`, omitting it without that
+  role answers `400 PASSWORD_REQUIRED`. `PATCH /api/credentials/{user}` applies the same rules to the resulting roles;
+  adding `SERVICE` clears the password, removing it needs a new password.
+- **Service accounts can't log in**: `POST /api/auth` answers `401` for them; admins create their tokens with the
+  endpoint above instead. Tokens already issued to service accounts keep working.
+
 ## [8.0.0] - 01-12-2026
 
 ### Changed (breaking — requires frontend update)

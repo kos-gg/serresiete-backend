@@ -1,10 +1,13 @@
 package com.kos.credentials
 
 import arrow.core.Either
+import com.auth0.jwt.JWT
 import com.kos.activities.Activities
-import com.kos.common.error.CantDeleteYourself
-import com.kos.common.error.NotEnoughPermissions
-import com.kos.common.error.UserAlreadyExists
+import com.kos.auth.AuthService
+import com.kos.auth.TokenMode
+import com.kos.auth.repository.AuthInMemoryRepository
+import com.kos.common.JWTConfig
+import com.kos.common.error.*
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRoles
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRolesInitialState
@@ -14,12 +17,21 @@ import com.kos.credentials.CredentialsTestHelper.user
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.roles.Role
+import com.kos.roles.RolesService
+import io.ktor.http.*
+import com.kos.roles.repository.RolesActivitiesInMemoryRepository
+import com.kos.roles.repository.RolesInMemoryRepository
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 
 class CredentialsControllerTest {
     private val credentialsRepository = CredentialsInMemoryRepository()
+    private val serviceActivities = setOf(Activities.getViewData)
+    private val serviceAccountState = CredentialsRepositoryState(
+        listOf(Credentials("bot", null), basicCredentials),
+        mapOf("bot" to listOf(Role.SERVICE), user to listOf(Role.USER))
+    )
 
     private suspend fun createController(
         credentialsState: CredentialsRepositoryState,
@@ -27,7 +39,13 @@ class CredentialsControllerTest {
         val credentialsRepositoryWithState = credentialsRepository.withState(credentialsState)
 
         val credentialsService = CredentialsService(credentialsRepositoryWithState)
-        return CredentialsController(credentialsService)
+        val rolesService = RolesService(
+            RolesInMemoryRepository(),
+            RolesActivitiesInMemoryRepository().withState(mapOf(Role.SERVICE to serviceActivities))
+        )
+        val authService =
+            AuthService(AuthInMemoryRepository(), credentialsService, rolesService, JWTConfig("issuer", "secret"))
+        return CredentialsController(credentialsService, authService)
     }
 
 
@@ -197,4 +215,158 @@ class CredentialsControllerTest {
         }
     }
 
+    @Test
+    fun `i can create a service account without password`() {
+        runBlocking {
+            val controller = createController(emptyCredentialsState)
+
+            assertEquals(
+                Either.Right(Unit),
+                controller.createCredential(
+                    "owner",
+                    setOf(Activities.createCredentials),
+                    CreateCredentialRequest("bot", null, setOf(Role.SERVICE))
+                )
+            )
+            assertEquals(listOf(Credentials("bot", null)), credentialsRepository.state().users)
+        }
+    }
+
+    @Test
+    fun `i cant create a service account with password`() {
+        runBlocking {
+            val controller = createController(emptyCredentialsState)
+
+            assertEquals(
+                Either.Left(ServiceAccountWithPassword),
+                controller.createCredential(
+                    "owner",
+                    setOf(Activities.createCredentials),
+                    CreateCredentialRequest("bot", password, setOf(Role.SERVICE))
+                )
+            )
+            assertEquals(listOf(), credentialsRepository.state().users)
+        }
+    }
+
+    @Test
+    fun `i cant create a non service account without password`() {
+        runBlocking {
+            val controller = createController(emptyCredentialsState)
+
+            assertEquals(
+                Either.Left(PasswordRequired),
+                controller.createCredential(
+                    "owner",
+                    setOf(Activities.createCredentials),
+                    CreateCredentialRequest(user, null, setOf(Role.USER))
+                )
+            )
+            assertEquals(listOf(), credentialsRepository.state().users)
+        }
+    }
+
+    @Test
+    fun `i cant edit a credential into a service account with password`() {
+        runBlocking {
+            val controller = createController(basicCredentialsWithRolesInitialState)
+
+            assertEquals(
+                Either.Left(ServiceAccountWithPassword),
+                controller.editCredential(
+                    "owner",
+                    setOf(Activities.editCredentials),
+                    user,
+                    EditCredentialRequest(password, setOf(Role.SERVICE))
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `i cant patch a service account with a password`() {
+        runBlocking {
+            val controller = createController(serviceAccountState)
+
+            assertEquals(
+                Either.Left(ServiceAccountWithPassword),
+                controller.patchCredential(
+                    "owner",
+                    setOf(Activities.patchCredentials),
+                    "bot",
+                    PatchCredentialRequest(password, null)
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `i can create a token for a service account`() {
+        runBlocking {
+            val controller = createController(serviceAccountState)
+
+            val token = controller.createCredentialToken("owner", setOf(Activities.createCredentialTokens), "bot")
+                .onLeft { fail(it.toString()) }
+                .getOrNull()!!.token
+
+            val decodedToken = JWT.decode(token)
+            assertEquals("bot", decodedToken.getClaim("username").asString())
+            assertEquals(TokenMode.ACCESS, TokenMode.fromString(decodedToken.getClaim("mode").asString()))
+            assertEquals(serviceActivities, decodedToken.getClaim("activities").asList(String::class.java).toSet())
+            assertEquals("issuer", decodedToken.issuer)
+            assertNotNull(decodedToken.issuedAtAsInstant)
+            assertNull(decodedToken.expiresAtAsInstant)
+        }
+    }
+
+    @Test
+    fun `i cant create a credential token without being authenticated`() {
+        runBlocking {
+            val controller = createController(serviceAccountState)
+
+            assertEquals(
+                Either.Left(NotAuthorized),
+                controller.createCredentialToken(null, setOf(Activities.createCredentialTokens), "bot")
+            )
+        }
+    }
+
+    @Test
+    fun `i cant create a credential token without create credential tokens activity`() {
+        runBlocking {
+            val controller = createController(serviceAccountState)
+
+            assertEquals(
+                Either.Left(NotEnoughPermissions("owner")),
+                controller.createCredentialToken("owner", setOf(Activities.createCredentials), "bot")
+            )
+        }
+    }
+
+    @Test
+    fun `i cant create a credential token for a user that does not exist`() {
+        runBlocking {
+            val controller = createController(serviceAccountState)
+
+            assertEquals(
+                Either.Left(NotFound("ghost")),
+                controller.createCredentialToken("owner", setOf(Activities.createCredentialTokens), "ghost")
+            )
+        }
+    }
+
+    @Test
+    fun `i cant create a credential token for a user that is not a service account`() {
+        runBlocking {
+            val controller = createController(serviceAccountState)
+
+            val result = controller.createCredentialToken("owner", setOf(Activities.createCredentialTokens), user)
+
+            assertEquals(Either.Left(NotAServiceAccount(user)), result)
+            assertEquals(
+                Problem(HttpStatusCode.BadRequest, "NOT_A_SERVICE_ACCOUNT", "Not a service account", user),
+                result.leftOrNull()?.toProblem()
+            )
+        }
+    }
 }

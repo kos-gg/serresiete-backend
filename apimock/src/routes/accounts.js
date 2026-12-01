@@ -1,16 +1,16 @@
 // /auth, /credentials, /roles, /activities
 const express = require('express');
 const A = require('../activities');
-const { login, logout, refresh, requireAccessToken, requireRefreshToken, requireBasic, can, ensure } = require('../auth');
+const { login, serviceToken, logout, refresh, requireAccessToken, requireRefreshToken, requireBasic, can, ensure } = require('../auth');
 const { Problems } = require('../problems');
 const { receive, required, optional } = require('../schema');
 const { ROLE_NAMES } = require('../games');
 
 const role = { enum: ROLE_NAMES };
 const createCredentialRequest = {
-  object: { userName: required('string'), password: required('string'), roles: required({ array: role }) },
+  object: { userName: required('string'), password: optional('string'), roles: required({ array: role }) },
 };
-const editCredentialRequest = { object: { password: required('string'), roles: required({ array: role }) } };
+const editCredentialRequest = { object: { password: optional('string'), roles: required({ array: role }) } };
 const patchCredentialRequest = { object: { password: optional('string'), roles: optional({ array: role }) } };
 const activitiesRequest = { object: { activities: required({ array: 'string' }) } };
 
@@ -23,6 +23,11 @@ const roleFromPath = (value) => {
 
 const credentialsWithRoles = (user) => ({ userName: user.userName, roles: [...user.roles] });
 const uniq = (list) => [...new Set(list)];
+const isService = (roles) => roles.includes('SERVICE');
+const ensurePasswordMatchesRoles = (password, roles) => {
+  if (isService(roles) && password != null) throw Problems.serviceAccountWithPassword();
+  if (!isService(roles) && password == null) throw Problems.passwordRequired();
+};
 
 module.exports = (store) => {
   const router = express.Router();
@@ -39,6 +44,7 @@ module.exports = (store) => {
   router.post('/credentials', jwt, (req, res) => {
     const body = receive(req, createCredentialRequest);
     ensure(req, A.createCredentials);
+    ensurePasswordMatchesRoles(body.password, body.roles);
     if (store.users.has(body.userName)) throw Problems.userAlreadyExists();
     store.users.set(body.userName, { userName: body.userName, password: body.password, roles: uniq(body.roles) });
     res.status(201).end();
@@ -58,6 +64,7 @@ module.exports = (store) => {
   router.put('/credentials/:user', jwt, (req, res) => {
     const body = receive(req, editCredentialRequest);
     ensure(req, A.editCredentials);
+    ensurePasswordMatchesRoles(body.password, body.roles);
     const user = store.users.get(req.params.user);
     if (user) Object.assign(user, { password: body.password, roles: uniq(body.roles) });
     res.status(204).end();
@@ -66,9 +73,18 @@ module.exports = (store) => {
     const body = receive(req, patchCredentialRequest);
     ensure(req, A.patchCredentials);
     const user = store.users.get(req.params.user);
-    if (user && body.password != null) user.password = body.password;
-    if (user && body.roles != null) user.roles = uniq(body.roles);
+    const roles = body.roles ?? user?.roles ?? [];
+    const password = isService(roles) ? body.password : body.password ?? user?.password;
+    ensurePasswordMatchesRoles(password, roles);
+    if (user) Object.assign(user, { password, roles: uniq(roles) });
     res.status(204).end();
+  });
+  router.post('/credentials/:user/tokens', jwt, (req, res) => {
+    ensure(req, A.createCredentialTokens);
+    const user = store.users.get(req.params.user);
+    if (!user) throw Problems.notFound(req.params.user);
+    if (!isService(user.roles)) throw Problems.notAServiceAccount(user.userName);
+    res.status(201).json({ token: serviceToken(store, user.userName) });
   });
   router.delete('/credentials/:user', jwt, (req, res) => {
     ensure(req, A.deleteCredentials);

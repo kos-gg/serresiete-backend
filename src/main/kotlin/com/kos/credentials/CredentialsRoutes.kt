@@ -86,6 +86,18 @@ fun Route.credentialsRouting(credentialsController: CredentialsController) {
                         call.respond(HttpStatusCode.NoContent)
                     })
                 }
+                post("/tokens") {
+                    val userWithActivities = call.principal<UserWithActivities>()
+                    credentialsController.createCredentialToken(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        call.parameters["user"].orEmpty()
+                    ).fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(HttpStatusCode.Created, it)
+                    })
+                }
             }
         }
     }

@@ -3,7 +3,7 @@
     { "userName": "weewee", "password": "1234", "roles": ["ADMIN"] },
     { "userName": "eric", "password": "1234", "roles": ["USER"] },
     { "userName": "kakoshi", "password": "1234", "roles": ["USER"] },
-    { "userName": "service", "password": "1234", "roles": ["SERVICE"] }
+    { "userName": "service", "roles": ["SERVICE"] }
   ],
   "staticTokens": {
     "mock-access-token": "weewee",

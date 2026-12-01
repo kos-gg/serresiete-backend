@@ -38,11 +38,15 @@ restores the seed without restarting.
 | `weewee` | `1234` | `ADMIN` |
 | `eric` | `1234` | `USER` |
 | `kakoshi` | `1234` | `USER` |
-| `service` | `1234` | `SERVICE` |
+| `service` | none | `SERVICE` |
 
 Login (`POST /api/auth` with Basic auth) returns real JWTs with the backend's claims (`username`, `mode`,
-`activities`). Access tokens expire after 15 minutes and refresh tokens after 30 days. Service users get an access
-token that never expires and no refresh token.
+`activities`). Access tokens expire after 15 minutes and refresh tokens after 30 days.
+
+Service accounts (`SERVICE` role) have no password, so they can't log in, and every other account needs one:
+`POST`, `PUT` and `PATCH /credentials` answer `400 SERVICE_ACCOUNT_WITH_PASSWORD` or `400 PASSWORD_REQUIRED`
+otherwise. An admin gets a service account's token, an access token that never expires, with
+`POST /credentials/{user}/tokens` (`201 { "token": ... }`, `400 NOT_A_SERVICE_ACCOUNT` for other accounts).
 
 Two fixed tokens skip the login: `mock-access-token` (as `weewee`) and `mock-service-token` (as `service`).
 
@@ -123,6 +127,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | GET, POST | `/credentials` | `get any credentials`, `create credentials` |
 | GET | `/credentials/{user}` | `get any credentials roles`, or `get own credentials roles` for yourself |
 | PUT, PATCH, DELETE | `/credentials/{user}` | `edit credentials`, `patch credentials`, `delete credentials` |
+| POST | `/credentials/{user}/tokens` | `create credential tokens` |
 | GET | `/roles`, `/roles/{role}` | `get any roles` |
 | PUT | `/roles/{role}` | `add activity to role` |
 | GET | `/activities` | `get any activities` |

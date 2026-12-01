@@ -35,6 +35,9 @@ const Problems = {
   userWithoutRoles: p(403, 'USER_WITHOUT_ROLES', 'User does not have sufficient roles'),
   entityInUse: (views) => new ProblemError(409, 'ENTITY_IN_USE', 'Entity is used by views',
     `used by ${views} view${views === 1 ? '' : 's'}`),
+  notAServiceAccount: p(400, 'NOT_A_SERVICE_ACCOUNT', 'Not a service account'),
+  serviceAccountWithPassword: p(400, 'SERVICE_ACCOUNT_WITH_PASSWORD', "Service accounts can't have a password"),
+  passwordRequired: p(400, 'PASSWORD_REQUIRED', 'Password required'),
   userAlreadyExists: p(409, 'USER_ALREADY_EXISTS', 'User already exists'),
   thirdPartyUnavailable: p(503, 'THIRD_PARTY_UNAVAILABLE', 'A third party service is unavailable'),
   // Exceptions mapped by StatusPages (e.g. a body that can't be deserialized).

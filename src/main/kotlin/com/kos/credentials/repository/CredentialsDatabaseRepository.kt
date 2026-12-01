@@ -29,7 +29,7 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
 
     object Users : Table("users") {
         val userName = varchar("user_name", 48)
-        val password = varchar("password", 128)
+        val password = varchar("password", 128).nullable()
 
         override val primaryKey = PrimaryKey(userName)
     }
@@ -49,7 +49,7 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
         }
     }
 
-    override suspend fun insertCredentials(userName: String, password: String): Boolean {
+    override suspend fun insertCredentials(userName: String, password: String?): Boolean {
         return newSuspendedTransaction(Dispatchers.IO, db) {
             try {
                 Users.insert {
@@ -76,7 +76,7 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
         Role.fromString(row[CredentialsRoles.role])
     )
 
-    override suspend fun editCredentials(userName: String, newPassword: String) {
+    override suspend fun editCredentials(userName: String, newPassword: String?) {
         newSuspendedTransaction(Dispatchers.IO, db) {
             Users.update({ Users.userName.eq(userName) }) {
                 it[password] = newPassword

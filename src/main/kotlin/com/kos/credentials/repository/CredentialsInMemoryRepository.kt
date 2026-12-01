@@ -16,10 +16,10 @@ class CredentialsInMemoryRepository : CredentialsRepository, InMemoryRepository 
         return users.find { it.userName == userName }
     }
 
-    override suspend fun insertCredentials(userName: String, password: String): Boolean =
+    override suspend fun insertCredentials(userName: String, password: String?): Boolean =
         userName !in users.map { it.userName } && users.add(Credentials(userName, password))
 
-    override suspend fun editCredentials(userName: String, newPassword: String) {
+    override suspend fun editCredentials(userName: String, newPassword: String?) {
         val index = users.map { it.userName }.indexOf(userName)
         users[index] = Credentials(userName, newPassword)
     }
