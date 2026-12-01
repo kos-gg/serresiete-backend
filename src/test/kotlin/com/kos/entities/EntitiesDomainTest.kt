@@ -11,6 +11,8 @@ import com.kos.entities.domain.normalized
 import com.kos.entities.guilds.GuildExistsRequest
 import com.kos.entities.guilds.normalized
 import com.kos.views.Game
+import com.kos.views.ViewPatchRequest
+import com.kos.views.normalized
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -213,6 +215,31 @@ class EntitiesDomainTest {
         val request = LolEntityRequest("Sanxei", "EUW")
 
         assertEquals(request, request.normalized())
+    }
+
+    @Test
+    fun `normalizing a request trims its alias`() {
+        assertEquals("Sanxei", WowEntityRequest("sanxei", "eu", "zuljin", alias = "  Sanxei ").normalized().alias)
+        assertEquals("Tarde", WowForeverEntityRequest("siempre", "tarde", "eu", alias = "\tTarde\n").normalized().alias)
+        assertEquals("Kako", LolEntityRequest("kako", "EUW", alias = " Kako ").normalized().alias)
+    }
+
+    @Test
+    fun `normalizing a request turns a blank alias into no alias`() {
+        assertEquals(null, WowEntityRequest("sanxei", "eu", "zuljin", alias = "   ").normalized().alias)
+        assertEquals(null, WowForeverEntityRequest("siempre", "tarde", "eu", alias = "").normalized().alias)
+        assertEquals(null, LolEntityRequest("kako", "EUW", alias = " \t ").normalized().alias)
+    }
+
+    @Test
+    fun `a view request normalizes the alias of every entity`() {
+        assertEquals(
+            listOf(LolEntityRequest("kako", "EUW", alias = "Kako"), LolEntityRequest("sanxei", "EUW")),
+            ViewPatchRequest(
+                entities = listOf(LolEntityRequest("kako", "EUW", alias = " Kako "), LolEntityRequest("sanxei", "EUW", alias = " ")),
+                game = Game.LOL
+            ).normalized().entities
+        )
     }
 
     @Test

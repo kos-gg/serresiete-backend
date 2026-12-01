@@ -67,10 +67,18 @@ fun EntityRequest.missesMode(game: Game): Boolean =
 
 fun EntityRequest.hasSurname(): Boolean = this is WowForeverEntityRequest && surname.isNotBlank()
 
+const val MAX_ALIAS_LENGTH = 48
+
+fun EntityRequest.hasValidAlias(): Boolean = (alias?.length ?: 0) <= MAX_ALIAS_LENGTH
+
+private fun String?.trimmedOrNull(): String? = this?.trim()?.ifBlank { null }
+
 fun EntityRequest.normalized(): EntityRequest = when (this) {
-    is WowEntityRequest -> copy(name = name.lowercase())
-    is WowForeverEntityRequest -> copy(name = name.lowercase(), surname = surname.lowercase())
-    is LolEntityRequest -> this
+    is WowEntityRequest -> copy(name = name.lowercase(), alias = alias.trimmedOrNull())
+    is WowForeverEntityRequest ->
+        copy(name = name.lowercase(), surname = surname.lowercase(), alias = alias.trimmedOrNull())
+
+    is LolEntityRequest -> copy(alias = alias.trimmedOrNull())
 }
 
 @Serializable(with = EntityResponseSerializer::class)

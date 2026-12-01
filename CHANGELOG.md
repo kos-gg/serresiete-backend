@@ -1,5 +1,18 @@
 # Changelog
 
+## [8.3.0] - 01-12-2026
+
+### Added
+
+- **Alias in view data**: each item in `data` of `GET /api/views/{id}/data` and `GET /api/views/{id}/cached-data`
+  has `alias` (string or `null`), the alias of that entity in that view. Everything else is unchanged.
+
+### Changed
+
+- **Entity aliases are trimmed and bounded**: in `POST /api/views`, `PUT /api/views/{id}` and `PATCH /api/views/{id}`
+  each entity's `alias` is trimmed and a blank one is stored as no alias. An alias longer than 48 characters after
+  trimming answers `400` `ALIAS_TOO_LONG`.
+
 ## [8.2.0] - 01-12-2026
 
 ### Changed

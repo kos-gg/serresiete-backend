@@ -13,6 +13,7 @@ import com.kos.common.error.GuildSurnameNotAllowed
 import com.kos.common.error.GuildViewMoreThanOneEntity
 import com.kos.common.error.MissingSurname
 import com.kos.common.error.InvalidRegion
+import com.kos.common.error.AliasTooLong
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.common.error.TooMuchEntities
 import com.kos.common.error.TooMuchViews
@@ -25,7 +26,9 @@ import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.datacache.DataCache
 import com.kos.datacache.DataCacheService
+import com.kos.datacache.domain.Data
 import com.kos.datacache.RiotMockHelper.anotherRiotData
+import com.kos.datacache.RiotMockHelper.riotData
 import com.kos.datacache.TestHelper.anotherLolDataCache
 import com.kos.datacache.TestHelper.lolDataCache
 import com.kos.datacache.repository.DataCacheInMemoryRepository
@@ -41,6 +44,7 @@ import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.EntityWithAlias
 import com.kos.entities.domain.LolEntityRequest
 import com.kos.entities.domain.WowEntityRequest
+import com.kos.entities.domain.withAlias
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.*
@@ -77,7 +81,6 @@ import com.kos.sources.wowclassic.WowClassicGuildResolver
 import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 
 //TODO: Add testing for:
-//TODO: getCachedData(simpleView: SimpleView)
 //TODO: getData when view is from WOW
 //TODO: getData when view is from LOL
 
@@ -436,6 +439,71 @@ class ViewsServiceTest {
                 }
 
                 assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `creating a view with an alias longer than 48 characters does not store an event`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+
+                viewsService.create(
+                    owner,
+                    ViewRequest(name, published, listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))), Game.LOL, false)
+                ).onRight {
+                    fail()
+                }.onLeft {
+                    assertEquals(AliasTooLong, it)
+                }
+
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `creating a view with a 48 characters alias stores a create view event`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+                val entities = listOf(LolEntityRequest("kako", "EUW", "a".repeat(48)))
+
+                viewsService.create(owner, ViewRequest(name, published, entities, Game.LOL, false))
+                    .onRight { assertOperation(it, EventType.VIEW_TO_BE_CREATED) }
+                    .onLeft { fail(it.toStr()) }
+
+                assertEventStoredCorrectly(eventStore, name, published, entities, Game.LOL, false)
+            }
+        }
+
+        @Test
+        fun `creating a view validates the trimmed alias of a normalized request`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+                val request = ViewRequest(
+                    name, published, listOf(LolEntityRequest("kako", "EUW", "  ${"a".repeat(48)}  ")), Game.LOL, false
+                ).normalized()
+
+                viewsService.create(owner, request)
+                    .onRight { assertOperation(it, EventType.VIEW_TO_BE_CREATED) }
+                    .onLeft { fail(it.toStr()) }
+
+                assertEventStoredCorrectly(
+                    eventStore, name, published, listOf(LolEntityRequest("kako", "EUW", "a".repeat(48))), Game.LOL, false
+                )
             }
         }
 
@@ -883,6 +951,47 @@ class ViewsServiceTest {
 
             }
         }
+        @Test
+        fun `editing a view with an alias longer than 48 characters does not store an event`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(basicSimpleLolView), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+
+                viewsService.edit(
+                    owner, id,
+                    ViewRequest(name, published, listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))), Game.LOL, false)
+                ).onRight {
+                    fail()
+                }.onLeft {
+                    assertEquals(AliasTooLong, it)
+                }
+
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `editing a view with a 48 characters alias stores an event`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(basicSimpleLolView), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+                val entities = listOf(LolEntityRequest("kako", "EUW", "a".repeat(48)))
+
+                viewsService.edit(owner, id, ViewRequest(name, published, entities, Game.LOL, false))
+                    .onRight { assertOperation(it, EventType.VIEW_TO_BE_EDITED) }
+                    .onLeft { fail(it.toStr()) }
+
+                assertEventStoredCorrectly(eventStore, ViewToBeEditedEvent(id, name, published, entities, Game.LOL, false))
+            }
+        }
     }
 
     @Nested
@@ -977,6 +1086,48 @@ class ViewsServiceTest {
                 }
 
                 assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `patching a view with an alias longer than 48 characters does not store an event`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(basicSimpleLolView), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+
+                viewsService.patch(
+                    owner, id,
+                    ViewPatchRequest(null, null, listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))), Game.LOL, null)
+                ).onRight {
+                    fail()
+                }.onLeft {
+                    assertEquals(AliasTooLong, it)
+                }
+
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `patching a view with a 48 characters alias stores an event`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(basicSimpleLolView), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    defaultCredentialsState
+                )
+                val entities = listOf(LolEntityRequest("kako", "EUW", "a".repeat(48)))
+
+                viewsService.patch(owner, id, ViewPatchRequest(null, null, entities, Game.LOL, null))
+                    .onRight { assertOperation(it, EventType.VIEW_TO_BE_PATCHED) }
+                    .onLeft { fail(it.toStr()) }
+
+                assertEventStoredCorrectly(eventStore, ViewToBePatchedEvent(id, null, null, entities, Game.LOL, null))
             }
         }
 
@@ -1134,7 +1285,61 @@ class ViewsServiceTest {
                     emptyCredentialsInitialState
                 )
 
-                assertEquals(listOf(anotherRiotData), viewsService.getData(view))
+                assertEquals(listOf(anotherRiotData.withAlias<Data>(null)), viewsService.getData(view))
+            }
+        }
+
+        @Test
+        fun `view data carries the alias of each entity in the view`() {
+            runBlocking {
+                val simpleView = basicSimpleLolView.copy(entitiesIds = listOf(1, 2))
+                val view = View(
+                    simpleView.id, simpleView.name, simpleView.owner, simpleView.published, listOf(
+                        EntityWithAlias(basicLolEntity, "kako"),
+                        EntityWithAlias(basicLolEntity2, null)
+                    ), simpleView.game, simpleView.featured
+                )
+
+                val (_, viewsService) = createService(
+                    ViewsState(listOf(simpleView), listOf()),
+                    EntitiesState(listOf(), listOf(), listOf(basicLolEntity, basicLolEntity2)),
+                    listOf(lolDataCache.copy(entityId = 1), anotherLolDataCache.copy(entityId = 2)),
+                    emptyCredentialsInitialState
+                )
+
+                assertEquals(
+                    listOf(riotData.withAlias<Data>("kako"), anotherRiotData.withAlias<Data>(null)),
+                    viewsService.getData(view)
+                )
+            }
+        }
+    }
+
+    @Nested
+    inner class BehaviorOfGetCachedData {
+        @Test
+        fun `cached data carries the alias of each entity in the view in the view order`() {
+            runBlocking {
+                val simpleView = basicSimpleLolView.copy(entitiesIds = listOf(2, 1))
+
+                val (_, viewsService) = createService(
+                    ViewsState(
+                        listOf(simpleView),
+                        listOf(
+                            ViewEntity(1, simpleView.id, "kako"),
+                            ViewEntity(2, simpleView.id, null),
+                            ViewEntity(1, "another-view", "other alias")
+                        )
+                    ),
+                    EntitiesState(listOf(), listOf(), listOf(basicLolEntity, basicLolEntity2)),
+                    listOf(lolDataCache.copy(entityId = 1), anotherLolDataCache.copy(entityId = 2)),
+                    emptyCredentialsInitialState
+                )
+
+                assertEquals(
+                    listOf(anotherRiotData.withAlias<Data>(null), riotData.withAlias<Data>("kako")),
+                    viewsService.getCachedData(simpleView)
+                )
             }
         }
     }

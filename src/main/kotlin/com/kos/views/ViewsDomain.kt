@@ -6,6 +6,7 @@ import com.kos.common.error.InvalidGameType
 import com.kos.datacache.domain.Data
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.EntityWithAlias
+import com.kos.entities.domain.WithAlias
 import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.normalized
 import kotlinx.serialization.SerialName
@@ -164,7 +165,7 @@ data class ViewPatched(
 }
 
 @Serializable
-data class ViewData(val viewName: String, val data: List<Data>)
+data class ViewData(val viewName: String, val data: List<WithAlias<Data>>)
 
 @Serializable
 data class ViewEntity(val entityId: Long, val viewId: String, val alias: String?)

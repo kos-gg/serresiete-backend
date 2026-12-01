@@ -11,11 +11,14 @@ import com.kos.datacache.DataCacheService
 import com.kos.datacache.domain.Data
 import com.kos.entities.EntitiesService
 import com.kos.entities.domain.EntityRequest
+import com.kos.entities.domain.WithAlias
 import com.kos.entities.domain.hasSurname
+import com.kos.entities.domain.hasValidAlias
 import com.kos.entities.domain.hasValidRegion
 import com.kos.entities.domain.missesSurname
 import com.kos.entities.domain.EntityWithAlias
 import com.kos.entities.domain.belongsTo
+import com.kos.entities.domain.withAlias
 import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.views.repository.ViewsRepository
@@ -72,6 +75,7 @@ class ViewsService(
             ensureMaxNumberOfEntities(owner, request.entities).bind()
             ensureEntitiesMatchGame(request.entities, request.game).bind()
             ensureValidRegions(request.entities).bind()
+            ensureAliases(request.entities).bind()
             ensureRequest(request).bind()
 
             val operationId = UUID.randomUUID().toString()
@@ -101,6 +105,7 @@ class ViewsService(
             ensureMaxNumberOfEntities(owner, request.entities).bind()
             ensureEntitiesMatchGame(request.entities, request.game).bind()
             ensureValidRegions(request.entities).bind()
+            ensureAliases(request.entities).bind()
             ensureSurnames(request.entities).bind()
 
             val operationId = UUID.randomUUID().toString()
@@ -127,6 +132,7 @@ class ViewsService(
             ensureMaxNumberOfEntities(owner, request.entities).bind()
             ensureEntitiesMatchGame(request.entities, request.game).bind()
             ensureValidRegions(request.entities).bind()
+            ensureAliases(request.entities).bind()
             ensureSurnames(request.entities).bind()
 
             val operationId = UUID.randomUUID().toString()
@@ -169,11 +175,13 @@ class ViewsService(
         return eventStore.save(event)
     }
 
-    suspend fun getData(view: View): List<Data> =
-        dataCacheService.getData(view.entities.map { it.value.id }, oldFirst = false)
+    suspend fun getData(view: View): List<WithAlias<Data>> =
+        dataCacheService.getData(view.entities.map { it.value.id.withAlias(it.alias) }, oldFirst = false)
 
-    suspend fun getCachedData(simpleView: SimpleView) =
-        dataCacheService.getData(simpleView.entitiesIds, oldFirst = true)
+    suspend fun getCachedData(simpleView: SimpleView): List<WithAlias<Data>> {
+        val aliases = viewsRepository.getViewEntities(simpleView.id).associate { it.entityId to it.alias }
+        return dataCacheService.getData(simpleView.entitiesIds.map { it.withAlias(aliases[it]) }, oldFirst = true)
+    }
 
     private suspend fun getMaxNumberOfViewsByRole(owner: String): Either<UserWithoutRoles, Int> = either {
         ensureNotNull(credentialsService.getUserRoles(owner).maxOfOrNull { it.maxNumberOfViews }) { UserWithoutRoles }
@@ -214,6 +222,10 @@ class ViewsService(
 
     private fun ensureValidRegions(entities: List<EntityRequest>?): Either<InvalidRegion, Unit> = either {
         ensure(entities.orEmpty().all { it.hasValidRegion() }) { InvalidRegion }
+    }
+
+    private fun ensureAliases(entities: List<EntityRequest>?): Either<AliasTooLong, Unit> = either {
+        ensure(entities.orEmpty().all { it.hasValidAlias() }) { AliasTooLong }
     }
 
     private fun ensureSurnames(entities: List<EntityRequest>?): Either<MissingSurname, Unit> = either {

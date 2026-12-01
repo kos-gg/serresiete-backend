@@ -489,6 +489,32 @@ abstract class ViewsRepositoryTest {
     }
 
     @Test
+    fun `i can retrieve every view entity of a view with its alias`() {
+        runBlocking {
+            val viewEntityOne = ViewEntity(basicLolEntity.id, basicSimpleLolView.id, "kako")
+            val viewEntityTwo = ViewEntity(basicLolEntity2.id, basicSimpleLolView.id, null)
+            val otherView = basicSimpleLolView.copy(id = "other", entitiesIds = listOf(basicLolEntity.id))
+            entitiesRepository.withState(
+                EntitiesState(
+                    wowEntities = listOf(),
+                    wowClassicEntities = listOf(),
+                    lolEntities = listOf(basicLolEntity, basicLolEntity2)
+                )
+            )
+            repository.withState(
+                ViewsState(
+                    listOf(basicSimpleLolView.copy(entitiesIds = listOf(basicLolEntity.id, basicLolEntity2.id)), otherView),
+                    listOf(viewEntityOne, viewEntityTwo, ViewEntity(basicLolEntity.id, otherView.id, "other alias"))
+                )
+            )
+            assertEquals(
+                setOf(viewEntityOne, viewEntityTwo),
+                repository.getViewEntities(basicSimpleLolView.id).toSet()
+            )
+        }
+    }
+
+    @Test
     fun `given an empty repository i can insert and retrieve views with extra arguments `() {
         runBlocking {
             val expected = SimpleView(

@@ -9,6 +9,8 @@ import com.kos.datacache.domain.WowClassicData
 import com.kos.datacache.repository.DataCacheRepository
 import com.kos.entities.domain.EntityDataResponse
 import com.kos.entities.domain.EntityRequest
+import com.kos.entities.domain.WithAlias
+import com.kos.entities.domain.withAlias
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.Operation
@@ -41,7 +43,7 @@ data class DataCacheService(
     }
 
     suspend fun get(entityId: Long): List<DataCache> = dataCacheRepository.get(entityId)
-    suspend fun getData(entitiesIds: List<Long>, oldFirst: Boolean): List<Data> {
+    suspend fun getData(entitiesIds: List<WithAlias<Long>>, oldFirst: Boolean): List<WithAlias<Data>> {
         val comparator: (List<DataCache>) -> DataCache? = if (oldFirst) {
             { it.minByOrNull { dc -> dc.inserted } }
         } else {
@@ -49,7 +51,7 @@ data class DataCacheService(
         }
 
         return entitiesIds.mapNotNull { id ->
-            comparator(get(id))?.let { dataCache -> parseData(dataCache) }
+            comparator(get(id.value))?.let { dataCache -> parseData(dataCache).withAlias(id.alias) }
         }
     }
 

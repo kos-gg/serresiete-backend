@@ -42,6 +42,7 @@ interface ViewsRepository : WithState<ViewsState, ViewsRepository> {
     suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>>
 
     suspend fun getViewEntity(viewId: String, entityId: Long): ViewEntity?
+    suspend fun getViewEntities(viewId: String): List<ViewEntity>
 
     suspend fun associateEntitiesIdsToView(entities: List<Pair<Long, String?>>, id: String)
     suspend fun disassociateEntitiesFromView(entities: Set<Long>, id: String)
