@@ -5,6 +5,7 @@ const config = require('../config');
 const A = require('../activities');
 const { requireAccessToken, can, ensure } = require('../auth');
 const { Problems } = require('../problems');
+const { positiveInt } = require('../query');
 const { receive, required, optional } = require('../schema');
 
 // TaskType enum name -> toString() (used by the ?type= query param), in enum order.
@@ -24,6 +25,7 @@ const TASK_TYPES = {
   UPDATE_WOW_FOREVER_GUILDS: 'updateWowForeverGuilds',
   EVENT_CLEANUP_TASK: 'eventCleanupTask',
 };
+const TASK_STATUSES = ['pending', 'successful', 'error', 'warning'];
 const CACHE_TASK_GAME = {
   CACHE_WOW_DATA_TASK: 'WOW',
   CACHE_WOW_CLASSIC_DATA_TASK: 'WOW_CLASSIC',
@@ -99,14 +101,31 @@ module.exports = (store) => {
   });
 
   router.get('/tasks', (req, res) => {
+    const q = req.query;
     let type = null;
-    if (req.query.type !== undefined) {
-      type = Object.keys(TASK_TYPES).find((k) => TASK_TYPES[k] === req.query.type);
-      if (!type) throw Problems.invalidQueryParameter('type', req.query.type, Object.values(TASK_TYPES));
+    if (q.type !== undefined) {
+      type = Object.keys(TASK_TYPES).find((k) => TASK_TYPES[k] === q.type);
+      if (!type) throw Problems.invalidQueryParameter('type', q.type, Object.values(TASK_TYPES));
     }
+    let statuses = null;
+    if (q.status !== undefined) {
+      statuses = q.status.split(',');
+      if (!statuses.every((s) => TASK_STATUSES.includes(s))) {
+        throw Problems.invalidQueryParameter('status', q.status, TASK_STATUSES);
+      }
+      statuses = statuses.map((s) => s.toUpperCase());
+    }
+    const page = positiveInt('page', q.page);
+    const limit = positiveInt('limit', q.limit);
     ensure(req, A.getTasks);
     const withErrors = can(req, A.getTaskErrors);
-    res.json([...store.tasks.values()].filter((t) => !type || t.type === type).map((t) => taskJson(t, withErrors)));
+    const all = [...store.tasks.values()]
+      .filter((t) => (!type || t.type === type) && (!statuses || statuses.includes(t.status)))
+      .sort((a, b) => b.inserted - a.inserted || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const records = limit ? all.slice(((page ?? 1) - 1) * limit, (page ?? 1) * limit) : all;
+    const body = { records: records.map((t) => taskJson(t, withErrors)) };
+    if (q.include === 'metadata') return res.json({ metadata: { totalCount: all.length }, ...body });
+    return res.json(body);
   });
 
   router.get('/tasks/:id', (req, res) => {

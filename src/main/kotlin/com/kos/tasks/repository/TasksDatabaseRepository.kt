@@ -1,7 +1,8 @@
 package com.kos.tasks.repository
 
-import com.kos.common.fold
 import com.kos.common.getOrThrow
+import com.kos.tasks.GetTasksQuery
+import com.kos.tasks.Status
 import com.kos.tasks.Task
 import com.kos.tasks.TaskType
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,12 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
         val error = text("error").nullable()
 
         override val primaryKey = PrimaryKey(id)
+    }
+
+    private val storedStatus = object : ExpressionWithColumnType<String>() {
+        override val columnType = TextColumnType()
+        override fun toQueryBuilder(queryBuilder: QueryBuilder) =
+            queryBuilder { append("(", Tasks.taskStatus, "::jsonb ->> 'status')") }
     }
 
     private fun resultRowToTask(row: ResultRow) = Task(
@@ -58,16 +65,19 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
         }
     }
 
-    override suspend fun getTasks(taskType: TaskType?): List<Task> {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
-            val baseQuery = Tasks.selectAll()
-            val filteredQuery = taskType.fold(
-                { baseQuery },
-                { baseQuery.adjustWhere { Tasks.type eq it.toString() } }
-            )
-            filteredQuery.map { resultRowToTask(it) }
+    override suspend fun getTasks(query: GetTasksQuery): Pair<Int?, List<Task>> =
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            val filtered = Tasks.selectAll()
+                .where { query.type?.let { Tasks.type eq it.toString() } ?: Op.TRUE }
+                .andWhere { query.statuses?.let { storedStatus inList it.map(Status::name) } ?: Op.TRUE }
+
+            val totalCount = if (query.includeMetadata) filtered.count().toInt() else null
+
+            val ordered = filtered.orderBy(Tasks.inserted to SortOrder.DESC, Tasks.id to SortOrder.ASC)
+            val records = (query.limit?.let { ordered.limit(it, offset = ((query.page ?: 1) - 1).toLong() * it) } ?: ordered)
+                .map { resultRowToTask(it) }
+            Pair(totalCount, records)
         }
-    }
 
     override suspend fun getTask(id: String): Task? {
         return newSuspendedTransaction(Dispatchers.IO, db) {

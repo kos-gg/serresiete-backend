@@ -53,12 +53,12 @@ enum class Status {
     };
 
     companion object {
-        fun fromString(value: String): Status = when (value) {
-            "pending" -> PENDING
-            "successful" -> SUCCESSFUL
-            "error" -> ERROR
-            "warning" -> WARNING
-            else -> throw IllegalArgumentException("Unknown status: $value")
+        fun fromString(value: String): Either<IllegalArgumentException, Status> = when (value) {
+            "pending" -> Either.Right(PENDING)
+            "successful" -> Either.Right(SUCCESSFUL)
+            "error" -> Either.Right(ERROR)
+            "warning" -> Either.Right(WARNING)
+            else -> Either.Left(IllegalArgumentException("Unknown status: $value"))
         }
     }
 }
@@ -131,3 +131,17 @@ enum class TaskType {
 
 @Serializable
 data class TaskRequest(val type: TaskType, val arguments: Map<String, String>? = null)
+
+data class GetTasksQuery(
+    val type: TaskType?,
+    val statuses: Set<Status>?,
+    val page: Int?,
+    val limit: Int?,
+    val includeMetadata: Boolean
+)
+
+@Serializable
+data class TasksMetadata(val totalCount: Int)
+
+@Serializable
+data class GetTasksResponse(val metadata: TasksMetadata? = null, val records: List<Task>)

@@ -5,6 +5,8 @@ import java.util.*
 
 
 object TasksTestHelper {
+    val allTasks = GetTasksQuery(null, null, null, null, includeMetadata = false)
+
     val task: (OffsetDateTime) -> Task = { now ->
         Task(
             UUID.randomUUID().toString(),
