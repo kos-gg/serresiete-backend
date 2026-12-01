@@ -597,7 +597,7 @@ test('tasks run asynchronously and can be listed by type', async () => {
   problem(await call('POST', '/tasks', { token: await login('eric'), body: { type: 'CACHE_WOW_DATA_TASK' } }), 403, 'FORBIDDEN');
 });
 
-test('cacheGameViewDataTask needs a viewId and respects the cooldown', async () => {
+test('cacheGameViewDataTask needs a viewId and warns during the cooldown', async () => {
   const token = await login('weewee');
   const noArgs = await call('POST', '/tasks', { token, body: { type: 'CACHE_GAME_VIEW_DATA_TASK' } });
   const recent = await call('POST', '/tasks', {
@@ -606,7 +606,7 @@ test('cacheGameViewDataTask needs a viewId and respects the cooldown', async () 
   await sleep(80);
   assert.equal((await call('GET', `/tasks/${noArgs.body.id}`, { token })).body.taskStatus.status, 'ERROR');
   const status = (await call('GET', `/tasks/${recent.body.id}`, { token })).body.taskStatus;
-  assert.equal(status.status, 'ERROR');
+  assert.equal(status.status, 'WARNING');
   assert.ok(status.retryAfter);
 });
 
@@ -631,8 +631,10 @@ test('task errors are only shown to callers with get task errors', async () => {
   assert.ok(!('error' in (await call('GET', `/tasks/${ok.body.id}`, { token: admin })).body));
 
   const adminList = (await call('GET', '/tasks', { token: admin })).body;
-  assert.ok(adminList.filter((t) => t.taskStatus.status !== 'ERROR').every((t) => !('error' in t)));
-  assert.ok(adminList.filter((t) => t.taskStatus.status === 'ERROR').every((t) => t.error));
+  const failed = (t) => ['ERROR', 'WARNING'].includes(t.taskStatus.status);
+  assert.ok(adminList.some((t) => t.taskStatus.status === 'WARNING'));
+  assert.ok(adminList.filter((t) => !failed(t)).every((t) => !('error' in t)));
+  assert.ok(adminList.filter(failed).every((t) => t.error));
 
   const serviceList = (await call('GET', '/tasks', { token: service })).body;
   assert.equal(serviceList.length, adminList.length);
