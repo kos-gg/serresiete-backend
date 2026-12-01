@@ -65,9 +65,15 @@ class EventSubscription(
             subscriptionsRepository.getState(subscriptionName)
                 ?: throw Exception("Not found subscription $subscriptionName")
 
-        if (initialState.status == SubscriptionStatus.FAILED && !claimRetry(initialState)) return
+        if (initialState.status != SubscriptionStatus.FAILED || claimRetry(initialState)) {
+            processFrom(initialState.version)
+        }
+    }
 
-        var version = initialState.version
+    suspend fun release() = lease.release()
+
+    private suspend fun processFrom(lastProcessedVersion: Long) {
+        var version = lastProcessedVersion
         do {
             val batch = eventStore.getEvents(version, BATCH_SIZE).toList()
             for (event in batch) {
@@ -83,8 +89,6 @@ class EventSubscription(
             SubscriptionState(SubscriptionStatus.WAITING, version, OffsetDateTime.now())
         )
     }
-
-    suspend fun release() = lease.release()
 
     private suspend fun claimRetry(failed: SubscriptionState): Boolean {
         val now = OffsetDateTime.now()
