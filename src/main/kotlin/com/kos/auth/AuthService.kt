@@ -29,6 +29,9 @@ class AuthService(
 
     suspend fun logout(user: String) = authRepository.deleteTokensFromUser(user)
 
+    suspend fun isActiveRefreshToken(token: String?): Boolean =
+        token != null && authRepository.getAuthorization(token)?.isAccess == false
+
     suspend fun refresh(userName: String): LoginResponse =
         LoginResponse(generateToken(userName, TokenMode.ACCESS, expirationMinutes = 15), null)
 

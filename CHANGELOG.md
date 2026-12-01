@@ -1,5 +1,15 @@
 # Changelog
 
+## [7.13.0] - 01-12-2026
+
+### Fixed
+
+- **Logout revokes refresh tokens**: `POST /api/auth/refresh` now only accepts refresh tokens issued by `POST /api/auth`
+  that haven't been revoked. `DELETE /api/auth` revokes every refresh token of the user, so after logging out (on any
+  device) refreshing answers `401` and the session ends when its access token expires.
+- **Non-expiring tokens only for service users**: an access token without expiration answers `401` unless its user
+  has the `SERVICE` role.
+
 ## [7.12.0] - 01-12-2026
 
 ### Removed

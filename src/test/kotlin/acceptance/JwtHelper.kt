@@ -18,6 +18,14 @@ object JwtHelper {
             .withExpiresAt(Date.from(OffsetDateTime.now().plusHours(1).toInstant()))
             .sign(Algorithm.HMAC256(jwtConfig.secret))
 
+    fun nonExpiringJwt(jwtConfig: JWTConfig, username: String, vararg activities: String): String =
+        JWT.create()
+            .withIssuer(jwtConfig.issuer)
+            .withClaim("username", username)
+            .withClaim("mode", TokenMode.ACCESS.toString())
+            .withClaim("activities", activities.toList())
+            .sign(Algorithm.HMAC256(jwtConfig.secret))
+
     fun expiredJwt(jwtConfig: JWTConfig, username: String, vararg activities: String): String =
         JWT.create()
             .withIssuer(jwtConfig.issuer)
