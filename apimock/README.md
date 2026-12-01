@@ -150,8 +150,8 @@ Things that behave like the backend and can surprise:
 - **Skipped events:** events the subscriptions can't deserialize are skipped and listed by `GET /skipped-events`
   (newest `version` first, `data` is the raw stored JSON as a string). Their operation is `FAILED` with no `error`.
   The seed has two: a `requestToBeSynced` on `/entity/3` started by `service` and a `viewToBeCreated` on a view of `eric`.
-  Events skipped with `POST /subscriptions/{name}/skip` are listed too, and their operation is `FAILED` with the
-  skip reason as `error`.
+  Events skipped with `POST /subscriptions/{name}/skip` are not listed: only their operation shows it, `FAILED` with
+  the skip reason as `error`.
 - **Subscriptions:** `WAITING` subscriptions process every new event at once, so they have no pending events. The
   seed has `sync-wow` `FAILED` (`Read timed out`) at the pending sync of `/entity/-1` (version 1258) and
   `sync-wow-forever` `RUNNING` with 3 pending events; they stay behind while new events pile up. Retry and skip

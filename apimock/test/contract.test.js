@@ -966,7 +966,7 @@ test('retry answers 404 for unknown subscriptions and 409 when not FAILED', asyn
   assert.deepEqual(running.body, { status: 409, code: 'SUBSCRIPTION_NOT_FAILED', title: 'Subscription is not failed', detail: 'sync-wow-forever' });
 });
 
-test('skip fails the operation of the failed event, lists it as skipped and moves the subscription on', async () => {
+test('skip fails the operation of the failed event without listing it as skipped and moves the subscription on', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/subscriptions/sync-wow/skip', { token, body: { version: 1258 } })).status, 204);
 
@@ -975,12 +975,7 @@ test('skip fails the operation of the failed event, lists it as skipped and move
   assert.ok(sub.version > 1258);
 
   const reason = 'Skipped manually by weewee: Read timed out';
-  const [skipped] = (await call('GET', '/skipped-events', { token })).body;
-  assert.deepEqual({ ...skipped, data: JSON.parse(skipped.data), skippedAt: undefined }, {
-    version: 1258, operationId: 'a9b8c7d6-4e5f-4a1b-8c2d-3e4f5a6b7c8d', aggregateRoot: '/entity/-1', owner: 'service',
-    eventType: 'requestToBeSynced', reason, skippedAt: undefined,
-    data: { type: 'com.kos.eventsourcing.events.RequestToBeSynced', request: { type: 'wow', name: 'newcomer', region: 'eu', realm: 'zuljin' }, game: 'WOW' },
-  });
+  assert.ok((await call('GET', '/skipped-events', { token })).body.every((e) => e.version !== 1258));
   assert.deepEqual((await call('GET', '/operations/a9b8c7d6-4e5f-4a1b-8c2d-3e4f5a6b7c8d', { token })).body,
     { id: 'a9b8c7d6-4e5f-4a1b-8c2d-3e4f5a6b7c8d', status: 'FAILED', error: reason });
   const events = (await call('GET', '/operations/a9b8c7d6-4e5f-4a1b-8c2d-3e4f5a6b7c8d/events', { token })).body;

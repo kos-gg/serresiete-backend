@@ -112,10 +112,6 @@ module.exports = (store) => {
     if (failed?.event.version !== version) throw Problems.subscriptionEventMismatch(req.params.name);
     const { op, event } = failed;
     const reason = `Skipped manually by ${req.user.name}: ${sub.lastError}`;
-    store.skippedEvents.push({
-      version, operationId: op.id, aggregateRoot: op.aggregateRoot, owner: op.owner, eventType: event.eventType,
-      data: JSON.stringify(event.data), reason, skippedAt: new Date(),
-    });
     failOperation(store, op, event, reason, reason);
     catchUp(sub);
     res.status(204).end();
