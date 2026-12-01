@@ -46,4 +46,5 @@ module.exports = {
   deleteAnyEntity: 'delete any entity',
   getSkippedEvents: 'get skipped events',
   getOperations: 'get operations',
+  createCredentialTokens: 'create credential tokens',
 };

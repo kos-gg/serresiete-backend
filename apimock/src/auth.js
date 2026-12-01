@@ -15,14 +15,12 @@ const issueToken = (store, userName, mode, expirationMinutes) => {
 };
 
 const login = (store, userName) => {
-  const user = store.users.get(userName);
-  if (user.roles.includes('SERVICE')) {
-    return { accessToken: issueToken(store, userName, 'access', null), refreshToken: null };
-  }
   const refreshToken = issueToken(store, userName, 'refresh', config.refreshTokenMinutes);
   store.refreshTokens.set(refreshToken, userName);
   return { accessToken: issueToken(store, userName, 'access', config.accessTokenMinutes), refreshToken };
 };
+
+const serviceToken = (store, userName) => issueToken(store, userName, 'access', null);
 
 const logout = (store, userName) => {
   for (const [token, owner] of store.refreshTokens) if (owner === userName) store.refreshTokens.delete(token);
@@ -88,7 +86,7 @@ const requireBasic = (store) => (req, res, next) => {
     const decoded = Buffer.from(encoded, 'base64').toString('utf8');
     const i = decoded.indexOf(':');
     const user = store.users.get(decoded.slice(0, i));
-    if (i > 0 && user && user.password === decoded.slice(i + 1)) {
+    if (i > 0 && user?.password != null && user.password === decoded.slice(i + 1)) {
       req.user = { name: user.userName };
       return next();
     }
@@ -101,4 +99,4 @@ const ensure = (req, activity) => {
   if (!can(req, activity)) throw Problems.forbidden();
 };
 
-module.exports = { login, logout, refresh, requireAccessToken, requireRefreshToken, requireBasic, can, ensure };
+module.exports = { login, serviceToken, logout, refresh, requireAccessToken, requireRefreshToken, requireBasic, can, ensure };
