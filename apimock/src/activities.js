@@ -45,4 +45,5 @@ module.exports = {
   getAnyEntities: 'get any entities',
   deleteAnyEntity: 'delete any entity',
   getSkippedEvents: 'get skipped events',
+  getOperations: 'get operations',
 };

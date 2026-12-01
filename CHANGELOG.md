@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.14.0] - 01-12-2026
+
+### Added
+
+- **Operations viewer**: with the new `get operations` activity (admin only):
+  - `GET /api/operations` lists operations newest first with their `owner`, `aggregateRoot`, `type` (first event),
+    `status`, `startedAt`, `lastEventAt` and `eventCount`. Filters: `owner`, `aggregateRoot` (prefix, e.g. `/views/`)
+    and `operationId`; paged with `page`/`limit` and `include=metadata` for `totalCount`, like `GET /api/views`.
+  - `GET /api/operations/{id}/events` returns the operation's events in version order with their `timestamp`,
+    `causedBy` and `data` (as a JSON object); `404` when the operation has no events.
+- **`causedBy` on events**: an event emitted by a subscription, or an `operationFailed` saved for a failed or
+  unreadable event, records the version of the event that caused it. Events created by user requests have none.
+
 ## [7.13.0] - 01-12-2026
 
 ### Fixed

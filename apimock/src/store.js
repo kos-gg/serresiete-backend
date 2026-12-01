@@ -39,9 +39,10 @@ class Store {
     this.nextEntityId = 1;
     this.dataCache = new Map();
     this.views = new Map();
-    this.operations = new Map();
+    this.operations = new Map(seed.operations.map((op) => [op.id, {
+      ...op, events: op.events.map(({ minutesAgo: m, ...e }) => ({ ...e, timestamp: minutesAgo(m) })),
+    }]));
     this.tasks = new Map();
-    this.eventVersion = 0;
     this.subscriptions = Object.fromEntries(
       roles.subscriptions.map((name) => [name, { status: 'WAITING', version: 0, time: new Date() }])
     );
@@ -53,9 +54,13 @@ class Store {
     }
     this.skippedEvents = seed.skippedEvents.map(({ minutesAgo: m, ...e }) => ({ ...e, skippedAt: minutesAgo(m) }));
     for (const e of this.skippedEvents) {
-      const type = e.eventType.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase();
-      this.operations.set(e.operationId, { id: e.operationId, type, aggregateRoot: e.aggregateRoot, owner: e.owner, status: 'FAILED', error: null });
+      this.operations.set(e.operationId, { id: e.operationId, aggregateRoot: e.aggregateRoot, owner: e.owner, events: [
+        { version: e.version, eventType: e.eventType, causedBy: null, timestamp: e.skippedAt, data: JSON.parse(e.data) },
+        { version: e.version + 1, eventType: 'operationFailed', causedBy: e.version, timestamp: e.skippedAt,
+          data: { type: 'com.kos.eventsourcing.events.OperationFailedEvent', operationId: e.operationId } },
+      ] });
     }
+    this.eventVersion = Math.max(...[...this.operations.values()].flatMap((op) => op.events.map((e) => e.version)));
   }
 
   seedView(v) {
@@ -153,11 +158,10 @@ class Store {
   }
 
   // Records that a subscription processed an event, for GET /subscriptions.
-  processed(subscription, error) {
-    this.eventVersion += 1;
+  processed(subscription, version, error) {
     const sub = this.subscriptions[subscription];
     if (sub) {
-      sub.version = this.eventVersion;
+      sub.version = version;
       sub.time = new Date();
       if (error) sub.lastError = error;
     }

@@ -3,8 +3,12 @@ package com.kos.eventsourcing.events.repository
 import com.kos.common.InMemoryRepository
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.EventWithVersion
+import com.kos.eventsourcing.events.GetOperationsQuery
 import com.kos.eventsourcing.events.Operation
+import com.kos.eventsourcing.events.OperationEvent
+import com.kos.eventsourcing.events.OperationSummary
 import com.kos.eventsourcing.events.SkippedEvent
+import kotlinx.serialization.json.encodeToJsonElement
 import java.time.OffsetDateTime
 
 class EventStoreInMemory : EventStore, InMemoryRepository {
@@ -28,6 +32,43 @@ class EventStoreInMemory : EventStore, InMemoryRepository {
 
     // Events in memory are never deserialized, so none can be unreadable.
     override suspend fun getSkippedEvents(): List<SkippedEvent> = emptyList()
+
+    override suspend fun getOperations(query: GetOperationsQuery): Pair<Int?, List<OperationSummary>> {
+        val filtered = events.groupBy { it.event.operationId }.values
+            .sortedByDescending { it.first().version }
+            .map { operationEvents ->
+                val first = operationEvents.first()
+                val last = operationEvents.last()
+                OperationSummary(
+                    first.event.operationId,
+                    first.event.owner,
+                    first.event.aggregateRoot,
+                    first.event.eventData.eventType,
+                    operationEvents.map { it.event.eventData.eventType }.toSet(),
+                    timestamps.getValue(first.version),
+                    timestamps.getValue(last.version),
+                    operationEvents.size
+                )
+            }
+            .filter { operation ->
+                (query.owner == null || operation.owner == query.owner) &&
+                    (query.aggregateRootPrefix == null || operation.aggregateRoot.startsWith(query.aggregateRootPrefix)) &&
+                    (query.operationId == null || operation.id == query.operationId)
+            }
+        val paged = query.limit?.let { filtered.drop(((query.page ?: 1) - 1) * it).take(it) } ?: filtered
+        return Pair(if (query.includeMetadata) filtered.size else null, paged)
+    }
+
+    override suspend fun getOperationEvents(operationId: String): List<OperationEvent> =
+        getEventsByOperationId(operationId).map {
+            OperationEvent(
+                it.version,
+                it.event.eventData.eventType.toString(),
+                it.event.causedBy,
+                timestamps.getValue(it.version),
+                eventDataJson.encodeToJsonElement(it.event.eventData)
+            )
+        }
 
     override suspend fun deleteEventsOlderThan(timestamp: OffsetDateTime, upToVersion: Long): Int {
         fun isExpired(event: EventWithVersion) =

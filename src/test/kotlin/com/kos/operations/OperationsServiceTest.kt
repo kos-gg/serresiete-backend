@@ -197,4 +197,82 @@ class OperationsServiceTest {
             )
         }
     }
+
+    private val allOperations = GetOperationsQuery(null, null, null, null, null, includeMetadata = false)
+
+    @Test
+    fun `operations are listed with the status of their events`() {
+        runBlocking {
+            val viewId = UUID.randomUUID().toString()
+            val toBeCreated = ViewToBeCreatedEvent(viewId, "view-name", false, listOf(), Game.WOW, "sanxei", false, null)
+            eventStore.save(Event(aggregateRoot, "completed-op", toBeCreated, "sanxei"))
+            eventStore.save(Event(aggregateRoot, "completed-op", ViewSyncCompletedEvent(viewId), "sanxei", causedBy = 1))
+            eventStore.save(Event(aggregateRoot, "failed-op", toBeCreated, "sanxei"))
+            eventStore.save(Event(aggregateRoot, "failed-op", OperationFailedEvent("failed-op"), "sanxei", causedBy = 3))
+            eventStore.save(Event(aggregateRoot, "pending-op", toBeCreated, "sanxei"))
+
+            val response = service.getOperations(allOperations)
+
+            assertNull(response.metadata)
+            assertEquals(
+                listOf(
+                    "pending-op" to OperationStatusType.PENDING,
+                    "failed-op" to OperationStatusType.FAILED,
+                    "completed-op" to OperationStatusType.COMPLETED
+                ),
+                response.records.map { it.id to it.status }
+            )
+        }
+    }
+
+    @Test
+    fun `an operation is listed with its first event type, owner, aggregate root, times and event count`() {
+        runBlocking {
+            val request = WowEntityRequest("sanxei", "eu", "silvermoon")
+            eventStore.save(Event("/entity/3", operationId, RequestToBeSynced(request, Game.WOW), owner = "sanxei"))
+            eventStore.save(Event("/entity/3", operationId, EntitySyncCompletedEvent(request, Game.WOW), owner = "sanxei", causedBy = 1))
+            val events = eventStore.getOperationEvents(operationId)
+
+            assertEquals(
+                OperationRecord(
+                    operationId,
+                    "sanxei",
+                    "/entity/3",
+                    "requestToBeSynced",
+                    OperationStatusType.COMPLETED,
+                    events.first().timestamp,
+                    events.last().timestamp,
+                    2
+                ),
+                service.getOperations(allOperations).records.single()
+            )
+        }
+    }
+
+    @Test
+    fun `operations come with the total count when metadata is requested`() {
+        runBlocking {
+            eventStore.save(Event(aggregateRoot, "op-1", OperationFailedEvent("op-1"), "sanxei"))
+            eventStore.save(Event(aggregateRoot, "op-2", OperationFailedEvent("op-2"), "sanxei"))
+
+            val response = service.getOperations(allOperations.copy(limit = 1, includeMetadata = true))
+
+            assertEquals(OperationsMetadata(2), response.metadata)
+            assertEquals(listOf("op-2"), response.records.map { it.id })
+        }
+    }
+
+    @Test
+    fun `the events of an operation are returned with their cause`() {
+        runBlocking {
+            val viewId = UUID.randomUUID().toString()
+            eventStore.save(ownedEvent(ViewToBeCreatedEvent(viewId, "view-name", false, listOf(), Game.WOW, "sanxei", false, null)))
+            eventStore.save(Event(aggregateRoot, operationId, ViewSyncCompletedEvent(viewId), "sanxei", causedBy = 1))
+
+            assertEquals(
+                listOf(Triple(1L, "viewToBeCreated", null), Triple(2L, "viewSyncCompleted", 1L)),
+                service.getOperationEvents(operationId).map { Triple(it.version, it.eventType, it.causedBy) }
+            )
+        }
+    }
 }
