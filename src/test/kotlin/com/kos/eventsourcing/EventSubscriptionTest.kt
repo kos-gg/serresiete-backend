@@ -375,6 +375,7 @@ class EventSubscriptionTest {
             val failure = recordedFailures.first()
             assertEquals("root", failure.event.aggregateRoot)
             assertEquals("owner", failure.event.owner)
+            assertEquals(1, failure.event.causedBy)
             val failed = failure.event.eventData as OperationFailedEvent
             assertEquals(EventType.VIEW_TO_BE_CREATED, failed.error?.eventType)
             assertEquals(1, failed.error?.version)
@@ -417,7 +418,7 @@ class EventSubscriptionTest {
     }
 
     @Test
-    fun `processPendingEvents stores the emitted completion event under the processed event's aggregate root, operation and owner`() {
+    fun `processPendingEvents stores the emitted completion event under the processed event's aggregate root, operation and owner, caused by it`() {
         runBlocking {
             val eventData = ViewToBeCreatedEvent("view-id", "name", true, listOf(), Game.LOL, "owner", false, null)
             val eventWithVersion = EventWithVersion(1, Event("root", "operation-id", eventData, owner = "owner"))
@@ -435,7 +436,7 @@ class EventSubscriptionTest {
             ).processPendingEvents()
 
             assertEquals(
-                listOf(Event("root", "operation-id", ViewSyncCompletedEvent("view-id"), owner = "owner")),
+                listOf(Event("root", "operation-id", ViewSyncCompletedEvent("view-id"), owner = "owner", causedBy = 1)),
                 eventStore.getEventsByOperationId("operation-id").drop(1).map { it.event }
             )
         }

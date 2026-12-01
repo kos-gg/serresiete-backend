@@ -1,9 +1,12 @@
 package com.kos.eventsourcing.events
 
+import com.kos.common.OffsetDateTimeSerializer
 import com.kos.entities.domain.EntityRequest
 import com.kos.views.*
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import java.time.OffsetDateTime
 
 enum class EventType {
     VIEW_TO_BE_CREATED {
@@ -269,7 +272,8 @@ data class Event(
     val aggregateRoot: String,
     val operationId: String,
     val eventData: EventData,
-    val owner: String
+    val owner: String,
+    val causedBy: Long? = null
 )
 
 @Serializable
@@ -280,3 +284,33 @@ data class Operation(
 )
 
 data class EventWithVersion(val version: Long, val event: Event)
+
+data class GetOperationsQuery(
+    val owner: String?,
+    val aggregateRootPrefix: String?,
+    val operationId: String?,
+    val page: Int?,
+    val limit: Int?,
+    val includeMetadata: Boolean
+)
+
+data class OperationSummary(
+    val id: String,
+    val owner: String,
+    val aggregateRoot: String,
+    val type: EventType,
+    val eventTypes: Set<EventType>,
+    val startedAt: OffsetDateTime,
+    val lastEventAt: OffsetDateTime,
+    val eventCount: Int
+)
+
+@Serializable
+data class OperationEvent(
+    val version: Long,
+    val eventType: String,
+    val causedBy: Long?,
+    @Serializable(with = OffsetDateTimeSerializer::class)
+    val timestamp: OffsetDateTime,
+    val data: JsonElement
+)

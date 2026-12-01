@@ -97,7 +97,7 @@ class EventSubscription(
 
     private suspend fun handle(event: EventWithVersion, outcome: EventProcessOutcome) {
         if (outcome is EventProcessOutcome.Processed) outcome.emitted?.let {
-            eventStore.save(Event(event.event.aggregateRoot, event.event.operationId, it, event.event.owner))
+            eventStore.save(Event(event.event.aggregateRoot, event.event.operationId, it, event.event.owner, event.version))
         }
         logger.info("Event v{} ({}) {}", event.version, event.event.eventData.eventType, outcome)
     }

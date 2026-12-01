@@ -7,6 +7,8 @@ import com.kos.common.error.ControllerError
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
 import com.kos.common.error.NotFound
+import com.kos.eventsourcing.events.GetOperationsQuery
+import com.kos.eventsourcing.events.OperationEvent
 
 class OperationsController(private val operationsService: OperationsService) {
 
@@ -26,6 +28,35 @@ class OperationsController(private val operationsService: OperationsService) {
                     null -> Either.Left(NotFound(operationId))
                     else -> Either.Right(status)
                 }
+            }
+        }
+    }
+
+    suspend fun getOperations(
+        client: String?,
+        activities: Set<Activity>,
+        query: GetOperationsQuery
+    ): Either<ControllerError, GetOperationsResponse> {
+        return when (client) {
+            null -> Either.Left(NotAuthorized)
+            else -> {
+                if (activities.contains(Activities.getOperations)) Either.Right(operationsService.getOperations(query))
+                else Either.Left(NotEnoughPermissions(client))
+            }
+        }
+    }
+
+    suspend fun getOperationEvents(
+        client: String?,
+        operationId: String,
+        activities: Set<Activity>
+    ): Either<ControllerError, List<OperationEvent>> {
+        return when (client) {
+            null -> Either.Left(NotAuthorized)
+            else -> {
+                if (!activities.contains(Activities.getOperations)) return Either.Left(NotEnoughPermissions(client))
+                val events = operationsService.getOperationEvents(operationId)
+                if (events.isEmpty()) Either.Left(NotFound(operationId)) else Either.Right(events)
             }
         }
     }

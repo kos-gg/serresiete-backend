@@ -2,14 +2,11 @@ package com.kos.eventsourcing.events.repository
 
 import com.kos.common.WithLogger
 import com.kos.common._fold
-import com.kos.entities.domain.entityRequestSerializersModule
 import com.kos.eventsourcing.events.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.modules.SerializersModule
-import kotlinx.serialization.modules.polymorphic
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
@@ -23,28 +20,6 @@ class EventStoreDatabase(
     private val newEvents: NewEventsSignal = NewEventsSignal()
 ) : EventStore, WithLogger("eventStore") {
 
-    private val json = Json {
-        serializersModule = SerializersModule {
-            polymorphic(EventData::class) {
-                subclass(ViewToBeCreatedEvent::class, ViewToBeCreatedEvent.serializer())
-                subclass(ViewToBePatchedEvent::class, ViewToBePatchedEvent.serializer())
-                subclass(ViewToBeEditedEvent::class, ViewToBeEditedEvent.serializer())
-                subclass(ViewCreatedEvent::class, ViewCreatedEvent.serializer())
-                subclass(ViewEditedEvent::class, ViewEditedEvent.serializer())
-                subclass(ViewPatchedEvent::class, ViewPatchedEvent.serializer())
-                subclass(ViewToBeDeletedEvent::class, ViewToBeDeletedEvent.serializer())
-                subclass(ViewDeletedEvent::class, ViewDeletedEvent.serializer())
-                subclass(RequestToBeSynced::class, RequestToBeSynced.serializer())
-                subclass(OperationFailedEvent::class, OperationFailedEvent.serializer())
-                subclass(ViewSyncCompletedEvent::class, ViewSyncCompletedEvent.serializer())
-                subclass(EntitySyncCompletedEvent::class, EntitySyncCompletedEvent.serializer())
-            }
-
-            include(entityRequestSerializersModule)
-        }
-        ignoreUnknownKeys = true
-    }
-
     object Events : Table("events") {
         val version = long("version")
         val aggregateRoot = varchar("aggregate_root", 128)
@@ -53,6 +28,7 @@ class EventStoreDatabase(
         val eventType = varchar("event_type", 48)
         val data = text("data")
         val timestamp = timestampWithTimeZone("timestamp")
+        val causedBy = long("caused_by").nullable()
 
         override val primaryKey = PrimaryKey(version)
     }
@@ -73,7 +49,13 @@ class EventStoreDatabase(
     private fun resultRowToEventWithVersion(row: ResultRow): EventWithVersion =
         EventWithVersion(
             row[Events.version],
-            Event(row[Events.aggregateRoot], row[Events.operationId], json.decodeFromString(row[Events.data]), row[Events.owner])
+            Event(
+                row[Events.aggregateRoot],
+                row[Events.operationId],
+                eventDataJson.decodeFromString(row[Events.data]),
+                row[Events.owner],
+                row[Events.causedBy]
+            )
         )
 
     private suspend fun readableEventOrNull(row: ResultRow): EventWithVersion? =
@@ -100,7 +82,15 @@ class EventStoreDatabase(
             if (firstTime) {
                 logger.error("Skipping event v{} ({}): it cannot be read", row[Events.version], row[Events.eventType], error)
                 val operationId = row[Events.operationId]
-                insertEvent(Event(row[Events.aggregateRoot], operationId, OperationFailedEvent(operationId), row[Events.owner]))
+                insertEvent(
+                    Event(
+                        row[Events.aggregateRoot],
+                        operationId,
+                        OperationFailedEvent(operationId),
+                        row[Events.owner],
+                        row[Events.version]
+                    )
+                )
             }
         }
     }
@@ -146,8 +136,9 @@ class EventStoreDatabase(
             it[owner] = event.owner
             it[version] = id
             it[eventType] = event.eventData.eventType.toString()
-            it[data] = json.encodeToString(event.eventData)
+            it[data] = eventDataJson.encodeToString(event.eventData)
             it[timestamp] = OffsetDateTime.now()
+            it[causedBy] = event.causedBy
         }.resultedValues?.map { resultRowToOperation(it) }?.singleOrNull() ?: throw Exception(":(")
     }
 
@@ -173,6 +164,74 @@ class EventStoreDatabase(
             SkippedEvents.selectAll().orderBy(SkippedEvents.version, SortOrder.DESC).map { resultRowToSkippedEvent(it) }
         }
 
+    override suspend fun getOperations(query: GetOperationsQuery): Pair<Int?, List<OperationSummary>> =
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            val firstVersion = Events.version.min().alias("first_version")
+            val lastVersion = Events.version.max().alias("last_version")
+            val eventCount = Events.version.count().alias("event_count")
+            val eventTypes = Events.eventType.groupConcat(",", distinct = true).alias("event_types")
+            val operations = Events
+                .select(firstVersion, lastVersion, eventCount, eventTypes)
+                .groupBy(Events.operationId)
+                .alias("operations")
+            val firstEvent = Events.alias("first_event")
+            val lastEvent = Events.alias("last_event")
+
+            val filtered = operations
+                .join(firstEvent, JoinType.INNER, operations[firstVersion], firstEvent[Events.version])
+                .join(lastEvent, JoinType.INNER, operations[lastVersion], lastEvent[Events.version])
+                .select(
+                    firstEvent[Events.operationId],
+                    firstEvent[Events.owner],
+                    firstEvent[Events.aggregateRoot],
+                    firstEvent[Events.eventType],
+                    firstEvent[Events.timestamp],
+                    lastEvent[Events.timestamp],
+                    operations[eventCount],
+                    operations[eventTypes]
+                )
+                .where { query.owner?.let { firstEvent[Events.owner] eq it } ?: Op.TRUE }
+                .andWhere {
+                    query.aggregateRootPrefix?.let {
+                        val literal = LikePattern.ofLiteral(it)
+                        firstEvent[Events.aggregateRoot] like literal.copy(pattern = "${literal.pattern}%")
+                    } ?: Op.TRUE
+                }
+                .andWhere { query.operationId?.let { firstEvent[Events.operationId] eq it } ?: Op.TRUE }
+
+            val totalCount = if (query.includeMetadata) filtered.count().toInt() else null
+
+            val ordered = filtered.orderBy(operations[firstVersion], SortOrder.DESC)
+            val records = (query.limit?.let { ordered.limit(it, offset = ((query.page ?: 1) - 1).toLong() * it) } ?: ordered)
+                .map { row ->
+                    OperationSummary(
+                        row[firstEvent[Events.operationId]],
+                        row[firstEvent[Events.owner]],
+                        row[firstEvent[Events.aggregateRoot]],
+                        EventType.fromString(row[firstEvent[Events.eventType]]),
+                        row[operations[eventTypes]].split(",").map { EventType.fromString(it) }.toSet(),
+                        row[firstEvent[Events.timestamp]],
+                        row[lastEvent[Events.timestamp]],
+                        row[operations[eventCount]].toInt()
+                    )
+                }
+
+            Pair(totalCount, records)
+        }
+
+    override suspend fun getOperationEvents(operationId: String): List<OperationEvent> =
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            Events.selectAll().where { Events.operationId eq operationId }.orderBy(Events.version).map {
+                OperationEvent(
+                    it[Events.version],
+                    it[Events.eventType],
+                    it[Events.causedBy],
+                    it[Events.timestamp],
+                    Json.parseToJsonElement(it[Events.data])
+                )
+            }
+        }
+
     override suspend fun deleteEventsOlderThan(timestamp: OffsetDateTime, upToVersion: Long): Int {
         return newSuspendedTransaction(Dispatchers.IO, db) {
             Events.deleteWhere {
@@ -196,8 +255,9 @@ class EventStoreDatabase(
                 this[Events.owner] = it.event.owner
                 this[Events.version] = it.version
                 this[Events.eventType] = it.event.eventData.eventType.toString()
-                this[Events.data] = json.encodeToString(it.event.eventData)
+                this[Events.data] = eventDataJson.encodeToString(it.event.eventData)
                 this[Events.timestamp] = now
+                this[Events.causedBy] = it.event.causedBy
             }
         }
         return this

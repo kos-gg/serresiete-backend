@@ -1,15 +1,23 @@
 package com.kos.eventsourcing
 
+import com.kos.entities.domain.WowEntityRequest
 import com.kos.eventsourcing.events.Event
+import com.kos.eventsourcing.events.EventData
 import com.kos.eventsourcing.events.EventError
 import com.kos.eventsourcing.events.EventType
 import com.kos.eventsourcing.events.OperationFailedEvent
 import com.kos.eventsourcing.events.EventWithVersion
+import com.kos.eventsourcing.events.GetOperationsQuery
+import com.kos.eventsourcing.events.OperationSummary
+import com.kos.eventsourcing.events.RequestToBeSynced
 import com.kos.eventsourcing.events.NewEventsListener
 import com.kos.eventsourcing.events.NewEventsSignal
 import com.kos.eventsourcing.events.ViewCreatedEvent
 import com.kos.eventsourcing.events.ViewEditedEvent
+import com.kos.eventsourcing.events.ViewDeletedEvent
 import com.kos.eventsourcing.events.ViewPatchedEvent
+import com.kos.eventsourcing.events.ViewSyncCompletedEvent
+import com.kos.eventsourcing.events.ViewToBeDeletedEvent
 import com.kos.eventsourcing.events.ViewToBeCreatedEvent
 import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
@@ -23,6 +31,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.insert
@@ -34,6 +44,7 @@ import java.time.OffsetDateTime
 import java.util.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 abstract class EventStoreTest {
@@ -222,6 +233,156 @@ abstract class EventStoreTest {
             assertEquals(expected, store.getEventsByOperationId(failed.event.operationId).last().event.eventData)
         }
     }
+
+    @Test
+    fun `failed events are caused by the event that failed`() {
+        runBlocking {
+            val failed = EventWithVersion(7, Event("/views/view-1", "op", ViewSyncCompletedEvent("view-1"), "client1"))
+
+            store.saveFailedEvent(failed, "boom")
+
+            assertEquals(7, store.getEventsByOperationId("op").single().event.causedBy)
+        }
+    }
+
+    @Test
+    fun `the cause of an event is stored with it`() {
+        runBlocking {
+            val event = Event("/views/view-1", "op", ViewSyncCompletedEvent("view-1"), "client1", causedBy = 7)
+            store.save(event)
+
+            assertEquals(listOf(event), store.getEventsByOperationId("op").map { it.event })
+        }
+    }
+
+    @Test
+    fun `the cause of an event is kept in the store state`() {
+        runBlocking {
+            val events = listOf(
+                EventWithVersion(1, Event("/views/view-1", "op", ViewSyncCompletedEvent("view-1"), "client1")),
+                EventWithVersion(2, Event("/views/view-1", "op", ViewSyncCompletedEvent("view-1"), "client1", causedBy = 1))
+            )
+
+            assertEquals(events, store.withState(events).state())
+        }
+    }
+
+    private val allOperations = GetOperationsQuery(null, null, null, null, null, includeMetadata = false)
+
+    private suspend fun saveOperationEvent(
+        operationId: String,
+        data: EventData,
+        aggregateRoot: String = "/views/view-1",
+        owner: String = "client1",
+        causedBy: Long? = null
+    ) = store.save(Event(aggregateRoot, operationId, data, owner, causedBy))
+
+    @Test
+    fun `operations are summarized from their events, newest first`() {
+        runBlocking {
+            val request = WowEntityRequest("sanxei", "eu", "silvermoon")
+            saveOperationEvent("view-op", ViewToBeDeletedEvent("view-1", "name", "client1", listOf(), false, Game.WOW, false))
+            saveOperationEvent("entity-op", RequestToBeSynced(request, Game.WOW), aggregateRoot = "/entity/3", owner = "client2")
+            saveOperationEvent("view-op", ViewDeletedEvent("view-1", "name", "client1", listOf(), false, Game.WOW, false), causedBy = 1)
+            saveOperationEvent("view-op", OperationFailedEvent("view-op"), causedBy = 1)
+
+            val (totalCount, operations) = store.getOperations(allOperations)
+
+            val viewOperationEvents = store.getOperationEvents("view-op")
+            assertNull(totalCount)
+            assertEquals(listOf("entity-op", "view-op"), operations.map { it.id })
+            assertEquals(
+                OperationSummary(
+                    "view-op",
+                    "client1",
+                    "/views/view-1",
+                    EventType.VIEW_TO_BE_DELETED,
+                    setOf(EventType.VIEW_TO_BE_DELETED, EventType.VIEW_DELETED, EventType.OPERATION_FAILED),
+                    viewOperationEvents.first().timestamp,
+                    viewOperationEvents.last().timestamp,
+                    3
+                ),
+                operations.last()
+            )
+            assertEquals(
+                Triple("client2", "/entity/3", EventType.REQUEST_TO_BE_SYNCED),
+                operations.first().let { Triple(it.owner, it.aggregateRoot, it.type) }
+            )
+        }
+    }
+
+    @Test
+    fun `operations can be filtered by owner, aggregate root prefix and operation id`() {
+        runBlocking {
+            saveOperationEvent("op-1", ViewSyncCompletedEvent("view-1"), aggregateRoot = "/views/view-1", owner = "client1")
+            saveOperationEvent("op-2", ViewSyncCompletedEvent("view-2"), aggregateRoot = "/views/view-2", owner = "client2")
+            saveOperationEvent("op-3", ViewSyncCompletedEvent("view-3"), aggregateRoot = "/entity/3", owner = "client1")
+
+            suspend fun ids(query: GetOperationsQuery) = store.getOperations(query).second.map { it.id }
+
+            assertEquals(listOf("op-3", "op-1"), ids(allOperations.copy(owner = "client1")))
+            assertEquals(listOf("op-2", "op-1"), ids(allOperations.copy(aggregateRootPrefix = "/views/")))
+            assertEquals(listOf("op-2"), ids(allOperations.copy(operationId = "op-2")))
+            assertEquals(listOf("op-1"), ids(allOperations.copy(owner = "client1", aggregateRootPrefix = "/views/")))
+            assertEquals(emptyList(), ids(allOperations.copy(aggregateRootPrefix = "%")))
+        }
+    }
+
+    @Test
+    fun `operations are paged and counted ignoring the paging`() {
+        runBlocking {
+            (1..5).forEach { saveOperationEvent("op-$it", ViewSyncCompletedEvent("view-$it"), owner = if (it == 5) "client2" else "client1") }
+
+            val (totalCount, operations) = store.getOperations(
+                GetOperationsQuery("client1", null, null, page = 2, limit = 3, includeMetadata = true)
+            )
+
+            assertEquals(4, totalCount)
+            assertEquals(listOf("op-1"), operations.map { it.id })
+            assertEquals(
+                listOf("op-5", "op-4", "op-3"),
+                store.getOperations(allOperations.copy(limit = 3)).second.map { it.id }
+            )
+        }
+    }
+
+    @Test
+    fun `the events of an operation come in version order with their cause and data`() {
+        runBlocking {
+            saveOperationEvent("op", ViewToBeDeletedEvent("view-1", "name", "client1", listOf(), false, Game.WOW, false))
+            saveOperationEvent("other-op", ViewSyncCompletedEvent("view-2"))
+            saveOperationEvent("op", ViewSyncCompletedEvent("view-1"), causedBy = 1)
+
+            val events = store.getOperationEvents("op")
+
+            assertEquals(listOf(1L, 3L), events.map { it.version })
+            assertEquals(listOf("viewToBeDeleted", "viewSyncCompleted"), events.map { it.eventType })
+            assertEquals(listOf(null, 1L), events.map { it.causedBy })
+            assertEquals("view-1", events.last().data.jsonObject["viewId"]?.jsonPrimitive?.content)
+        }
+    }
+
+    @Test
+    fun `the events of a failed operation include the error`() {
+        runBlocking {
+            val failed = EventWithVersion(7, Event("/views/view-1", "op", ViewSyncCompletedEvent("view-1"), "client1"))
+            store.saveFailedEvent(failed, "stack", "boom")
+
+            val error = store.getOperationEvents("op").single().data.jsonObject["error"]?.jsonObject
+
+            assertEquals("boom", error?.get("message")?.jsonPrimitive?.content)
+            assertEquals("stack", error?.get("stackTrace")?.jsonPrimitive?.content)
+            assertEquals("VIEW_SYNC_COMPLETED", error?.get("eventType")?.jsonPrimitive?.content)
+            assertEquals("7", error?.get("version")?.jsonPrimitive?.content)
+        }
+    }
+
+    @Test
+    fun `an unknown operation has no events`() {
+        runBlocking {
+            assertEquals(emptyList(), store.getOperationEvents("unknown-op"))
+        }
+    }
 }
 
 class EventStoreInMemoryTest : EventStoreTest() {
@@ -362,9 +523,18 @@ class EventStoreDatabaseTest : EventStoreTest() {
             assertEquals(unreadableData, skipped.data)
             assertTrue(skipped.reason.contains("com.kos.entities.WowEntityRequest"))
             assertEquals(
-                listOf(Event("/credentials/client1", "op", OperationFailedEvent("op"), owner = "client1")),
+                listOf(Event("/credentials/client1", "op", OperationFailedEvent("op"), owner = "client1", causedBy = 100)),
                 store.getEventsByOperationId("op").map { it.event }
             )
+        }
+    }
+
+    @Test
+    fun `the events of an operation include the ones that cannot be read`() {
+        runBlocking {
+            insertRawEvent(100, "op", EventType.REQUEST_TO_BE_SYNCED, unreadableData)
+
+            assertEquals(listOf(100L), store.getOperationEvents("op").map { it.version })
         }
     }
 

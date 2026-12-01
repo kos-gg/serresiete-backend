@@ -43,6 +43,7 @@ object Activities {
     const val getWowStaticData = "get wow static data"
     const val getOperationStatus = "get operation status"
     const val getAnyOperationStatus = "get any operation status"
+    const val getOperations = "get operations"
     const val checkEntitiesExist = "check entities exist"
     const val getAnyEntities = "get any entities"
     const val deleteAnyEntity = "delete any entity"
