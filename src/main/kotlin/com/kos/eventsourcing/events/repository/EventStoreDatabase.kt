@@ -7,11 +7,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.jetbrains.exposed.sql.*
-import org.jetbrains.exposed.sql.javatime.timestampWithTimeZone
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.lessEq
-import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
+import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.jdbc.*
+import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
+import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.lessEq
+import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
 import java.time.OffsetDateTime
 import kotlin.sequences.Sequence
 
@@ -123,11 +124,11 @@ class EventStoreDatabase(
 
     // nextval isn't transactional: without serializing writers, a subscription could see version N+1 committed,
     // checkpoint past it and never see N.
-    private fun Transaction.lockEventWrites() {
+    private fun JdbcTransaction.lockEventWrites() {
         exec("select pg_advisory_xact_lock($EVENTS_WRITE_LOCK)")
     }
 
-    private fun Transaction.insertEvent(event: Event): Operation {
+    private fun JdbcTransaction.insertEvent(event: Event): Operation {
         exec("notify ${NewEventsListener.CHANNEL}")
         val id = nextVersion()
         return Events.insert {
@@ -220,7 +221,7 @@ class EventStoreDatabase(
             val totalCount = if (query.includeMetadata) filtered.count().toInt() else null
 
             val ordered = filtered.orderBy(operations[firstVersion], SortOrder.DESC)
-            val records = (query.limit?.let { ordered.limit(it, offset = ((query.page ?: 1) - 1).toLong() * it) } ?: ordered)
+            val records = (query.limit?.let { ordered.limit(it).offset(((query.page ?: 1) - 1).toLong() * it) } ?: ordered)
                 .map { row ->
                     OperationSummary(
                         row[firstEvent[Events.operationId]],
@@ -281,7 +282,7 @@ class EventStoreDatabase(
         return this
     }
 
-    private fun Transaction.nextVersion(): Long =
+    private fun JdbcTransaction.nextVersion(): Long =
         exec("""select nextval('event_versions') as id""") { rs ->
             if (rs.next()) rs.getLong("id")
             else -1

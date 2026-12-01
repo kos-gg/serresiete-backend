@@ -5,10 +5,11 @@ import com.kos.entities.domain.*
 import com.kos.views.Game
 import com.kos.views.repository.ViewsDatabaseRepository
 import kotlinx.coroutines.Dispatchers
-import org.jetbrains.exposed.sql.*
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.sql.transactions.TransactionManager
-import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
+import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.jdbc.*
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
+import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
 import java.time.OffsetDateTime
 
 class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository {
@@ -169,7 +170,7 @@ internal fun trackedEntitiesQuery(
         lastCachedAtField to SortOrder.ASC_NULLS_FIRST,
         entityIdColumn to SortOrder.ASC
     )
-    val records = (query.limit?.let { ordered.limit(it, offset = ((query.page ?: 1) - 1).toLong() * it) } ?: ordered)
+    val records = (query.limit?.let { ordered.limit(it).offset(((query.page ?: 1) - 1).toLong() * it) } ?: ordered)
         .map { row ->
             TrackedEntity(
                 mapper(row),
