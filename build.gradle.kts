@@ -6,9 +6,8 @@ val resilience4j_version: String by project
 
 plugins {
     kotlin("jvm") version "2.4.20"
-    id("io.ktor.plugin") version "2.3.2"
+    id("io.ktor.plugin") version "3.6.2"
     id("org.jetbrains.kotlin.plugin.serialization") version "2.4.20"
-    id("com.github.johnrengelman.shadow") version "7.1.2"
     jacoco
 }
 
@@ -70,7 +69,7 @@ tasks.register("stage") {
 
 ktor {
     docker {
-        jreVersion.set(io.ktor.plugin.features.JreVersion.JRE_17)
+        jreVersion.set(JavaVersion.VERSION_17)
         localImageName.set("raiderio-ladder-backend-image")
         imageTag.set("0.0.1")
         portMappings.set(
@@ -142,7 +141,7 @@ dependencies {
     testImplementation("org.junit.platform:junit-platform-suite:1.9.0")
     testImplementation("io.zonky.test:embedded-postgres:2.0.7")
     testImplementation("org.junit.jupiter:junit-jupiter:5.9.0")
-    testImplementation("io.ktor:ktor-server-tests-jvm:$ktor_version")
+    testImplementation("io.ktor:ktor-server-test-host:$ktor_version")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5:$kotlin_version")
     testImplementation("io.ktor:ktor-client-mock:$ktor_version")
     testImplementation("org.mockito.kotlin:mockito-kotlin:5.1.0")

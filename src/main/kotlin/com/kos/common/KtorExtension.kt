@@ -28,7 +28,7 @@ fun Application.launchSubscription(subscription: EventSubscription, newEvents: N
         }
     }
 
-    environment.monitor.subscribe(ApplicationStopped) {
+    monitor.subscribe(ApplicationStopped) {
         // Joins so the JVM doesn't exit while an event's outcome is being saved.
         runBlocking {
             withTimeoutOrNull(Duration.ofSeconds(2).toMillis()) {

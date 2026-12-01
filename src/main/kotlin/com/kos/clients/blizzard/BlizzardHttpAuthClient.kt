@@ -9,8 +9,8 @@ import io.ktor.client.*
 import io.ktor.client.request.*
 import io.ktor.client.request.forms.*
 import io.ktor.http.*
-import io.ktor.util.*
 import java.net.URI
+import kotlin.io.encoding.Base64
 
 class BlizzardHttpAuthClient(
     private val client: HttpClient,
@@ -19,7 +19,7 @@ class BlizzardHttpAuthClient(
 
     override suspend fun getAccessToken(): Either<ClientError, TokenResponse> {
         val uri = URI("https://oauth.battle.net/token")
-        val auth = "${credentials.client}:${credentials.secret}".encodeBase64()
+        val auth = Base64.encode("${credentials.client}:${credentials.secret}".encodeToByteArray())
 
         return fetchFromApi {
             client.post(uri.toString()) {

@@ -349,7 +349,7 @@ fun Application.module() {
         )
     )
     val tasksService = TasksService(tasksRepository, taskRunnerProvider)
-    environment.monitor.subscribe(ApplicationStopped) {
+    monitor.subscribe(ApplicationStopped) {
         runBlocking { withTimeoutOrNull(Duration.ofSeconds(2).toMillis()) { tasksService.shutdown() } }
     }
     val tasksController = TasksController(tasksService)

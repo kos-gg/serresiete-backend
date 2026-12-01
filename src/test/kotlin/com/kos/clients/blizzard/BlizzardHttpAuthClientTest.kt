@@ -9,7 +9,13 @@ import com.kos.clients.blizzard.BlizzardHttpAuthClientHelper.httpErrorClient
 import com.kos.clients.blizzard.BlizzardHttpAuthClientHelper.jsonErrorClient
 import com.kos.clients.domain.BlizzardCredentials
 import com.kos.clients.domain.TokenResponse
+import io.ktor.client.*
+import io.ktor.client.engine.mock.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.http.*
+import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -40,6 +46,27 @@ class BlizzardHttpAuthClientTest {
             )
         }
 
+
+    @Test
+    fun `getAccessToken should authenticate with the client credentials as basic auth`() = runBlocking {
+        val sentAuthorizations = mutableListOf<String?>()
+        val recordingClient = HttpClient(MockEngine) {
+            install(ContentNegotiation) { json() }
+            engine {
+                addHandler { request ->
+                    sentAuthorizations.add(request.headers[HttpHeaders.Authorization])
+                    respond(
+                        Json.encodeToString(TokenResponse("token", "token", 10, "sub")),
+                        HttpStatusCode.OK
+                    )
+                }
+            }
+        }
+
+        BlizzardHttpAuthClient(recordingClient, credentials).getAccessToken()
+
+        assertEquals(listOf<String?>("Basic Y2xpZW50OnNlY3JldA=="), sentAuthorizations)
+    }
 
     @Test
     fun `getAccessToken should fail when response status is not successful`() = runBlocking {

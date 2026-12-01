@@ -22,20 +22,27 @@ object SharedInfrastructure {
         .cleanDisabled(false)
         .load()
 
-    lateinit var subscriptions: TestSubscriptions
-        private set
-
-    private val app: TestApplication = TestApplication {
-        application { subscriptions = testModule(db, jwtConfig) }
-    }
-
-    val client: HttpClient = runBlocking {
-        app.start()
-        app.createClient { install(ContentNegotiation) { json() } }
-    }
+    private val startedApplication: StartedApplication = startApplication(db, jwtConfig)
+    val subscriptions: TestSubscriptions = startedApplication.subscriptions
+    val client: HttpClient = startedApplication.client
 
     fun resetDatabase() {
         flyway.clean()
         flyway.migrate()
     }
+}
+
+private class StartedApplication(val client: HttpClient, val subscriptions: TestSubscriptions)
+
+// Ktor loads the module on another thread, so it must not touch SharedInfrastructure while that object initializes.
+private fun startApplication(db: Database, jwtConfig: JWTConfig): StartedApplication {
+    lateinit var subscriptions: TestSubscriptions
+    val app = TestApplication {
+        application { subscriptions = testModule(db, jwtConfig) }
+    }
+    val client = runBlocking {
+        app.start()
+        app.createClient { install(ContentNegotiation) { json() } }
+    }
+    return StartedApplication(client, subscriptions)
 }
