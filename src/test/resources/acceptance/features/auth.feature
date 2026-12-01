@@ -21,6 +21,33 @@ Feature: Authentication
     Then the response status is 200
     And the response contains a new access token
 
+  Scenario: Refresh token stops working after logout
+    Given "sanxei" is registered with password "test-password" and role "admin"
+    And role "admin" has activities "logout"
+    And they login with username "sanxei" and password "test-password"
+    When they logout
+    Then the response status is 200
+    When they refresh their access token
+    Then the response status is 401
+
+  Scenario: Refresh token that was never issued is rejected
+    Given "sanxei" is registered with password "test-password" and role "admin"
+    And "sanxei" holds a signed refresh token that was never issued
+    When they refresh their access token
+    Then the response status is 401
+
+  Scenario: Non-expiring token is rejected for a user without the service role
+    Given "sanxei" is registered with password "test-password" and role "admin"
+    And "sanxei" has a non-expiring token with activities "get any activities"
+    When they request GET "/api/activities"
+    Then the response status is 401
+
+  Scenario: Non-expiring token is accepted for a service user
+    Given "bot" is registered with password "test-password" and role "service"
+    And "bot" has a non-expiring token with activities "get any activities"
+    When they request GET "/api/activities"
+    Then the response status is 200
+
   Scenario: Unauthenticated request is rejected
     Given the request has no authentication
     When they request GET "/api/activities"

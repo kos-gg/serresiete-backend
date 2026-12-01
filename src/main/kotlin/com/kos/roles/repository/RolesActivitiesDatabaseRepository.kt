@@ -51,7 +51,6 @@ class RolesActivitiesDatabaseRepository(private val db: Database) : RolesActivit
     }
 
     override suspend fun updateActivitiesFromRole(role: Role, activities: Set<Activity>) {
-        //TODO: rollback when insert fails
         newSuspendedTransaction(Dispatchers.IO, db) {
             RoleActivities.deleteWhere { RoleActivities.role.eq(role.toString()) }
             RoleActivities.batchInsert(activities) {

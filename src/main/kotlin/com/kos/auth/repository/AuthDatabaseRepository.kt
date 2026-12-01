@@ -64,12 +64,10 @@ class AuthDatabaseRepository(private val db: Database) : AuthRepository {
         }
     }
 
-    override suspend fun deleteTokensFromUser(userName: String): Boolean { //TODO: Suspicious return type
+    override suspend fun deleteTokensFromUser(userName: String): Boolean =
         newSuspendedTransaction(Dispatchers.IO, db) {
-            Authorizations.deleteWhere { this.userName.eq(userName) }
+            Authorizations.deleteWhere { this.userName.eq(userName) } > 0
         }
-        return true
-    }
 
     override suspend fun getAuthorization(token: String): Authorization? {
         return newSuspendedTransaction(Dispatchers.IO, db) {

@@ -372,7 +372,7 @@ fun Application.module() {
 
     eventSubscriptions.forEach { launchSubscription(it, newEvents) }
 
-    configureAuthentication(credentialsService, jwtConfig)
+    configureAuthentication(credentialsService, authService, jwtConfig)
     configureCors()
     configureRouting(
         activitiesController,

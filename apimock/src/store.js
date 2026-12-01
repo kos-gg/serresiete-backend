@@ -34,6 +34,7 @@ class Store {
     this.roleActivities = Object.fromEntries(Object.entries(roles.roles).map(([r, a]) => [r, new Set(a)]));
     this.users = new Map(seed.users.map((u) => [u.userName, { userName: u.userName, password: u.password, roles: [...u.roles] }]));
     this.staticTokens = new Map(Object.entries(seed.staticTokens));
+    this.refreshTokens = new Map();
     this.entities = Object.fromEntries(GAME_NAMES.map((g) => [g, new Map()]));
     this.nextEntityId = 1;
     this.dataCache = new Map();

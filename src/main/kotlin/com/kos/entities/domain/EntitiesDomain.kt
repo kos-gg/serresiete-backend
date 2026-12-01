@@ -10,6 +10,8 @@ import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.*
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.polymorphic
 import java.time.OffsetDateTime
 
 @Serializable(with = WithAliasSerializer::class)
@@ -32,6 +34,14 @@ sealed interface EntityRequest {
     val alias: String?
     fun same(other: Entity): Boolean
     fun toResponse(): EntityResponse
+}
+
+val entityRequestSerializersModule = SerializersModule {
+    polymorphic(EntityRequest::class) {
+        subclass(WowEntityRequest::class, WowEntityRequest.serializer())
+        subclass(WowForeverEntityRequest::class, WowForeverEntityRequest.serializer())
+        subclass(LolEntityRequest::class, LolEntityRequest.serializer())
+    }
 }
 
 fun EntityRequest.belongsTo(game: Game): Boolean = when (game) {

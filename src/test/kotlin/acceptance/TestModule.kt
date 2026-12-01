@@ -280,7 +280,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val operationsService = com.kos.operations.OperationsService(eventStore)
     val operationsController = com.kos.operations.OperationsController(operationsService)
 
-    configureAuthentication(credentialsService, jwtConfig)
+    configureAuthentication(credentialsService, authService, jwtConfig)
     configureSerialization()
     configureCors()
     configureStatusPages()

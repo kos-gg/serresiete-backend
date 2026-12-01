@@ -88,6 +88,26 @@ class AuthSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
+    @When("they logout")
+    fun theyLogout() {
+        scenarioVariables.response = runBlocking {
+            client.delete("/api/auth") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+            }
+        }
+    }
+
+    @Given("{string} holds a signed refresh token that was never issued")
+    fun userHoldsUnissuedRefreshToken(username: String) {
+        scenarioVariables.refreshToken = JwtHelper.refreshJwt(jwtConfig, username)
+    }
+
+    @Given("{string} has a non-expiring token with activities {string}")
+    fun userHasNonExpiringToken(username: String, activities: String) {
+        scenarioVariables.token =
+            JwtHelper.nonExpiringJwt(jwtConfig, username, *activities.split(",").map { it.trim() }.toTypedArray())
+    }
+
     @Then("the response contains a new access token")
     fun responseContainsNewAccessToken() {
         assertNotNull(scenarioVariables.token, "Expected a new accessToken in refresh response")
