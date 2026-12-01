@@ -1,6 +1,8 @@
 package com.kos.credentials
 
 import arrow.core.Either
+import com.kos.common.error.PasswordRequired
+import com.kos.common.error.ServiceAccountWithPassword
 import com.kos.common.error.UserAlreadyExists
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsInitialState
@@ -15,7 +17,9 @@ import com.kos.roles.Role
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CredentialsServiceTest {
@@ -129,6 +133,136 @@ class CredentialsServiceTest {
 
             credentialsService.deleteCredentials(user)
             assertEquals(credentialsInMemoryRepository.state().users, listOf())
+        }
+    }
+
+    @Test
+    fun `an account without password never validates`() {
+        runBlocking {
+            val credentialsInMemoryRepository = CredentialsInMemoryRepository().withState(
+                CredentialsRepositoryState(listOf(Credentials("bot", null)), mapOf("bot" to listOf(Role.SERVICE)))
+            )
+            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+
+            assertFalse(credentialsService.validateCredentials(Credentials("bot", "")))
+            assertFalse(credentialsService.validateCredentials(Credentials("bot", "anything")))
+        }
+    }
+
+    @Test
+    fun `editing credentials into a service account stores no password`() {
+        runBlocking {
+            val credentialsInMemoryRepository =
+                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
+            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+
+            assertEquals(
+                Either.Right(Unit),
+                credentialsService.editCredential(user, EditCredentialRequest(null, setOf(Role.SERVICE)))
+            )
+            assertNull(credentialsInMemoryRepository.getCredentials(user)?.password)
+            assertEquals(listOf(Role.SERVICE), credentialsInMemoryRepository.getUserRoles(user))
+        }
+    }
+
+    @Test
+    fun `editing credentials without service role requires a password`() {
+        runBlocking {
+            val credentialsInMemoryRepository =
+                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
+            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+
+            assertEquals(
+                Either.Left(PasswordRequired),
+                credentialsService.editCredential(user, EditCredentialRequest(null, setOf(Role.ADMIN)))
+            )
+            assertEquals(encryptedCredentials, credentialsInMemoryRepository.getCredentials(user))
+            assertEquals(listOf(Role.USER), credentialsInMemoryRepository.getUserRoles(user))
+        }
+    }
+
+    @Test
+    fun `editing a service account with a password is rejected`() {
+        runBlocking {
+            val credentialsInMemoryRepository =
+                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
+            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+
+            assertEquals(
+                Either.Left(ServiceAccountWithPassword),
+                credentialsService.editCredential(user, EditCredentialRequest(password, setOf(Role.SERVICE)))
+            )
+            assertEquals(listOf(Role.USER), credentialsInMemoryRepository.getUserRoles(user))
+        }
+    }
+
+    @Test
+    fun `patching the service role into a user clears its password`() {
+        runBlocking {
+            val credentialsInMemoryRepository =
+                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
+            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+
+            assertEquals(
+                Either.Right(Unit),
+                credentialsService.patchCredential(user, PatchCredentialRequest(null, setOf(Role.SERVICE)))
+            )
+            assertNull(credentialsInMemoryRepository.getCredentials(user)?.password)
+            assertEquals(listOf(Role.SERVICE), credentialsInMemoryRepository.getUserRoles(user))
+        }
+    }
+
+    @Test
+    fun `patching a password into a service account is rejected`() {
+        runBlocking {
+            val credentialsInMemoryRepository = CredentialsInMemoryRepository().withState(
+                CredentialsRepositoryState(listOf(Credentials("bot", null)), mapOf("bot" to listOf(Role.SERVICE)))
+            )
+            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+
+            assertEquals(
+                Either.Left(ServiceAccountWithPassword),
+                credentialsService.patchCredential("bot", PatchCredentialRequest(password, null))
+            )
+            assertNull(credentialsInMemoryRepository.getCredentials("bot")?.password)
+        }
+    }
+
+    @Test
+    fun `patching the service role out of an account requires a password`() {
+        runBlocking {
+            val credentialsInMemoryRepository = CredentialsInMemoryRepository().withState(
+                CredentialsRepositoryState(listOf(Credentials("bot", null)), mapOf("bot" to listOf(Role.SERVICE)))
+            )
+            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+
+            assertEquals(
+                Either.Left(PasswordRequired),
+                credentialsService.patchCredential("bot", PatchCredentialRequest(null, setOf(Role.USER)))
+            )
+            assertEquals(listOf(Role.SERVICE), credentialsInMemoryRepository.getUserRoles("bot"))
+
+            assertEquals(
+                Either.Right(Unit),
+                credentialsService.patchCredential("bot", PatchCredentialRequest(password, setOf(Role.USER)))
+            )
+            assertTrue(credentialsService.validateCredentials(Credentials("bot", password)))
+            assertEquals(listOf(Role.USER), credentialsInMemoryRepository.getUserRoles("bot"))
+        }
+    }
+
+    @Test
+    fun `patching only the roles of a user keeps its password`() {
+        runBlocking {
+            val credentialsInMemoryRepository =
+                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
+            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+
+            assertEquals(
+                Either.Right(Unit),
+                credentialsService.patchCredential(user, PatchCredentialRequest(null, setOf(Role.ADMIN)))
+            )
+            assertEquals(encryptedCredentials, credentialsInMemoryRepository.getCredentials(user))
         }
     }
 }

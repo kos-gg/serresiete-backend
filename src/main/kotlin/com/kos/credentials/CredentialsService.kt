@@ -1,10 +1,13 @@
 package com.kos.credentials
 
 import arrow.core.Either
+import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
+import com.kos.common.error.ControllerError
+import com.kos.common.error.PasswordRequired
+import com.kos.common.error.ServiceAccountWithPassword
 import com.kos.common.error.UserAlreadyExists
-import com.kos.common.isDefined
 import com.kos.credentials.repository.CredentialsRepository
 import com.kos.roles.Role
 import org.mindrot.jbcrypt.BCrypt
@@ -12,31 +15,25 @@ import org.mindrot.jbcrypt.BCrypt
 class CredentialsService(
     private val credentialsRepository: CredentialsRepository,
 ) {
-    suspend fun createCredentials(createCredentialRequest: CreateCredentialRequest): Either<UserAlreadyExists, Unit> =
+    suspend fun createCredentials(createCredentialRequest: CreateCredentialRequest): Either<ControllerError, Unit> =
         either {
             val inserted = credentialsRepository.insertCredentials(
                 createCredentialRequest.userName,
-                password = BCrypt.hashpw(
-                    createCredentialRequest.password,
-                    BCrypt.gensalt(12)
-                )
+                password = passwordToStore(createCredentialRequest.roles, createCredentialRequest.password)
             )
             ensure(inserted) { UserAlreadyExists(createCredentialRequest.userName) }
             credentialsRepository.insertRoles(createCredentialRequest.userName, createCredentialRequest.roles)
         }
 
     suspend fun validateCredentials(credentials: Credentials): Boolean =
-        credentialsRepository.getCredentials(credentials.userName)
-            ?.takeIf { BCrypt.checkpw(credentials.password, it.password) }.isDefined()
+        credentialsRepository.getCredentials(credentials.userName)?.password
+            ?.let { BCrypt.checkpw(credentials.password, it) } == true
 
-
-    suspend fun editCredential(userName: String, request: EditCredentialRequest) {
-        credentialsRepository.editCredentials(
-            userName,
-            BCrypt.hashpw(request.password, BCrypt.gensalt(12))
-        )
-        credentialsRepository.updateRoles(userName, request.roles)
-    }
+    suspend fun editCredential(userName: String, request: EditCredentialRequest): Either<ControllerError, Unit> =
+        either {
+            credentialsRepository.editCredentials(userName, passwordToStore(request.roles, request.password))
+            credentialsRepository.updateRoles(userName, request.roles)
+        }
 
     suspend fun getUserRoles(userName: String): List<Role> = credentialsRepository.getUserRoles(userName)
 
@@ -51,10 +48,29 @@ class CredentialsService(
             CredentialsWithRoles(it.userName, getUserRoles(it.userName))
         }
 
-    suspend fun patchCredential(userName: String, request: PatchCredentialRequest) {
-        credentialsRepository.patch(
-            userName,
-            request.copy(password = request.password?.let { BCrypt.hashpw(it, BCrypt.gensalt(12)) })
-        )
-    }
+    suspend fun patchCredential(userName: String, request: PatchCredentialRequest): Either<ControllerError, Unit> =
+        either {
+            val roles = request.roles ?: getUserRoles(userName).toSet()
+            if (Role.SERVICE in roles) {
+                ensure(request.password == null) { ServiceAccountWithPassword }
+                credentialsRepository.editCredentials(userName, null)
+                credentialsRepository.patch(userName, request)
+            } else {
+                ensure(request.password != null || credentialsRepository.getCredentials(userName)?.password != null) {
+                    PasswordRequired
+                }
+                credentialsRepository.patch(userName, request.copy(password = request.password?.let(::hash)))
+            }
+        }
+
+    private fun Raise<ControllerError>.passwordToStore(roles: Set<Role>, password: String?): String? =
+        if (Role.SERVICE in roles) {
+            ensure(password == null) { ServiceAccountWithPassword }
+            null
+        } else {
+            ensure(password != null) { PasswordRequired }
+            hash(password)
+        }
+
+    private fun hash(password: String): String = BCrypt.hashpw(password, BCrypt.gensalt(12))
 }

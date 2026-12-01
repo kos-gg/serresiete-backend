@@ -19,6 +19,7 @@ object Activities {
     const val deleteOwnView = "delete own view"
     const val deleteAnyView = "delete any view"
     const val createCredentials = "create credentials"
+    const val createCredentialTokens = "create credential tokens"
     const val editCredentials = "edit credentials"
     const val getAnyCredentialsRoles = "get any credentials roles"
     const val getOwnCredentialsRoles = "get own credentials roles"

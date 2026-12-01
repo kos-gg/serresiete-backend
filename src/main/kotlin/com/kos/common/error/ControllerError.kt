@@ -11,6 +11,9 @@ data class NotEnoughPermissions(val user: String) : ControllerError
 data class CantDeleteYourself(val user: String, val userToRemove: String) : ControllerError
 data object ThirdPartyUnavailable : ControllerError
 data class UserAlreadyExists(val userName: String) : ControllerError
+data class NotAServiceAccount(val user: String) : ControllerError
+data object ServiceAccountWithPassword : ControllerError
+data object PasswordRequired : ControllerError
 data class EntityInUse(val views: Int) : ControllerError
 data class NotFound(val id: String) : ControllerError {
     fun error(): String = "Not found $id"
@@ -96,6 +99,13 @@ fun ControllerError.toProblem(): Problem =
         )
 
         is UserAlreadyExists -> Problem(HttpStatusCode.Conflict, "USER_ALREADY_EXISTS", "User already exists")
+        is NotAServiceAccount ->
+            Problem(HttpStatusCode.BadRequest, "NOT_A_SERVICE_ACCOUNT", "Not a service account", user)
+
+        is ServiceAccountWithPassword ->
+            Problem(HttpStatusCode.BadRequest, "SERVICE_ACCOUNT_WITH_PASSWORD", "Service accounts can't have a password")
+
+        is PasswordRequired -> Problem(HttpStatusCode.BadRequest, "PASSWORD_REQUIRED", "Password required")
         is EntityInUse ->
             Problem(
                 HttpStatusCode.Conflict,

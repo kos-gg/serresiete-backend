@@ -3,9 +3,11 @@ package com.kos.credentials
 import arrow.core.Either
 import com.kos.activities.Activities
 import com.kos.activities.Activity
+import com.kos.auth.AuthService
 import com.kos.common.error.*
+import com.kos.roles.Role
 
-class CredentialsController(val credentialsService: CredentialsService) {
+class CredentialsController(val credentialsService: CredentialsService, val authService: AuthService) {
     suspend fun createCredential(
         client: String?,
         activities: Set<Activity>,
@@ -30,7 +32,7 @@ class CredentialsController(val credentialsService: CredentialsService) {
             null -> Either.Left(NotAuthorized)
             else -> {
                 if (activities.contains(Activities.editCredentials)) {
-                    Either.Right(credentialsService.editCredential(userName, request))
+                    credentialsService.editCredential(userName, request)
                 } else Either.Left(NotEnoughPermissions(client))
             }
         }
@@ -46,7 +48,7 @@ class CredentialsController(val credentialsService: CredentialsService) {
             null -> Either.Left(NotAuthorized)
             else -> {
                 if (activities.contains(Activities.patchCredentials)) {
-                    Either.Right(credentialsService.patchCredential(username, credentials))
+                    credentialsService.patchCredential(username, credentials)
                 } else Either.Left(NotEnoughPermissions(client))
             }
         }
@@ -98,6 +100,25 @@ class CredentialsController(val credentialsService: CredentialsService) {
                         else -> Either.Right(credential)
                     }
                 } else Either.Left(NotEnoughPermissions(client))
+            }
+        }
+    }
+
+    suspend fun createCredentialToken(
+        client: String?,
+        activities: Set<Activity>,
+        user: String
+    ): Either<ControllerError, CredentialToken> {
+        return when (client) {
+            null -> Either.Left(NotAuthorized)
+            else -> {
+                if (!activities.contains(Activities.createCredentialTokens)) Either.Left(NotEnoughPermissions(client))
+                else when (val credential = credentialsService.getCredential(user)) {
+                    null -> Either.Left(NotFound(user))
+                    else -> if (credential.roles.contains(Role.SERVICE)) {
+                        Either.Right(CredentialToken(authService.generateServiceToken(user)))
+                    } else Either.Left(NotAServiceAccount(user))
+                }
             }
         }
     }

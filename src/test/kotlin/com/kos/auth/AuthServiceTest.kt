@@ -86,7 +86,28 @@ class AuthServiceTest {
         }
 
         @Test
-        fun `i can generate an access token on login with a service account`() {
+        fun `login with the service role still generates an expiring access token and a refresh token`() {
+            runBlocking {
+                val credentialsRepository = CredentialsInMemoryRepository().withState(
+                    CredentialsRepositoryState(listOf(basicCredentials), mapOf(user to listOf(Role.SERVICE)))
+                )
+                val rolesService = RolesService(RolesInMemoryRepository(), RolesActivitiesInMemoryRepository())
+                val authService = AuthService(
+                    AuthInMemoryRepository(),
+                    CredentialsService(credentialsRepository),
+                    rolesService,
+                    JWTConfig("issuer", "secret")
+                )
+
+                val loginResponse = authService.login(user)
+
+                assertTrue(JWT.decode(loginResponse.accessToken).expiresAtAsInstant.isDefined())
+                assertTrue(loginResponse.refreshToken.isDefined())
+            }
+        }
+
+        @Test
+        fun `i can generate a non expiring access token for a service account`() {
             runBlocking {
                 val credentialsRepositoryState =
                     CredentialsRepositoryState(listOf(basicCredentials), mapOf(user to listOf(Role.SERVICE)))
@@ -104,14 +125,10 @@ class AuthServiceTest {
                 val authInMemoryRepository = AuthInMemoryRepository()
                 val authService =
                     AuthService(authInMemoryRepository, credentialsService, rolesService, JWTConfig("issuer", "secret"))
-                val loginResponse = authService.login(user)
+                val token = authService.generateServiceToken(user)
 
-                loginResponse.let {
-                    val accessToken = it.accessToken
-                    assertTrue(accessToken != null)
-                    assertFalse(it.refreshToken.isDefined())
-                    validateToken(accessToken, TokenMode.ACCESS, expectedActivities, Role.SERVICE)
-                }
+                validateToken(token, TokenMode.ACCESS, expectedActivities, Role.SERVICE)
+                assertEquals(0, authInMemoryRepository.state().size)
             }
         }
     }

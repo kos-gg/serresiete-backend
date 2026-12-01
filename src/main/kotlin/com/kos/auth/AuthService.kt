@@ -7,7 +7,6 @@ import com.kos.activities.Activity
 import com.kos.auth.repository.AuthRepository
 import com.kos.common.JWTConfig
 import com.kos.credentials.CredentialsService
-import com.kos.roles.Role
 import com.kos.roles.RolesService
 import java.time.OffsetDateTime
 
@@ -18,14 +17,11 @@ class AuthService(
     private val jwtConfig: JWTConfig
 ) {
 
-    suspend fun login(userName: String): LoginResponse =
-        if (credentialsService.getUserRoles(userName).contains(Role.SERVICE)) {
-            LoginResponse(generateServiceToken(userName), null)
-        } else {
-            val refreshToken = generateUserToken(userName, TokenMode.REFRESH)
-            authRepository.insertToken(userName, refreshToken, isAccess = false)
-            LoginResponse(generateUserToken(userName, TokenMode.ACCESS), refreshToken)
-        }
+    suspend fun login(userName: String): LoginResponse {
+        val refreshToken = generateUserToken(userName, TokenMode.REFRESH)
+        authRepository.insertToken(userName, refreshToken, isAccess = false)
+        return LoginResponse(generateUserToken(userName, TokenMode.ACCESS), refreshToken)
+    }
 
     suspend fun logout(user: String) = authRepository.deleteTokensFromUser(user)
 
@@ -69,7 +65,7 @@ class AuthService(
         }
     }
 
-    private suspend fun generateServiceToken(userName: String): String {
+    suspend fun generateServiceToken(userName: String): String {
         return generateToken(userName, TokenMode.ACCESS, expirationMinutes = null)
     }
 }

@@ -116,7 +116,6 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
 
     val credentialsRepository = CredentialsDatabaseRepository(db)
     val credentialsService = CredentialsService(credentialsRepository)
-    val credentialsController = CredentialsController(credentialsService)
 
     val activitiesRepository = ActivitiesDatabaseRepository(db)
     val activitiesService = ActivitiesService(activitiesRepository)
@@ -130,6 +129,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val authRepository = AuthDatabaseRepository(db)
     val authService = AuthService(authRepository, credentialsService, rolesService, jwtConfig)
     val authController = AuthController(authService)
+    val credentialsController = CredentialsController(credentialsService, authService)
 
     val entitiesRepository = EntitiesDatabaseRepository(db)
     val wowGuildsDatabaseRepository = WowGuildsDatabaseRepository(db)
