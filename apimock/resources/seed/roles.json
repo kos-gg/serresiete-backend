@@ -44,6 +44,7 @@
     "get wow static data",
     "login",
     "logout",
+    "manage event subscriptions",
     "patch credentials",
     "run task",
     "search entity"
@@ -94,6 +95,7 @@
       "get wow static data",
       "login",
       "logout",
+      "manage event subscriptions",
       "patch credentials",
       "run task",
       "search entity"

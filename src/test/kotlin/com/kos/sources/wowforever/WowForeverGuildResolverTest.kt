@@ -3,6 +3,7 @@ package com.kos.sources.wowforever
 import com.kos.entities.guilds.WowForeverGuild
 import arrow.core.Either
 import com.kos.clients.NotFound
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.entities.domain.WowForeverEntity
@@ -114,7 +115,7 @@ class WowForeverGuildResolverTest {
 
             val resolver = resolverWith()
 
-            assertFailsWith<IllegalStateException> { resolver.resolve(guildRequest) }
+            assertFailsWith<ExpectedFailure> { resolver.resolve(guildRequest) }
         }
     }
 

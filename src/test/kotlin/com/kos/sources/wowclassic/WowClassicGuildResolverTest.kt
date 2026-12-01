@@ -2,6 +2,7 @@ package com.kos.sources.wowclassic
 
 import com.kos.entities.guilds.WowGuild
 import arrow.core.Either
+import com.kos.clients.NotFound
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toGuildRoster
@@ -19,6 +20,7 @@ import org.mockito.Mockito.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 
 class WowClassicGuildResolverTest {
     private val blizzardClient = mock(BlizzardClient::class.java)
@@ -74,6 +76,18 @@ class WowClassicGuildResolverTest {
                 .let { res -> assertEquals(listOf(), res.newMembers) }
 
             verify(blizzardClient, never()).getClassicProfile(org.mockito.kotlin.any(), anyString(), anyString(), anyString())
+        }
+    }
+
+    @Test
+    fun `resolving a guild that blizzard does not know fails as expected with the guild in the message`() {
+        runBlocking {
+            `when`(blizzardClient.getClassicGuildRoster(mode, guildRequest.region, guildRequest.realm, guildRequest.name))
+                .thenReturn(Either.Left(NotFound))
+
+            val error = assertFailsWith<ExpectedFailure> { guildResolver.resolve(guildRequest) }
+
+            assertEquals("Guild ${guildRequest.name} (${guildRequest.region}/${guildRequest.realm}) not found", error.message)
         }
     }
 

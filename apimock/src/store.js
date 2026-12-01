@@ -2,7 +2,7 @@
 const crypto = require('crypto');
 const path = require('path');
 const config = require('./config');
-const { GAMES, GAME_NAMES, sameEntity, normalize, withMode } = require('./games');
+const { GAME_NAMES, sameEntity, normalize, withMode } = require('./games');
 const { generateData, lolSummoner, blizzardId, guildRoster } = require('./generators');
 
 const seedDir = path.join(__dirname, '..', 'resources', 'seed');
@@ -43,9 +43,6 @@ class Store {
       ...op, events: op.events.map(({ minutesAgo: m, ...e }) => ({ ...e, timestamp: minutesAgo(m) })),
     }]));
     this.tasks = new Map();
-    this.subscriptions = Object.fromEntries(
-      roles.subscriptions.map((name) => [name, { status: 'WAITING', version: 0, time: new Date() }])
-    );
 
     for (const v of seed.views) this.seedView(v);
     for (const t of seed.tasks) {
@@ -61,6 +58,10 @@ class Store {
       ] });
     }
     this.eventVersion = Math.max(...[...this.operations.values()].flatMap((op) => op.events.map((e) => e.version)));
+    this.subscriptions = Object.fromEntries(roles.subscriptions.map((name) => {
+      const { minutesAgo: m = 0, ...state } = seed.subscriptions[name] ?? { status: 'WAITING', version: this.eventVersion };
+      return [name, { lastError: null, ...state, time: minutesAgo(m) }];
+    }));
   }
 
   seedView(v) {
@@ -157,14 +158,17 @@ class Store {
     this.timers.add(timer);
   }
 
-  // Records that a subscription processed an event, for GET /subscriptions.
-  processed(subscription, version, error) {
-    const sub = this.subscriptions[subscription];
-    if (sub) {
-      sub.version = version;
-      sub.time = new Date();
-      if (error) sub.lastError = error;
+  // WAITING subscriptions process every new event right away; RUNNING and FAILED ones stay behind.
+  eventStored(version) {
+    for (const sub of Object.values(this.subscriptions)) {
+      if (sub.status === 'WAITING') Object.assign(sub, { version, time: new Date() });
     }
+  }
+
+  eventsAfter(version) {
+    return [...this.operations.values()]
+      .flatMap((op) => op.events.filter((e) => e.version > version).map((event) => ({ op, event })))
+      .sort((a, b) => a.event.version - b.event.version);
   }
 }
 
@@ -175,6 +179,4 @@ const seedExtraArguments = (v) => {
 
 const readJson = (file) => JSON.parse(require('fs').readFileSync(path.join(seedDir, file), 'utf8'));
 
-const syncSubscription = (game) => `sync-${GAMES[game].param.replace('_', '-')}`;
-
-module.exports = { Store, isNotFound, syncSubscription };
+module.exports = { Store, isNotFound };

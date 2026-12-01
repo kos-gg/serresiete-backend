@@ -1,10 +1,11 @@
 package com.kos.sources.wowclassic
 
+import arrow.core.getOrElse
 import com.kos.entities.guilds.WowGuild
 import com.kos.entities.guilds.GuildWithRoster
 import com.kos.entities.guilds.GuildResolver
 import com.kos.clients.blizzard.BlizzardClient
-import com.kos.clients.orThrow
+import com.kos.clients.NotFound
 import com.kos.entities.domain.Entity
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.GuildRoster
@@ -14,6 +15,7 @@ import com.kos.entities.domain.WowEntity
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.classicMode
 import com.kos.entities.repository.EntitiesRepository
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.views.Game
 
 class WowClassicGuildResolver(
@@ -55,7 +57,10 @@ class WowClassicGuildResolver(
     ): Pair<GuildRoster, List<WowEntityRequest>> {
         val roster = blizzardClient
             .getClassicGuildRoster(mode, region, realm, name)
-            .orThrow()
+            .getOrElse {
+                if (it is NotFound) throw ExpectedFailure("Guild $name ($region/$realm) not found")
+                else error("Third party call failed: $it")
+            }
 
         val memberReqs = roster.members
             .asSequence()

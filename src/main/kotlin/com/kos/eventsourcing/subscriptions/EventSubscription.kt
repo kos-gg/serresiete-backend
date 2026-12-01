@@ -9,10 +9,14 @@ import com.kos.eventsourcing.events.EventWithVersion
 import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsRepository
 import com.kos.leases.Lease
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import java.time.Duration
 import java.time.OffsetDateTime
+import java.util.concurrent.TimeoutException
 
 enum class SubscriptionStatus {
     WAITING,
@@ -39,11 +43,14 @@ data class SubscriptionState(
     val lastError: String? = null
 )
 
+class ExpectedFailure(message: String) : RuntimeException(message)
+
 class EventSubscription(
     val subscriptionName: String,
     private val eventStore: EventStore,
     private val subscriptionsRepository: SubscriptionsRepository,
     private val lease: Lease,
+    private val eventTimeout: Duration = EVENT_TIMEOUT,
     private val process: suspend (EventWithVersion) -> EventProcessOutcome,
 ) : WithLogger("event-subscription-$subscriptionName") {
 
@@ -52,47 +59,88 @@ class EventSubscription(
     }
 
     suspend fun processPendingEvents(): Unit {
-        if (!lease.acquireOrRenew()) return
+        if (lease.acquireOrRenew()) {
+            val initialState: SubscriptionState =
+                subscriptionsRepository.getState(subscriptionName)
+                    ?: throw Exception("Not found subscription $subscriptionName")
 
-        val initialState: SubscriptionState =
-            subscriptionsRepository.getState(subscriptionName)
-                ?: throw Exception("Not found subscription $subscriptionName")
-
-        var version = initialState.version
-        var lastError = initialState.lastError
-        do {
-            val batch = eventStore.getEvents(version, BATCH_SIZE).toList()
-            for (event in batch) {
-                if (!lease.acquireOrRenew()) return
-                lastError = processEvent(event, lastError) ?: lastError
-                version = event.version
+            if (initialState.status != SubscriptionStatus.FAILED || claimRetry(initialState)) {
+                processFrom(initialState.version)
             }
-            val caughtUp = batch.size < BATCH_SIZE
-        } while (!caughtUp)
-
-        subscriptionsRepository.setState(
-            subscriptionName,
-            SubscriptionState(SubscriptionStatus.WAITING, version, OffsetDateTime.now(), lastError)
-        )
+        }
     }
 
     suspend fun release() = lease.release()
 
-    private suspend fun processEvent(event: EventWithVersion, lastError: String?): String? {
-        val processed = catch({ Result.success(process(event)) }) { Result.failure(it) }
+    private suspend fun processFrom(lastProcessedVersion: Long) {
+        var version: Long? = lastProcessedVersion
+        var caughtUp = false
+        while (version != null && !caughtUp) {
+            val batch = eventStore.getEvents(version, BATCH_SIZE).toList()
+            version = processBatch(batch, version)
+            caughtUp = batch.size < BATCH_SIZE
+        }
+
+        version?.let {
+            subscriptionsRepository.setState(
+                subscriptionName,
+                SubscriptionState(SubscriptionStatus.WAITING, it, OffsetDateTime.now())
+            )
+        }
+    }
+
+    // Null once the subscription stops, because it lost its lease or an event failed unexpectedly.
+    private suspend fun processBatch(batch: List<EventWithVersion>, lastProcessedVersion: Long): Long? =
+        batch.fold<EventWithVersion, Long?>(lastProcessedVersion) { version, event ->
+            version?.takeIf { lease.acquireOrRenew() && processEvent(event, it) }?.let { event.version }
+        }
+
+    private suspend fun claimRetry(failed: SubscriptionState): Boolean {
+        val now = OffsetDateTime.now()
+        return !failed.time.plus(RETRY_EVERY).isAfter(now) &&
+            subscriptionsRepository.compareAndSetState(
+                subscriptionName,
+                failed,
+                failed.copy(status = SubscriptionStatus.RUNNING, time = now)
+            )
+    }
+
+    private suspend fun processEvent(event: EventWithVersion, lastProcessedVersion: Long): Boolean {
+        val processed = catch({ Result.success(processWithTimeout(event)) }) { Result.failure(it) }
 
         // A shutdown from here on would lose the outcome and the event would be processed again on restart.
         return withContext(NonCancellable) {
-            val error: String? = processed.fold(
-                { outcome -> catch({ handle(event, outcome); null }) { saveFailedEvent(event, it) } },
-                { saveFailedEvent(event, it) }
-            )
-            subscriptionsRepository.setState(
-                subscriptionName,
-                SubscriptionState(SubscriptionStatus.RUNNING, event.version, OffsetDateTime.now(), error ?: lastError)
-            )
-            error
+            val stopped = when (val failure = processed.mapCatching { handle(event, it) }.exceptionOrNull()) {
+                null -> false
+                is ExpectedFailure -> {
+                    saveFailedEvent(event, failure)
+                    false
+                }
+
+                else -> {
+                    stopAt(lastProcessedVersion, event, failure)
+                    true
+                }
+            }
+            if (!stopped) {
+                subscriptionsRepository.setState(
+                    subscriptionName,
+                    SubscriptionState(SubscriptionStatus.RUNNING, event.version, OffsetDateTime.now())
+                )
+            }
+            !stopped
         }
+    }
+
+    private suspend fun processWithTimeout(event: EventWithVersion): EventProcessOutcome {
+        var outcome: EventProcessOutcome? = null
+        try {
+            withTimeoutOrNull(eventTimeout.toMillis()) { outcome = process(event) }
+        } catch (cancelled: CancellationException) {
+            // Leaving withTimeoutOrNull after a shutdown throws even when the event was already processed.
+            outcome ?: throw cancelled
+        }
+        return outcome ?: throw TimeoutException("Processing took longer than ${eventTimeout.toSeconds()} seconds")
     }
 
     private suspend fun handle(event: EventWithVersion, outcome: EventProcessOutcome) {
@@ -102,14 +150,27 @@ class EventSubscription(
         logger.info("Event v{} ({}) {}", event.version, event.event.eventData.eventType, outcome)
     }
 
-    private suspend fun saveFailedEvent(event: EventWithVersion, throwable: Throwable): String {
-        logger.error("processing event ${event.version} has failed, skipping it", throwable)
-        val message = throwable.message ?: throwable.javaClass.simpleName
-        eventStore.saveFailedEvent(event, throwable.stackTraceToString(), message)
-        return message
+    private suspend fun saveFailedEvent(event: EventWithVersion, failure: ExpectedFailure) {
+        logger.warn("processing event ${event.version} has failed, skipping it: ${failure.message}")
+        eventStore.saveFailedEvent(event, failure.stackTraceToString(), failure.message)
+    }
+
+    private suspend fun stopAt(lastProcessedVersion: Long, event: EventWithVersion, throwable: Throwable) {
+        logger.error("processing event ${event.version} has failed, stopping until it is retried or skipped", throwable)
+        subscriptionsRepository.setState(
+            subscriptionName,
+            SubscriptionState(
+                SubscriptionStatus.FAILED,
+                lastProcessedVersion,
+                OffsetDateTime.now(),
+                throwable.message ?: throwable.javaClass.simpleName
+            )
+        )
     }
 
     private companion object {
         const val BATCH_SIZE = 100
+        val EVENT_TIMEOUT: Duration = Duration.ofMinutes(4)
+        val RETRY_EVERY: Duration = Duration.ofMinutes(5)
     }
 }

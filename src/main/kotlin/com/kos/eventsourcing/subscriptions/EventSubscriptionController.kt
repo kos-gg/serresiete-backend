@@ -11,7 +11,7 @@ class EventSubscriptionController(private val eventSubscriptionService: EventSub
     suspend fun getEventSubscriptions(
         client: String?,
         activities: Set<Activity>
-    ): Either<ControllerError, Map<String, SubscriptionState>> {
+    ): Either<ControllerError, Map<String, EventSubscriptionResponse>> {
         return when (client) {
             null -> Either.Left(NotAuthorized)
             else -> {
@@ -20,4 +20,28 @@ class EventSubscriptionController(private val eventSubscriptionService: EventSub
             }
         }
     }
+
+    suspend fun retry(client: String?, activities: Set<Activity>, name: String): Either<ControllerError, Unit> =
+        when (client) {
+            null -> Either.Left(NotAuthorized)
+            else -> {
+                if (activities.contains(Activities.manageEventSubscriptions)) eventSubscriptionService.retry(name)
+                else Either.Left(NotEnoughPermissions(client))
+            }
+        }
+
+    suspend fun skip(
+        client: String?,
+        activities: Set<Activity>,
+        name: String,
+        request: SkipEventRequest
+    ): Either<ControllerError, Unit> =
+        when (client) {
+            null -> Either.Left(NotAuthorized)
+            else -> {
+                if (activities.contains(Activities.manageEventSubscriptions))
+                    eventSubscriptionService.skip(name, request.version, client)
+                else Either.Left(NotEnoughPermissions(client))
+            }
+        }
 }

@@ -6,7 +6,6 @@ const { requireAccessToken, can, ensure } = require('../auth');
 const { Problems } = require('../problems');
 const { receive } = require('../schema');
 const { startOperation, failIfRequested } = require('../operations');
-const { syncSubscription } = require('../store');
 const { guildRoster } = require('../generators');
 const {
   GAMES, GAME_NAMES, gameFromParam, ROLE_LIMITS, schemas, normalize, withMode, belongsTo, hasValidRegion,
@@ -214,7 +213,6 @@ module.exports = (store) => {
         return ['viewCreated', { ...viewEventData(getView(viewId)), owner, extraArguments, ...uncheckedOf(op) }];
       },
       sync: () => syncView(viewId),
-      syncSubscription: syncSubscription(request.game),
     }));
   });
 
@@ -248,7 +246,6 @@ module.exports = (store) => {
         return ['viewEdited', { ...viewEventData(getView(view.id)), ...uncheckedOf(op) }];
       },
       sync: () => syncView(view.id),
-      syncSubscription: syncSubscription(request.game),
     }));
   });
 
@@ -282,7 +279,6 @@ module.exports = (store) => {
         }];
       },
       sync: () => syncView(view.id),
-      syncSubscription: syncSubscription(view.game),
     }));
   });
 

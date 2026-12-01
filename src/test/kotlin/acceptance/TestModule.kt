@@ -34,6 +34,7 @@ import com.kos.entities.sync.SyncBudget
 import com.kos.entities.sync.SyncEntitySelector
 import com.kos.entities.sync.rules.StalenessSyncRule
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
+import com.kos.eventsourcing.events.NewEventsSignal
 import com.kos.eventsourcing.subscriptions.EventSubscription
 import com.kos.leases.Lease
 import java.time.Duration
@@ -272,7 +273,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val leasesRepository = LeasesDatabaseRepository(db)
     fun testLease(subscription: String) =
         Lease(leasesRepository, "subscription:$subscription", "test-instance", Duration.ofMinutes(5))
-    val eventSubscriptionsService = EventSubscriptionService(subscriptionsRepository)
+    val eventSubscriptionsService = EventSubscriptionService(subscriptionsRepository, eventStore, NewEventsSignal())
     val eventSubscriptionController = EventSubscriptionController(eventSubscriptionsService)
     val skippedEventsController = SkippedEventsController(eventStore)
 

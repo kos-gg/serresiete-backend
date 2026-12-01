@@ -6,6 +6,9 @@ import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepos
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsInMemoryRepository
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsRepository
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.sql.Database
@@ -15,6 +18,7 @@ import org.junit.jupiter.api.TestInstance
 import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 
@@ -92,6 +96,45 @@ abstract class SubscriptionRepositoryTest {
 
             val repoWithState = repository.withState(subscriptions)
             assertTrue { repoWithState.getEventSubscriptions().containsKey("testSubscription") }
+        }
+    }
+
+    private val failed = SubscriptionState(SubscriptionStatus.FAILED, 3, OffsetDateTime.now(), "Read timed out")
+    private val retried = SubscriptionState(SubscriptionStatus.WAITING, 3, OffsetDateTime.now(), "Read timed out")
+
+    @Test
+    fun `I can change the state of a subscription when it is still the one I expect`() {
+        runBlocking {
+            val repoWithState = repository.withState(mapOf("testSubscription" to failed))
+            val expected = repoWithState.getState("testSubscription")!!
+
+            assertTrue(repoWithState.compareAndSetState("testSubscription", expected, retried))
+            assertEquals(SubscriptionStatus.WAITING, repoWithState.getState("testSubscription")?.status)
+        }
+    }
+
+    @Test
+    fun `I can't change the state of a subscription when it is not the one I expect`() {
+        runBlocking {
+            val repoWithState = repository.withState(mapOf("testSubscription" to retried))
+            assertFalse(repoWithState.compareAndSetState("testSubscription", failed, retried.copy(version = 4)))
+            assertEquals(3, repoWithState.getState("testSubscription")?.version)
+        }
+    }
+
+    @Test
+    fun `only one of two concurrent changes from the same state wins`() {
+        runBlocking {
+            val repoWithState = repository.withState(mapOf("testSubscription" to failed))
+            val expected = repoWithState.getState("testSubscription")!!
+
+            val results = (4L..5L).map { version ->
+                async(Dispatchers.IO) {
+                    repoWithState.compareAndSetState("testSubscription", expected, retried.copy(version = version))
+                }
+            }.awaitAll()
+
+            assertEquals(1, results.count { it })
         }
     }
 }

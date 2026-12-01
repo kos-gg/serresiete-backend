@@ -12,6 +12,7 @@ import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.eventsourcing.subscriptions.EventProcessOutcome
 import com.kos.eventsourcing.subscriptions.EventSubscription
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.eventsourcing.subscriptions.SubscriptionState
 import com.kos.eventsourcing.subscriptions.SubscriptionStatus
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsInMemoryRepository
@@ -23,6 +24,7 @@ import io.mockk.coEvery
 import io.mockk.spyk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -175,176 +177,197 @@ class EventSubscriptionTest {
     }
 
     @Test
-    fun `processPendingEvents skips the failing event and records the error, but still advances`() {
+    fun `an unexpected failure stops the subscription at the last processed event without recording a failed operation`() {
         runBlocking {
-            val eventData = ViewToBeCreatedEvent("id", "name", true, listOf(), Game.LOL, "owner", false, null)
-            val event = Event("root", "id", eventData, "owner")
-            val eventWithVersion = EventWithVersion(1, event)
+            val eventStore = EventStoreInMemory().withState(events(3))
+            val subscriptionsRepository = waiting()
+            val processed = mutableListOf<Long>()
 
-            val eventStore = EventStoreInMemory().withState(listOf(eventWithVersion))
-
-            val initialSubscriptionStateTime = OffsetDateTime.now()
-            val subscriptionState = SubscriptionState(
-                SubscriptionStatus.WAITING,
-                version = 0,
-                time = initialSubscriptionStateTime
-            )
-
-            val subscriptionsRepository = SubscriptionsInMemoryRepository().withState(
-                mapOf(
-                    "testSubscription" to subscriptionState
-                )
-            )
-
-            val subscription = EventSubscription(
-                subscriptionName = "testSubscription",
-                eventStore = eventStore,
-                subscriptionsRepository = subscriptionsRepository,
-                lease = heldLease(),
-                process = { error("Simulated error") }
-            )
-
-            subscription.processPendingEvents()
-
-            val finalSubscriptionState = subscriptionsRepository.getState("testSubscription")
-
-            assertEquals(SubscriptionStatus.WAITING, finalSubscriptionState?.status)
-            assertEquals(1, finalSubscriptionState?.version)
-            assertTrue(finalSubscriptionState?.lastError?.contains("Simulated error") == true)
-            assertTrue(initialSubscriptionStateTime.isBefore(finalSubscriptionState?.time))
-        }
-    }
-
-    @Test
-    fun `processPendingEvents keeps processing later events after a failing one`() {
-        runBlocking {
-            val eventData = ViewToBeCreatedEvent("id", "name", true, listOf(), Game.LOL, "owner", false, null)
-            val event = Event("root", "id", eventData, "owner")
-
-            val events = (1L..10L).map { EventWithVersion(it, event) }
-
-            val eventStore = EventStoreInMemory().withState(events)
-
-            val initialSubscriptionStateTime = OffsetDateTime.now()
-            val subscriptionState = SubscriptionState(
-                SubscriptionStatus.WAITING,
-                version = 0,
-                time = initialSubscriptionStateTime
-            )
-
-            val subscriptionsRepository = SubscriptionsInMemoryRepository().withState(
-                mapOf(
-                    "testSubscription" to subscriptionState
-                )
-            )
-
-            val subscription = EventSubscription(
-                subscriptionName = "testSubscription",
-                eventStore = eventStore,
-                subscriptionsRepository = subscriptionsRepository,
-                lease = heldLease(),
-                process = { error("Simulated error") }
-            )
-
-            subscription.processPendingEvents()
-
-            val finalSubscriptionState = subscriptionsRepository.getState("testSubscription")
-
-            assertEquals(SubscriptionStatus.WAITING, finalSubscriptionState?.status)
-            assertEquals(10, finalSubscriptionState?.version)
-            assertTrue(finalSubscriptionState?.lastError?.contains("Simulated error") == true)
-            assertTrue(initialSubscriptionStateTime.isBefore(finalSubscriptionState?.time))
-        }
-    }
-
-    @Test
-    fun `processPendingEvents skips a failing event in the middle and still processes the rest`() {
-        runBlocking {
-            val eventData = ViewToBeCreatedEvent("id", "name", true, listOf(), Game.LOL, "owner", false, null)
-            val event = Event("root", "id", eventData, "owner")
-
-            val events = (1L..10L).map { EventWithVersion(it, event) }
-
-            val eventStore = EventStoreInMemory().withState(events)
-
-            val initialSubscriptionStateTime = OffsetDateTime.now()
-            val subscriptionState = SubscriptionState(
-                SubscriptionStatus.WAITING,
-                version = 0,
-                time = initialSubscriptionStateTime
-            )
-
-            val subscriptionsRepository = SubscriptionsInMemoryRepository().withState(
-                mapOf(
-                    "testSubscription" to subscriptionState
-                )
-            )
-
-            val subscription = EventSubscription(
+            EventSubscription(
                 subscriptionName = "testSubscription",
                 eventStore = eventStore,
                 subscriptionsRepository = subscriptionsRepository,
                 lease = heldLease(),
                 process = {
-                    if (it.version == 5L) error("Simulated error")
-                    else EventProcessOutcome.Processed()
+                    processed += it.version
+                    if (it.version == 2L) error("Simulated error") else EventProcessOutcome.Processed()
                 }
-            )
+            ).processPendingEvents()
 
-            subscription.processPendingEvents()
-
-            val finalSubscriptionState = subscriptionsRepository.getState("testSubscription")
-
-            assertEquals(SubscriptionStatus.WAITING, finalSubscriptionState?.status)
-            assertEquals(10, finalSubscriptionState?.version)
-            assertTrue(finalSubscriptionState?.lastError?.contains("Simulated error") == true)
-            assertTrue(initialSubscriptionStateTime.isBefore(finalSubscriptionState?.time))
+            val state = subscriptionsRepository.getState("testSubscription")
+            assertEquals(listOf(1L, 2L), processed)
+            assertEquals(SubscriptionStatus.FAILED, state?.status)
+            assertEquals(1, state?.version)
+            assertEquals("Simulated error", state?.lastError)
+            assertEquals(0, eventStore.state().count { it.event.eventData is OperationFailedEvent })
         }
     }
 
     @Test
-    fun `processPendingEvents retries to process the events even when in FAILED state`() {
+    fun `an event that takes longer than the timeout stops the subscription`() {
         runBlocking {
-            val eventData = ViewToBeCreatedEvent("id", "name", true, listOf(), Game.LOL, "owner", false, null)
-            val event = Event("root", "id", eventData, "owner")
+            val eventStore = EventStoreInMemory().withState(events(2))
+            val subscriptionsRepository = waiting()
 
-            val events = (1L..10L).map { EventWithVersion(it, event) }
-
-            val eventStore = EventStoreInMemory().withState(events)
-
-            val initialSubscriptionStateTime = OffsetDateTime.now()
-            val subscriptionState = SubscriptionState(
-                SubscriptionStatus.FAILED,
-                version = 2,
-                time = initialSubscriptionStateTime
-            )
-
-            val subscriptionsRepository = SubscriptionsInMemoryRepository().withState(
-                mapOf(
-                    "testSubscription" to subscriptionState
-                )
-            )
-
-            val subscription = EventSubscription(
+            EventSubscription(
                 subscriptionName = "testSubscription",
                 eventStore = eventStore,
                 subscriptionsRepository = subscriptionsRepository,
                 lease = heldLease(),
-                process = { EventProcessOutcome.Processed() }
-            )
+                eventTimeout = Duration.ofMillis(50),
+                process = { delay(10_000); EventProcessOutcome.Processed() }
+            ).processPendingEvents()
 
-            subscription.processPendingEvents()
-
-            val finalSubscriptionState = subscriptionsRepository.getState("testSubscription")
-
-            assertEquals(SubscriptionStatus.WAITING, finalSubscriptionState?.status)
-            assertEquals(10, finalSubscriptionState?.version)
-            assertTrue(initialSubscriptionStateTime.isBefore(finalSubscriptionState?.time))
+            val state = subscriptionsRepository.getState("testSubscription")
+            assertEquals(SubscriptionStatus.FAILED, state?.status)
+            assertEquals(0, state?.version)
+            assertTrue(state?.lastError?.contains("took longer than") == true)
+            assertEquals(0, eventStore.state().count { it.event.eventData is OperationFailedEvent })
         }
     }
 
     @Test
-    fun `processPendingEvents records an OperationFailedEvent in the event store when processing fails`() {
+    fun `expected failures are recorded as failed operations and the subscription moves on`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory().withState(events(10))
+            val subscriptionsRepository = waiting()
+
+            EventSubscription(
+                subscriptionName = "testSubscription",
+                eventStore = eventStore,
+                subscriptionsRepository = subscriptionsRepository,
+                lease = heldLease(),
+                process = { throw ExpectedFailure("Guild balast (eu/soulseeker) not found") }
+            ).processPendingEvents()
+
+            val state = subscriptionsRepository.getState("testSubscription")
+            assertEquals(SubscriptionStatus.WAITING, state?.status)
+            assertEquals(10, state?.version)
+            assertEquals(null, state?.lastError)
+            assertEquals(10, eventStore.state().count { it.event.eventData is OperationFailedEvent })
+        }
+    }
+
+    @Test
+    fun `a stopped subscription does not process the events after the failed one`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory().withState(listOf(1L, 2L, 5L, 6L).map {
+                EventWithVersion(it, Event("root", "op-$it", ViewSyncCompletedEvent("view-$it"), "owner"))
+            })
+            val subscriptionsRepository = waiting()
+            val processed = mutableListOf<Long>()
+
+            EventSubscription(
+                subscriptionName = "testSubscription",
+                eventStore = eventStore,
+                subscriptionsRepository = subscriptionsRepository,
+                lease = heldLease(),
+                process = {
+                    processed += it.version
+                    if (it.version == 5L) error("Simulated error") else EventProcessOutcome.Processed()
+                }
+            ).processPendingEvents()
+
+            assertEquals(listOf(1L, 2L, 5L), processed)
+            assertEquals(2, subscriptionsRepository.getState("testSubscription")?.version)
+        }
+    }
+
+    private fun failedAt(version: Long, since: OffsetDateTime) = SubscriptionsInMemoryRepository().let {
+        runBlocking {
+            it.withState(mapOf("testSubscription" to SubscriptionState(SubscriptionStatus.FAILED, version, since, "Read timed out")))
+        }
+    }
+
+    @Test
+    fun `a failed subscription retries the failed event once the retry interval has passed and clears the error`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory().withState(events(10))
+            val subscriptionsRepository = failedAt(2, OffsetDateTime.now().minusMinutes(6))
+            val processed = mutableListOf<Long>()
+
+            EventSubscription(
+                subscriptionName = "testSubscription",
+                eventStore = eventStore,
+                subscriptionsRepository = subscriptionsRepository,
+                lease = heldLease(),
+                process = { processed += it.version; EventProcessOutcome.Processed() }
+            ).processPendingEvents()
+
+            val state = subscriptionsRepository.getState("testSubscription")
+            assertEquals((3L..10L).toList(), processed)
+            assertEquals(SubscriptionStatus.WAITING, state?.status)
+            assertEquals(10, state?.version)
+            assertEquals(null, state?.lastError)
+        }
+    }
+
+    @Test
+    fun `a failed subscription does not retry before the retry interval has passed`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory().withState(events(10))
+            val subscriptionsRepository = failedAt(2, OffsetDateTime.now().minusMinutes(4))
+            val before = subscriptionsRepository.getState("testSubscription")
+            val processed = mutableListOf<Long>()
+
+            EventSubscription(
+                subscriptionName = "testSubscription",
+                eventStore = eventStore,
+                subscriptionsRepository = subscriptionsRepository,
+                lease = heldLease(),
+                process = { processed += it.version; EventProcessOutcome.Processed() }
+            ).processPendingEvents()
+
+            assertEquals(emptyList(), processed)
+            assertEquals(before, subscriptionsRepository.getState("testSubscription"))
+        }
+    }
+
+    @Test
+    fun `a retry that fails again keeps the subscription failed and restarts the retry interval`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory().withState(events(10))
+            val failedSince = OffsetDateTime.now().minusMinutes(6)
+            val subscriptionsRepository = failedAt(2, failedSince)
+
+            EventSubscription(
+                subscriptionName = "testSubscription",
+                eventStore = eventStore,
+                subscriptionsRepository = subscriptionsRepository,
+                lease = heldLease(),
+                process = { error("Still failing") }
+            ).processPendingEvents()
+
+            val state = subscriptionsRepository.getState("testSubscription")
+            assertEquals(SubscriptionStatus.FAILED, state?.status)
+            assertEquals(2, state?.version)
+            assertEquals("Still failing", state?.lastError)
+            assertTrue(failedSince.plusMinutes(5).isBefore(state?.time))
+        }
+    }
+
+    @Test
+    fun `a failed subscription does not retry when someone else changed its state first`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory().withState(events(10))
+            val subscriptionsRepository = spyk(failedAt(2, OffsetDateTime.now().minusMinutes(6)))
+            coEvery { subscriptionsRepository.compareAndSetState(any(), any(), any()) } returns false
+            val processed = mutableListOf<Long>()
+
+            EventSubscription(
+                subscriptionName = "testSubscription",
+                eventStore = eventStore,
+                subscriptionsRepository = subscriptionsRepository,
+                lease = heldLease(),
+                process = { processed += it.version; EventProcessOutcome.Processed() }
+            ).processPendingEvents()
+
+            assertEquals(emptyList(), processed)
+        }
+    }
+
+    @Test
+    fun `processPendingEvents records an OperationFailedEvent in the event store when processing fails as expected`() {
         runBlocking {
             val eventData = ViewToBeCreatedEvent("id", "name", true, listOf(), Game.LOL, "owner", false, null)
             val event = Event("root", "id", eventData, owner = "owner")
@@ -363,7 +386,7 @@ class EventSubscriptionTest {
                 eventStore = eventStore,
                 subscriptionsRepository = subscriptionsRepository,
                 lease = heldLease(),
-                process = { error("Simulated error") }
+                process = { throw ExpectedFailure("Simulated error") }
             )
 
             subscription.processPendingEvents()
@@ -380,7 +403,7 @@ class EventSubscriptionTest {
             assertEquals(EventType.VIEW_TO_BE_CREATED, failed.error?.eventType)
             assertEquals(1, failed.error?.version)
             assertEquals(eventData, failed.error?.payload)
-            assertTrue(failed.error?.stackTrace?.startsWith("java.lang.IllegalStateException: Simulated error") == true)
+            assertTrue(failed.error?.stackTrace?.startsWith("com.kos.eventsourcing.subscriptions.ExpectedFailure: Simulated error") == true)
             assertTrue(failed.error?.stackTrace?.contains("\tat ") == true)
             assertEquals("Simulated error", failed.error?.message)
         }
@@ -406,7 +429,7 @@ class EventSubscriptionTest {
                 eventStore = eventStore,
                 subscriptionsRepository = subscriptionsRepository,
                 lease = heldLease(),
-                process = { error("Simulated error") }
+                process = { throw ExpectedFailure("Simulated error") }
             )
 
             assertThrows<IllegalStateException> {
@@ -443,7 +466,7 @@ class EventSubscriptionTest {
     }
 
     @Test
-    fun `processPendingEvents records a completion event that cannot be stored as a failure and moves on`() {
+    fun `processPendingEvents stops when the completion event cannot be stored`() {
         runBlocking {
             val eventData = ViewToBeCreatedEvent("view-id", "name", true, listOf(), Game.LOL, "owner", false, null)
             val eventWithVersion = EventWithVersion(1, Event("root", "operation-id", eventData, "owner"))
@@ -462,10 +485,11 @@ class EventSubscriptionTest {
                 process = { EventProcessOutcome.Processed(ViewSyncCompletedEvent("view-id")) }
             ).processPendingEvents()
 
-            val stored = eventStore.getEventsByOperationId("operation-id").drop(1).map { it.event.eventData }
-            assertEquals(1, stored.size)
-            assertTrue(stored.single() is OperationFailedEvent)
-            assertEquals(1, subscriptionsRepository.getState("testSubscription")?.version)
+            val state = subscriptionsRepository.getState("testSubscription")
+            assertEquals(listOf(eventWithVersion), eventStore.getEventsByOperationId("operation-id"))
+            assertEquals(SubscriptionStatus.FAILED, state?.status)
+            assertEquals(0, state?.version)
+            assertEquals("completion event could not be serialized", state?.lastError)
         }
     }
 

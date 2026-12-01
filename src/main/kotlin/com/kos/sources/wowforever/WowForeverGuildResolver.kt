@@ -11,6 +11,7 @@ import com.kos.entities.guilds.GuildResolver
 import com.kos.entities.guilds.GuildWithRoster
 import com.kos.entities.guilds.WowForeverGuild
 import com.kos.entities.repository.EntitiesRepository
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.views.Game
 
 class WowForeverGuildResolver(
@@ -28,7 +29,7 @@ class WowForeverGuildResolver(
             blizzardClient
                 .getForeverGuildRoster(guildRequest.region, guildRequest.name)
                 .getOrElse {
-                    if (it is NotFound) error("Guild ${guildRequest.name} (${guildRequest.region}) not found")
+                    if (it is NotFound) throw ExpectedFailure("Guild ${guildRequest.name} (${guildRequest.region}) not found")
                     else error("Third party call failed: $it")
                 }
 
