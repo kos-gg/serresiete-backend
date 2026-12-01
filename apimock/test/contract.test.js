@@ -365,6 +365,26 @@ test('edit, patch and delete go through operations', async () => {
   assert.equal((await call('GET', `/views/${id}`, { token })).status, 404);
 });
 
+test('entity aliases are trimmed, blank ones dropped and long ones rejected', async () => {
+  const token = await login('kakoshi');
+  const id = '685567f7-e991-4674-baf4-086f26944bee';
+  const jing = (alias) => ({ type: 'wow', name: 'jing', region: 'eu', realm: 'zuljin', alias });
+  const thrall = (alias) => ({ type: 'wow', name: 'thrall', region: 'eu', realm: 'zuljin', alias });
+  const tooLong = jing(`  ${'a'.repeat(49)}  `);
+  problem(await call('POST', '/views', { token, body: wowView({ entities: [tooLong] }) }), 400, 'ALIAS_TOO_LONG');
+  problem(await call('PUT', `/views/${id}`, { token, body: wowView({ featured: true, entities: [tooLong] }) }), 400, 'ALIAS_TOO_LONG');
+  problem(await call('PATCH', `/views/${id}`, { token, body: { game: 'WOW', entities: [tooLong] } }), 400, 'ALIAS_TOO_LONG');
+  const problemBody = (await call('POST', '/views', { token, body: wowView({ entities: [tooLong] }) })).body;
+  assert.deepEqual(problemBody, { status: 400, code: 'ALIAS_TOO_LONG', title: 'Alias must be at most 48 characters' });
+
+  const patch = await call('PATCH', `/views/${id}`, {
+    token, body: { game: 'WOW', entities: [jing(`  ${'b'.repeat(48)}  `), thrall('   ')] },
+  });
+  await settle(token, patch.body.id);
+  const entities = (await call('GET', `/views/${id}`, { token })).body.entities;
+  assert.deepEqual(entities.map((e) => [e.name, e.alias]), [['jing', 'b'.repeat(48)], ['thrall', null]]);
+});
+
 test('users cannot edit or delete views of others', async () => {
   const token = await login('eric');
   const id = '685567f7-e991-4674-baf4-086f26944bee';
@@ -386,6 +406,12 @@ test('view data: typed payload per game, unpublished views and missing activity'
     assert.ok(data.body.data.length > 0);
     assert.ok(data.body.data.every((d) => d.type === type), id);
     assert.equal((await call('GET', `/views/${id}/cached-data`, { token: service })).status, 200);
+  }
+  for (const path of ['data', 'cached-data']) {
+    const wow = (await call('GET', `/views/685567f7-e991-4674-baf4-086f26944bee/${path}`, { token: service })).body.data;
+    assert.ok(wow.every((d) => 'alias' in d));
+    assert.equal(wow.find((d) => d.name.toLowerCase() === 'jing').alias, 'Jing (main)');
+    assert.equal(wow.filter((d) => d.alias === null).length, wow.length - 1);
   }
   const lol = (await call('GET', '/views/lol-view/data', { token: service })).body.data[0];
   assert.ok(Object.keys(lol.leagues).every((k) => ['SOLO_Q', 'FLEX_Q'].includes(k)));

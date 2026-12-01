@@ -24,6 +24,7 @@ const Problems = {
   guildSurnameNotAllowed: p(400, 'GUILD_SURNAME_NOT_ALLOWED', 'Guilds are identified by name only, surname is not allowed'),
   entitiesDoNotMatchGame: p(400, 'ENTITIES_DO_NOT_MATCH_GAME', "Entities don't match the view's game"),
   invalidRegion: p(400, 'INVALID_REGION', 'Region must be one of eu, us, kr, tw'),
+  aliasTooLong: p(400, 'ALIAS_TOO_LONG', 'Alias must be at most 48 characters'),
   missingSurname: p(400, 'MISSING_SURNAME', 'WoW Forever characters must have a surname'),
   missingMode: p(400, 'MISSING_MODE', 'WoW Classic characters must have a mode'),
   classicModeRequired: p(400, 'CLASSIC_MODE_REQUIRED', 'WoW Classic views require wow_classic extra arguments with a mode'),
