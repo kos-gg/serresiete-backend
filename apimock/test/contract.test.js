@@ -397,6 +397,108 @@ test('operations are visible to their owner and to whoever can see any', async (
   assert.equal((await call('GET', `/operations/${body.id}`, { token: await login('weewee') })).status, 200);
 });
 
+const SEED_OPERATIONS = [
+  'a9b8c7d6-4e5f-4a1b-8c2d-3e4f5a6b7c8d', 'f2a4c6e8-5b7d-4e9f-8a0c-1d2e3f4a5b6c', 'e4c6a8b0-3d5f-4a7c-9e1b-2c3d4e5f6a7b',
+  '8e2d4b6a-1c3f-4a5e-9b7d-0f6a2c4e8d31', 'd1f3b5a7-2c4e-4f6a-8b9c-0e1d2f3a4b5c', 'c7a2d4e6-1b3f-4c5a-9d8e-7f6a5b4c3d21',
+  'b3e1f6a2-9c4d-4e7b-8a1f-2d5c6e7f8a90', '3f1c9a2e-7b4d-4e8f-a1c6-5d2e8f9b0a17',
+];
+const ids = (res) => res.body.records.map((o) => o.id);
+
+test('operations and their events need get operations', async () => {
+  for (const path of ['/operations', `/operations/${SEED_OPERATIONS[0]}/events`]) {
+    assert.equal((await call('GET', path)).status, 401);
+    assert.equal((await call('GET', path, { token: 'garbage' })).status, 401);
+    problem(await call('GET', path, { token: await login('eric') }), 403, 'FORBIDDEN');
+    problem(await call('GET', path, { token: await login('service') }), 403, 'FORBIDDEN');
+  }
+  const invalid = await call('GET', '/operations?limit=0', { token: await login('weewee') });
+  problem(invalid, 400, 'INVALID_QUERY_PARAMETER');
+  assert.equal(invalid.body.detail, 'invalid query param[limit]: 0\nallowed values: [a positive integer]');
+});
+
+test('operations are listed newest first with filters, paging and metadata', async () => {
+  const token = await login('weewee');
+  const all = await call('GET', '/operations', { token });
+  assert.deepEqual(Object.keys(all.body), ['records']);
+  assert.deepEqual(ids(all), SEED_OPERATIONS);
+  const created = all.body.records.find((o) => o.id === 'd1f3b5a7-2c4e-4f6a-8b9c-0e1d2f3a4b5c');
+  assert.deepEqual(Object.keys(created), ['id', 'owner', 'aggregateRoot', 'type', 'status', 'startedAt', 'lastEventAt', 'eventCount']);
+  assert.equal(created.type, 'viewToBeCreated');
+  assert.equal(created.eventCount, 3);
+  assert.ok(created.startedAt < created.lastEventAt);
+  assert.equal(new Date(created.startedAt).toISOString(), created.startedAt);
+  assert.deepEqual(all.body.records.map((o) => o.status),
+    ['PENDING', 'COMPLETED', 'COMPLETED', 'FAILED', 'COMPLETED', 'FAILED', 'COMPLETED', 'FAILED']);
+
+  assert.deepEqual(ids(await call('GET', '/operations?owner=eric', { token })), [SEED_OPERATIONS[1], SEED_OPERATIONS[3]]);
+  assert.deepEqual(ids(await call('GET', '/operations?aggregateRoot=/entity/', { token })),
+    [SEED_OPERATIONS[0], SEED_OPERATIONS[6], SEED_OPERATIONS[7]]);
+  assert.deepEqual(ids(await call('GET', `/operations?operationId=${SEED_OPERATIONS[2]}`, { token })), [SEED_OPERATIONS[2]]);
+
+  const page = await call('GET', '/operations?page=2&limit=3&include=metadata', { token });
+  assert.deepEqual(page.body.metadata, { totalCount: 8 });
+  assert.deepEqual(ids(page), SEED_OPERATIONS.slice(3, 6));
+  const filtered = await call('GET', '/operations?owner=service&limit=1&include=metadata', { token });
+  assert.deepEqual(filtered.body.metadata, { totalCount: 3 });
+  assert.deepEqual(ids(filtered), [SEED_OPERATIONS[0]]);
+});
+
+test('operation events are ordered by version and point to the event that caused them', async () => {
+  const token = await login('weewee');
+  const created = (await call('GET', '/operations/d1f3b5a7-2c4e-4f6a-8b9c-0e1d2f3a4b5c/events', { token })).body;
+  assert.deepEqual(Object.keys(created[0]), ['version', 'eventType', 'causedBy', 'timestamp', 'data']);
+  assert.deepEqual(created.map((e) => [e.version, e.eventType, e.causedBy]),
+    [[1240, 'viewToBeCreated', null], [1241, 'viewCreated', 1240], [1242, 'viewSyncCompleted', 1241]]);
+  assert.deepEqual(created[2].data,
+    { type: 'com.kos.eventsourcing.events.ViewSyncCompletedEvent', viewId: '7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d' });
+
+  const branched = (await call('GET', '/operations/f2a4c6e8-5b7d-4e9f-8a0c-1d2e3f4a5b6c/events', { token })).body;
+  assert.deepEqual(branched.filter((e) => e.causedBy === 1255).map((e) => e.eventType), ['operationFailed', 'viewSyncCompleted']);
+
+  const failed = (await call('GET', '/operations/c7a2d4e6-1b3f-4c5a-9d8e-7f6a5b4c3d21/events', { token })).body;
+  assert.equal(failed[1].causedBy, failed[0].version);
+  assert.deepEqual(Object.keys(failed[1].data.error), ['eventType', 'version', 'payload', 'stackTrace', 'message']);
+  assert.deepEqual([failed[1].data.error.eventType, failed[1].data.error.version], ['VIEW_TO_BE_EDITED', 1238]);
+  assert.deepEqual(failed[1].data.error.payload, failed[0].data);
+
+  const skipped = (await call('GET', '/operations/3f1c9a2e-7b4d-4e8f-a1c6-5d2e8f9b0a17/events', { token })).body;
+  assert.deepEqual(skipped.map((e) => [e.eventType, e.causedBy]), [['requestToBeSynced', null], ['operationFailed', 1234]]);
+
+  const missing = await call('GET', '/operations/nope/events', { token });
+  problem(missing, 404, 'NOT_FOUND');
+  assert.equal(missing.body.detail, 'nope');
+});
+
+test('operations started through the API record their events as they progress', async () => {
+  const eric = await login('eric');
+  const token = await login('weewee');
+  const eventsOf = async (id) => (await call('GET', `/operations/${id}/events`, { token })).body;
+
+  const created = (await call('POST', '/views', { token: eric, body: wowView() })).body;
+  assert.deepEqual((await eventsOf(created.id)).map((e) => e.eventType), ['viewToBeCreated']);
+  await settle(eric, created.id);
+  const events = await eventsOf(created.id);
+  assert.deepEqual(events.map((e) => e.eventType), ['viewToBeCreated', 'viewCreated', 'viewSyncCompleted']);
+  assert.deepEqual(events.map((e) => e.causedBy), [null, events[0].version, events[1].version]);
+  assert.equal(events[1].data.id, created.resourceId);
+  const [listed] = (await call('GET', '/operations', { token })).body.records;
+  assert.deepEqual([listed.id, listed.owner, listed.aggregateRoot, listed.type, listed.status, listed.eventCount],
+    [created.id, 'eric', `/views/${created.resourceId}`, 'viewToBeCreated', 'COMPLETED', 3]);
+
+  const failing = (await call('POST', '/views', {
+    token, body: wowView({ entities: [{ type: 'wow', name: 'failure', region: 'eu', realm: 'zuljin' }] }),
+  })).body;
+  const status = await settle(token, failing.id);
+  const [request, failed] = await eventsOf(failing.id);
+  assert.deepEqual([failed.eventType, failed.causedBy], ['operationFailed', request.version]);
+  assert.deepEqual([failed.data.error.eventType, failed.data.error.version, failed.data.error.message],
+    ['VIEW_TO_BE_CREATED', request.version, status.error]);
+
+  const deleted = (await call('DELETE', `/views/${created.resourceId}`, { token: eric })).body;
+  await settle(eric, deleted.id);
+  assert.deepEqual((await eventsOf(deleted.id)).map((e) => e.eventType), ['viewToBeDeleted', 'viewDeleted']);
+});
+
 // --- Entities --------------------------------------------------------------------------------
 
 test('entity search returns cached data or a sync operation', async () => {

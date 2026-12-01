@@ -64,16 +64,17 @@ module.exports = (store) => {
     const stale = !snapshot || snapshot.inserted.getTime() + config.staleDataMinutes * 60000 < Date.now();
     const operation = stale
       ? startOperation(store, {
-          type: 'REQUEST_TO_BE_SYNCED',
+          type: 'requestToBeSynced',
+          data: { request, game },
           aggregateRoot: `/entity/${entity ? entity.id : -1}`,
           owner: req.user.name,
           subscription: syncSubscription(game),
-          syncSubscription: 'entities',
           // Unknown characters are simply not inserted; the operation still completes.
           apply: () => {
             failIfRequested([request.name]);
             const resolved = store.resolveEntity(game, request);
             if (resolved) store.syncEntity(game, resolved);
+            return ['entitySyncCompleted', { request, game }];
           },
         })
       : null;

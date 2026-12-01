@@ -25,7 +25,7 @@ restores the seed without restarting.
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `PORT` | `8080` | Port to listen on. |
-| `MOCK_OPERATION_DELAY_MS` | `3000` | Time an operation stays `PENDING`. Halfway through, the change is visible (e.g. the new view exists). At the end, data is synced and the operation is `COMPLETED`. |
+| `MOCK_OPERATION_DELAY_MS` | `3000` | Time an operation stays `PENDING`. Halfway through, the change is visible (e.g. the new view exists) and deletions and entity syncs are `COMPLETED`. At the end, view data is synced and the operation is `COMPLETED`. |
 | `MOCK_TASK_DELAY_MS` | `2000` | Time a task stays `PENDING`. |
 | `MOCK_ACCESS_TOKEN_MINUTES` | `15` | Access token lifetime, like the backend. Lower it to test the refresh flow. |
 | `VIEW_SYNC_COOLDOWN_SECONDS` | `300` | Cooldown of `CACHE_GAME_VIEW_DATA_TASK`, like the backend. |
@@ -112,6 +112,8 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | PUT, PATCH | `/views/{id}` | `edit any view` or `edit own view` (+ `feature view` to change `featured`) |
 | DELETE | `/views/{id}` | `delete any view` or `delete own view` |
 | GET | `/operations/{id}` | `get any operation status`, or `get operation status` for your own |
+| GET | `/operations?owner=&aggregateRoot=&operationId=&page=&limit=&include=metadata` | `get operations` |
+| GET | `/operations/{id}/events` | `get operations` |
 | GET | `/entities?game=&name=&...` | `search entity` |
 | GET | `/entities/tracked?game=&name=&page=&limit=&include=metadata` | `get any entities` |
 | DELETE | `/entities/{game}/{id}` | `delete any entity` |
@@ -143,5 +145,11 @@ Things that behave like the backend and can surprise:
   (newest `version` first, `data` is the raw stored JSON as a string). Their operation is `FAILED` with no `error`.
   The seed has two: a `requestToBeSynced` on `/entity/3` started by `service` and a `viewToBeCreated` on a view of `eric`.
 - **Normalized names:** WoW and WoW Forever names (and surnames) are lowercased.
+- **Operation events:** every operation is a chain of events (`viewToBeCreated` → `viewCreated` →
+  `viewSyncCompleted`, `requestToBeSynced` → `entitySyncCompleted`, ...) where `causedBy` is the version of the event
+  that produced it. A failure ends in `operationFailed` with `data.error`. `GET /operations` lists them newest first
+  (`aggregateRoot` is a prefix filter). The seed has operations of every user, a failed edit, a pending sync and a
+  branched patch on `9b1f3c2e-…` (`viewPatched` caused both `operationFailed` and `viewSyncCompleted`, so it's
+  `COMPLETED`).
 - **Stale entity data:** `GET /entities` returns cached data. If the data is older than 15 minutes, or missing, it
   also returns a sync operation.

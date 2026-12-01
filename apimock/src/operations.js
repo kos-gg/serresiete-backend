@@ -1,8 +1,9 @@
 // Event-sourced operations (eventsourcing/ + operations/): a mutation answers right away with an
 // Operation and is processed later. Here processing runs in two steps, like the backend's
-// subscriptions: `apply` at half the delay (e.g. VIEW_CREATED: the view exists) and `sync` at the
-// full delay (VIEW_SYNC_COMPLETED: data synced, operation COMPLETED). A throw in either step
-// fails the operation with the error's message.
+// subscriptions: `apply` at half the delay (e.g. viewCreated: the view exists) and `sync` at the
+// full delay (viewSyncCompleted: data synced). Each step returns the [eventType, data] it emits,
+// caused by the operation's last event. A throw in either step emits operationFailed with the
+// error's message.
 const crypto = require('crypto');
 const config = require('./config');
 
@@ -14,34 +15,71 @@ const failIfRequested = (names) => {
   if (name) throw new Error(`Simulated failure processing "${name}"`);
 };
 
-const startOperation = (store, { type, aggregateRoot, owner, resourceId, apply, sync, subscription = 'views', syncSubscription }) => {
+// Serial names of the EventData classes, the "type" of the JSON stored in events.data.
+const EVENT_CLASSES = {
+  viewToBeCreated: 'ViewToBeCreatedEvent',
+  viewToBeEdited: 'ViewToBeEditedEvent',
+  viewToBePatched: 'ViewToBePatchedEvent',
+  viewCreated: 'ViewCreatedEventEvent',
+  viewEdited: 'ViewEditedEventEvent',
+  viewPatched: 'ViewPatchedEventEvent',
+  viewToBeDeleted: 'ViewToBeDeletedEvent',
+  viewDeleted: 'ViewDeletedEvent',
+  requestToBeSynced: 'RequestToBeSynced',
+  operationFailed: 'OperationFailedEvent',
+  viewSyncCompleted: 'ViewSyncCompletedEvent',
+  entitySyncCompleted: 'EntitySyncCompletedEvent',
+};
+const COMPLETION_EVENTS = ['viewSyncCompleted', 'viewDeleted', 'entitySyncCompleted'];
+
+const enumName = (eventType) => eventType.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase();
+
+// OperationsService.getOperationStatus
+const operationStatus = (op) => {
+  if (op.events.some((e) => COMPLETION_EVENTS.includes(e.eventType))) return 'COMPLETED';
+  if (op.events.some((e) => e.eventType === 'operationFailed')) return 'FAILED';
+  return 'PENDING';
+};
+const operationError = (op) => op.events.find((e) => e.eventType === 'operationFailed')?.data.error?.message;
+
+const emit = (store, op, eventType, data, causedBy = null) => {
+  store.eventVersion += 1;
+  const event = { version: store.eventVersion, eventType, causedBy, timestamp: new Date(),
+    data: { type: `com.kos.eventsourcing.events.${EVENT_CLASSES[eventType]}`, ...data } };
+  op.events.push(event);
+  return event;
+};
+
+const startOperation = (store, { type, data, aggregateRoot, owner, resourceId, apply, sync, subscription = 'views', syncSubscription }) => {
   const id = crypto.randomUUID();
-  const op = { id, type, aggregateRoot, owner, status: 'PENDING', error: null };
+  const op = { id, aggregateRoot, owner, events: [] };
   store.operations.set(id, op);
+  emit(store, op, type, data);
 
   const run = (step, sub) => {
-    if (op.status !== 'PENDING') return false;
+    if (operationStatus(op) !== 'PENDING') return;
+    const cause = op.events[op.events.length - 1];
     try {
-      step?.(op);
-      store.processed(sub);
-      return true;
+      const [eventType, emitted] = step(op);
+      store.processed(sub, cause.version);
+      emit(store, op, eventType, emitted, cause.version);
     } catch (e) {
-      op.status = 'FAILED';
-      op.error = e.message || e.constructor.name;
-      store.processed(sub, op.error);
-      return false;
+      const message = e.message || e.constructor.name;
+      store.processed(sub, cause.version, message);
+      emit(store, op, 'operationFailed', {
+        operationId: id,
+        error: { eventType: enumName(cause.eventType), version: cause.version, payload: cause.data, stackTrace: e.stack, message },
+      }, cause.version);
     }
   };
 
   store.schedule(() => run(apply, subscription), config.operationDelayMs / 2);
-  store.schedule(() => {
-    if (run(sync, syncSubscription ?? subscription)) op.status = 'COMPLETED';
-  }, config.operationDelayMs);
+  if (sync) store.schedule(() => run(sync, syncSubscription), config.operationDelayMs);
 
   // Operation JSON: resourceId only when set (only on view creation).
-  const response = { id, type };
+  const response = { id, type: enumName(type) };
   if (resourceId) response.resourceId = resourceId;
   return response;
 };
 
-module.exports = { startOperation, failIfRequested };
+module.exports = { startOperation, failIfRequested, operationStatus, operationError };

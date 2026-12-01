@@ -10,7 +10,7 @@ const { syncSubscription } = require('../store');
 const { guildRoster } = require('../generators');
 const {
   GAMES, GAME_NAMES, gameFromParam, ROLE_LIMITS, schemas, normalize, withMode, belongsTo, hasValidRegion,
-  missesSurname, hasSurname, entityJson, toEntityResponse, isWowClassicMode,
+  missesSurname, hasSurname, entityJson, isWowClassicMode,
 } = require('../games');
 const { positiveInt } = require('../query');
 
@@ -98,7 +98,7 @@ module.exports = (store) => {
     failIfRequested(requests.map((r) => r.name));
     const expanded = (isGuild ? guildRoster(game, requests[0]) : requests).map((r) => withMode(r, mode));
     const unchecked = expanded.filter((r) => !store.findEntity(game, r) && gameApiCantCheck(r));
-    op.uncheckedEntities = unchecked.map(toEntityResponse);
+    op.unchecked = unchecked;
     return expanded
       .filter((r) => !unchecked.includes(r))
       .map((req) => ({ entity: store.resolveEntity(game, req), alias: req.alias ?? null }))
@@ -107,16 +107,22 @@ module.exports = (store) => {
   };
 
   const modeOf = (view) => view.extraArguments?.mode;
+  const uncheckedOf = (op) => (op.unchecked?.length ? { unchecked: op.unchecked } : {});
+  const viewEventData = (v) => ({
+    id: v.id, name: v.name, entities: v.entities.map((e) => e.id), published: v.published, game: v.game, featured: v.featured,
+  });
 
   const syncView = (viewId) => {
     const view = store.views.get(viewId);
-    if (!view) return;
-    const now = new Date();
-    view.entities.forEach(({ id }) => {
-      const entity = store.entities[view.game].get(id);
-      if (entity) store.syncEntity(view.game, entity, now);
-    });
-    view.lastSyncedAt = now;
+    if (view) {
+      const now = new Date();
+      view.entities.forEach(({ id }) => {
+        const entity = store.entities[view.game].get(id);
+        if (entity) store.syncEntity(view.game, entity, now);
+      });
+      view.lastSyncedAt = now;
+    }
+    return ['viewSyncCompleted', { viewId }];
   };
 
   // --- Routes ---------------------------------------------------------------------------------
@@ -185,7 +191,11 @@ module.exports = (store) => {
       ? { type: 'wow_classic', mode: request.extraArguments.mode, isGuild }
       : request.extraArguments ?? null;
     res.json(startOperation(store, {
-      type: 'VIEW_TO_BE_CREATED',
+      type: 'viewToBeCreated',
+      data: {
+        id: viewId, name: request.name, published: request.published, entities: request.entities, game: request.game,
+        owner, featured: request.featured, extraArguments,
+      },
       aggregateRoot: `/views/${viewId}`,
       owner,
       resourceId: viewId,
@@ -201,6 +211,7 @@ module.exports = (store) => {
           extraArguments,
           lastSyncedAt: null,
         });
+        return ['viewCreated', { ...viewEventData(getView(viewId)), owner, extraArguments, ...uncheckedOf(op) }];
       },
       sync: () => syncView(viewId),
       syncSubscription: syncSubscription(request.game),
@@ -221,7 +232,11 @@ module.exports = (store) => {
     ensureSurnames(request.entities);
 
     res.json(startOperation(store, {
-      type: 'VIEW_TO_BE_EDITED',
+      type: 'viewToBeEdited',
+      data: {
+        id: view.id, name: request.name, published: request.published, entities: request.entities, game: request.game,
+        featured: request.featured,
+      },
       aggregateRoot: `/views/${view.id}`,
       owner: req.user.name,
       apply: (op) => {
@@ -230,6 +245,7 @@ module.exports = (store) => {
         Object.assign(getView(view.id), {
           name: request.name, published: request.published, featured: request.featured, game: request.game, entities,
         });
+        return ['viewEdited', { ...viewEventData(getView(view.id)), ...uncheckedOf(op) }];
       },
       sync: () => syncView(view.id),
       syncSubscription: syncSubscription(request.game),
@@ -247,7 +263,11 @@ module.exports = (store) => {
     ensureSurnames(request.entities);
 
     res.json(startOperation(store, {
-      type: 'VIEW_TO_BE_PATCHED',
+      type: 'viewToBePatched',
+      data: {
+        id: view.id, name: request.name ?? null, published: request.published ?? null, entities: request.entities ?? null,
+        game: view.game, featured: request.featured ?? null,
+      },
       aggregateRoot: `/views/${view.id}`,
       owner: req.user.name,
       apply: (op) => {
@@ -256,6 +276,10 @@ module.exports = (store) => {
         if (request.name != null) current.name = request.name;
         if (request.published != null) current.published = request.published;
         if (request.featured != null) current.featured = request.featured;
+        return ['viewPatched', {
+          id: current.id, name: request.name ?? null, entities: request.entities ? current.entities.map((e) => e.id) : null,
+          published: request.published ?? null, game: current.game, featured: request.featured ?? null, ...uncheckedOf(op),
+        }];
       },
       sync: () => syncView(view.id),
       syncSubscription: syncSubscription(view.game),
@@ -267,11 +291,15 @@ module.exports = (store) => {
     const allowed = (view.owner === req.user.name && can(req, A.deleteOwnView)) || can(req, A.deleteAnyView);
     if (!allowed) throw Problems.forbidden();
     res.json(startOperation(store, {
-      type: 'VIEW_TO_BE_DELETED',
+      type: 'viewToBeDeleted',
+      data: { ...viewEventData(view), owner: view.owner },
       aggregateRoot: `/views/${view.id}`,
       owner: req.user.name,
-      // VIEW_DELETED completes the operation; entities stay tracked, like the backend.
-      apply: () => store.views.delete(view.id),
+      // viewDeleted completes the operation; entities stay tracked, like the backend.
+      apply: () => {
+        store.views.delete(view.id);
+        return ['viewDeleted', { ...viewEventData(view), owner: view.owner }];
+      },
     }));
   });
 
