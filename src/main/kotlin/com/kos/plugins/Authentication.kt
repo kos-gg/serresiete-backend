@@ -2,6 +2,9 @@ package com.kos.plugins
 
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
+import com.auth0.jwt.exceptions.JWTVerificationException
+import com.auth0.jwt.interfaces.DecodedJWT
+import com.auth0.jwt.interfaces.JWTVerifier
 import com.kos.activities.Activity
 import com.kos.auth.AuthService
 import com.kos.auth.TokenMode
@@ -13,7 +16,7 @@ import io.ktor.http.auth.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
 import io.ktor.server.auth.jwt.*
-import java.time.OffsetDateTime
+import org.slf4j.LoggerFactory
 
 data class UserWithActivities(val name: String, val activities: Set<Activity>) : Principal
 
@@ -38,22 +41,23 @@ fun Application.configureAuthentication(
                     .withClaimPresence("mode")
                     .withClaimPresence("activities")
                     .build()
+                    .loggingFailures()
             )
 
             validate { token ->
-                //TODO: Would be nice to provide why validation went wrong
-                if (TokenMode.fromString(token.payload.getClaim("mode").asString()) != TokenMode.ACCESS) null
-                else if (token.payload.expiresAtAsInstant != null && token.payload.expiresAtAsInstant.isBefore(
-                        OffsetDateTime.now().toInstant()
+                val username = token.payload.getClaim("username").asString()
+                when {
+                    TokenMode.fromString(token.payload.getClaim("mode").asString()) != TokenMode.ACCESS ->
+                        rejected(username, "not an access token")
+
+                    token.payload.expiresAtAsInstant == null &&
+                            !credentialsService.getUserRoles(username).contains(Role.SERVICE) ->
+                        rejected(username, "non-expiring token for a user without the SERVICE role")
+
+                    else -> UserWithActivities(
+                        username,
+                        token.payload.getClaim("activities").asList(String::class.java).toSet()
                     )
-                ) null
-                else if (token.payload.expiresAtAsInstant == null &&
-                    !credentialsService.getUserRoles(token.payload.getClaim("username").asString()).contains(Role.SERVICE)
-                ) null
-                else {
-                    val username = token.payload.getClaim("username").asString()
-                    val activities = token.payload.getClaim("activities").asList(String::class.java).toSet()
-                    UserWithActivities(username, activities)
                 }
             }
         }
@@ -65,21 +69,44 @@ fun Application.configureAuthentication(
                     .withClaimPresence("username")
                     .withClaimPresence("mode")
                     .build()
+                    .loggingFailures()
             )
 
             validate { token ->
-                //TODO: Would be nice to provide why validation went wrong
-                if (TokenMode.fromString(token.payload.getClaim("mode").asString()) != TokenMode.REFRESH) null
-                else if (token.payload.expiresAtAsInstant.isBefore(OffsetDateTime.now().toInstant())) null
-                else if (!authService.isActiveRefreshToken(bearerToken())) null
-                else {
-                    val username = token.payload.getClaim("username").asString()
-                    UserIdPrincipal(username)
+                val username = token.payload.getClaim("username").asString()
+                when {
+                    TokenMode.fromString(token.payload.getClaim("mode").asString()) != TokenMode.REFRESH ->
+                        rejected(username, "not a refresh token")
+
+                    !authService.isActiveRefreshToken(bearerToken()) ->
+                        rejected(username, "refresh token revoked or never issued")
+
+                    else -> UserIdPrincipal(username)
                 }
             }
         }
     }
 }
+
+private val logger = LoggerFactory.getLogger("authentication")
+
+private fun rejected(username: String, reason: String): Nothing? {
+    logger.debug("Rejected token of {}: {}", username, reason)
+    return null
+}
+
+private fun JWTVerifier.loggingFailures(): JWTVerifier = object : JWTVerifier {
+    override fun verify(token: String): DecodedJWT = logFailure { this@loggingFailures.verify(token) }
+    override fun verify(jwt: DecodedJWT): DecodedJWT = logFailure { this@loggingFailures.verify(jwt) }
+}
+
+private fun logFailure(verify: () -> DecodedJWT): DecodedJWT =
+    try {
+        verify()
+    } catch (e: JWTVerificationException) {
+        logger.debug("Rejected token: {}", e.message)
+        throw e
+    }
 
 private fun ApplicationCall.bearerToken(): String? =
     (request.parseAuthorizationHeader() as? HttpAuthHeader.Single)?.blob
