@@ -6,7 +6,7 @@ const { requireAccessToken, ensure } = require('../auth');
 const { Problems } = require('../problems');
 const { receive } = require('../schema');
 const { startOperation, failIfRequested } = require('../operations');
-const { isNotFound, syncSubscription } = require('../store');
+const { isNotFound } = require('../store');
 const { blizzardId } = require('../generators');
 const {
   GAMES, GAME_NAMES, gameFromParam, isBlizzardRegion, schemas, normalize, withMode, belongsTo, hasValidRegion, missesSurname,
@@ -68,7 +68,6 @@ module.exports = (store) => {
           data: { request, game },
           aggregateRoot: `/entity/${entity ? entity.id : -1}`,
           owner: req.user.name,
-          subscription: syncSubscription(game),
           // Unknown characters are simply not inserted; the operation still completes.
           apply: () => {
             failIfRequested([request.name]);

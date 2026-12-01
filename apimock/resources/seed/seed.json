@@ -229,5 +229,9 @@
           "data": { "type": "com.kos.eventsourcing.events.RequestToBeSynced", "request": { "type": "wow", "name": "newcomer", "region": "eu", "realm": "zuljin" }, "game": "WOW" } }
       ]
     }
-  ]
+  ],
+  "subscriptions": {
+    "sync-wow": { "status": "FAILED", "version": 1257, "minutesAgo": 0.9, "lastError": "Read timed out" },
+    "sync-wow-forever": { "status": "RUNNING", "version": 1255, "minutesAgo": 1.5 }
+  }
 }

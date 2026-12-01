@@ -39,6 +39,8 @@ const Problems = {
   serviceAccountWithPassword: p(400, 'SERVICE_ACCOUNT_WITH_PASSWORD', "Service accounts can't have a password"),
   passwordRequired: p(400, 'PASSWORD_REQUIRED', 'Password required'),
   userAlreadyExists: p(409, 'USER_ALREADY_EXISTS', 'User already exists'),
+  subscriptionNotFailed: p(409, 'SUBSCRIPTION_NOT_FAILED', 'Subscription is not failed'),
+  subscriptionEventMismatch: p(409, 'SUBSCRIPTION_EVENT_MISMATCH', 'The subscription is not stopped at that event'),
   thirdPartyUnavailable: p(503, 'THIRD_PARTY_UNAVAILABLE', 'A third party service is unavailable'),
   // Exceptions mapped by StatusPages (e.g. a body that can't be deserialized).
   malformedBody: p(400, 'BAD_REQUEST', 'Bad Request'),

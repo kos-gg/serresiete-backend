@@ -37,6 +37,7 @@ module.exports = {
   getTaskErrors: 'get task errors',
   patchCredentials: 'patch credentials',
   getEventSubscriptions: 'get event subscriptions',
+  manageEventSubscriptions: 'manage event subscriptions',
   featureView: 'feature view',
   getWowStaticData: 'get wow static data',
   getOperationStatus: 'get operation status',

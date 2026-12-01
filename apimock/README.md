@@ -132,6 +132,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | PUT | `/roles/{role}` | `add activity to role` |
 | GET | `/activities` | `get any activities` |
 | GET | `/subscriptions` | `get event subscriptions` |
+| POST | `/subscriptions/{name}/retry`, `/subscriptions/{name}/skip` | `manage event subscriptions` |
 | GET | `/skipped-events` | `get skipped events` |
 | GET | `/sources/wow/static` | `get wow static data` |
 
@@ -149,6 +150,13 @@ Things that behave like the backend and can surprise:
 - **Skipped events:** events the subscriptions can't deserialize are skipped and listed by `GET /skipped-events`
   (newest `version` first, `data` is the raw stored JSON as a string). Their operation is `FAILED` with no `error`.
   The seed has two: a `requestToBeSynced` on `/entity/3` started by `service` and a `viewToBeCreated` on a view of `eric`.
+  Events skipped with `POST /subscriptions/{name}/skip` are listed too, and their operation is `FAILED` with the
+  skip reason as `error`.
+- **Subscriptions:** `WAITING` subscriptions process every new event at once, so they have no pending events. The
+  seed has `sync-wow` `FAILED` (`Read timed out`) at the pending sync of `/entity/-1` (version 1258) and
+  `sync-wow-forever` `RUNNING` with 3 pending events; they stay behind while new events pile up. Retry and skip
+  answer `409 SUBSCRIPTION_NOT_FAILED` unless the subscription is `FAILED`; both leave it `WAITING` and caught up.
+  Retry doesn't complete the failed event's operation, which stays `PENDING`.
 - **Normalized names:** WoW and WoW Forever names (and surnames) are lowercased.
 - **Operation events:** every operation is a chain of events (`viewToBeCreated` → `viewCreated` →
   `viewSyncCompleted`, `requestToBeSynced` → `entitySyncCompleted`, ...) where `causedBy` is the version of the event

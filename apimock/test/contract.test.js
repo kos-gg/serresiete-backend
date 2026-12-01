@@ -901,10 +901,108 @@ test('subscriptions and static data', async () => {
   const token = await login('weewee');
   const subs = (await call('GET', '/subscriptions', { token })).body;
   assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-classic', 'entities', 'sync-wow-forever']);
-  assert.deepEqual(Object.keys(subs.views), ['status', 'version', 'time']);
+  assert.deepEqual(subs.views, {
+    status: 'WAITING', version: 1258, time: subs.views.time, lastError: null, pendingEvents: 0, nextEvent: null,
+  });
   const season = (await call('GET', '/sources/wow/static', { token })).body;
   assert.ok(season.dungeons.length > 0);
   problem(await call('GET', '/subscriptions', { token: await login('eric') }), 403, 'FORBIDDEN');
+});
+
+test('subscriptions show their pending events and, only when FAILED, the last error', async () => {
+  const subs = (await call('GET', '/subscriptions', { token: await login('weewee') })).body;
+  assert.deepEqual(Object.fromEntries(Object.entries(subs).map(([name, s]) => [name, s.status])), {
+    views: 'WAITING', 'sync-lol': 'WAITING', 'sync-wow': 'FAILED', 'sync-wow-classic': 'WAITING', entities: 'WAITING',
+    'sync-wow-forever': 'RUNNING',
+  });
+  const failed = subs['sync-wow'];
+  assert.equal(failed.lastError, 'Read timed out');
+  assert.equal(failed.pendingEvents, 1);
+  assert.deepEqual(failed.nextEvent, {
+    version: 1258, operationId: 'a9b8c7d6-4e5f-4a1b-8c2d-3e4f5a6b7c8d', aggregateRoot: '/entity/-1',
+    eventType: 'requestToBeSynced', timestamp: failed.nextEvent.timestamp,
+  });
+  assert.equal(new Date(failed.nextEvent.timestamp).toISOString(), failed.nextEvent.timestamp);
+  assert.equal(subs['sync-wow-forever'].pendingEvents, 3);
+  assert.equal(subs['sync-wow-forever'].nextEvent.version, 1256);
+  assert.equal(subs['sync-wow-forever'].lastError, null);
+});
+
+test('new events are processed by WAITING subscriptions and pile up on stopped ones', async () => {
+  const token = await login('weewee');
+  await settle(token, (await call('POST', '/views', { token, body: wowView() })).body.id);
+  const subs = (await call('GET', '/subscriptions', { token })).body;
+  assert.equal(subs.views.pendingEvents, 0);
+  assert.equal(subs['sync-wow'].version, 1257);
+  assert.equal(subs['sync-wow'].pendingEvents, 4);
+  assert.equal(subs['sync-wow'].nextEvent.version, 1258);
+});
+
+test('retrying and skipping need manage event subscriptions', async () => {
+  for (const action of ['retry', 'skip']) {
+    assert.equal((await call('POST', `/subscriptions/sync-wow/${action}`, { body: { version: 1258 } })).status, 401);
+    problem(await call('POST', `/subscriptions/sync-wow/${action}`, { token: await login('eric'), body: { version: 1258 } }),
+      403, 'FORBIDDEN');
+  }
+});
+
+test('retry moves a FAILED subscription on and clears its error', async () => {
+  const token = await login('weewee');
+  const res = await call('POST', '/subscriptions/sync-wow/retry', { token });
+  assert.equal(res.status, 204);
+  assert.equal(res.body, undefined);
+  const sub = (await call('GET', '/subscriptions', { token })).body['sync-wow'];
+  assert.deepEqual([sub.status, sub.lastError, sub.pendingEvents, sub.nextEvent], ['WAITING', null, 0, null]);
+  problem(await call('POST', '/subscriptions/sync-wow/retry', { token }), 409, 'SUBSCRIPTION_NOT_FAILED');
+});
+
+test('retry answers 404 for unknown subscriptions and 409 when not FAILED', async () => {
+  const token = await login('weewee');
+  const missing = await call('POST', '/subscriptions/nope/retry', { token });
+  problem(missing, 404, 'NOT_FOUND');
+  assert.equal(missing.body.detail, 'nope');
+  const running = await call('POST', '/subscriptions/sync-wow-forever/retry', { token });
+  problem(running, 409, 'SUBSCRIPTION_NOT_FAILED');
+  assert.deepEqual(running.body, { status: 409, code: 'SUBSCRIPTION_NOT_FAILED', title: 'Subscription is not failed', detail: 'sync-wow-forever' });
+});
+
+test('skip fails the operation of the failed event, lists it as skipped and moves the subscription on', async () => {
+  const token = await login('weewee');
+  assert.equal((await call('POST', '/subscriptions/sync-wow/skip', { token, body: { version: 1258 } })).status, 204);
+
+  const sub = (await call('GET', '/subscriptions', { token })).body['sync-wow'];
+  assert.deepEqual([sub.status, sub.lastError, sub.pendingEvents], ['WAITING', null, 0]);
+  assert.ok(sub.version > 1258);
+
+  const reason = 'Skipped manually by weewee: Read timed out';
+  const [skipped] = (await call('GET', '/skipped-events', { token })).body;
+  assert.deepEqual({ ...skipped, data: JSON.parse(skipped.data), skippedAt: undefined }, {
+    version: 1258, operationId: 'a9b8c7d6-4e5f-4a1b-8c2d-3e4f5a6b7c8d', aggregateRoot: '/entity/-1', owner: 'service',
+    eventType: 'requestToBeSynced', reason, skippedAt: undefined,
+    data: { type: 'com.kos.eventsourcing.events.RequestToBeSynced', request: { type: 'wow', name: 'newcomer', region: 'eu', realm: 'zuljin' }, game: 'WOW' },
+  });
+  assert.deepEqual((await call('GET', '/operations/a9b8c7d6-4e5f-4a1b-8c2d-3e4f5a6b7c8d', { token })).body,
+    { id: 'a9b8c7d6-4e5f-4a1b-8c2d-3e4f5a6b7c8d', status: 'FAILED', error: reason });
+  const events = (await call('GET', '/operations/a9b8c7d6-4e5f-4a1b-8c2d-3e4f5a6b7c8d/events', { token })).body;
+  assert.deepEqual(events.map((e) => [e.eventType, e.causedBy]), [['requestToBeSynced', null], ['operationFailed', 1258]]);
+
+  problem(await call('POST', '/subscriptions/sync-wow/skip', { token, body: { version: 1258 } }), 409, 'SUBSCRIPTION_NOT_FAILED');
+});
+
+test('skip checks the body, the subscription and the event it is stopped at', async () => {
+  const token = await login('weewee');
+  problem(await call('POST', '/subscriptions/sync-wow/skip', { token, body: {} }), 400, 'BAD_REQUEST');
+  problem(await call('POST', '/subscriptions/sync-wow/skip', { token, body: { version: '1258' } }), 400, 'BAD_REQUEST');
+  const missing = await call('POST', '/subscriptions/nope/skip', { token, body: { version: 1258 } });
+  problem(missing, 404, 'NOT_FOUND');
+  assert.equal(missing.body.detail, 'nope');
+  problem(await call('POST', '/subscriptions/views/skip', { token, body: { version: 1258 } }), 409, 'SUBSCRIPTION_NOT_FAILED');
+  const mismatch = await call('POST', '/subscriptions/sync-wow/skip', { token, body: { version: 1257 } });
+  problem(mismatch, 409, 'SUBSCRIPTION_EVENT_MISMATCH');
+  assert.deepEqual(mismatch.body, {
+    status: 409, code: 'SUBSCRIPTION_EVENT_MISMATCH', title: 'The subscription is not stopped at that event', detail: 'sync-wow',
+  });
+  assert.equal((await call('GET', '/subscriptions', { token })).body['sync-wow'].status, 'FAILED');
 });
 
 test('skipped events need get skipped events and are listed newest first', async () => {

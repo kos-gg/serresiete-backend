@@ -47,34 +47,34 @@ const emit = (store, op, eventType, data, causedBy = null) => {
   const event = { version: store.eventVersion, eventType, causedBy, timestamp: new Date(),
     data: { type: `com.kos.eventsourcing.events.${EVENT_CLASSES[eventType]}`, ...data } };
   op.events.push(event);
+  store.eventStored(event.version);
   return event;
 };
 
-const startOperation = (store, { type, data, aggregateRoot, owner, resourceId, apply, sync, subscription = 'views', syncSubscription }) => {
+const failOperation = (store, op, cause, message, stackTrace) => emit(store, op, 'operationFailed', {
+  operationId: op.id,
+  error: { eventType: enumName(cause.eventType), version: cause.version, payload: cause.data, stackTrace, message },
+}, cause.version);
+
+const startOperation = (store, { type, data, aggregateRoot, owner, resourceId, apply, sync }) => {
   const id = crypto.randomUUID();
   const op = { id, aggregateRoot, owner, events: [] };
   store.operations.set(id, op);
   emit(store, op, type, data);
 
-  const run = (step, sub) => {
+  const run = (step) => {
     if (operationStatus(op) !== 'PENDING') return;
     const cause = op.events[op.events.length - 1];
     try {
       const [eventType, emitted] = step(op);
-      store.processed(sub, cause.version);
       emit(store, op, eventType, emitted, cause.version);
     } catch (e) {
-      const message = e.message || e.constructor.name;
-      store.processed(sub, cause.version, message);
-      emit(store, op, 'operationFailed', {
-        operationId: id,
-        error: { eventType: enumName(cause.eventType), version: cause.version, payload: cause.data, stackTrace: e.stack, message },
-      }, cause.version);
+      failOperation(store, op, cause, e.message || e.constructor.name, e.stack);
     }
   };
 
-  store.schedule(() => run(apply, subscription), config.operationDelayMs / 2);
-  if (sync) store.schedule(() => run(sync, syncSubscription), config.operationDelayMs);
+  store.schedule(() => run(apply), config.operationDelayMs / 2);
+  if (sync) store.schedule(() => run(sync), config.operationDelayMs);
 
   // Operation JSON: resourceId only when set (only on view creation).
   const response = { id, type: enumName(type) };
@@ -82,4 +82,4 @@ const startOperation = (store, { type, data, aggregateRoot, owner, resourceId, a
   return response;
 };
 
-module.exports = { startOperation, failIfRequested, operationStatus, operationError };
+module.exports = { startOperation, failOperation, failIfRequested, operationStatus, operationError };

@@ -1,12 +1,15 @@
-// /operations, /operations/{id}/events, /subscriptions, /skipped-events and /sources/wow/static.
+// /operations, /operations/{id}/events, /subscriptions (+ retry and skip), /skipped-events and /sources/wow/static.
 const express = require('express');
 const A = require('../activities');
 const { requireAccessToken, can, ensure } = require('../auth');
 const { Problems } = require('../problems');
 const { season } = require('../generators');
-const { operationStatus, operationError } = require('../operations');
+const { operationStatus, operationError, failOperation } = require('../operations');
 const { toEntityResponse } = require('../games');
 const { positiveInt } = require('../query');
+const { receive, required } = require('../schema');
+
+const skipRequest = { object: { version: required('integer') } };
 
 const operationJson = (op) => ({
   id: op.id,
@@ -66,10 +69,56 @@ module.exports = (store) => {
   router.get('/subscriptions', jwt, (req, res) => {
     ensure(req, A.getEventSubscriptions);
     res.json(Object.fromEntries(Object.entries(store.subscriptions).map(([name, s]) => {
-      const state = { status: s.status, version: s.version, time: s.time.toISOString() };
-      if (s.lastError) state.lastError = s.lastError;
-      return [name, state];
+      const pending = store.eventsAfter(s.version);
+      const next = pending[0];
+      return [name, {
+        status: s.status,
+        version: s.version,
+        time: s.time.toISOString(),
+        lastError: s.status === 'FAILED' ? s.lastError : null,
+        pendingEvents: pending.length,
+        nextEvent: next ? {
+          version: next.event.version,
+          operationId: next.op.id,
+          aggregateRoot: next.op.aggregateRoot,
+          eventType: next.event.eventType,
+          timestamp: next.event.timestamp.toISOString(),
+        } : null,
+      }];
     })));
+  });
+
+  const failedSubscription = (name) => {
+    if (!Object.hasOwn(store.subscriptions, name)) throw Problems.notFound(name);
+    const sub = store.subscriptions[name];
+    if (sub.status !== 'FAILED') throw Problems.subscriptionNotFailed(name);
+    return sub;
+  };
+
+  // The woken subscription catches up at once: retry succeeds, and skip moves past the failed event.
+  const catchUp = (sub) => Object.assign(sub, { status: 'WAITING', version: store.eventVersion, time: new Date(), lastError: null });
+
+  router.post('/subscriptions/:name/retry', jwt, (req, res) => {
+    ensure(req, A.manageEventSubscriptions);
+    catchUp(failedSubscription(req.params.name));
+    res.status(204).end();
+  });
+
+  router.post('/subscriptions/:name/skip', jwt, (req, res) => {
+    ensure(req, A.manageEventSubscriptions);
+    const { version } = receive(req, skipRequest);
+    const sub = failedSubscription(req.params.name);
+    const [failed] = store.eventsAfter(sub.version);
+    if (failed?.event.version !== version) throw Problems.subscriptionEventMismatch(req.params.name);
+    const { op, event } = failed;
+    const reason = `Skipped manually by ${req.user.name}: ${sub.lastError}`;
+    store.skippedEvents.push({
+      version, operationId: op.id, aggregateRoot: op.aggregateRoot, owner: op.owner, eventType: event.eventType,
+      data: JSON.stringify(event.data), reason, skippedAt: new Date(),
+    });
+    failOperation(store, op, event, reason, reason);
+    catchUp(sub);
+    res.status(204).end();
   });
 
   router.get('/skipped-events', jwt, (req, res) => {
