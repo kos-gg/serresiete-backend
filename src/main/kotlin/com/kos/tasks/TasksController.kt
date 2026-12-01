@@ -28,13 +28,15 @@ class TasksController(private val tasksService: TasksService) {
     suspend fun getTasks(
         client: String?,
         activities: Set<Activity>,
-        taskType: TaskType?
-    ): Either<ControllerError, List<Task>> {
+        query: GetTasksQuery
+    ): Either<ControllerError, GetTasksResponse> {
         return when (client) {
             null -> Either.Left(NotAuthorized)
             else -> {
-                if (activities.contains(Activities.getTasks)) Either.Right(tasksService.getTasks(taskType).map { it.visibleTo(activities) })
-                else Either.Left(NotEnoughPermissions(client))
+                if (activities.contains(Activities.getTasks)) {
+                    val response = tasksService.getTasks(query)
+                    Either.Right(response.copy(records = response.records.map { it.visibleTo(activities) }))
+                } else Either.Left(NotEnoughPermissions(client))
             }
         }
     }

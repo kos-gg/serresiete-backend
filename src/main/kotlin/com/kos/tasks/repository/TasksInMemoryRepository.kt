@@ -1,7 +1,7 @@
 package com.kos.tasks.repository
 
 import com.kos.common.InMemoryRepository
-import com.kos.common.fold
+import com.kos.tasks.GetTasksQuery
 import com.kos.tasks.Task
 import com.kos.tasks.TaskType
 import java.time.OffsetDateTime
@@ -18,13 +18,13 @@ class TasksInMemoryRepository : TasksRepository, InMemoryRepository {
         if (index != -1) tasks[index] = task
     }
 
-    override suspend fun getTasks(taskType: TaskType?): List<Task> {
-        val allTasks = tasks.toList()
-
-        return taskType.fold(
-            { allTasks },
-            { providedTaskType -> allTasks.filter { it.type == providedTaskType } }
-        )
+    override suspend fun getTasks(query: GetTasksQuery): Pair<Int?, List<Task>> {
+        val filtered = tasks.toList()
+            .filter { query.type == null || it.type == query.type }
+            .filter { query.statuses == null || it.taskStatus.status in query.statuses }
+            .sortedWith(compareByDescending<Task> { it.inserted }.thenBy { it.id })
+        val paged = query.limit?.let { filtered.drop(((query.page ?: 1) - 1) * it).take(it) } ?: filtered
+        return Pair(if (query.includeMetadata) filtered.size else null, paged)
     }
 
     override suspend fun getTask(id: String): Task? {

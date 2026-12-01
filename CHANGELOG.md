@@ -1,5 +1,15 @@
 # Changelog
 
+## [8.0.0] - 01-12-2026
+
+### Changed (breaking — requires frontend update)
+
+- **`GET /api/tasks` is paged and filters by status**: the response is now `{ "metadata": { "totalCount" }, "records": [...] }`
+  instead of a bare array, newest first (`inserted` descending, then `id`). New query params: `status`, a
+  comma-separated list of `pending`, `successful`, `error` and `warning` (tasks matching any of them; an unknown or
+  empty value answers `400 INVALID_QUERY_PARAMETER`), `page`/`limit` and `include=metadata` for `totalCount`, like
+  `GET /api/operations`. Without `limit` every task is returned. `type` and the task JSON are unchanged.
+
 ## [7.15.0] - 01-12-2026
 
 ### Removed

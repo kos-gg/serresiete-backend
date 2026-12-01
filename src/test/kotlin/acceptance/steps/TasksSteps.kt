@@ -8,6 +8,7 @@ import acceptance.acceptanceClassicMode
 import arrow.core.getOrElse
 import com.kos.auth.Authorization
 import com.kos.auth.repository.AuthDatabaseRepository
+import com.kos.common.getOrThrow
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.entities.domain.LolEnrichedEntityRequest
 import com.kos.entities.domain.LolEntity
@@ -124,7 +125,7 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                 }
                 assertEquals(HttpStatusCode.OK, response.status)
                 val task = response.body<Task>()
-                assertEquals(Status.fromString(expectedStatus.lowercase()), task.taskStatus.status)
+                assertEquals(Status.fromString(expectedStatus.lowercase()).getOrThrow(), task.taskStatus.status)
             }
         }
     }
@@ -474,7 +475,7 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                 }
                 assertEquals(HttpStatusCode.OK, response.status)
                 val task = response.body<Task>()
-                assertEquals(Status.fromString(expectedStatus.lowercase()), task.taskStatus.status)
+                assertEquals(Status.fromString(expectedStatus.lowercase()).getOrThrow(), task.taskStatus.status)
                 assertTrue(task.taskStatus.retryAfter != null, "Expected retryAfter to be set")
             }
         }

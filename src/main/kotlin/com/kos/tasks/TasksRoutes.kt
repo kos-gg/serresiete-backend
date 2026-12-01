@@ -1,10 +1,12 @@
 package com.kos.tasks
 
+import arrow.core.Either
 import arrow.core.raise.either
 import com.kos.common.error.InvalidQueryParameter
 import com.kos.common.error.respondWithHandledError
 import com.kos.common.recoverToEither
 import com.kos.plugins.UserWithActivities
+import com.kos.views.parsePositiveIntQueryParam
 import io.ktor.http.*
 import io.ktor.http.HttpHeaders.Location
 import io.ktor.http.HttpStatusCode.Companion.OK
@@ -34,22 +36,10 @@ fun Route.tasksRouting(tasksController: TasksController) {
             get {
                 val userWithActivities = call.principal<UserWithActivities>()
                 either {
-                    val taskTypeParameter = "type"
-                    val taskType: TaskType? =
-                        call.request.queryParameters[taskTypeParameter].recoverToEither(
-                            {
-                                InvalidQueryParameter(
-                                    taskTypeParameter,
-                                    it,
-                                    TaskType.entries.map { taskTypes -> taskTypes.toString() })
-                            },
-                            { TaskType.fromString(it) }
-                        ).bind()
-
                     tasksController.getTasks(
                         userWithActivities?.name,
                         userWithActivities?.activities.orEmpty(),
-                        taskType
+                        parametersToTasksQuery(call.request.queryParameters).bind()
                     ).bind()
                 }.fold({
                     call.respondWithHandledError(it)
@@ -74,3 +64,20 @@ fun Route.tasksRouting(tasksController: TasksController) {
         }
     }
 }
+
+fun parametersToTasksQuery(parameters: Parameters): Either<InvalidQueryParameter, GetTasksQuery> =
+    either {
+        GetTasksQuery(
+            parameters["type"].recoverToEither(
+                { InvalidQueryParameter("type", it, TaskType.entries.map { taskType -> taskType.toString() }) },
+                { TaskType.fromString(it) }
+            ).bind(),
+            parameters["status"].recoverToEither(
+                { InvalidQueryParameter("status", it, Status.entries.map { status -> status.toString() }) },
+                { statuses -> either { statuses.split(",").map { Status.fromString(it).bind() }.toSet() } }
+            ).bind(),
+            parsePositiveIntQueryParam("page", parameters["page"]).bind(),
+            parsePositiveIntQueryParam("limit", parameters["limit"]).bind(),
+            parameters["include"] == "metadata"
+        )
+    }

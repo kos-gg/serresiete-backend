@@ -1,6 +1,7 @@
 package com.kos.tasks
 
 import arrow.core.Either
+import com.kos.tasks.TasksTestHelper.allTasks
 import com.kos.tasks.TasksTestHelper.task
 import com.kos.tasks.repository.TasksInMemoryRepository
 import com.kos.tasks.runners.TaskRunner
@@ -31,7 +32,7 @@ class TasksServiceTest {
         val expected = task(now)
         tasksRepo.withState(listOf(expected))
 
-        assertEquals(listOf(expected), tasksService.getTasks(null))
+        assertEquals(GetTasksResponse(null, listOf(expected)), tasksService.getTasks(allTasks))
     }
 
     @Test
@@ -176,6 +177,6 @@ class TasksServiceTest {
         assertFailsWith<IllegalStateException> {
             tasksService.runTask(TaskType.CACHE_WOW_DATA_TASK, null)
         }
-        assertTrue(tasksRepo.getTasks(null).isEmpty())
+        assertTrue(tasksRepo.state().isEmpty())
     }
 }

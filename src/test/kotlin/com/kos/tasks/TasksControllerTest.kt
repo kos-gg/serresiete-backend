@@ -1,7 +1,11 @@
 package com.kos.tasks
 
+import arrow.core.Either
 import com.kos.activities.Activities
+import com.kos.common.error.toProblem
+import com.kos.tasks.TasksTestHelper.allTasks
 import com.kos.tasks.TasksTestHelper.task
+import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -13,6 +17,7 @@ import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class TasksControllerTest {
 
@@ -26,13 +31,14 @@ class TasksControllerTest {
             val now = OffsetDateTime.now()
             val task = task(now)
 
-            whenever(taskService.getTasks(TaskType.CACHE_GAME_VIEW_DATA_TASK))
-                .thenReturn(listOf(task))
+            val query = allTasks.copy(type = TaskType.CACHE_GAME_VIEW_DATA_TASK, includeMetadata = true)
+
+            whenever(taskService.getTasks(query))
+                .thenReturn(GetTasksResponse(TasksMetadata(1), listOf(task)))
 
             assertEquals(
-                listOf(task),
-                tasksController.getTasks("owner", setOf(Activities.getTasks), TaskType.CACHE_GAME_VIEW_DATA_TASK)
-                    .getOrNull()
+                GetTasksResponse(TasksMetadata(1), listOf(task)),
+                tasksController.getTasks("owner", setOf(Activities.getTasks), query).getOrNull()
             )
         }
     }
@@ -81,12 +87,13 @@ class TasksControllerTest {
             val withoutArguments = failedTask(now, TaskError(null, "viewId argument is required"))
             val successful = task(now)
 
-            whenever(taskService.getTasks(null)).thenReturn(listOf(withArguments, withoutArguments, successful))
+            whenever(taskService.getTasks(allTasks))
+                .thenReturn(GetTasksResponse(null, listOf(withArguments, withoutArguments, successful)))
 
             assertEquals(
                 listOf(withArguments, withoutArguments, successful),
-                tasksController.getTasks("owner", setOf(Activities.getTasks, Activities.getTaskErrors), null)
-                    .getOrNull()
+                tasksController.getTasks("owner", setOf(Activities.getTasks, Activities.getTaskErrors), allTasks)
+                    .getOrNull()?.records
             )
         }
     }
@@ -98,11 +105,11 @@ class TasksControllerTest {
             val failed = failedTask(now, error)
             val successful = task(now)
 
-            whenever(taskService.getTasks(null)).thenReturn(listOf(failed, successful))
+            whenever(taskService.getTasks(allTasks)).thenReturn(GetTasksResponse(null, listOf(failed, successful)))
 
             assertEquals(
                 listOf(failed.copy(error = null), successful),
-                tasksController.getTasks("owner", setOf(Activities.getTasks), null).getOrNull()
+                tasksController.getTasks("owner", setOf(Activities.getTasks), allTasks).getOrNull()?.records
             )
         }
     }
@@ -166,13 +173,93 @@ class TasksControllerTest {
             val failed = failedTask(OffsetDateTime.now(), error).copy(id = "1")
 
             whenever(taskService.getTask("1")).thenReturn(failed)
-            whenever(taskService.getTasks(null)).thenReturn(listOf(failed))
+            whenever(taskService.getTasks(allTasks)).thenReturn(GetTasksResponse(null, listOf(failed)))
 
             val task = tasksController.getTask("owner", "1", setOf(Activities.getTask)).getOrNull()!!
-            val tasks = tasksController.getTasks("owner", setOf(Activities.getTasks), null).getOrNull()!!
+            val tasks = tasksController.getTasks("owner", setOf(Activities.getTasks), allTasks).getOrNull()!!
 
             assertFalse(json.encodeToString(task).contains("\"error\""))
             assertFalse(json.encodeToString(tasks).contains("\"error\""))
         }
+    }
+
+    @Test
+    fun `tasks query params are parsed`() {
+        val result = parametersToTasksQuery(
+            parametersOf(
+                "type" to listOf("cacheWowDataTask"),
+                "status" to listOf("error,warning,error"),
+                "page" to listOf("2"),
+                "limit" to listOf("10"),
+                "include" to listOf("metadata")
+            )
+        )
+
+        assertEquals(
+            Either.Right(GetTasksQuery(TaskType.CACHE_WOW_DATA_TASK, setOf(Status.ERROR, Status.WARNING), 2, 10, true)),
+            result
+        )
+    }
+
+    @Test
+    fun `tasks without query params returns every task without metadata`() {
+        assertEquals(Either.Right(allTasks), parametersToTasksQuery(parametersOf()))
+    }
+
+    @Test
+    fun `tasks with an unknown status is an invalid query param`() {
+        val problem = parametersToTasksQuery(parametersOf("status" to listOf("error,failed"))).leftOrNull()?.toProblem()
+
+        assertEquals(HttpStatusCode.BadRequest.value, problem?.status)
+        assertEquals("INVALID_QUERY_PARAMETER", problem?.code)
+        assertEquals(
+            "invalid query param[status]: error,failed\nallowed values: [pending, successful, error, warning]",
+            problem?.detail
+        )
+    }
+
+    @Test
+    fun `tasks with an empty status is an invalid query param`() {
+        assertEquals(
+            "invalid query param[status]: error,\nallowed values: [pending, successful, error, warning]",
+            parametersToTasksQuery(parametersOf("status" to listOf("error,"))).leftOrNull()?.message
+        )
+        assertEquals(
+            "invalid query param[status]: \nallowed values: [pending, successful, error, warning]",
+            parametersToTasksQuery(parametersOf("status" to listOf(""))).leftOrNull()?.message
+        )
+    }
+
+    @Test
+    fun `tasks with an unknown type is an invalid query param`() {
+        assertTrue(
+            parametersToTasksQuery(parametersOf("type" to listOf("unknown"))).leftOrNull()?.message
+                ?.startsWith("invalid query param[type]: unknown\nallowed values: [cacheWowDataTask") == true
+        )
+    }
+
+    @Test
+    fun `tasks with a non positive page or limit is an invalid query param`() {
+        assertEquals(
+            "invalid query param[page]: 0\nallowed values: [a positive integer]",
+            parametersToTasksQuery(parametersOf("page" to listOf("0"))).leftOrNull()?.message
+        )
+        assertEquals(
+            "invalid query param[limit]: abc\nallowed values: [a positive integer]",
+            parametersToTasksQuery(parametersOf("limit" to listOf("abc"))).leftOrNull()?.message
+        )
+    }
+
+    @Test
+    fun `listed tasks are serialized as the api expects`() {
+        val successful = task(OffsetDateTime.parse("2026-11-29T10:00:00Z")).copy(id = "1")
+        val taskJson =
+            """{"id":"1","type":"CACHE_WOW_DATA_TASK","taskStatus":{"status":"SUCCESSFUL"},"inserted":"2026-11-29T10:00Z"}"""
+
+        assertEquals("""{"records":[$taskJson]}""", Json.encodeToString(GetTasksResponse(records = listOf(successful))))
+        assertEquals(
+            """{"metadata":{"totalCount":3},"records":[$taskJson]}""",
+            Json.encodeToString(GetTasksResponse(TasksMetadata(3), listOf(successful)))
+        )
     }
 }

@@ -25,7 +25,10 @@ data class TasksService(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    suspend fun getTasks(taskType: TaskType?) = tasksRepository.getTasks(taskType)
+    suspend fun getTasks(query: GetTasksQuery): GetTasksResponse {
+        val (totalCount, tasks) = tasksRepository.getTasks(query)
+        return GetTasksResponse(totalCount?.let { TasksMetadata(it) }, tasks)
+    }
 
     suspend fun getTask(id: String) = tasksRepository.getTask(id)
 
