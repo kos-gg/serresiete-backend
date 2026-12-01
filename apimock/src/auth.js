@@ -19,10 +19,13 @@ const login = (store, userName) => {
   if (user.roles.includes('SERVICE')) {
     return { accessToken: issueToken(store, userName, 'access', null), refreshToken: null };
   }
-  return {
-    accessToken: issueToken(store, userName, 'access', config.accessTokenMinutes),
-    refreshToken: issueToken(store, userName, 'refresh', config.refreshTokenMinutes),
-  };
+  const refreshToken = issueToken(store, userName, 'refresh', config.refreshTokenMinutes);
+  store.refreshTokens.set(refreshToken, userName);
+  return { accessToken: issueToken(store, userName, 'access', config.accessTokenMinutes), refreshToken };
+};
+
+const logout = (store, userName) => {
+  for (const [token, owner] of store.refreshTokens) if (owner === userName) store.refreshTokens.delete(token);
 };
 
 const refresh = (store, userName) => ({
@@ -61,15 +64,18 @@ const requireAccessToken = (store) => (req, res, next) => {
   }
   const claims = validClaims(token, 'access');
   if (!claims) return challenge(res, 'Bearer');
+  if (claims.exp === undefined && !store.users.get(claims.username)?.roles.includes('SERVICE')) {
+    return challenge(res, 'Bearer');
+  }
   req.user = { name: claims.username, activities: new Set(claims.activities) };
   return next();
 };
 
 // authenticate("auth-jwt-refresh")
-const requireRefreshToken = () => (req, res, next) => {
+const requireRefreshToken = (store) => (req, res, next) => {
   const token = bearer(req);
   const claims = token && validClaims(token, 'refresh');
-  if (!claims) return challenge(res, 'Bearer');
+  if (!claims || !store.refreshTokens.has(token)) return challenge(res, 'Bearer');
   req.user = { name: claims.username };
   return next();
 };
@@ -95,4 +101,4 @@ const ensure = (req, activity) => {
   if (!can(req, activity)) throw Problems.forbidden();
 };
 
-module.exports = { login, refresh, requireAccessToken, requireRefreshToken, requireBasic, can, ensure };
+module.exports = { login, logout, refresh, requireAccessToken, requireRefreshToken, requireBasic, can, ensure };

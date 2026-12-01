@@ -1,7 +1,7 @@
 // /auth, /credentials, /roles, /activities
 const express = require('express');
 const A = require('../activities');
-const { login, refresh, requireAccessToken, requireRefreshToken, requireBasic, can, ensure } = require('../auth');
+const { login, logout, refresh, requireAccessToken, requireRefreshToken, requireBasic, can, ensure } = require('../auth');
 const { Problems } = require('../problems');
 const { receive, required, optional } = require('../schema');
 const { ROLE_NAMES } = require('../games');
@@ -31,9 +31,10 @@ module.exports = (store) => {
   router.post('/auth', requireBasic(store), (req, res) => res.json(login(store, req.user.name)));
   router.delete('/auth', jwt, (req, res) => {
     ensure(req, A.logout);
+    logout(store, req.user.name);
     res.status(200).end();
   });
-  router.post('/auth/refresh', requireRefreshToken(), (req, res) => res.json(refresh(store, req.user.name)));
+  router.post('/auth/refresh', requireRefreshToken(store), (req, res) => res.json(refresh(store, req.user.name)));
 
   router.post('/credentials', jwt, (req, res) => {
     const body = receive(req, createCredentialRequest);

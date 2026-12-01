@@ -5,6 +5,8 @@ process.env.MOCK_TASK_DELAY_MS = '40';
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp } = require('../src/app');
+const config = require('../src/config');
+const jwt = require('../src/jwt');
 
 let server;
 let base;
@@ -88,6 +90,19 @@ test('requests without a valid access token get 401', async () => {
 test('static dev tokens from the seed work', async () => {
   assert.equal((await call('GET', '/credentials', { token: 'mock-access-token' })).status, 200);
   assert.equal((await call('GET', '/sources/wow/static', { token: 'mock-service-token' })).status, 200);
+});
+
+test('logout revokes the refresh tokens of the user', async () => {
+  const { accessToken, refreshToken } = (await call('POST', '/auth', { basic: 'eric:1234' })).body;
+  assert.equal((await call('DELETE', '/auth', { token: accessToken })).status, 200);
+  assert.equal((await call('POST', '/auth/refresh', { token: refreshToken })).status, 401);
+});
+
+test('a non-expiring access token is only accepted for service users', async () => {
+  const unexpiring = (username) =>
+    jwt.sign({ username, mode: 'access', iss: config.jwtIssuer, activities: ['get any activities'] }, config.jwtSecret);
+  assert.equal((await call('GET', '/activities', { token: unexpiring('eric') })).status, 401);
+  assert.equal((await call('GET', '/activities', { token: unexpiring('service') })).status, 200);
 });
 
 test('logout answers 200 with no body', async () => {
