@@ -387,7 +387,7 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
         val body = runBlocking { scenarioVariables.response.bodyAsText() }
         val dataElement = Json.parseToJsonElement(body).jsonObject["data"]
         assertNotNull(dataElement?.takeIf { it.toString() != "null" }, "Expected response data to be present")
-        val data = dataElement!!.jsonObject
+        val data = dataElement.jsonObject
         assertEquals("wow", data["type"]!!.jsonPrimitive.content)
         assertNotNull(data["name"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() })
         assertNotNull(data["score"])
@@ -399,7 +399,7 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
         val body = runBlocking { scenarioVariables.response.bodyAsText() }
         val dataElement = Json.parseToJsonElement(body).jsonObject["data"]
         assertNotNull(dataElement?.takeIf { it.toString() != "null" }, "Expected response data to be present")
-        val data = dataElement!!.jsonObject
+        val data = dataElement.jsonObject
         assertEquals("wow_forever", data["type"]!!.jsonPrimitive.content)
         assertNotNull(data["name"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() })
         assertNotNull(data["surname"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() })
@@ -411,7 +411,7 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
         val body = runBlocking { scenarioVariables.response.bodyAsText() }
         val dataElement = Json.parseToJsonElement(body).jsonObject["data"]
         assertNotNull(dataElement?.takeIf { it.toString() != "null" }, "Expected response data to be present")
-        val data = dataElement!!.jsonObject
+        val data = dataElement.jsonObject
         assertEquals("lol", data["type"]!!.jsonPrimitive.content)
         assertNotNull(data["summonerName"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() })
         assertNotNull(data["summonerTag"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() })

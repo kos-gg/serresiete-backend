@@ -110,7 +110,7 @@ class WowClassicEntityResolverTest {
     @Test
     fun `a hardcore character is reused by its blizzard id`() {
         runBlocking {
-            stubProfileWithId(basicWowClassicEntity.blizzardId!!)
+            stubProfileWithId(basicWowClassicEntity.blizzardId)
             val repo = EntitiesInMemoryRepository()
                 .withState(EntitiesState(listOf(), listOf(basicWowClassicEntity), listOf()))
 
@@ -143,7 +143,7 @@ class WowClassicEntityResolverTest {
     @Test
     fun `a renamed hardcore character is reused by its blizzard id and gets its new name`() {
         runBlocking {
-            stubProfileWithId(basicWowClassicEntity.blizzardId!!)
+            stubProfileWithId(basicWowClassicEntity.blizzardId)
             val renamed = basicWowClassicEntity.copy(name = "oldname")
             val repo = EntitiesInMemoryRepository()
                 .withState(EntitiesState(listOf(), listOf(renamed), listOf()))

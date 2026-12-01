@@ -223,8 +223,8 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
                 val second = viewsRepo.get(secondId)
                 assertNotNull(first, "Expected first guild view to exist")
                 assertNotNull(second, "Expected second guild view to exist")
-                assertTrue(first!!.entitiesIds.isNotEmpty(), "Expected first guild view to have members")
-                assertEquals(first.entitiesIds.toSet(), second!!.entitiesIds.toSet())
+                assertTrue(first.entitiesIds.isNotEmpty(), "Expected first guild view to have members")
+                assertEquals(first.entitiesIds.toSet(), second.entitiesIds.toSet())
             }
         }
     }

@@ -9,11 +9,12 @@ import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.EntityWithAlias
 import com.kos.entities.domain.InsertEntityRequest
 import com.kos.views.Game
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.toList
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 suspend fun EntitiesRepository.getCurrentAndNewEntities(
     entities: List<EntityRequest>,
     game: Game
@@ -25,7 +26,7 @@ suspend fun EntitiesRepository.getCurrentAndNewEntities(
         .toList()
         .split()
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 suspend fun <M : InsertEntityRequest> EntitiesRepository.getCurrentAndNewMembers(
     members: List<M>,
     game: Game

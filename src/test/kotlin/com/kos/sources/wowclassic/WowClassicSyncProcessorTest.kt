@@ -172,21 +172,21 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
 
     private suspend fun stubWowClassicEntitySync() {
         val entity = EntitiesTestHelper.basicWowClassicEntity
-        `when`(blizzardClient.getClassicCharacterStatus(entity.mode!!, entity.region, entity.realm, entity.name))
-            .thenReturn(Either.Right(WowCharacterStatus(entity.blizzardId!!, true)))
-        `when`(blizzardClient.getClassicProfile(entity.mode!!, entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getClassicCharacterStatus(entity.mode, entity.region, entity.realm, entity.name))
+            .thenReturn(Either.Right(WowCharacterStatus(entity.blizzardId, true)))
+        `when`(blizzardClient.getClassicProfile(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterProfile(entity))
-        `when`(blizzardClient.getCharacterMedia(entity.mode!!, entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterMedia(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterMedia(entity))
-        `when`(blizzardClient.getCharacterEquipment(entity.mode!!, entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterEquipment(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterEquipment())
-        `when`(blizzardClient.getCharacterStats(entity.mode!!, entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterStats(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterStats())
-        `when`(blizzardClient.getCharacterSpecializations(entity.mode!!, entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterSpecializations(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(BlizzardMockHelper.getCharacterSpecializations())
-        `when`(blizzardClient.getItemMedia(entity.mode!!, entity.region, 18421))
+        `when`(blizzardClient.getItemMedia(entity.mode, entity.region, 18421))
             .thenReturn(BlizzardMockHelper.getItemMedia())
-        `when`(blizzardClient.getItem(entity.mode!!, entity.region, 18421))
+        `when`(blizzardClient.getItem(entity.mode, entity.region, 18421))
             .thenReturn(BlizzardMockHelper.getWowItemResponse())
     }
 }

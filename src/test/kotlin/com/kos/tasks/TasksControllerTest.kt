@@ -146,7 +146,7 @@ class TasksControllerTest {
 
     @Test
     fun `task json includes the error only when the task has one`() {
-        val json = Json { }
+        val json = Json
         val now = OffsetDateTime.parse("2026-11-29T10:00:00Z")
         val successful = task(now).copy(id = "1")
 
@@ -169,7 +169,7 @@ class TasksControllerTest {
     @Test
     fun `task json omits the error key when i can not get task errors`() {
         runBlocking {
-            val json = Json { }
+            val json = Json
             val failed = failedTask(OffsetDateTime.now(), error).copy(id = "1")
 
             whenever(taskService.getTask("1")).thenReturn(failed)

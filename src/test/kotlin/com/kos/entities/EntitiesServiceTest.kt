@@ -150,7 +150,7 @@ class EntitiesServiceTest {
 
             `when`(
                 blizzardClient.getClassicProfile(
-                    basicWowClassicEntity.mode!!,
+                    basicWowClassicEntity.mode,
                     basicWowClassicEntity.region,
                     basicWowClassicEntity.realm,
                     basicWowClassicEntity.name
@@ -158,7 +158,7 @@ class EntitiesServiceTest {
             )
                 .thenReturn(
                     BlizzardMockHelper.getCharacterProfile(request)
-                        .map { it.copy(id = basicWowClassicEntity.blizzardId ?: 12345) })
+                        .map { it.copy(id = basicWowClassicEntity.blizzardId) })
 
             val initialState = EntitiesState(listOf(), listOf(basicWowClassicEntity), listOf())
 
