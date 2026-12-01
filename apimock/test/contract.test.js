@@ -879,6 +879,10 @@ test('service accounts have no password and every other account has one', async 
   assert.equal((await call('POST', '/auth', { basic: 'human:pw' })).status, 401);
   await expect(await call('PATCH', '/credentials/human', { token, body: { roles: ['USER'] } }), required);
   assert.equal((await call('PATCH', '/credentials/human', { token, body: {} })).status, 204);
+
+  await expect(await call('PATCH', '/credentials/nobody', { token, body: {} }), required);
+  assert.equal((await call('PATCH', '/credentials/nobody', { token, body: { password: 'pw' } })).status, 204);
+  assert.equal((await call('GET', '/credentials/nobody', { token })).status, 404);
 });
 
 test('roles and activities', async () => {

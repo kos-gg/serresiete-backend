@@ -73,11 +73,10 @@ module.exports = (store) => {
     const body = receive(req, patchCredentialRequest);
     ensure(req, A.patchCredentials);
     const user = store.users.get(req.params.user);
-    if (!user) return res.status(204).end();
-    const roles = body.roles ?? user.roles;
-    const password = isService(roles) ? body.password : body.password ?? user.password;
+    const roles = body.roles ?? user?.roles ?? [];
+    const password = isService(roles) ? body.password : body.password ?? user?.password;
     ensurePasswordMatchesRoles(password, roles);
-    Object.assign(user, { password, roles: uniq(roles) });
+    if (user) Object.assign(user, { password, roles: uniq(roles) });
     res.status(204).end();
   });
   router.post('/credentials/:user/tokens', jwt, (req, res) => {
