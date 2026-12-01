@@ -2,10 +2,7 @@ package com.kos.eventsourcing.events.repository
 
 import com.kos.common.WithLogger
 import com.kos.common._fold
-import com.kos.entities.domain.EntityRequest
-import com.kos.entities.domain.LolEntityRequest
-import com.kos.entities.domain.WowEntityRequest
-import com.kos.entities.domain.WowForeverEntityRequest
+import com.kos.entities.domain.entityRequestSerializersModule
 import com.kos.eventsourcing.events.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.SerializationException
@@ -43,12 +40,7 @@ class EventStoreDatabase(
                 subclass(EntitySyncCompletedEvent::class, EntitySyncCompletedEvent.serializer())
             }
 
-            //TODO: This is repeated code. We could do it better
-            polymorphic(EntityRequest::class) {
-                subclass(WowEntityRequest::class, WowEntityRequest.serializer())
-                subclass(WowForeverEntityRequest::class, WowForeverEntityRequest.serializer())
-                subclass(LolEntityRequest::class, LolEntityRequest.serializer())
-            }
+            include(entityRequestSerializersModule)
         }
         ignoreUnknownKeys = true
     }
