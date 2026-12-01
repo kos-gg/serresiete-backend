@@ -7,10 +7,9 @@ import com.kos.entities.guilds.WowGuild
 import com.kos.entities.guilds.realmOrNull
 import com.kos.views.Game
 import com.kos.views.repository.ViewsDatabaseRepository
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 
 class WowGuildsDatabaseRepository(private val db: Database) : WowGuildsRepository {
 
@@ -37,7 +36,7 @@ class WowGuildsDatabaseRepository(private val db: Database) : WowGuildsRepositor
         WowForeverGuild(row[WowGuilds.name], row[WowGuilds.region], row[WowGuilds.blizzardId])
 
     override suspend fun insertGuild(guild: Guild, viewId: String, game: Game) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             WowGuilds.insertIgnore {
                 it[WowGuilds.blizzardId] = guild.blizzardId
                 it[WowGuilds.name] = guild.name.lowercase()
@@ -50,13 +49,13 @@ class WowGuildsDatabaseRepository(private val db: Database) : WowGuildsRepositor
     }
 
     override suspend fun getWowGuilds(game: Game): List<Pair<WowGuild, String>> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             WowGuilds.selectAll().where { WowGuilds.game.eq(game.toString()) }
                 .mapNotNull { row -> rowToWowGuild(row)?.let { it to row[WowGuilds.viewId] } }
         }
 
     override suspend fun getForeverGuilds(): List<Pair<WowForeverGuild, String>> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             WowGuilds.selectAll().where { WowGuilds.game.eq(Game.WOW_FOREVER.toString()) }
                 .map { row -> rowToForeverGuild(row) to row[WowGuilds.viewId] }
         }
@@ -67,7 +66,7 @@ class WowGuildsDatabaseRepository(private val db: Database) : WowGuildsRepositor
         region: String,
         game: Game
     ): Pair<Guild, String>? {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             WowGuilds.selectAll()
                 .where {
                     WowGuilds.game.eq(game.toString())
@@ -82,7 +81,7 @@ class WowGuildsDatabaseRepository(private val db: Database) : WowGuildsRepositor
     }
 
     override suspend fun state(): WowGuildsState {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             WowGuildsState(
                 WowGuilds.selectAll().map {
                     val (guild, viewId) = rowToGuild(it)
@@ -93,7 +92,7 @@ class WowGuildsDatabaseRepository(private val db: Database) : WowGuildsRepositor
     }
 
     override suspend fun withState(initialState: WowGuildsState): WowGuildsRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             WowGuilds.batchInsert(initialState.guilds) {
                 this[WowGuilds.blizzardId] = it.first.blizzardId
                 this[WowGuilds.name] = it.first.name.lowercase()

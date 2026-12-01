@@ -4,12 +4,11 @@ import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.entities.domain.*
 import com.kos.views.Game
 import com.kos.views.repository.ViewsDatabaseRepository
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 import java.time.OffsetDateTime
 
 class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository {
@@ -63,7 +62,7 @@ class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository 
         repositoryFor(game).getOlderThan(olderThanMinutes, maxEntities)
 
     override suspend fun getViewsFromEntity(id: Long, game: Game?): List<String> {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             ViewsDatabaseRepository.ViewEntities.selectAll()
                 .where { ViewsDatabaseRepository.ViewEntities.entityId.eq(id) }
                 .map {
@@ -80,7 +79,7 @@ class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository 
     }
 
     override suspend fun delete(id: Long) {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Entities.deleteWhere { Entities.id.eq(id) }
         }
     }
@@ -94,7 +93,7 @@ class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository 
 }
 
 internal suspend fun selectNextId(db: Database): Long =
-    newSuspendedTransaction(Dispatchers.IO, db) {
+    ioTransaction(db) {
         TransactionManager.current().exec("""select nextval('entities_ids') as id""") { rs ->
             if (rs.next()) rs.getLong("id")
             else -1

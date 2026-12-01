@@ -3,11 +3,10 @@ package com.kos.entities.repository
 import com.kos.common.WithState
 import com.kos.entities.domain.*
 import com.kos.views.Game
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 
 class WowClassicEntityDatabaseRepository(private val db: Database) :
     GameEntityRepository,
@@ -38,7 +37,7 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
             require(request is WowEntityRequest) { "problem inserting $request for WOW_CLASSIC" }
             request.copy(name = request.name.lowercase(), mode = request.classicMode).toEntity(selectNextId(db))
         }
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             EntitiesDatabaseRepository.Entities.batchInsert(charsToInsert) {
                 this[EntitiesDatabaseRepository.Entities.id] = it.id
             }
@@ -54,7 +53,7 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
     }
 
     override suspend fun update(id: Long, entity: InsertEntityRequest): Int =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             when (entity) {
                 is WowEntityRequest -> WowClassicEntities.update({ WowClassicEntities.id eq id }) {
                     it[name] = entity.name.lowercase()
@@ -67,12 +66,12 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
             }
         }
 
-    override suspend fun get(id: Long): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(id: Long): Entity? = ioTransaction(db) {
         WowClassicEntities.selectAll().where { WowClassicEntities.id.eq(id) }.singleOrNull()
             ?.let { resultRowToEntity(it) }
     }
 
-    override suspend fun get(request: EntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(request: EntityRequest): Entity? = ioTransaction(db) {
         request as WowEntityRequest
         WowClassicEntities.selectAll().where { sameCharacter(request) }
             .orderBy(WowClassicEntities.id, SortOrder.DESC)
@@ -81,7 +80,7 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
             .singleOrNull()
     }
 
-    override suspend fun get(entity: InsertEntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(entity: InsertEntityRequest): Entity? = ioTransaction(db) {
         entity as WowEntityRequest
         val query = if (entity.blizzardId != null) {
             WowClassicEntities.selectAll().where {
@@ -100,12 +99,12 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
             .and(WowClassicEntities.region.eq(request.region))
             .and(WowClassicEntities.mode.eq(request.classicMode))
 
-    override suspend fun getAll(): List<Entity> = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun getAll(): List<Entity> = ioTransaction(db) {
         WowClassicEntities.selectAll().map { resultRowToEntity(it) }
     }
 
     override suspend fun getOlderThan(olderThanMinutes: Long, maxEntities: Int): List<Entity> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             entitiesOlderThanQuery(
                 WowClassicEntities.id,
                 Game.WOW_CLASSIC,
@@ -116,16 +115,16 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
         }
 
     suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             trackedEntitiesQuery(WowClassicEntities.id, WowClassicEntities.name, query, ::resultRowToEntity)
         }
 
-    override suspend fun state(): List<WowEntity> = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun state(): List<WowEntity> = ioTransaction(db) {
         WowClassicEntities.selectAll().map { resultRowToEntity(it) }
     }
 
     override suspend fun withState(initialState: List<WowEntity>): WowClassicEntityDatabaseRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             EntitiesDatabaseRepository.Entities.batchInsert(initialState) {
                 this[EntitiesDatabaseRepository.Entities.id] = it.id
             }

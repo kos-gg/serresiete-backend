@@ -2,11 +2,10 @@ package com.kos.roles.repository
 
 import com.kos.activities.Activity
 import com.kos.roles.Role
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
 class RolesActivitiesDatabaseRepository(private val db: Database) : RolesActivitiesRepository {
@@ -19,7 +18,7 @@ class RolesActivitiesDatabaseRepository(private val db: Database) : RolesActivit
     }
 
     override suspend fun state(): Map<Role, Set<Activity>> {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             RoleActivities.selectAll().groupBy(
                 keySelector = { Role.fromString(it[RoleActivities.role]) },
                 valueTransform = { it[RoleActivities.activity] }
@@ -30,7 +29,7 @@ class RolesActivitiesDatabaseRepository(private val db: Database) : RolesActivit
     }
 
     override suspend fun withState(initialState: Map<Role, Set<Activity>>): RolesActivitiesRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             RoleActivities.batchInsert(initialState.flatMap { (role, activities) ->
                 activities.map {
                     Pair(role, it)
@@ -52,7 +51,7 @@ class RolesActivitiesDatabaseRepository(private val db: Database) : RolesActivit
     }
 
     override suspend fun updateActivitiesFromRole(role: Role, activities: Set<Activity>) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             RoleActivities.deleteWhere { RoleActivities.role.eq(role.toString()) }
             RoleActivities.batchInsert(activities) {
                 this[RoleActivities.role] = role.toString()

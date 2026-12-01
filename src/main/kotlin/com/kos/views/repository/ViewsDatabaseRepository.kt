@@ -4,7 +4,6 @@ import com.kos.common.fold
 import com.kos.common.getOrThrow
 import com.kos.entities.repository.EntitiesDatabaseRepository.Entities
 import com.kos.views.*
-import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
@@ -13,7 +12,7 @@ import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 import java.time.OffsetDateTime
 
 class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
@@ -30,7 +29,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
     }
 
     override suspend fun withState(initialState: ViewsState): ViewsDatabaseRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Views.batchInsert(initialState.views) {
                 this[Views.id] = it.id
                 this[Views.name] = it.name
@@ -105,7 +104,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
     )
 
     override suspend fun get(id: String): SimpleView? {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             resultRowsToSimpleViews(Views.selectAll().where { Views.id.eq(id) }.toList())
         }.singleOrNull()
     }
@@ -119,7 +118,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         featured: Boolean,
         extraArguments: ViewExtraArguments?,
     ): SimpleView {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             if (Views.selectAll().where { Views.id eq id }.empty()) {
                 Views.insert {
                     it[Views.id] = id
@@ -144,7 +143,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         entities: List<entityIdWithAlias>,
         featured: Boolean
     ): ViewModified {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Views.update({ Views.id.eq(id) }) {
                 it[Views.name] = name
                 it[Views.published] = published
@@ -163,7 +162,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         entities: List<entityIdWithAlias>?,
         featured: Boolean?
     ): ViewPatched {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             name?.let { Views.update({ Views.id.eq(id) }) { statement -> statement[Views.name] = it } }
             published?.let { Views.update({ Views.id.eq(id) }) { statement -> statement[Views.published] = it } }
             entities?.let {
@@ -188,20 +187,20 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         entities: List<entityIdWithAlias>,
         id: String
     ) {
-        newSuspendedTransaction(Dispatchers.IO, db) { associateEntitiesIdsToViewQuery(entities, id) }
+        ioTransaction(db) { associateEntitiesIdsToViewQuery(entities, id) }
     }
 
     override suspend fun disassociateEntitiesFromView(
         entities: Set<Long>,
         id: String
     ) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             ViewEntities.deleteWhere { viewId.eq(id) and entityId.inList(entities) }
         }
     }
 
     override suspend fun delete(id: String) {
-        newSuspendedTransaction(Dispatchers.IO, db) { Views.deleteWhere { Views.id.eq(id) } }
+        ioTransaction(db) { Views.deleteWhere { Views.id.eq(id) } }
     }
 
     override suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
@@ -212,7 +211,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
 
     private suspend fun queryViews(owner: String?, query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> {
         val (game, featured, page, limit, includeMetadata) = query
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             val featuredCondition = if (featured) Views.featured eq true else null
             val gameCondition = game?.let { Views.game eq it.toString() }
             val ownerCondition = owner?.let { Views.owner eq it }
@@ -239,19 +238,19 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
     }
 
     override suspend fun getViewEntity(viewId: String, entityId: Long): ViewEntity? {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             ViewEntities.selectAll().where(ViewEntities.entityId.eq(entityId) and ViewEntities.viewId.eq(viewId))
                 .map { resultRowToViewEntity(it) }.singleOrNull()
         }
     }
 
     override suspend fun getViewEntities(viewId: String): List<ViewEntity> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             ViewEntities.selectAll().where(ViewEntities.viewId.eq(viewId)).map { resultRowToViewEntity(it) }
         }
 
     override suspend fun updateLastSyncedAt(viewId: String, at: OffsetDateTime) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Views.update({ Views.id.eq(viewId) }) {
                 it[lastSyncedAt] = at.toString()
             }
@@ -259,7 +258,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
     }
 
     override suspend fun state(): ViewsState {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             ViewsState(
                 resultRowsToSimpleViews(Views.selectAll().toList()),
                 ViewEntities.selectAll().map { resultRowToViewEntity(it) }

@@ -1,10 +1,9 @@
 package com.kos.sources.wow.staticdata.wowseason.repository
 
 import com.kos.sources.wow.staticdata.wowseason.WowSeason
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 
 class WowSeasonDatabaseRepository(private val db: Database) : WowSeasonRepository {
     object WowSeasons : Table("mythic_plus_seasons") {
@@ -19,7 +18,7 @@ class WowSeasonDatabaseRepository(private val db: Database) : WowSeasonRepositor
     }
 
     override suspend fun insert(season: WowSeason): Boolean =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             val inserted = WowSeasons.insertIgnore {
                 it[seasonId] = season.id
                 it[name] = season.name
@@ -38,14 +37,14 @@ class WowSeasonDatabaseRepository(private val db: Database) : WowSeasonRepositor
         }
 
     override suspend fun getCurrentSeason(): WowSeason? {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             WowSeasons.selectAll().where { WowSeasons.isCurrentSeason eq true }.map { resultRowToWowSeason(it) }
                 .firstOrNull()
         }
     }
 
     override suspend fun state(): WowSeasonsState {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             WowSeasonsState(
                 WowSeasons.selectAll().orderBy(WowSeasons.expansionId to SortOrder.ASC, WowSeasons.seasonId to SortOrder.ASC)
                     .map { resultRowToWowSeason(it) }
@@ -54,7 +53,7 @@ class WowSeasonDatabaseRepository(private val db: Database) : WowSeasonRepositor
     }
 
     override suspend fun withState(initialState: WowSeasonsState): WowSeasonRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             WowSeasons.batchInsert(initialState.wowSeasons) {
                 this[WowSeasons.seasonId] = it.id
                 this[WowSeasons.name] = it.name

@@ -1,6 +1,5 @@
 package com.kos.leases
 
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.Table
@@ -9,7 +8,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.core.statements.StatementType
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 import java.sql.Connection
 import java.time.Duration
 
@@ -25,7 +24,7 @@ class LeasesDatabaseRepository(private val db: Database) : LeasesRepository {
 
     // Under the pool's REPEATABLE READ, racing a concurrent renewal fails to serialize instead of re-checking the row.
     override suspend fun tryAcquireOrRenew(name: String, holder: String, ttl: Duration): Boolean =
-        newSuspendedTransaction(Dispatchers.IO, db, Connection.TRANSACTION_READ_COMMITTED) {
+        ioTransaction(db, Connection.TRANSACTION_READ_COMMITTED) {
             exec(
                 """
                 insert into leases (name, holder, expires_at) values (?, ?, now() + make_interval(secs => ?::double precision))
@@ -39,7 +38,7 @@ class LeasesDatabaseRepository(private val db: Database) : LeasesRepository {
         }
 
     override suspend fun release(name: String, holder: String) {
-        newSuspendedTransaction(Dispatchers.IO, db, Connection.TRANSACTION_READ_COMMITTED) {
+        ioTransaction(db, Connection.TRANSACTION_READ_COMMITTED) {
             Leases.deleteWhere { (Leases.name eq name) and (Leases.holder eq holder) }
         }
     }

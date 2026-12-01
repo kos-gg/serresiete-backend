@@ -5,7 +5,6 @@ import com.kos.tasks.GetTasksQuery
 import com.kos.tasks.Status
 import com.kos.tasks.Task
 import com.kos.tasks.TaskType
-import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.v1.core.*
@@ -13,7 +12,7 @@ import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.less
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 import java.time.OffsetDateTime
 
 class TasksDatabaseRepository(private val db: Database) : TasksRepository {
@@ -46,7 +45,7 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
     )
 
     override suspend fun insertTask(task: Task) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Tasks.insert {
                 it[id] = task.id
                 it[type] = task.type.toString()
@@ -58,7 +57,7 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
     }
 
     override suspend fun updateTask(task: Task) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Tasks.update({ Tasks.id.eq(task.id) }) {
                 it[taskStatus] = json.encodeToString(task.taskStatus)
                 it[error] = task.error?.let { json.encodeToString(it) }
@@ -67,7 +66,7 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
     }
 
     override suspend fun getTasks(query: GetTasksQuery): Pair<Int?, List<Task>> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             val filtered = Tasks.selectAll()
                 .where { query.type?.let { Tasks.type eq it.toString() } ?: Op.TRUE }
                 .andWhere { query.statuses?.let { storedStatus inList it.map(Status::name) } ?: Op.TRUE }
@@ -81,19 +80,19 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
         }
 
     override suspend fun getTask(id: String): Task? {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Tasks.selectAll().where { Tasks.id.eq(id) }.map { resultRowToTask(it) }.singleOrNull()
         }
     }
 
     override suspend fun deleteOldTasks(olderThanDays: Long): Int {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Tasks.deleteWhere { inserted.less(OffsetDateTime.now().minusDays(olderThanDays)) }
         }
     }
 
     override suspend fun getLastExecution(taskType: TaskType): Task? {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Tasks.selectAll().where { Tasks.type.eq(taskType.toString()) }
                 .orderBy(Tasks.inserted, SortOrder.DESC)
                 .limit(1)
@@ -102,11 +101,11 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
     }
 
     override suspend fun state(): List<Task> {
-        return newSuspendedTransaction(Dispatchers.IO, db) { Tasks.selectAll().map { resultRowToTask(it) } }
+        return ioTransaction(db) { Tasks.selectAll().map { resultRowToTask(it) } }
     }
 
     override suspend fun withState(initialState: List<Task>): TasksRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Tasks.batchInsert(initialState) {
                 this[Tasks.id] = it.id
                 this[Tasks.type] = it.type.toString()

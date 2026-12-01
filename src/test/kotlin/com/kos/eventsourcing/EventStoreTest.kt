@@ -36,7 +36,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
@@ -482,7 +482,7 @@ class EventStoreDatabaseTest : EventStoreTest() {
     @Test
     fun `failed events stored before event error existed can still be read`() {
         runBlocking {
-            newSuspendedTransaction(db = db) {
+            suspendTransaction(db) {
                 EventStoreDatabase.Events.insert {
                     it[version] = 1
                     it[aggregateRoot] = "/credentials/client1"
@@ -502,7 +502,7 @@ class EventStoreDatabaseTest : EventStoreTest() {
         """{"type":"com.kos.eventsourcing.events.RequestToBeSynced","request":{"type":"com.kos.entities.WowEntityRequest","name":"x"},"game":"WOW"}"""
 
     private suspend fun insertRawEvent(version: Long, operationId: String, type: EventType, json: String, owner: String = "client1") =
-        newSuspendedTransaction(db = db) {
+        suspendTransaction(db) {
             EventStoreDatabase.Events.insert {
                 it[EventStoreDatabase.Events.version] = version
                 it[aggregateRoot] = "/credentials/client1"
@@ -586,7 +586,7 @@ class EventStoreDatabaseTest : EventStoreTest() {
                 EventType.VIEW_EDITED to """{"type":"com.kos.eventsourcing.events.ViewEditedEventEvent","id":"sanxei-view","name":"sanxei","entities":[1],"published":true,"game":"WOW","featured":false}""",
                 EventType.VIEW_PATCHED to """{"type":"com.kos.eventsourcing.events.ViewPatchedEventEvent","id":"sanxei-view","name":"sanxei","entities":null,"published":null,"game":"WOW","featured":false}"""
             )
-            newSuspendedTransaction(db = db) {
+            suspendTransaction(db) {
                 legacyRows.forEachIndexed { index, (type, json) ->
                     EventStoreDatabase.Events.insert {
                         it[version] = index + 1L

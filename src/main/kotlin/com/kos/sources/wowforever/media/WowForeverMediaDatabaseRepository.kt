@@ -1,9 +1,8 @@
 package com.kos.sources.wowforever.media
 
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 
 class WowForeverMediaDatabaseRepository(private val db: Database) : WowForeverMediaRepository {
 
@@ -16,14 +15,14 @@ class WowForeverMediaDatabaseRepository(private val db: Database) : WowForeverMe
     }
 
     override suspend fun getIcons(kind: WowForeverMediaKind, ids: Set<Long>): Map<Long, String> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             WowForeverMediaTable.selectAll()
                 .where { (WowForeverMediaTable.kind eq kind.name) and (WowForeverMediaTable.id inList ids) }
                 .associate { it[WowForeverMediaTable.id] to it[WowForeverMediaTable.icon] }
         }
 
     override suspend fun insert(media: List<WowForeverMedia>) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             WowForeverMediaTable.batchInsert(media, ignore = true) {
                 this[WowForeverMediaTable.kind] = it.kind.name
                 this[WowForeverMediaTable.id] = it.id
@@ -33,7 +32,7 @@ class WowForeverMediaDatabaseRepository(private val db: Database) : WowForeverMe
     }
 
     override suspend fun state(): List<WowForeverMedia> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             WowForeverMediaTable.selectAll()
                 .orderBy(WowForeverMediaTable.kind to SortOrder.ASC, WowForeverMediaTable.id to SortOrder.ASC)
                 .map { resultRowToMedia(it) }

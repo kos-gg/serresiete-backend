@@ -3,19 +3,18 @@ package com.kos.datacache.repository
 import com.kos.common.getOrThrow
 import com.kos.datacache.DataCache
 import com.kos.views.Game
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.notInList
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 import java.time.OffsetDateTime
 
 class DataCacheDatabaseRepository(private val db: Database) : DataCacheRepository {
 
     override suspend fun withState(initialState: List<DataCache>): DataCacheDatabaseRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             DataCaches.batchInsert(initialState) {
                 this[DataCaches.entityId] = it.entityId
                 this[DataCaches.data] = it.data
@@ -43,7 +42,7 @@ class DataCacheDatabaseRepository(private val db: Database) : DataCacheRepositor
     )
 
     override suspend fun insert(data: List<DataCache>): Boolean {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             DataCaches.batchInsert(data) {
                 this[DataCaches.entityId] = it.entityId
                 this[DataCaches.data] = it.data
@@ -55,12 +54,12 @@ class DataCacheDatabaseRepository(private val db: Database) : DataCacheRepositor
     }
 
     override suspend fun get(entityId: Long): List<DataCache> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             DataCaches.selectAll().where { DataCaches.entityId.eq(entityId) }.map { resultRowToDataCache(it) }
         }
 
     override suspend fun getLatest(entityId: Long, game: Game): DataCache? =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             DataCaches.selectAll()
                 .where { DataCaches.game.eq(game.toString()) and DataCaches.entityId.eq(entityId) }
                 .orderBy(DataCaches.inserted, SortOrder.DESC)
@@ -78,7 +77,7 @@ class DataCacheDatabaseRepository(private val db: Database) : DataCacheRepositor
                 .andIfNotNull(gameCondition)
                 .and(expiredCondition)
 
-        return if (keepLastRecord) newSuspendedTransaction(Dispatchers.IO, db) {
+        return if (keepLastRecord) ioTransaction(db) {
             val idsToRetain = DataCaches.select(DataCaches.entityId)
                 .where(where)
                 .groupBy(DataCaches.entityId)
@@ -90,14 +89,14 @@ class DataCacheDatabaseRepository(private val db: Database) : DataCacheRepositor
             }
 
         } else {
-            newSuspendedTransaction(Dispatchers.IO, db) {
+            ioTransaction(db) {
                 DataCaches.deleteWhere { where }
             }
         }
     }
 
     override suspend fun clearRecords(game: Game?): Int {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             val gameCondition = game?.let { DataCaches.game eq it.toString() }
 
             val where = Op.TRUE.andIfNotNull(gameCondition)
@@ -107,10 +106,10 @@ class DataCacheDatabaseRepository(private val db: Database) : DataCacheRepositor
     }
 
     override suspend fun deleteByEntity(entityId: Long, game: Game): Int =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             DataCaches.deleteWhere { (DataCaches.entityId eq entityId) and (DataCaches.game eq game.toString()) }
         }
 
     override suspend fun state(): List<DataCache> =
-        newSuspendedTransaction(Dispatchers.IO, db) { DataCaches.selectAll().map { resultRowToDataCache(it) } }
+        ioTransaction(db) { DataCaches.selectAll().map { resultRowToDataCache(it) } }
 }

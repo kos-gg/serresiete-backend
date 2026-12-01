@@ -3,10 +3,9 @@ package com.kos.entities.repository
 import com.kos.common.WithState
 import com.kos.entities.domain.*
 import com.kos.views.Game
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 
 class WowEntityDatabaseRepository(private val db: Database) :
     GameEntityRepository,
@@ -35,7 +34,7 @@ class WowEntityDatabaseRepository(private val db: Database) :
             require(request is WowEntityRequest) { "problem inserting $request for WOW" }
             request.copy(name = request.name.lowercase()).toEntity(selectNextId(db))
         }
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             EntitiesDatabaseRepository.Entities.batchInsert(charsToInsert) {
                 this[EntitiesDatabaseRepository.Entities.id] = it.id
             }
@@ -50,7 +49,7 @@ class WowEntityDatabaseRepository(private val db: Database) :
     }
 
     override suspend fun update(id: Long, entity: InsertEntityRequest): Int =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             when (entity) {
                 is WowEntityRequest -> WowEntities.update({ WowEntities.id eq id }) {
                     it[name] = entity.name.lowercase()
@@ -63,11 +62,11 @@ class WowEntityDatabaseRepository(private val db: Database) :
             }
         }
 
-    override suspend fun get(id: Long): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(id: Long): Entity? = ioTransaction(db) {
         WowEntities.selectAll().where { WowEntities.id.eq(id) }.singleOrNull()?.let { resultRowToEntity(it) }
     }
 
-    override suspend fun get(request: EntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(request: EntityRequest): Entity? = ioTransaction(db) {
         request as WowEntityRequest
         WowEntities.selectAll().where {
             WowEntities.name.eq(request.name.lowercase())
@@ -76,7 +75,7 @@ class WowEntityDatabaseRepository(private val db: Database) :
         }.map { resultRowToEntity(it) }.singleOrNull()
     }
 
-    override suspend fun get(entity: InsertEntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(entity: InsertEntityRequest): Entity? = ioTransaction(db) {
         entity as WowEntityRequest
         val query = if (entity.blizzardId != null) {
             WowEntities.selectAll().where { WowEntities.blizzardId.eq(entity.blizzardId) }
@@ -90,26 +89,26 @@ class WowEntityDatabaseRepository(private val db: Database) :
         query.map { resultRowToEntity(it) }.singleOrNull()
     }
 
-    override suspend fun getAll(): List<Entity> = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun getAll(): List<Entity> = ioTransaction(db) {
         WowEntities.selectAll().map { resultRowToEntity(it) }
     }
 
     override suspend fun getOlderThan(olderThanMinutes: Long, maxEntities: Int): List<Entity> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             entitiesOlderThanQuery(WowEntities.id, Game.WOW, olderThanMinutes, ::resultRowToEntity, maxEntities)
         }
 
     suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             trackedEntitiesQuery(WowEntities.id, WowEntities.name, query, ::resultRowToEntity)
         }
 
-    override suspend fun state(): List<WowEntity> = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun state(): List<WowEntity> = ioTransaction(db) {
         WowEntities.selectAll().map { resultRowToEntity(it) }
     }
 
     override suspend fun withState(initialState: List<WowEntity>): WowEntityDatabaseRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             EntitiesDatabaseRepository.Entities.batchInsert(initialState) {
                 this[EntitiesDatabaseRepository.Entities.id] = it.id
             }
