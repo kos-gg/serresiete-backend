@@ -708,7 +708,8 @@ test('tasks run asynchronously and can be listed by type', async () => {
   assert.deepEqual(task.taskStatus, { status: 'SUCCESSFUL' });
 
   const listed = await call('GET', '/tasks?type=cacheWowDataTask', { token });
-  assert.ok(listed.body.length >= 2 && listed.body.every((t) => t.type === 'CACHE_WOW_DATA_TASK'));
+  assert.deepEqual(Object.keys(listed.body), ['records']);
+  assert.ok(listed.body.records.length >= 2 && listed.body.records.every((t) => t.type === 'CACHE_WOW_DATA_TASK'));
   problem(await call('GET', '/tasks?type=CACHE_WOW_DATA_TASK', { token }), 400, 'INVALID_QUERY_PARAMETER');
   problem(await call('GET', '/tasks/nope', { token }), 404, 'NOT_FOUND');
   problem(await call('POST', '/tasks', { token: await login('eric'), body: { type: 'CACHE_WOW_DATA_TASK' } }), 403, 'FORBIDDEN');
@@ -730,7 +731,7 @@ test('cacheGameViewDataTask needs a viewId and warns during the cooldown', async
 test('task errors are only shown to callers with get task errors', async () => {
   const admin = await login('weewee');
   const service = await login('service');
-  const seeded = (await call('GET', '/tasks?type=updateWowForeverGuilds', { token: admin })).body[0];
+  const seeded = (await call('GET', '/tasks?type=updateWowForeverGuilds', { token: admin })).body.records[0];
   assert.deepEqual(Object.keys(seeded), ['id', 'type', 'taskStatus', 'inserted', 'error']);
   assert.equal(seeded.error.arguments, null);
   assert.match(seeded.error.detail, /^java\.lang\.IllegalStateException: .*\n\tat /);
@@ -747,13 +748,13 @@ test('task errors are only shown to callers with get task errors', async () => {
     { arguments: { viewId: 'nope' }, detail: 'view nope not found' });
   assert.ok(!('error' in (await call('GET', `/tasks/${ok.body.id}`, { token: admin })).body));
 
-  const adminList = (await call('GET', '/tasks', { token: admin })).body;
+  const adminList = (await call('GET', '/tasks', { token: admin })).body.records;
   const failed = (t) => ['ERROR', 'WARNING'].includes(t.taskStatus.status);
   assert.ok(adminList.some((t) => t.taskStatus.status === 'WARNING'));
   assert.ok(adminList.filter((t) => !failed(t)).every((t) => !('error' in t)));
   assert.ok(adminList.filter(failed).every((t) => t.error));
 
-  const serviceList = (await call('GET', '/tasks', { token: service })).body;
+  const serviceList = (await call('GET', '/tasks', { token: service })).body.records;
   assert.equal(serviceList.length, adminList.length);
   assert.ok(serviceList.every((t) => !('error' in t)));
   for (const id of [seeded.id, noArgs.body.id, badView.body.id]) {
@@ -761,6 +762,39 @@ test('task errors are only shown to callers with get task errors', async () => {
     assert.equal(task.taskStatus.status, 'ERROR');
     assert.deepEqual(Object.keys(task), ['id', 'type', 'taskStatus', 'inserted']);
   }
+});
+
+test('tasks are listed newest first with status filter, paging and metadata', async () => {
+  const token = await login('weewee');
+  const types = (res) => res.body.records.map((t) => t.type);
+  assert.deepEqual(types(await call('GET', '/tasks', { token })), [
+    'TOKEN_CLEANUP_TASK', 'CACHE_WOW_CLASSIC_DATA_TASK', 'UPDATE_WOW_FOREVER_GUILDS', 'CACHE_LOL_DATA_TASK', 'CACHE_WOW_DATA_TASK',
+  ]);
+
+  assert.deepEqual(types(await call('GET', '/tasks?status=error', { token })), ['UPDATE_WOW_FOREVER_GUILDS']);
+  assert.deepEqual(types(await call('GET', '/tasks?status=error,warning', { token })),
+    ['CACHE_WOW_CLASSIC_DATA_TASK', 'UPDATE_WOW_FOREVER_GUILDS']);
+  assert.deepEqual(types(await call('GET', '/tasks?status=successful&type=cacheLolDataTask', { token })), ['CACHE_LOL_DATA_TASK']);
+  for (const status of ['ERROR', 'error,', '', 'error,nope']) {
+    const invalid = await call('GET', `/tasks?status=${status}`, { token: await login('eric') });
+    problem(invalid, 400, 'INVALID_QUERY_PARAMETER');
+    assert.equal(invalid.body.detail, `invalid query param[status]: ${status}\nallowed values: [pending, successful, error, warning]`);
+  }
+
+  const page = await call('GET', '/tasks?page=2&limit=2&include=metadata', { token });
+  assert.deepEqual(Object.keys(page.body), ['metadata', 'records']);
+  assert.deepEqual(page.body.metadata, { totalCount: 5 });
+  assert.deepEqual(types(page), ['UPDATE_WOW_FOREVER_GUILDS', 'CACHE_LOL_DATA_TASK']);
+  const filtered = await call('GET', '/tasks?status=successful&limit=1&include=metadata', { token });
+  assert.deepEqual(filtered.body.metadata, { totalCount: 3 });
+  assert.deepEqual(types(filtered), ['TOKEN_CLEANUP_TASK']);
+  problem(await call('GET', '/tasks?limit=0', { token }), 400, 'INVALID_QUERY_PARAMETER');
+  problem(await call('GET', '/tasks?page=x&limit=1', { token }), 400, 'INVALID_QUERY_PARAMETER');
+
+  const sameTime = new Date();
+  for (const t of store.app.locals.store.tasks.values()) t.inserted = sameTime;
+  const tied = (await call('GET', '/tasks', { token })).body.records.map((t) => t.id);
+  assert.deepEqual(tied, [...tied].sort());
 });
 
 // --- Credentials, roles, activities, subscriptions, sources ---------------------------------
