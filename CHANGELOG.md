@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.14.1] - 01-12-2026
+
+### Fixed
+
+- **Bounded dynamic cache**: the in-memory cache used while syncing LoL matches and WoW Forever icons and item levels
+  now holds at most 10,000 entries and evicts the least recently used one when full, instead of growing without limit.
+
 ## [7.14.0] - 01-12-2026
 
 ### Added

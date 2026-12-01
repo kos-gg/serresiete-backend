@@ -56,6 +56,21 @@ class DynamicCacheTest {
     }
 
     @Test
+    fun `cache should evict the least recently used entry when full`() {
+        runBlocking {
+            val cache = DynamicCache<String>(maxSize = 2)
+
+            cache.get("a") { "a" }
+            cache.get("b") { "b" }
+            cache.get("a") { "refetched" }
+            cache.get("c") { "c" }
+
+            assertEquals("a", cache.get("a") { "refetched" }, "Recently used entry should survive eviction")
+            assertEquals("refetched", cache.get("b") { "refetched" }, "Least recently used entry should be evicted")
+        }
+    }
+
+    @Test
     fun `hit rate should be zero with no fetches`() {
         val cache = DynamicCache<String>()
         assertEquals(0.0, cache.hitRate, "Hit rate should be zero if no requests have been made")
