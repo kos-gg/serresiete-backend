@@ -49,7 +49,7 @@ module.exports = (store) => {
   const router = express.Router();
   router.use('/tasks', requireAccessToken(store));
 
-  // What the runner does. Returns { retryAfter? } or throws an Error with the failure detail.
+  // What the runner does. Returns { retryAfter? } or throws an Error with the failure detail (`warning` for WARNING).
   const runTask = (type, args) => {
     const game = CACHE_TASK_GAME[type];
     if (game) {
@@ -66,6 +66,7 @@ module.exports = (store) => {
       if (view.lastSyncedAt && Date.now() <= view.lastSyncedAt.getTime() + cooldownMs) {
         const error = new Error(`view ${view.id} was synced recently`);
         error.retryAfter = new Date(view.lastSyncedAt.getTime() + cooldownMs);
+        error.warning = true;
         throw error;
       }
       const now = new Date();
@@ -91,7 +92,7 @@ module.exports = (store) => {
         Object.assign(task, { status: 'SUCCESSFUL', retryAfter, inserted: new Date() });
       } catch (e) {
         const error = { arguments: body.arguments ?? null, detail: e.message };
-        Object.assign(task, { status: 'ERROR', retryAfter: e.retryAfter, inserted: new Date(), error });
+        Object.assign(task, { status: e.warning ? 'WARNING' : 'ERROR', retryAfter: e.retryAfter, inserted: new Date(), error });
       }
     }, config.taskDelayMs);
     res.status(201).set('Location', `/tasks/${id}`).json({ id });

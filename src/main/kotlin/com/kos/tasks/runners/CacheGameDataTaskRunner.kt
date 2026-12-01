@@ -23,7 +23,7 @@ class CacheGameDataTaskRunner(
         val entities = syncEntitySelector.select(game)
         logger.debug("entities to be synced: {}", entities.map { it.id }.joinToString(","))
         val errors = entitySynchronizerProvider.synchronizerFor(game).synchronize(entities)
-        ensure(errors.isEmpty()) { TaskFailed(errors.joinToString(",\n") { it.error() }) }
+        ensure(errors.isEmpty()) { TaskFailed(errors.joinToString(",\n") { it.error() }, isWarning = true) }
         TaskCompleted()
     }
 }

@@ -138,6 +138,10 @@
       "type": "UPDATE_WOW_FOREVER_GUILDS", "status": "ERROR", "minutesAgo": 45,
       "error": { "arguments": null, "detail": "java.lang.IllegalStateException: Blizzard API returned 503 for guild roster tsalab\n\tat com.kos.sources.wowforever.WowForeverGuildResolver.resolveGuild(WowForeverGuildResolver.kt:58)\n\tat com.kos.sources.wowforever.WowForeverGuildResolver.updateGuilds(WowForeverGuildResolver.kt:31)\n\tat com.kos.tasks.TasksService.updateWowForeverGuilds(TasksService.kt:214)\n\tat com.kos.tasks.TasksService.runTask(TasksService.kt:87)\n\tat com.kos.tasks.TasksLauncher$launchTasks$1.invokeSuspend(TasksLauncher.kt:42)\n\tat kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)\n\tat kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:108)\n\tat java.base/java.lang.Thread.run(Thread.java:1583)" }
     },
+    {
+      "type": "CACHE_WOW_CLASSIC_DATA_TASK", "status": "WARNING", "minutesAgo": 40,
+      "error": { "arguments": null, "detail": "Entity 12: TimeoutError(message=Request timeout has expired)" }
+    },
     { "type": "TOKEN_CLEANUP_TASK", "status": "SUCCESSFUL", "minutesAgo": 30 }
   ],
   "skippedEvents": [

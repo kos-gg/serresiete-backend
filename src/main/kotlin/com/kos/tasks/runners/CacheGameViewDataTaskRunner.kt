@@ -28,14 +28,14 @@ class CacheGameViewDataTaskRunner(
         view.lastSyncedAt?.let { lastSyncedAt ->
             val nextAllowedAt = lastSyncedAt.plusSeconds(cooldownSeconds)
             ensure(OffsetDateTime.now().isAfter(nextAllowedAt)) {
-                TaskFailed("view ${view.id} was synced recently", retryAfter = nextAllowedAt)
+                TaskFailed("view ${view.id} was synced recently", retryAfter = nextAllowedAt, isWarning = true)
             }
         }
 
         logger.info("Running $type for game=${view.game} viewId=${view.id}")
         val entities = view.entitiesIds.mapNotNull { entitiesService.get(it, view.game) }
         val errors = entitySynchronizerProvider.synchronizerFor(view.game).synchronize(entities)
-        ensure(errors.isEmpty()) { TaskFailed(errors.joinToString(",\n") { it.error() }) }
+        ensure(errors.isEmpty()) { TaskFailed(errors.joinToString(",\n") { it.error() }, isWarning = true) }
 
         val now = OffsetDateTime.now()
         viewsService.updateLastSyncedAt(view.id, now)

@@ -60,7 +60,7 @@ data class TasksService(
             Either.catch { taskRunner.run(arguments) }
         } catch (e: CancellationException) {
             if (!scope.isActive) withContext(NonCancellable) {
-                tasksRepository.updateTask(failed(taskId, taskType, arguments, TaskFailed(INTERRUPTED_DETAIL)))
+                tasksRepository.updateTask(failed(taskId, taskType, arguments, TaskFailed(INTERRUPTED_DETAIL, isWarning = true)))
             }
             throw e
         }.fold(
@@ -84,7 +84,7 @@ data class TasksService(
         Task(
             id,
             type,
-            TaskStatus(Status.ERROR, failure.retryAfter),
+            TaskStatus(if (failure.isWarning) Status.WARNING else Status.ERROR, failure.retryAfter),
             OffsetDateTime.now(),
             TaskError(arguments, failure.detail)
         )

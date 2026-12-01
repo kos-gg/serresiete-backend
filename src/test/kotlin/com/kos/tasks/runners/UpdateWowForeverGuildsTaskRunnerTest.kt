@@ -22,7 +22,6 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class UpdateWowForeverGuildsTaskRunnerTest {
 
@@ -84,6 +83,6 @@ class UpdateWowForeverGuildsTaskRunnerTest {
 
         val result = runner.run(null)
 
-        assertTrue(result.isLeft())
+        assertEquals(true, result.leftOrNull()?.isWarning)
     }
 }

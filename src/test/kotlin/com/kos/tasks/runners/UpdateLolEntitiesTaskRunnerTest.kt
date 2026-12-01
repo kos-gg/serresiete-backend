@@ -70,6 +70,6 @@ class UpdateLolEntitiesTaskRunnerTest {
 
         val result = runner.run(null)
 
-        assertEquals(Either.Left(TaskFailed("Entity ${basicLolEntity.id}: TimeoutError(message=timeout)")), result)
+        assertEquals(Either.Left(TaskFailed("Entity ${basicLolEntity.id}: TimeoutError(message=timeout)", isWarning = true)), result)
     }
 }

@@ -74,7 +74,7 @@ class ScheduledTasksTest {
         tasksRepo.withState(
             listOf(
                 task(OffsetDateTime.now().minusMinutes(5)).copy(
-                    taskStatus = TaskStatus(Status.ERROR),
+                    taskStatus = TaskStatus(Status.WARNING),
                     error = TaskError(null, INTERRUPTED_DETAIL)
                 )
             )

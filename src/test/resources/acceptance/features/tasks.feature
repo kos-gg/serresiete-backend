@@ -115,7 +115,7 @@ Feature: Tasks
     When they run the "cacheGameViewDataTask" task with viewId "non-existent-view"
     Then the task completes with status "ERROR"
 
-  Scenario: CACHE_GAME_VIEW_DATA_TASK fails with retryAfter when view was synced recently
+  Scenario: CACHE_GAME_VIEW_DATA_TASK warns with retryAfter when view was synced recently
     And a LOL view "test-lol-view" was recently synced
     When they run the "cacheGameViewDataTask" task with viewId "test-lol-view"
-    Then the task completes with status "ERROR" and a retryAfter timestamp
+    Then the task completes with status "WARNING" and a retryAfter timestamp

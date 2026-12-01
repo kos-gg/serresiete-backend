@@ -19,7 +19,7 @@ class UpdateLolEntitiesTaskRunner(
     override suspend fun run(arguments: Map<String, String>?): Either<TaskFailed, TaskCompleted> = either {
         logger.info("Updating lol entities")
         val errors = entitiesService.updateEntities(Game.LOL)
-        ensure(errors.isEmpty()) { TaskFailed(errors.joinToString(",\n") { it.error() }) }
+        ensure(errors.isEmpty()) { TaskFailed(errors.joinToString(",\n") { it.error() }, isWarning = true) }
         TaskCompleted()
     }
 }
