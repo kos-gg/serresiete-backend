@@ -117,6 +117,9 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         return viewEntities.firstOrNull { it.entityId == entityId && it.viewId == viewId }
     }
 
+    override suspend fun getViewEntities(viewId: String): List<ViewEntity> =
+        viewEntities.filter { it.viewId == viewId }
+
     override suspend fun associateEntitiesIdsToView(
         entities: List<Pair<Long, String?>>,
         id: String

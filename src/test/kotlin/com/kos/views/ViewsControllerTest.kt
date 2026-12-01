@@ -35,6 +35,7 @@ import com.kos.entities.EntitiesTestHelper.basicWowRequest2
 import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
 import com.kos.entities.EntitiesTestHelper.lolEntityRequest
 import com.kos.entities.EntityResolverProvider
+import com.kos.entities.domain.withAlias
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.EventType
@@ -441,7 +442,7 @@ class ViewsControllerTest {
 
             controller.getViewData("owner", basicSimpleWowView.id, setOf(Activities.getViewData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleWowView.name, raiderIoData), it)
+                    assertEquals(ViewData(basicSimpleWowView.name, raiderIoData.map { data -> data.withAlias("alias") }), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -462,7 +463,7 @@ class ViewsControllerTest {
 
             controller.getViewData("owner", basicSimpleLolView.id, setOf(Activities.getViewData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleLolView.name, listOf(riotData)), it)
+                    assertEquals(ViewData(basicSimpleLolView.name, listOf(riotData.withAlias("alias"))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -481,7 +482,7 @@ class ViewsControllerTest {
 
             controller.getViewCachedData("owner", basicSimpleWowView.id, setOf(Activities.getViewCachedData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleWowView.name, listOf(raiderioCachedData)), it)
+                    assertEquals(ViewData(basicSimpleWowView.name, listOf(raiderioCachedData.withAlias(null))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -504,7 +505,26 @@ class ViewsControllerTest {
 
             controller.getViewCachedData("owner", basicSimpleLolView.id, setOf(Activities.getViewCachedData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleLolView.name, listOf(riotData)), it)
+                    assertEquals(ViewData(basicSimpleLolView.name, listOf(riotData.withAlias(null))), it)
+                }
+                .onLeft { fail(it.toStr()) }
+        }
+    }
+
+    @Test
+    fun `i can get cached data with the alias of each entity in the view`() {
+        runBlocking {
+            val viewWithEntities = basicSimpleLolView.copy(entitiesIds = listOf(2))
+            val controller = createController(
+                emptyCredentialsState,
+                ViewsState(listOf(viewWithEntities), listOf(ViewEntity(2, viewWithEntities.id, "kako"))),
+                EntitiesState(listOf(), listOf(), listOf(basicLolEntity)),
+                listOf(lolDataCache)
+            )
+
+            controller.getViewCachedData("owner", basicSimpleLolView.id, setOf(Activities.getViewCachedData))
+                .onRight {
+                    assertEquals(ViewData(basicSimpleLolView.name, listOf(riotData.withAlias("kako"))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }

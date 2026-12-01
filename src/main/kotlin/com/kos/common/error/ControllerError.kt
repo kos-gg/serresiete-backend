@@ -47,6 +47,7 @@ data object EntitiesDoNotMatchGame : ViewEntitiesError
 data object InvalidRegion : ViewEntitiesError
 data object MissingSurname : ViewEntitiesError
 data object MissingMode : ViewEntitiesError
+data object AliasTooLong : ViewEntitiesError
 
 fun ControllerError.toProblem(): Problem =
     when (this) {
@@ -84,6 +85,9 @@ fun ControllerError.toProblem(): Problem =
 
         is MissingMode ->
             Problem(HttpStatusCode.BadRequest, "MISSING_MODE", "WoW Classic characters must have a mode")
+
+        is AliasTooLong ->
+            Problem(HttpStatusCode.BadRequest, "ALIAS_TOO_LONG", "Alias must be at most 48 characters")
 
         is InvalidQueryParameter ->
             Problem(HttpStatusCode.BadRequest, "INVALID_QUERY_PARAMETER", "Invalid query parameter", message)

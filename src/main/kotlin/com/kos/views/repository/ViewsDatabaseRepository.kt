@@ -244,6 +244,11 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         }
     }
 
+    override suspend fun getViewEntities(viewId: String): List<ViewEntity> =
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            ViewEntities.selectAll().where(ViewEntities.viewId.eq(viewId)).map { resultRowToViewEntity(it) }
+        }
+
     override suspend fun updateLastSyncedAt(viewId: String, at: OffsetDateTime) {
         newSuspendedTransaction(Dispatchers.IO, db) {
             Views.update({ Views.id.eq(viewId) }) {

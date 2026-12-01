@@ -11,6 +11,7 @@ import com.kos.datacache.TestHelper.wowDataCache
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
 import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
+import com.kos.entities.domain.withAlias
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
@@ -38,7 +39,7 @@ class DataCacheServiceTest {
                 )
             )
 
-            val data = createService(repo).getData(listOf(1, 3), oldFirst = true)
+            val data = createService(repo).getData(listOf<Long>(1, 3).map { it.withAlias(null) }, oldFirst = true).map { it.value }
             assertEquals(2, data.size)
             assertEquals(listOf<Long>(1, 3), (data as List<WowData>).map { it.id })
         }
@@ -50,7 +51,7 @@ class DataCacheServiceTest {
             val repo = DataCacheInMemoryRepository().withState(
                 listOf(lolDataCache)
             )
-            val data = createService(repo).getData(listOf(2), oldFirst = true)
+            val data = createService(repo).getData(listOf(2L.withAlias(null)), oldFirst = true).map { it.value }
 
             assertEquals(1, data.size)
             assertEquals(listOf(basicLolEntity.name), (data as List<LolData>).map { it.summonerName })
@@ -66,7 +67,7 @@ class DataCacheServiceTest {
                     wowDataCache.copy(data = wowDataCache.data.replace(""""score": 0.0""", """"score": 1.0""")),
                 )
             )
-            val data = createService(repo).getData(listOf(1), oldFirst = true)
+            val data = createService(repo).getData(listOf(1L.withAlias(null)), oldFirst = true).map { it.value }
             assertEquals(1, data.size)
             assertEquals(listOf(0.0), (data as List<WowData>).map { it.score })
         }

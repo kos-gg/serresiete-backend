@@ -66,9 +66,12 @@ module.exports = (store) => {
     const max = maxFor(owner, 'maxEntities');
     if (entities && entities.length > max) throw Problems.tooManyEntities();
   };
+  const MAX_ALIAS_LENGTH = 48;
+  const trimAlias = (req) => (typeof req.alias === 'string' ? { ...req, alias: req.alias.trim() || null } : req);
   const ensureEntities = (entities, game) => {
     if (!(entities ?? []).every((e) => belongsTo(e, game))) throw Problems.entitiesDoNotMatchGame();
     if (!(entities ?? []).every(hasValidRegion)) throw Problems.invalidRegion();
+    if ((entities ?? []).some((e) => (e.alias?.length ?? 0) > MAX_ALIAS_LENGTH)) throw Problems.aliasTooLong();
   };
   const ensureSurnames = (entities) => {
     if ((entities ?? []).some(missesSurname)) throw Problems.missingSurname();
@@ -162,9 +165,9 @@ module.exports = (store) => {
     const view = getView(req.params.id);
     if (can(req, activity) && view.published) {
       const data = view.entities
-        .map(({ id }) => pickSnapshot(view.game, id))
-        .filter(Boolean)
-        .map((s) => s.data);
+        .map(({ id, alias }) => ({ snapshot: pickSnapshot(view.game, id), alias }))
+        .filter(({ snapshot }) => snapshot)
+        .map(({ snapshot, alias }) => ({ ...snapshot.data, alias }));
       return res.json({ viewName: view.name, data });
     }
     if (!view.published) throw Problems.notPublished();
@@ -175,7 +178,7 @@ module.exports = (store) => {
 
   router.post('/views', (req, res) => {
     const request = receive(req, schemas.viewRequest);
-    request.entities = request.entities.map(normalize);
+    request.entities = request.entities.map(normalize).map(trimAlias);
     ensure(req, A.createViews);
     if (request.featured && !can(req, A.featureView)) throw Problems.cantFeatureView();
     const owner = req.user.name;
@@ -221,7 +224,7 @@ module.exports = (store) => {
 
   router.put('/views/:id', (req, res) => {
     const request = receive(req, schemas.viewRequest);
-    request.entities = request.entities.map(normalize);
+    request.entities = request.entities.map(normalize).map(trimAlias);
     const view = getView(req.params.id);
     if (!canEdit(req, view)) throw Problems.forbidden();
     if (view.featured !== request.featured && !can(req, A.featureView)) throw Problems.cantFeatureView();
@@ -251,7 +254,7 @@ module.exports = (store) => {
 
   router.patch('/views/:id', (req, res) => {
     const request = receive(req, schemas.viewPatchRequest);
-    if (request.entities) request.entities = request.entities.map(normalize);
+    if (request.entities) request.entities = request.entities.map(normalize).map(trimAlias);
     const view = getView(req.params.id);
     if (!canEdit(req, view)) throw Problems.forbidden();
     if (request.featured != null && !can(req, A.featureView)) throw Problems.cantFeatureView();
