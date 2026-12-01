@@ -160,7 +160,6 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val lolEntitySynchronizer = LolEntitySynchronizer(dataCacheRepository, riotHttpClient)
     val wowClassicEntitySynchronizer = WowClassicEntitySynchronizer(
         dataCacheRepository,
-        raiderIoHttpClient,
         blizzardClient,
         wowItemsDatabaseRepository
     )

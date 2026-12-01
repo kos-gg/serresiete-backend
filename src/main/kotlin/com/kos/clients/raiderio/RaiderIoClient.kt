@@ -12,9 +12,4 @@ interface RaiderIoClient {
     suspend fun get(wowEntity: WowEntity): Either<ClientError, WowCharacterProfile>
     suspend fun getExpansionSeasons(expansionId: Int): Either<ClientError, List<Season>>
     suspend fun cutoff(seasonSlug: String): Either<ClientError, SeasonCutoff>
-    suspend fun wowheadEmbeddedCalculator(
-        region: String,
-        realm: String,
-        name: String
-    ): Either<ClientError, String>
 }

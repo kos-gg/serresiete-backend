@@ -8,7 +8,6 @@ import arrow.fx.coroutines.parMapUnordered
 import com.kos.clients.ClientError
 import com.kos.clients.NotFound
 import com.kos.clients.blizzard.BlizzardClient
-import com.kos.clients.raiderio.RaiderIoClient
 import com.kos.common.WithLogger
 import com.kos.datacache.DataCache
 import com.kos.datacache.domain.*
@@ -41,7 +40,6 @@ import com.kos.entities.domain.WowCharacter
 
 class WowClassicEntitySynchronizer(
     private val dataCacheRepository: DataCacheRepository,
-    private val raiderIoClient: RaiderIoClient,
     private val blizzardClient: BlizzardClient,
     private val wowItemsDatabaseRepository: WowItemsDatabaseRepository,
     private val concurrency: Int = 10,
@@ -208,15 +206,12 @@ class WowClassicEntitySynchronizer(
             entity.name
         ).bind()
 
-        val wowHeadEmbeddedTalents =
-            raiderIoClient.wowheadEmbeddedCalculator(entity.region, entity.realm, entity.name).getOrNull()
-
         character.toWowClassicData(
             entity.region,
             avatar,
             fetchItems(entity, equippedItems, newestCachedData).bind(),
             stats,
-            WowTalents(wowHeadEmbeddedTalents, specializations)
+            WowTalents(specializations)
         )
     }
 
