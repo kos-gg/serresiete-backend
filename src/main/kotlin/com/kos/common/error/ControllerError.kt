@@ -15,6 +15,8 @@ data class NotAServiceAccount(val user: String) : ControllerError
 data object ServiceAccountWithPassword : ControllerError
 data object PasswordRequired : ControllerError
 data class EntityInUse(val views: Int) : ControllerError
+data class SubscriptionNotFailed(val name: String) : ControllerError
+data class SubscriptionEventMismatch(val name: String) : ControllerError
 data class NotFound(val id: String) : ControllerError {
     fun error(): String = "Not found $id"
 }
@@ -112,6 +114,17 @@ fun ControllerError.toProblem(): Problem =
                 "ENTITY_IN_USE",
                 "Entity is used by views",
                 "used by $views view${if (views == 1) "" else "s"}"
+            )
+
+        is SubscriptionNotFailed ->
+            Problem(HttpStatusCode.Conflict, "SUBSCRIPTION_NOT_FAILED", "Subscription is not failed", name)
+
+        is SubscriptionEventMismatch ->
+            Problem(
+                HttpStatusCode.Conflict,
+                "SUBSCRIPTION_EVENT_MISMATCH",
+                "The subscription is not stopped at that event",
+                name
             )
 
         is ThirdPartyUnavailable ->

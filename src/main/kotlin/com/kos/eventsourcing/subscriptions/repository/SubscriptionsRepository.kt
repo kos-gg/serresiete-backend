@@ -6,5 +6,6 @@ import com.kos.eventsourcing.subscriptions.SubscriptionState
 interface SubscriptionsRepository : WithState<Map<String, SubscriptionState>, SubscriptionsRepository> {
     suspend fun getState(name: String): SubscriptionState?
     suspend fun setState(subscriptionName: String, subscriptionState: SubscriptionState)
+    suspend fun compareAndSetState(subscriptionName: String, expected: SubscriptionState, new: SubscriptionState): Boolean
     suspend fun getEventSubscriptions(): Map<String, SubscriptionState>
 }

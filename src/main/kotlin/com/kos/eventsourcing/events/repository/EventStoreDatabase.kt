@@ -159,6 +159,24 @@ class EventStoreDatabase(
         return rows.mapNotNull { readableEventOrNull(it) }
     }
 
+    override suspend fun countEventsAfter(version: Long): Int =
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            Events.selectAll().where { Events.version greater version }.count().toInt()
+        }
+
+    override suspend fun firstEventAfter(version: Long): EventSummary? =
+        newSuspendedTransaction(Dispatchers.IO, db) {
+            Events.selectAll().where { Events.version greater version }.orderBy(Events.version).limit(1).map {
+                EventSummary(
+                    it[Events.version],
+                    it[Events.operationId],
+                    it[Events.aggregateRoot],
+                    it[Events.eventType],
+                    it[Events.timestamp]
+                )
+            }.singleOrNull()
+        }
+
     override suspend fun getSkippedEvents(): List<SkippedEvent> =
         newSuspendedTransaction(Dispatchers.IO, db) {
             SkippedEvents.selectAll().orderBy(SkippedEvents.version, SortOrder.DESC).map { resultRowToSkippedEvent(it) }

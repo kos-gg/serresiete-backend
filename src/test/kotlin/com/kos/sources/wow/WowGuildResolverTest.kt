@@ -3,6 +3,7 @@ package com.kos.sources.wow
 import com.kos.entities.guilds.WowGuild
 import arrow.core.Either
 import com.kos.clients.NotFound
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toGuildRoster
@@ -367,7 +368,7 @@ class WowGuildResolverTest {
             `when`(blizzardClient.getRetailGuildRoster(guildRequest.region, guildRequest.realm, guildRequest.name))
                 .thenReturn(Either.Left(NotFound))
 
-            val error = assertFailsWith<IllegalStateException> { guildResolver.resolve(guildRequest) }
+            val error = assertFailsWith<ExpectedFailure> { guildResolver.resolve(guildRequest) }
 
             assertEquals("Guild method (eu/twisting-nether) not found", error.message)
         }

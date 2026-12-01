@@ -1,5 +1,27 @@
 # Changelog
 
+## [8.2.0] - 01-12-2026
+
+### Changed
+
+- **Subscriptions stop on unexpected failures**: an event that fails unexpectedly, or takes longer than 4 minutes, no
+  longer gets an `operationFailed` and skipped. The subscription stops at it as `FAILED`, keeping its `version` at the
+  last processed event and the error in `lastError`, and its operation stays in progress. A failed subscription retries
+  the event by itself every 5 minutes; a retry that succeeds clears `lastError` and carries on. Expected failures (a
+  guild that Blizzard doesn't know) still save an `operationFailed` and move on.
+- **`GET /api/subscriptions`**: each subscription also has `pendingEvents` (events after its `version`) and `nextEvent`
+  (`version`, `operationId`, `aggregateRoot`, `eventType` and `timestamp` of the first of them, or `null`).
+  `lastError` is always present and `null` unless the subscription is `FAILED`.
+
+### Added
+
+- **Retry and skip failed subscriptions**: with the new `manage event subscriptions` activity (admin only):
+  - `POST /api/subscriptions/{name}/retry` makes a failed subscription retry its failed event now.
+  - `POST /api/subscriptions/{name}/skip` with `{ "version": <nextEvent version> }` fails that event's operation with
+    `Skipped manually by <user>: <lastError>` and moves the subscription past it.
+  - Both answer `204`; `404` for an unknown subscription, `409 SUBSCRIPTION_NOT_FAILED` when it isn't `FAILED`, and
+    skip answers `409 SUBSCRIPTION_EVENT_MISMATCH` when it isn't stopped at that version and `400` without a version.
+
 ## [8.1.0] - 01-12-2026
 
 ### Added

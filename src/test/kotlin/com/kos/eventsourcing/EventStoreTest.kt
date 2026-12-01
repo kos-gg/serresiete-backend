@@ -378,6 +378,25 @@ abstract class EventStoreTest {
     }
 
     @Test
+    fun `the events after a version are counted and the first one is summarized`() {
+        runBlocking {
+            saveOperationEvent("op-1", ViewSyncCompletedEvent("view-1"))
+            saveOperationEvent("op-2", ViewSyncCompletedEvent("view-2"), aggregateRoot = "/views/view-2")
+            saveOperationEvent("op-3", ViewSyncCompletedEvent("view-3"))
+
+            val next = store.firstEventAfter(1)
+
+            assertEquals(2, store.countEventsAfter(1))
+            assertEquals(2L, next?.version)
+            assertEquals("op-2", next?.operationId)
+            assertEquals("/views/view-2", next?.aggregateRoot)
+            assertEquals("viewSyncCompleted", next?.eventType)
+            assertEquals(0, store.countEventsAfter(3))
+            assertNull(store.firstEventAfter(3))
+        }
+    }
+
+    @Test
     fun `an unknown operation has no events`() {
         runBlocking {
             assertEquals(emptyList(), store.getOperationEvents("unknown-op"))

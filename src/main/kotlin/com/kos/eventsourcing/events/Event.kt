@@ -314,3 +314,13 @@ data class OperationEvent(
     val timestamp: OffsetDateTime,
     val data: JsonElement
 )
+
+@Serializable
+data class EventSummary(
+    val version: Long,
+    val operationId: String,
+    val aggregateRoot: String,
+    val eventType: String,
+    @Serializable(with = OffsetDateTimeSerializer::class)
+    val timestamp: OffsetDateTime
+)

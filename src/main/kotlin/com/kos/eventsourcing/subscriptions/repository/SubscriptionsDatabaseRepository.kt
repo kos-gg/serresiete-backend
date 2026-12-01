@@ -6,6 +6,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
+import java.sql.Connection
 
 class SubscriptionsDatabaseRepository(private val db: Database) : SubscriptionsRepository {
 
@@ -39,6 +40,22 @@ class SubscriptionsDatabaseRepository(private val db: Database) : SubscriptionsR
             }
         }
     }
+
+    // Under the pool's REPEATABLE READ, the loser of a race fails to serialize instead of seeing the winner's state.
+    override suspend fun compareAndSetState(
+        subscriptionName: String,
+        expected: SubscriptionState,
+        new: SubscriptionState
+    ): Boolean =
+        newSuspendedTransaction(Dispatchers.IO, db, Connection.TRANSACTION_READ_COMMITTED) {
+            val current = Subscriptions.selectAll().where { Subscriptions.name.eq(subscriptionName) }.forUpdate()
+                .map { resultRowToSubscriptionState(it) }.singleOrNull()
+            if (current != expected) return@newSuspendedTransaction false
+            Subscriptions.update({ Subscriptions.name.eq(subscriptionName) }) {
+                it[state] = json.encodeToString(new)
+            }
+            true
+        }
 
     override suspend fun getEventSubscriptions(): Map<String, SubscriptionState> {
         return newSuspendedTransaction(Dispatchers.IO, db) {

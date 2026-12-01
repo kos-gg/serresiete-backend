@@ -3,6 +3,7 @@ package com.kos.eventsourcing.events.repository
 import com.kos.common.WithState
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.EventError
+import com.kos.eventsourcing.events.EventSummary
 import com.kos.eventsourcing.events.EventWithVersion
 import com.kos.eventsourcing.events.GetOperationsQuery
 import com.kos.eventsourcing.events.Operation
@@ -17,6 +18,8 @@ interface EventStore : WithState<List<EventWithVersion>, EventStore> {
     // Unreadable events are skipped, so it may return fewer than limit even when more follow.
     suspend fun getEvents(version: Long?, limit: Int = Int.MAX_VALUE): Sequence<EventWithVersion>
     suspend fun getEventsByOperationId(operationId: String): List<EventWithVersion>
+    suspend fun countEventsAfter(version: Long): Int
+    suspend fun firstEventAfter(version: Long): EventSummary?
     suspend fun deleteEventsOlderThan(timestamp: OffsetDateTime, upToVersion: Long): Int
     suspend fun getSkippedEvents(): List<SkippedEvent>
     suspend fun getOperations(query: GetOperationsQuery): Pair<Int?, List<OperationSummary>>

@@ -2,6 +2,7 @@ package com.kos.eventsourcing.events.repository
 
 import com.kos.common.InMemoryRepository
 import com.kos.eventsourcing.events.Event
+import com.kos.eventsourcing.events.EventSummary
 import com.kos.eventsourcing.events.EventWithVersion
 import com.kos.eventsourcing.events.GetOperationsQuery
 import com.kos.eventsourcing.events.Operation
@@ -29,6 +30,19 @@ class EventStoreInMemory : EventStore, InMemoryRepository {
     override suspend fun getEventsByOperationId(operationId: String): List<EventWithVersion> {
         return events.filter { it.event.operationId == operationId }
     }
+
+    override suspend fun countEventsAfter(version: Long): Int = events.count { it.version > version }
+
+    override suspend fun firstEventAfter(version: Long): EventSummary? =
+        events.firstOrNull { it.version > version }?.let {
+            EventSummary(
+                it.version,
+                it.event.operationId,
+                it.event.aggregateRoot,
+                it.event.eventData.eventType.toString(),
+                timestamps.getValue(it.version)
+            )
+        }
 
     // Events in memory are never deserialized, so none can be unreadable.
     override suspend fun getSkippedEvents(): List<SkippedEvent> = emptyList()

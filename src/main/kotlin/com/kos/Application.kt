@@ -289,7 +289,7 @@ fun Application.module() {
             eventStore,
             subscriptionsRepository,
             Lease(leasesRepository, "subscription:$name", instanceId, Duration.ofMinutes(5)),
-            process
+            process = process
         )
 
     val eventSubscriptions = listOf(
@@ -365,7 +365,7 @@ fun Application.module() {
         ).launchTasks()
     }
 
-    val eventSubscriptionsService = EventSubscriptionService(subscriptionsRepository)
+    val eventSubscriptionsService = EventSubscriptionService(subscriptionsRepository, eventStore, newEvents)
     val eventSubscriptionController = EventSubscriptionController(eventSubscriptionsService)
     val skippedEventsController = SkippedEventsController(eventStore)
 

@@ -9,10 +9,14 @@ import com.kos.eventsourcing.events.EventWithVersion
 import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsRepository
 import com.kos.leases.Lease
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import java.time.Duration
 import java.time.OffsetDateTime
+import java.util.concurrent.TimeoutException
 
 enum class SubscriptionStatus {
     WAITING,
@@ -39,11 +43,14 @@ data class SubscriptionState(
     val lastError: String? = null
 )
 
+class ExpectedFailure(message: String) : RuntimeException(message)
+
 class EventSubscription(
     val subscriptionName: String,
     private val eventStore: EventStore,
     private val subscriptionsRepository: SubscriptionsRepository,
     private val lease: Lease,
+    private val eventTimeout: Duration = EVENT_TIMEOUT,
     private val process: suspend (EventWithVersion) -> EventProcessOutcome,
 ) : WithLogger("event-subscription-$subscriptionName") {
 
@@ -58,13 +65,14 @@ class EventSubscription(
             subscriptionsRepository.getState(subscriptionName)
                 ?: throw Exception("Not found subscription $subscriptionName")
 
+        if (initialState.status == SubscriptionStatus.FAILED && !claimRetry(initialState)) return
+
         var version = initialState.version
-        var lastError = initialState.lastError
         do {
             val batch = eventStore.getEvents(version, BATCH_SIZE).toList()
             for (event in batch) {
                 if (!lease.acquireOrRenew()) return
-                lastError = processEvent(event, lastError) ?: lastError
+                if (!processEvent(event, version)) return
                 version = event.version
             }
             val caughtUp = batch.size < BATCH_SIZE
@@ -72,27 +80,52 @@ class EventSubscription(
 
         subscriptionsRepository.setState(
             subscriptionName,
-            SubscriptionState(SubscriptionStatus.WAITING, version, OffsetDateTime.now(), lastError)
+            SubscriptionState(SubscriptionStatus.WAITING, version, OffsetDateTime.now())
         )
     }
 
     suspend fun release() = lease.release()
 
-    private suspend fun processEvent(event: EventWithVersion, lastError: String?): String? {
-        val processed = catch({ Result.success(process(event)) }) { Result.failure(it) }
+    private suspend fun claimRetry(failed: SubscriptionState): Boolean {
+        val now = OffsetDateTime.now()
+        return !failed.time.plus(RETRY_EVERY).isAfter(now) &&
+            subscriptionsRepository.compareAndSetState(
+                subscriptionName,
+                failed,
+                failed.copy(status = SubscriptionStatus.RUNNING, time = now)
+            )
+    }
+
+    private suspend fun processEvent(event: EventWithVersion, lastProcessedVersion: Long): Boolean {
+        val processed = catch({ Result.success(processWithTimeout(event)) }) { Result.failure(it) }
 
         // A shutdown from here on would lose the outcome and the event would be processed again on restart.
         return withContext(NonCancellable) {
-            val error: String? = processed.fold(
-                { outcome -> catch({ handle(event, outcome); null }) { saveFailedEvent(event, it) } },
-                { saveFailedEvent(event, it) }
-            )
+            when (val failure = processed.mapCatching { handle(event, it) }.exceptionOrNull()) {
+                null -> {}
+                is ExpectedFailure -> saveFailedEvent(event, failure)
+                else -> {
+                    stopAt(lastProcessedVersion, event, failure)
+                    return@withContext false
+                }
+            }
             subscriptionsRepository.setState(
                 subscriptionName,
-                SubscriptionState(SubscriptionStatus.RUNNING, event.version, OffsetDateTime.now(), error ?: lastError)
+                SubscriptionState(SubscriptionStatus.RUNNING, event.version, OffsetDateTime.now())
             )
-            error
+            true
         }
+    }
+
+    private suspend fun processWithTimeout(event: EventWithVersion): EventProcessOutcome {
+        var outcome: EventProcessOutcome? = null
+        try {
+            withTimeoutOrNull(eventTimeout.toMillis()) { outcome = process(event) }
+        } catch (cancelled: CancellationException) {
+            // Leaving withTimeoutOrNull after a shutdown throws even when the event was already processed.
+            outcome ?: throw cancelled
+        }
+        return outcome ?: throw TimeoutException("Processing took longer than ${eventTimeout.toSeconds()} seconds")
     }
 
     private suspend fun handle(event: EventWithVersion, outcome: EventProcessOutcome) {
@@ -102,14 +135,27 @@ class EventSubscription(
         logger.info("Event v{} ({}) {}", event.version, event.event.eventData.eventType, outcome)
     }
 
-    private suspend fun saveFailedEvent(event: EventWithVersion, throwable: Throwable): String {
-        logger.error("processing event ${event.version} has failed, skipping it", throwable)
-        val message = throwable.message ?: throwable.javaClass.simpleName
-        eventStore.saveFailedEvent(event, throwable.stackTraceToString(), message)
-        return message
+    private suspend fun saveFailedEvent(event: EventWithVersion, failure: ExpectedFailure) {
+        logger.warn("processing event ${event.version} has failed, skipping it: ${failure.message}")
+        eventStore.saveFailedEvent(event, failure.stackTraceToString(), failure.message)
+    }
+
+    private suspend fun stopAt(lastProcessedVersion: Long, event: EventWithVersion, throwable: Throwable) {
+        logger.error("processing event ${event.version} has failed, stopping until it is retried or skipped", throwable)
+        subscriptionsRepository.setState(
+            subscriptionName,
+            SubscriptionState(
+                SubscriptionStatus.FAILED,
+                lastProcessedVersion,
+                OffsetDateTime.now(),
+                throwable.message ?: throwable.javaClass.simpleName
+            )
+        )
     }
 
     private companion object {
         const val BATCH_SIZE = 100
+        val EVENT_TIMEOUT: Duration = Duration.ofMinutes(4)
+        val RETRY_EVERY: Duration = Duration.ofMinutes(5)
     }
 }

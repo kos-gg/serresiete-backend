@@ -14,6 +14,16 @@ class SubscriptionsInMemoryRepository : SubscriptionsRepository, InMemoryReposit
         subscriptions[subscriptionName] = subscriptionState
     }
 
+    override suspend fun compareAndSetState(
+        subscriptionName: String,
+        expected: SubscriptionState,
+        new: SubscriptionState
+    ): Boolean = synchronized(subscriptions) {
+        if (subscriptions[subscriptionName] != expected) return false
+        subscriptions[subscriptionName] = new
+        true
+    }
+
     override suspend fun getEventSubscriptions(): Map<String, SubscriptionState> {
         return subscriptions
     }

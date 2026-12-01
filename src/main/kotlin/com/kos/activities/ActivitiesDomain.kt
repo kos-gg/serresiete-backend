@@ -39,6 +39,7 @@ object Activities {
     const val getTaskErrors = "get task errors"
     const val patchCredentials = "patch credentials"
     const val getEventSubscriptions = "get event subscriptions"
+    const val manageEventSubscriptions = "manage event subscriptions"
     const val getSkippedEvents = "get skipped events"
     const val featureView = "feature view"
     const val getWowStaticData = "get wow static data"
