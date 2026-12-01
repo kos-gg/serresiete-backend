@@ -19,9 +19,9 @@ class SubscriptionsInMemoryRepository : SubscriptionsRepository, InMemoryReposit
         expected: SubscriptionState,
         new: SubscriptionState
     ): Boolean = synchronized(subscriptions) {
-        if (subscriptions[subscriptionName] != expected) return false
-        subscriptions[subscriptionName] = new
-        true
+        val matches = subscriptions[subscriptionName] == expected
+        if (matches) subscriptions[subscriptionName] = new
+        matches
     }
 
     override suspend fun getEventSubscriptions(): Map<String, SubscriptionState> {

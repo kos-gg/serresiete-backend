@@ -59,36 +59,41 @@ class EventSubscription(
     }
 
     suspend fun processPendingEvents(): Unit {
-        if (!lease.acquireOrRenew()) return
+        if (lease.acquireOrRenew()) {
+            val initialState: SubscriptionState =
+                subscriptionsRepository.getState(subscriptionName)
+                    ?: throw Exception("Not found subscription $subscriptionName")
 
-        val initialState: SubscriptionState =
-            subscriptionsRepository.getState(subscriptionName)
-                ?: throw Exception("Not found subscription $subscriptionName")
-
-        if (initialState.status != SubscriptionStatus.FAILED || claimRetry(initialState)) {
-            processFrom(initialState.version)
+            if (initialState.status != SubscriptionStatus.FAILED || claimRetry(initialState)) {
+                processFrom(initialState.version)
+            }
         }
     }
 
     suspend fun release() = lease.release()
 
     private suspend fun processFrom(lastProcessedVersion: Long) {
-        var version = lastProcessedVersion
-        do {
+        var version: Long? = lastProcessedVersion
+        var caughtUp = false
+        while (version != null && !caughtUp) {
             val batch = eventStore.getEvents(version, BATCH_SIZE).toList()
-            for (event in batch) {
-                if (!lease.acquireOrRenew()) return
-                if (!processEvent(event, version)) return
-                version = event.version
-            }
-            val caughtUp = batch.size < BATCH_SIZE
-        } while (!caughtUp)
+            version = processBatch(batch, version)
+            caughtUp = batch.size < BATCH_SIZE
+        }
 
-        subscriptionsRepository.setState(
-            subscriptionName,
-            SubscriptionState(SubscriptionStatus.WAITING, version, OffsetDateTime.now())
-        )
+        version?.let {
+            subscriptionsRepository.setState(
+                subscriptionName,
+                SubscriptionState(SubscriptionStatus.WAITING, it, OffsetDateTime.now())
+            )
+        }
     }
+
+    // Null once the subscription stops, because it lost its lease or an event failed unexpectedly.
+    private suspend fun processBatch(batch: List<EventWithVersion>, lastProcessedVersion: Long): Long? =
+        batch.fold<EventWithVersion, Long?>(lastProcessedVersion) { version, event ->
+            version?.takeIf { lease.acquireOrRenew() && processEvent(event, it) }?.let { event.version }
+        }
 
     private suspend fun claimRetry(failed: SubscriptionState): Boolean {
         val now = OffsetDateTime.now()
@@ -105,19 +110,25 @@ class EventSubscription(
 
         // A shutdown from here on would lose the outcome and the event would be processed again on restart.
         return withContext(NonCancellable) {
-            when (val failure = processed.mapCatching { handle(event, it) }.exceptionOrNull()) {
-                null -> {}
-                is ExpectedFailure -> saveFailedEvent(event, failure)
+            val stopped = when (val failure = processed.mapCatching { handle(event, it) }.exceptionOrNull()) {
+                null -> false
+                is ExpectedFailure -> {
+                    saveFailedEvent(event, failure)
+                    false
+                }
+
                 else -> {
                     stopAt(lastProcessedVersion, event, failure)
-                    return@withContext false
+                    true
                 }
             }
-            subscriptionsRepository.setState(
-                subscriptionName,
-                SubscriptionState(SubscriptionStatus.RUNNING, event.version, OffsetDateTime.now())
-            )
-            true
+            if (!stopped) {
+                subscriptionsRepository.setState(
+                    subscriptionName,
+                    SubscriptionState(SubscriptionStatus.RUNNING, event.version, OffsetDateTime.now())
+                )
+            }
+            !stopped
         }
     }
 

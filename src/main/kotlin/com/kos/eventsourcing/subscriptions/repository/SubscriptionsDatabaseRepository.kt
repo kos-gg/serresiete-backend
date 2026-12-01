@@ -50,11 +50,13 @@ class SubscriptionsDatabaseRepository(private val db: Database) : SubscriptionsR
         newSuspendedTransaction(Dispatchers.IO, db, Connection.TRANSACTION_READ_COMMITTED) {
             val current = Subscriptions.selectAll().where { Subscriptions.name.eq(subscriptionName) }.forUpdate()
                 .map { resultRowToSubscriptionState(it) }.singleOrNull()
-            if (current != expected) return@newSuspendedTransaction false
-            Subscriptions.update({ Subscriptions.name.eq(subscriptionName) }) {
-                it[state] = json.encodeToString(new)
+            val matches = current == expected
+            if (matches) {
+                Subscriptions.update({ Subscriptions.name.eq(subscriptionName) }) {
+                    it[state] = json.encodeToString(new)
+                }
             }
-            true
+            matches
         }
 
     override suspend fun getEventSubscriptions(): Map<String, SubscriptionState> {
