@@ -53,7 +53,6 @@ class WowClassicEntitySynchronizer(
         serializersModule = SerializersModule {
             polymorphic(Data::class) {
                 subclass(WowClassicData::class, WowClassicData.serializer())
-                subclass(WowClassicMopData::class, WowClassicMopData.serializer())
             }
         }
         ignoreUnknownKeys = true
@@ -124,11 +123,7 @@ class WowClassicEntitySynchronizer(
     private suspend fun synchronizeWowClassicEntity(entity: WowEntity): Either<ClientError, DataCache?> {
         val newestCachedData = cachedData.newest(entity.id)
         return when (entity.classicMode) {
-            WowClassicMode.ERA_HARDCORE -> synchronizeHardcoreCharacter(entity, newestCachedData as? WowClassicData)
-            WowClassicMode.PROGRESSION -> either {
-                val character = getProfile(entity).bind()
-                fetchMopData(entity, character, newestCachedData).bind().toDataCache(entity)
-            }
+            WowClassicMode.ERA_HARDCORE -> synchronizeHardcoreCharacter(entity, newestCachedData)
             else -> either {
                 val character = getProfile(entity).bind()
                 fetchClassicData(entity, character, newestCachedData).bind().toDataCache(entity)
@@ -183,7 +178,7 @@ class WowClassicEntitySynchronizer(
     private suspend fun fetchClassicData(
         entity: WowEntity,
         character: WowCharacter,
-        newestCachedData: WowClassicCharacterData?
+        newestCachedData: WowClassicData?
     ): Either<ClientError, WowClassicData> = either {
         val avatar = blizzardClient.getCharacterMedia(
             entity.classicMode,
@@ -225,29 +220,10 @@ class WowClassicEntitySynchronizer(
         )
     }
 
-    private suspend fun fetchMopData(
-        entity: WowEntity,
-        character: WowCharacter,
-        newestCachedData: WowClassicCharacterData?
-    ): Either<ClientError, WowClassicMopData> = either {
-        val avatar = blizzardClient.getCharacterMedia(entity.classicMode, entity.region, entity.realm, entity.name).bind()
-        val equippedItems = blizzardClient.getMopCharacterEquipment(entity.region, entity.realm, entity.name).bind()
-        val stats = blizzardClient.getMopCharacterStats(entity.region, entity.realm, entity.name).bind()
-        val talents = blizzardClient.getMopCharacterSpecializations(entity.region, entity.realm, entity.name).bind()
-
-        character.toWowClassicMopData(
-            entity.region,
-            avatar,
-            fetchItems(entity, equippedItems, newestCachedData).bind(),
-            stats,
-            talents
-        )
-    }
-
     private suspend fun fetchItems(
         entity: WowEntity,
         equippedItems: List<WowEquippedItemRef>,
-        newestCachedData: WowClassicCharacterData?
+        newestCachedData: WowClassicData?
     ): Either<ClientError, List<WowItem>> = either {
         val existentItemsAndItemsToRequest =
             getExistentItemsAndItemsToRequest(newestCachedData, equippedItems)
@@ -282,7 +258,7 @@ class WowClassicEntitySynchronizer(
         }
 
     private fun getExistentItemsAndItemsToRequest(
-        newestDataCacheEntry: WowClassicCharacterData?,
+        newestDataCacheEntry: WowClassicData?,
         equippedItems: List<WowEquippedItemRef>
     ): Pair<List<WowItem>, List<WowEquippedItemRef>> {
         val cachedItems = newestDataCacheEntry?.items.orEmpty().associateBy { it.id }

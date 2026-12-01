@@ -9,10 +9,6 @@ import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toWowCharacter
 import com.kos.clients.blizzard.toWowItemDetails
 import com.kos.datacache.domain.WowClassicData
-import com.kos.datacache.domain.WowClassicMopData
-import com.kos.datacache.BlizzardMockHelper.getMopCharacterEquipment
-import com.kos.datacache.BlizzardMockHelper.getMopCharacterSpecializations
-import com.kos.datacache.BlizzardMockHelper.getMopCharacterStats
 import com.kos.clients.raiderio.RaiderIoClient
 import com.kos.datacache.BlizzardMockHelper.getCharacterEquipment
 import com.kos.datacache.BlizzardMockHelper.getCharacterMedia
@@ -325,28 +321,28 @@ class WowClassicEntitySynchronizerTest {
     @Test
     fun `a character not found in a mode without deaths and without data is not deleted`() {
         runBlocking {
-            val progressionEntity = basicWowClassicEntity.copy(mode = WowClassicMode.PROGRESSION)
+            val anniversaryEntity = basicWowClassicEntity.copy(mode = WowClassicMode.ANNIVERSARY)
             `when`(
                 blizzardClient.getClassicProfile(
-                    WowClassicMode.PROGRESSION,
-                    progressionEntity.region,
-                    progressionEntity.realm,
-                    progressionEntity.name
+                    WowClassicMode.ANNIVERSARY,
+                    anniversaryEntity.region,
+                    anniversaryEntity.realm,
+                    anniversaryEntity.name
                 )
             ).thenReturn(Either.Left(NotFound))
             val dataCacheRepository = DataCacheInMemoryRepository()
             val entitiesRepository = EntitiesInMemoryRepository(dataCacheRepository)
-                .withState(EntitiesState(listOf(), listOf(progressionEntity), listOf()))
+                .withState(EntitiesState(listOf(), listOf(anniversaryEntity), listOf()))
 
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 raiderIoClient,
                 blizzardClient,
                 wowItemsDatabaseRepository
-            ).synchronize(listOf(progressionEntity))
+            ).synchronize(listOf(anniversaryEntity))
 
-            assertEquals(listOf(ThirdPartyCallFailed(progressionEntity.id, NotFound)), errors)
-            assertEquals(progressionEntity, entitiesRepository.get(progressionEntity.id, Game.WOW_CLASSIC))
+            assertEquals(listOf(ThirdPartyCallFailed(anniversaryEntity.id, NotFound)), errors)
+            assertEquals(anniversaryEntity, entitiesRepository.get(anniversaryEntity.id, Game.WOW_CLASSIC))
         }
     }
 
@@ -400,43 +396,6 @@ class WowClassicEntitySynchronizerTest {
     }
 
     @Test
-    fun `a progression character is stored as wow classic mop data read with the mop readers`() {
-        runBlocking {
-            val progressionEntity = basicWowClassicEntity.copy(mode = WowClassicMode.PROGRESSION)
-            stubSuccessfulMopSync(progressionEntity)
-            val dataCacheRepository = DataCacheInMemoryRepository()
-
-            val errors = synchronizer(dataCacheRepository).synchronize(listOf(progressionEntity))
-
-            assertEquals(emptyList<PartialFailure>(), errors)
-            val stored = storedType(dataCacheRepository, progressionEntity)
-            assertEquals("wow_classic_mop", stored.first)
-            val data = json.decodeFromString<WowClassicMopData>(stored.second)
-            assertEquals(getMopCharacterStats().getOrNull(), data.stats)
-            assertEquals(getMopCharacterSpecializations().getOrNull(), data.talents)
-            assertEquals(16, data.items.size)
-            verify(blizzardClient, never()).getCharacterStats(WowClassicMode.PROGRESSION, progressionEntity.region, progressionEntity.realm, progressionEntity.name)
-            verifyNoInteractions(raiderIoClient)
-        }
-    }
-
-    @Test
-    fun `a progression character reuses the items of its newest mop data`() {
-        runBlocking {
-            val progressionEntity = basicWowClassicEntity.copy(mode = WowClassicMode.PROGRESSION)
-            stubSuccessfulMopSync(progressionEntity)
-            val dataCacheRepository = DataCacheInMemoryRepository()
-            val synchronizer = synchronizer(dataCacheRepository)
-
-            synchronizer.synchronize(listOf(progressionEntity))
-            synchronizer.synchronize(listOf(progressionEntity))
-
-            assertEquals(2, dataCacheRepository.state().size)
-            verify(blizzardClient, times(1)).getItem(WowClassicMode.PROGRESSION, progressionEntity.region, 100287)
-        }
-    }
-
-    @Test
     fun `era and anniversary characters are stored as wow classic data`() {
         runBlocking {
             listOf(WowClassicMode.ERA, WowClassicMode.ANNIVERSARY).forEach { mode ->
@@ -455,25 +414,6 @@ class WowClassicEntitySynchronizerTest {
     private suspend fun storedType(dataCacheRepository: DataCacheInMemoryRepository, entity: WowEntity): Pair<String, String> {
         val data = dataCacheRepository.get(entity.id).single().data
         return json.parseToJsonElement(data).jsonObject["type"]!!.jsonPrimitive.content to data
-    }
-
-    private suspend fun stubSuccessfulMopSync(entity: WowEntity) {
-        `when`(blizzardClient.getClassicProfile(WowClassicMode.PROGRESSION, entity.region, entity.realm, entity.name))
-            .thenReturn(getCharacterProfile(entity))
-        `when`(blizzardClient.getCharacterMedia(WowClassicMode.PROGRESSION, entity.region, entity.realm, entity.name))
-            .thenReturn(getCharacterMedia(entity))
-        `when`(blizzardClient.getMopCharacterEquipment(entity.region, entity.realm, entity.name))
-            .thenReturn(getMopCharacterEquipment())
-        `when`(blizzardClient.getMopCharacterStats(entity.region, entity.realm, entity.name))
-            .thenReturn(getMopCharacterStats())
-        `when`(blizzardClient.getMopCharacterSpecializations(entity.region, entity.realm, entity.name))
-            .thenReturn(getMopCharacterSpecializations())
-        getMopCharacterEquipment().getOrNull()!!.forEach { equipped ->
-            `when`(blizzardClient.getItem(WowClassicMode.PROGRESSION, entity.region, equipped.itemId))
-                .thenReturn(Either.Right(getWowItemResponse.toWowItemDetails().copy(id = equipped.itemId)))
-            `when`(blizzardClient.getItemMedia(WowClassicMode.PROGRESSION, entity.region, equipped.itemId))
-                .thenReturn(getItemMedia())
-        }
     }
 
     private suspend fun stubSuccessfulBlizzardSync(

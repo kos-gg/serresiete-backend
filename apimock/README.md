@@ -72,7 +72,7 @@ data that stays the same between syncs.
 
 ## WoW Classic modes
 
-WoW Classic has several modes: `PROGRESSION` (MoP Classic today), `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
+WoW Classic has several modes: `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
 
 - A `WOW_CLASSIC` view needs `"extraArguments": { "type": "wow_classic", "mode": "ERA_HARDCORE", "isGuild": false }`
   (`isGuild` is optional, `false` by default). Without it or with `"type": "wow"` it answers

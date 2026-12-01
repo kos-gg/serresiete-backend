@@ -11,7 +11,7 @@ const GAMES = {
 const GAME_NAMES = Object.keys(GAMES);
 const gameFromParam = (param) => GAME_NAMES.find((g) => GAMES[g].param === param);
 
-const WOW_CLASSIC_MODES = ['PROGRESSION', 'ANNIVERSARY', 'ERA', 'ERA_HARDCORE'];
+const WOW_CLASSIC_MODES = ['ANNIVERSARY', 'ERA', 'ERA_HARDCORE'];
 const WOW_MODES = ['DEFAULT', ...WOW_CLASSIC_MODES];
 const isWowClassicMode = (mode) => WOW_CLASSIC_MODES.includes(mode);
 

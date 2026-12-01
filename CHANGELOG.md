@@ -1,5 +1,13 @@
 # Changelog
 
+## [7.12.0] - 01-12-2026
+
+### Removed
+
+- **MoP Classic**: the `PROGRESSION` WoW Classic mode is gone, together with its Blizzard readers and its
+  `wow_classic_mop` cached data. WoW Classic modes are `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`; sending
+  `PROGRESSION` is rejected like any unknown mode. No stored entity, view or cached data used it.
+
 ## [7.11.0] - 01-12-2026
 
 ### Added

@@ -51,14 +51,14 @@ class WowClassicEntityResolverTest {
     @Test
     fun `looks the character up in the profile of the requested mode`() {
         runBlocking {
-            val progressionRequest = request.copy(mode = WowClassicMode.PROGRESSION)
-            stubProfile(WowClassicMode.PROGRESSION, BlizzardMockHelper.getCharacterProfile(request))
+            val anniversaryRequest = request.copy(mode = WowClassicMode.ANNIVERSARY)
+            stubProfile(WowClassicMode.ANNIVERSARY, BlizzardMockHelper.getCharacterProfile(request))
 
             val resolver = WowClassicEntityResolver(emptyRepository(), blizzardClient)
 
-            resolver.resolve(listOf(progressionRequest))
-                .let { res -> assertEquals(WowClassicMode.PROGRESSION, (res.entities.single().first as WowEntityRequest).mode) }
-            verify(blizzardClient).getClassicProfile(WowClassicMode.PROGRESSION, request.region, request.realm, request.name)
+            resolver.resolve(listOf(anniversaryRequest))
+                .let { res -> assertEquals(WowClassicMode.ANNIVERSARY, (res.entities.single().first as WowEntityRequest).mode) }
+            verify(blizzardClient).getClassicProfile(WowClassicMode.ANNIVERSARY, request.region, request.realm, request.name)
         }
     }
 

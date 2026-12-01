@@ -60,7 +60,6 @@ data class WowEntity(
 @Serializable
 enum class WowClassicMode(private val classicNamespaceSuffix: String?) {
     DEFAULT(null),
-    PROGRESSION("classic"),
     ANNIVERSARY("classicann"),
     ERA("classic1x"),
     ERA_HARDCORE("classic1x");
