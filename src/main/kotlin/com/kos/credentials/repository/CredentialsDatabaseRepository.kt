@@ -8,7 +8,6 @@ import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
 import com.kos.common.ioTransaction
-import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 import java.sql.SQLException
 
 class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepository {
@@ -118,7 +117,7 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
     }
 
     override suspend fun patch(userName: String, request: PatchCredentialRequest) {
-        suspendTransaction {
+        ioTransaction(db) {
             request.password?.let {
                 Users.update({ Users.userName.eq(userName) }) {
                     it[password] = request.password

@@ -6,7 +6,6 @@ import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
 import com.kos.common.ioTransaction
-import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
 class RolesActivitiesDatabaseRepository(private val db: Database) : RolesActivitiesRepository {
 
@@ -43,7 +42,7 @@ class RolesActivitiesDatabaseRepository(private val db: Database) : RolesActivit
     }
 
     override suspend fun getActivitiesFromRole(role: Role): Set<Activity> {
-        return transaction {
+        return ioTransaction(db) {
             RoleActivities.selectAll().where { RoleActivities.role eq role.toString() }.map {
                 it[RoleActivities.activity]
             }.toSet()

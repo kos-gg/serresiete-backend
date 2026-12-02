@@ -7,7 +7,7 @@ import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 
 suspend fun <T> ioTransaction(
-    db: Database? = null,
+    db: Database,
     transactionIsolation: Int? = null,
     statement: suspend JdbcTransaction.() -> T
 ): T = withContext(Dispatchers.IO) { suspendTransaction(db, transactionIsolation, statement = statement) }

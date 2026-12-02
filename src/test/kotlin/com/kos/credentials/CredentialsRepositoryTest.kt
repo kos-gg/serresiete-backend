@@ -1,6 +1,7 @@
 package com.kos.credentials
 
 import com.kos.common.isDefined
+import com.kos.common.whileAnotherDatabaseIsTheDefault
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsInitialState
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRolesInitialState
 import com.kos.credentials.CredentialsTestHelper.encryptedCredentials
@@ -190,5 +191,17 @@ class CredentialsDatabaseRepositoryTest : CredentialsRepositoryTest() {
     @AfterAll
     fun afterAll() {
         embeddedPostgres.close()
+    }
+
+    @Test
+    fun `patching uses the repository's database and not the default one`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(basicCredentialsWithRolesInitialState)
+            whileAnotherDatabaseIsTheDefault {
+                repositoryWithState.patch(user, PatchCredentialRequest("newPassword", setOf(Role.ADMIN)))
+            }
+            assertTrue(repositoryWithState.state().users.contains(Credentials(user, "newPassword")))
+            assertEquals(listOf(Role.ADMIN), repositoryWithState.state().credentialsRoles[user])
+        }
     }
 }
