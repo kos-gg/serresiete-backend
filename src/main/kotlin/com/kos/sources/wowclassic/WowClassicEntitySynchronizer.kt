@@ -8,6 +8,9 @@ import arrow.fx.coroutines.parMapUnordered
 import com.kos.clients.ClientError
 import com.kos.clients.NotFound
 import com.kos.clients.blizzard.BlizzardClient
+import com.kos.clients.wowhead.WowheadClient
+import com.kos.clients.wowhead.WowheadItemDisplay
+import com.kos.common.DynamicCache
 import com.kos.common.WithLogger
 import com.kos.datacache.DataCache
 import com.kos.datacache.domain.*
@@ -42,11 +45,13 @@ class WowClassicEntitySynchronizer(
     private val dataCacheRepository: DataCacheRepository,
     private val blizzardClient: BlizzardClient,
     private val wowItemsDatabaseRepository: WowItemsDatabaseRepository,
+    wowheadClient: WowheadClient,
     private val concurrency: Int = 10,
 ) : EntitySynchronizer, WithLogger("WowClassicEntitySynchronizer") {
 
     override val game: Game = Game.WOW_CLASSIC
     private val cachedData = WowClassicCachedData(dataCacheRepository)
+    private val appearanceResolver = WowAppearanceResolver(wowheadClient)
     override val json: Json = Json {
         serializersModule = SerializersModule {
             polymorphic(Data::class) {
@@ -65,6 +70,7 @@ class WowClassicEntitySynchronizer(
             val dataChannel = Channel<DataCache>()
             val errorChannel = Channel<PartialFailure>()
             val errors = mutableListOf<PartialFailure>()
+            val itemDisplayCache = DynamicCache<Either<ClientError, WowheadItemDisplay>>()
 
             val errorsCollector = launch {
                 errorChannel.consumeAsFlow()
@@ -86,7 +92,7 @@ class WowClassicEntitySynchronizer(
             val cached = wowEntities
                 .asFlow()
                 .parMapUnordered(concurrency) { entity ->
-                    synchronizeWowClassicEntity(entity).mapLeft { ThirdPartyCallFailed(entity.id, it) }
+                    synchronizeWowClassicEntity(entity, itemDisplayCache).mapLeft { ThirdPartyCallFailed(entity.id, it) }
                 }
                 .fold(0) { cached, result ->
                     result.fold(
@@ -118,13 +124,16 @@ class WowClassicEntitySynchronizer(
             errors
         }
 
-    private suspend fun synchronizeWowClassicEntity(entity: WowEntity): Either<ClientError, DataCache?> {
+    private suspend fun synchronizeWowClassicEntity(
+        entity: WowEntity,
+        itemDisplayCache: DynamicCache<Either<ClientError, WowheadItemDisplay>>
+    ): Either<ClientError, DataCache?> {
         val newestCachedData = cachedData.newest(entity.id)
         return when (entity.classicMode) {
-            WowClassicMode.ERA_HARDCORE -> synchronizeHardcoreCharacter(entity, newestCachedData)
+            WowClassicMode.ERA_HARDCORE -> synchronizeHardcoreCharacter(entity, newestCachedData, itemDisplayCache)
             else -> either {
                 val character = getProfile(entity).bind()
-                fetchClassicData(entity, character, newestCachedData).bind().toDataCache(entity)
+                fetchClassicData(entity, character, newestCachedData, itemDisplayCache).bind().toDataCache(entity)
             }
         }
     }
@@ -134,12 +143,14 @@ class WowClassicEntitySynchronizer(
 
     private suspend fun synchronizeHardcoreCharacter(
         entity: WowEntity,
-        newestCachedData: WowClassicData?
+        newestCachedData: WowClassicData?,
+        itemDisplayCache: DynamicCache<Either<ClientError, WowheadItemDisplay>>
     ): Either<ClientError, DataCache?> =
         if (newestCachedData?.isDead == true) Either.Right(null)
         else either {
             val classicData = when (val lookup = lookUpHardcoreCharacter(entity).bind()) {
-                is HardcoreCharacterLookup.Found -> fetchClassicData(entity, lookup.character, newestCachedData).bind()
+                is HardcoreCharacterLookup.Found ->
+                    fetchClassicData(entity, lookup.character, newestCachedData, itemDisplayCache).bind()
                 HardcoreCharacterLookup.Gone -> markAsDead(entity, newestCachedData)
             }
             classicData?.toDataCache(entity)
@@ -176,7 +187,8 @@ class WowClassicEntitySynchronizer(
     private suspend fun fetchClassicData(
         entity: WowEntity,
         character: WowCharacter,
-        newestCachedData: WowClassicData?
+        newestCachedData: WowClassicData?,
+        itemDisplayCache: DynamicCache<Either<ClientError, WowheadItemDisplay>>
     ): Either<ClientError, WowClassicData> = either {
         val avatar = blizzardClient.getCharacterMedia(
             entity.classicMode,
@@ -211,9 +223,30 @@ class WowClassicEntitySynchronizer(
             avatar,
             fetchItems(entity, equippedItems, newestCachedData).bind(),
             stats,
-            WowTalents(specializations)
+            WowTalents(specializations),
+            fetchAppearance(entity, newestCachedData, itemDisplayCache)
         )
     }
+
+    private suspend fun fetchAppearance(
+        entity: WowEntity,
+        newestCachedData: WowClassicData?,
+        itemDisplayCache: DynamicCache<Either<ClientError, WowheadItemDisplay>>
+    ): WowAppearance? =
+        blizzardClient.getCharacterAppearance(entity.classicMode, entity.region, entity.realm, entity.name)
+            .onLeft { logger.warn("Couldn't fetch appearance of wow classic entity ${entity.id}, keeping the cached one: $it") }
+            .map {
+                appearanceResolver.resolve(
+                    it,
+                    entity.classicMode.wowheadEnvironment,
+                    newestCachedData?.appearance,
+                    itemDisplayCache
+                )
+            }
+            .getOrElse { newestCachedData?.appearance }
+
+    private val WowClassicMode.wowheadEnvironment: String
+        get() = if (this == WowClassicMode.ANNIVERSARY) "tbc" else "classic"
 
     private suspend fun fetchItems(
         entity: WowEntity,

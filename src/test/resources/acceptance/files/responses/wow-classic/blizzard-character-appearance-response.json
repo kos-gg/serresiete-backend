@@ -1,0 +1,10 @@
+{
+  "playable_race": {"name": "Undead", "id": 5},
+  "gender": {"type": "MALE", "name": "Male"},
+  "items": [
+    {"id": 7352, "slot": {"type": "SHOULDER", "name": "Shoulders"}, "enchant": 0, "internal_slot_id": 2}
+  ],
+  "customizations": [
+    {"option": {"name": "Skin Color", "id": 58}, "choice": {"id": 913, "display_order": 0}}
+  ]
+}

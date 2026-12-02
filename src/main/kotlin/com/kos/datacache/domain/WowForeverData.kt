@@ -66,7 +66,8 @@ data class WowForeverData(
     val stats: WowStats? = null,
     val avatar: String? = null,
     val pvp: WowForeverPvp? = null,
-    val professions: WowForeverProfessions? = null
+    val professions: WowForeverProfessions? = null,
+    val appearance: WowAppearance? = null
 ) : Data {
     fun orElse(cached: WowForeverData?): WowForeverData = copy(
         items = items ?: cached?.items,
@@ -74,6 +75,7 @@ data class WowForeverData(
         stats = stats ?: cached?.stats,
         avatar = avatar ?: cached?.avatar,
         pvp = pvp ?: cached?.pvp,
-        professions = professions ?: cached?.professions
+        professions = professions ?: cached?.professions,
+        appearance = appearance ?: cached?.appearance
     )
 }

@@ -1,6 +1,8 @@
 package com.kos.sources.wowclassic
 
+import com.kos.datacache.domain.WowAppearance
 import com.kos.datacache.domain.WowClassicData
+import com.kos.datacache.domain.WowCustomization
 import com.kos.datacache.domain.WowItem
 import com.kos.datacache.domain.WowPrice
 import com.kos.datacache.domain.WowStats
@@ -12,6 +14,14 @@ data class WowEquippedItemRef(
     val itemId: Long,
     val slot: String,
     val enchantments: List<String>
+)
+
+data class WowAppearanceItemRef(val itemId: Long, val slot: String)
+
+data class WowCharacterAppearance(
+    val raceId: Long,
+    val customizations: List<WowCustomization>,
+    val items: List<WowAppearanceItemRef>
 )
 
 data class WowItemDetails(
@@ -54,7 +64,8 @@ fun WowCharacter.toWowClassicData(
     avatar: String?,
     items: List<WowItem>,
     stats: WowStats,
-    talents: WowTalents
+    talents: WowTalents,
+    appearance: WowAppearance?
 ) = WowClassicData(
     id,
     name,
@@ -75,7 +86,8 @@ fun WowCharacter.toWowClassicData(
     avatar,
     stats,
     talents,
-    lastLogin
+    lastLogin,
+    appearance
 )
 
 

@@ -12,6 +12,7 @@ import com.kos.datacache.BlizzardMockHelper.getWowCharacterResponse
 import com.kos.datacache.domain.ClassSpec
 import com.kos.datacache.domain.RunDetails
 import com.kos.datacache.domain.RunMember
+import com.kos.datacache.domain.WowCustomization
 import com.kos.datacache.domain.WowForeverProfession
 import com.kos.datacache.domain.WowForeverProfessions
 import com.kos.datacache.domain.WowForeverPvp
@@ -34,6 +35,8 @@ import java.time.ZoneId
 import com.kos.sources.wow.KeystoneBestRun
 import com.kos.sources.wow.MythicKeystoneProfile
 import com.kos.sources.wowforever.WowForeverEquippedItem
+import com.kos.sources.wowclassic.WowAppearanceItemRef
+import com.kos.sources.wowclassic.WowCharacterAppearance
 import com.kos.sources.wowclassic.WowEquippedItemRef
 import com.kos.sources.wowclassic.WowItemDetails
 import io.ktor.client.*
@@ -653,6 +656,38 @@ class BlizzardHttpClientTest {
         assertEquals(Either.Right("1.jpg"), blizzardClient.getForeverItemMedia("eu", 6125))
     }
 
+    private val characterAppearance = WowCharacterAppearance(
+        raceId = 5,
+        customizations = listOf(WowCustomization(58, 913), WowCustomization(60, 948)),
+        items = listOf(WowAppearanceItemRef(7352, "SHOULDER"), WowAppearanceItemRef(16886, "MAIN_HAND"))
+    )
+
+    @Test
+    fun `getCharacterAppearance maps the race, the customizations and the items from the classic namespace`() =
+        runBlocking {
+            givenAValidToken()
+
+            assertEquals(
+                Either.Right(characterAppearance),
+                blizzardClient.getCharacterAppearance(WowClassicMode.ERA, "eu", "realm", "name")
+            )
+        }
+
+    @Test
+    fun `getForeverAppearance maps the race, the customizations and the items from the forever namespace`() =
+        runBlocking {
+            givenAValidToken()
+
+            assertEquals(Either.Right(characterAppearance), blizzardClient.getForeverAppearance("eu", "Siempre", "Tarde"))
+        }
+
+    @Test
+    fun `getForeverAppearance returns not found when blizzard doesn't find the character`() = runBlocking {
+        givenAValidToken()
+
+        assertEquals(Either.Left(NotFound), blizzardClient.getForeverAppearance("eu", "unknown", "tarde"))
+    }
+
     @Test
     fun `classic calls send the namespace of the mode and region without a namespace query parameter`() = runBlocking {
         givenAValidToken()
@@ -667,12 +702,13 @@ class BlizzardHttpClientTest {
         recordingClient.getCharacterEquipment(mode, "us", "realm", "name")
         recordingClient.getCharacterStats(mode, "us", "realm", "name")
         recordingClient.getCharacterSpecializations(mode, "us", "realm", "name")
+        recordingClient.getCharacterAppearance(mode, "us", "realm", "name")
         recordingClient.getClassicGuildRoster(mode, "us", "realm", "guild")
         recordingClient.getItem(mode, "us", 18421)
         recordingClient.getItemMedia(mode, "us", 18421)
 
         assertEquals(
-            List(6) { "profile-classicann-us" } + List(2) { "static-classicann-us" },
+            List(7) { "profile-classicann-us" } + List(2) { "static-classicann-us" },
             engine.requestHistory.map { it.headers["Battlenet-Namespace"] }
         )
         assertTrue(engine.requestHistory.all { it.url.host == "us.api.blizzard.com" })

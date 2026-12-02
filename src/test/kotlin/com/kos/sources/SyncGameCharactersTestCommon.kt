@@ -3,6 +3,7 @@ package com.kos.sources
 import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
 import com.kos.entities.guilds.GuildUpdater
 import com.kos.clients.blizzard.BlizzardClient
+import com.kos.clients.wowhead.WowheadClient
 import com.kos.clients.raiderio.RaiderIoClient
 import com.kos.clients.riot.RiotClient
 import com.kos.datacache.repository.DataCacheInMemoryRepository
@@ -40,6 +41,7 @@ abstract class SyncGameCharactersTestCommon {
     protected val riotClient: RiotClient = mock(RiotClient::class.java)
     protected val blizzardClient: BlizzardClient = mock(BlizzardClient::class.java)
     protected val blizzardDatabaseClient: WowItemsDatabaseRepository = mock(WowItemsDatabaseRepository::class.java)
+    protected val wowheadClient: WowheadClient = mock(WowheadClient::class.java)
 
     protected suspend fun createService(): Pair<EntitiesService, DataCacheRepository> {
         val entitiesRepository = EntitiesInMemoryRepository().withState(

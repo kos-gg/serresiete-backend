@@ -1,6 +1,7 @@
 package com.kos.sources.wowclassic
 
 import arrow.core.Either
+import com.kos.clients.NotFound
 import com.kos.datacache.BlizzardMockHelper
 import com.kos.entities.EntitiesTestHelper
 import com.kos.entities.domain.WowCharacterStatus
@@ -42,7 +43,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
             dataCacheRepository,
             blizzardClient,
             blizzardDatabaseClient,
-
+                wowheadClient
             )
         val spied = spyk(wowClassicEntityCacheService)
         assertWowClassicCacheInvocation(
@@ -78,7 +79,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
             dataCacheRepository,
             blizzardClient,
             blizzardDatabaseClient,
-
+                wowheadClient
             )
         val spied = spyk(wowClassicEntityCacheService)
         assertWowClassicCacheInvocation(
@@ -116,7 +117,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
             dataCacheRepository,
             blizzardClient,
             blizzardDatabaseClient,
-
+                wowheadClient
             )
         val spied = spyk(wowClassicEntityCacheService)
         assertWowClassicCacheInvocation(
@@ -154,7 +155,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
                 dataCacheRepository,
                 blizzardClient,
                 blizzardDatabaseClient,
-
+                    wowheadClient
                 )
             val spied = spyk(wowClassicEntityCacheService)
             assertWowClassicCacheInvocation(
@@ -188,5 +189,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
             .thenReturn(BlizzardMockHelper.getItemMedia())
         `when`(blizzardClient.getItem(entity.mode, entity.region, 18421))
             .thenReturn(BlizzardMockHelper.getWowItemResponse())
+        `when`(blizzardClient.getCharacterAppearance(entity.mode, entity.region, entity.realm, entity.name))
+            .thenReturn(Either.Left(NotFound))
     }
 }

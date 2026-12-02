@@ -8,6 +8,11 @@ import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toWowCharacter
 import com.kos.clients.blizzard.toWowItemDetails
+import com.kos.clients.wowhead.WowheadClient
+import com.kos.clients.wowhead.WowheadItemDisplay
+import com.kos.datacache.domain.WowAppearance
+import com.kos.datacache.domain.WowAppearanceItem
+import com.kos.datacache.domain.WowCustomization
 import com.kos.datacache.domain.WowClassicData
 import com.kos.datacache.BlizzardMockHelper.getCharacterEquipment
 import com.kos.datacache.BlizzardMockHelper.getCharacterMedia
@@ -35,6 +40,7 @@ import com.kos.views.ViewsTestHelper.basicSimpleWowClassicView
 import com.kos.views.repository.ViewsInMemoryRepository
 import com.kos.views.repository.ViewsState
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -47,6 +53,7 @@ import com.kos.entities.domain.WowCharacterStatus
 class WowClassicEntitySynchronizerTest {
     private val blizzardClient = mock(BlizzardClient::class.java)
     private val wowItemsDatabaseRepository = mock(WowItemsDatabaseRepository::class.java)
+    private val wowheadClient = mock(WowheadClient::class.java)
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -238,7 +245,7 @@ class WowClassicEntitySynchronizerTest {
     }
 
     private fun synchronizer(dataCacheRepository: DataCacheInMemoryRepository) =
-        WowClassicEntitySynchronizer(dataCacheRepository, blizzardClient, wowItemsDatabaseRepository)
+        WowClassicEntitySynchronizer(dataCacheRepository, blizzardClient, wowItemsDatabaseRepository, wowheadClient)
 
     private suspend fun stubStatus(entity: WowEntity, status: Either<ClientError, WowCharacterStatus>) {
         `when`(blizzardClient.getClassicCharacterStatus(entity.mode, entity.region, entity.realm, entity.name))
@@ -263,7 +270,8 @@ class WowClassicEntitySynchronizerTest {
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 blizzardClient,
-                wowItemsDatabaseRepository
+                wowItemsDatabaseRepository,
+                wowheadClient
             ).synchronize(listOf(basicWowClassicEntity))
 
             assertEquals(emptyList<PartialFailure>(), errors)
@@ -283,7 +291,8 @@ class WowClassicEntitySynchronizerTest {
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 blizzardClient,
-                wowItemsDatabaseRepository
+                wowItemsDatabaseRepository,
+                wowheadClient
             ).synchronize(listOf(basicWowClassicEntity))
 
             assertEquals(listOf(ThirdPartyCallFailed(basicWowClassicEntity.id, TimeoutError("timeout"))), errors)
@@ -304,7 +313,8 @@ class WowClassicEntitySynchronizerTest {
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 blizzardClient,
-                wowItemsDatabaseRepository
+                wowItemsDatabaseRepository,
+                wowheadClient
             ).synchronize(listOf(eraEntity))
 
             assertEquals(listOf(ThirdPartyCallFailed(eraEntity.id, NotFound)), errors)
@@ -332,7 +342,8 @@ class WowClassicEntitySynchronizerTest {
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 blizzardClient,
-                wowItemsDatabaseRepository
+                wowItemsDatabaseRepository,
+                wowheadClient
             ).synchronize(listOf(anniversaryEntity))
 
             assertEquals(listOf(ThirdPartyCallFailed(anniversaryEntity.id, NotFound)), errors)
@@ -350,7 +361,8 @@ class WowClassicEntitySynchronizerTest {
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 blizzardClient,
-                wowItemsDatabaseRepository
+                wowItemsDatabaseRepository,
+                wowheadClient
             ).synchronize(listOf(eraEntity))
 
             assertEquals(emptyList<PartialFailure>(), errors)
@@ -370,7 +382,8 @@ class WowClassicEntitySynchronizerTest {
             val errors = WowClassicEntitySynchronizer(
                 dataCacheRepository,
                 blizzardClient,
-                wowItemsDatabaseRepository
+                wowItemsDatabaseRepository,
+                wowheadClient
             ).synchronize(listOf(anniversaryEntity))
 
             assertEquals(emptyList<PartialFailure>(), errors)
@@ -427,5 +440,143 @@ class WowClassicEntitySynchronizerTest {
             .thenReturn(getItemMedia())
         `when`(blizzardClient.getItem(entity.mode, entity.region, 18421))
             .thenReturn(getWowItemResponse())
+        `when`(blizzardClient.getCharacterAppearance(entity.mode, entity.region, entity.realm, entity.name))
+            .thenReturn(Either.Right(appearance))
+        `when`(wowheadClient.getItemDisplay("classic", shoulders.itemId)).thenReturn(Either.Right(shouldersDisplay))
+        `when`(wowheadClient.getItemDisplay("classic", sword.itemId)).thenReturn(Either.Right(swordDisplay))
+        `when`(wowheadClient.getItemDisplay("tbc", shoulders.itemId)).thenReturn(Either.Right(shouldersDisplay))
+        `when`(wowheadClient.getItemDisplay("tbc", sword.itemId)).thenReturn(Either.Right(swordDisplay))
+    }
+
+    private val shoulders = WowAppearanceItemRef(7352, "SHOULDER")
+    private val sword = WowAppearanceItemRef(16886, "MAIN_HAND")
+    private val shouldersDisplay = WowheadItemDisplay(4593, 3)
+    private val swordDisplay = WowheadItemDisplay(28586, 13)
+    private val customizations = listOf(WowCustomization(58, 913), WowCustomization(60, 948))
+    private val appearance = WowCharacterAppearance(5, customizations, listOf(shoulders, sword))
+    private val shouldersAppearance = WowAppearanceItem(7352, "SHOULDER", 4593, 3)
+    private val swordAppearance = WowAppearanceItem(16886, "MAIN_HAND", 28586, 13)
+
+    private fun cachedDataWith(appearance: WowAppearance): DataCache =
+        wowClassicDataCache.copy(
+            data = json.encodeToString(
+                json.decodeFromString<WowClassicData>(wowClassicDataCache.data).copy(appearance = appearance)
+            )
+        )
+
+    @Test
+    fun `the appearance is stored with the wowhead display of every item`() {
+        runBlocking {
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            val dataCacheRepository = DataCacheInMemoryRepository()
+
+            val errors = synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            assertEquals(emptyList<PartialFailure>(), errors)
+            assertEquals(
+                WowAppearance(5, customizations, listOf(shouldersAppearance, swordAppearance)),
+                newestData(dataCacheRepository).appearance
+            )
+        }
+    }
+
+    @Test
+    fun `anniversary characters take their item displays from wowhead tbc`() {
+        runBlocking {
+            val anniversaryEntity = basicWowClassicEntity.copy(mode = WowClassicMode.ANNIVERSARY)
+            stubSuccessfulBlizzardSync(anniversaryEntity)
+
+            synchronizer(DataCacheInMemoryRepository()).synchronize(listOf(anniversaryEntity))
+
+            verify(wowheadClient).getItemDisplay("tbc", shoulders.itemId)
+            verify(wowheadClient, never()).getItemDisplay("classic", shoulders.itemId)
+        }
+    }
+
+    @Test
+    fun `an item whose display could not be fetched from wowhead is left out of the appearance`() {
+        runBlocking {
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            `when`(wowheadClient.getItemDisplay("classic", shoulders.itemId)).thenReturn(Either.Left(TimeoutError("timeout")))
+            val dataCacheRepository = DataCacheInMemoryRepository()
+
+            val errors = synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            assertEquals(emptyList<PartialFailure>(), errors)
+            assertEquals(listOf(swordAppearance), newestData(dataCacheRepository).appearance?.items)
+        }
+    }
+
+    @Test
+    fun `an item without display in wowhead is left out of the appearance`() {
+        runBlocking {
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            `when`(wowheadClient.getItemDisplay("classic", shoulders.itemId)).thenReturn(Either.Right(WowheadItemDisplay(0, 3)))
+            val dataCacheRepository = DataCacheInMemoryRepository()
+
+            synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            assertEquals(listOf(swordAppearance), newestData(dataCacheRepository).appearance?.items)
+        }
+    }
+
+    @Test
+    fun `when the appearance could not be fetched the sync succeeds keeping the cached appearance`() {
+        runBlocking {
+            val cachedAppearance = WowAppearance(5, customizations, listOf(shouldersAppearance))
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            `when`(blizzardClient.getCharacterAppearance(hardcoreEntity.mode, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name))
+                .thenReturn(Either.Left(TimeoutError("timeout")))
+            val dataCacheRepository = DataCacheInMemoryRepository().withState(listOf(cachedDataWith(cachedAppearance)))
+
+            val errors = synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            assertEquals(emptyList<PartialFailure>(), errors)
+            assertEquals(2, dataCacheRepository.state().size)
+            assertEquals(cachedAppearance, newestData(dataCacheRepository).appearance)
+        }
+    }
+
+    @Test
+    fun `when the appearance could not be fetched and there is no cached appearance, the appearance is unknown`() {
+        runBlocking {
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            `when`(blizzardClient.getCharacterAppearance(hardcoreEntity.mode, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name))
+                .thenReturn(Either.Left(NotFound))
+            val dataCacheRepository = DataCacheInMemoryRepository()
+
+            val errors = synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            assertEquals(emptyList<PartialFailure>(), errors)
+            assertEquals(null, newestData(dataCacheRepository).appearance)
+        }
+    }
+
+    @Test
+    fun `displays of items already in the cached appearance are not asked to wowhead again`() {
+        runBlocking {
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            val dataCacheRepository = DataCacheInMemoryRepository()
+                .withState(listOf(cachedDataWith(WowAppearance(5, customizations, listOf(shouldersAppearance)))))
+
+            synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            verify(wowheadClient, never()).getItemDisplay("classic", shoulders.itemId)
+            verify(wowheadClient).getItemDisplay("classic", sword.itemId)
+            assertEquals(listOf(shouldersAppearance, swordAppearance), newestData(dataCacheRepository).appearance?.items)
+        }
+    }
+
+    @Test
+    fun `an item display shared by several characters of the same sync is asked to wowhead only once`() {
+        runBlocking {
+            val otherEntity = basicWowClassicEntity.copy(id = 2, name = "otro", blizzardId = 2)
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            stubSuccessfulBlizzardSync(otherEntity)
+
+            synchronizer(DataCacheInMemoryRepository()).synchronize(listOf(hardcoreEntity, otherEntity))
+
+            verify(wowheadClient, times(1)).getItemDisplay("classic", shoulders.itemId)
+        }
     }
 }

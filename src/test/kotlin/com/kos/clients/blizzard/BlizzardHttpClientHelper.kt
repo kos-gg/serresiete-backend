@@ -95,6 +95,12 @@ object BlizzardHttpClientHelper {
             .bufferedReader(Charsets.UTF_8)
             .use { it.readText() }
 
+    private val characterAppearanceResponse: String =
+        object {}.javaClass.classLoader
+            .getResourceAsStream("unit/wow/blizzard-character-appearance-response.json")!!
+            .bufferedReader(Charsets.UTF_8)
+            .use { it.readText() }
+
     private const val NOT_FOUND = """{"code":404,"type":"BLZWEBAPI00000404","detail":"Not Found"}"""
 
     val client = HttpClient(MockEngine) {
@@ -136,6 +142,16 @@ object BlizzardHttpClientHelper {
                             respond(foreverStatisticsResponse, HttpStatusCode.OK)
                         else respond(NOT_FOUND, HttpStatusCode.NotFound)
 
+                    "/profile/wow/character/siempre-tarde/appearance" ->
+                        if (request.headers["Battlenet-Namespace"] == "profile-forever-eu")
+                            respond(characterAppearanceResponse, HttpStatusCode.OK)
+                        else respond(NOT_FOUND, HttpStatusCode.NotFound)
+
+                    "/profile/wow/character/realm/name/appearance" ->
+                        if (request.headers["Battlenet-Namespace"] == "profile-classic1x-eu")
+                            respond(characterAppearanceResponse, HttpStatusCode.OK)
+                        else respond(NOT_FOUND, HttpStatusCode.NotFound)
+
                     "/profile/wow/character/siempre-tarde/pvp-summary" ->
                         if (request.headers["Battlenet-Namespace"] == "profile-forever-eu")
                             respond(foreverPvpSummaryResponse, HttpStatusCode.OK)
@@ -174,7 +190,8 @@ object BlizzardHttpClientHelper {
                     "/profile/wow/character/unknown-tarde/statistics",
                     "/profile/wow/character/unknown-tarde/character-media",
                     "/profile/wow/character/unknown-tarde/pvp-summary",
-                    "/profile/wow/character/unknown-tarde/professions" ->
+                    "/profile/wow/character/unknown-tarde/professions",
+                    "/profile/wow/character/unknown-tarde/appearance" ->
                         respond(NOT_FOUND, HttpStatusCode.NotFound)
 
                     "/profile/wow/character/realm/name" ->
