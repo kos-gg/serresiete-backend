@@ -423,7 +423,7 @@ test('classic and forever characters carry an appearance matching their race, or
   const service = await login('service');
   const raceIds = { Human: 1, Orc: 2, Dwarf: 3, 'Night Elf': 4, Undead: 5, Tauren: 6, Gnome: 7, Troll: 8 };
   const slots = ['HEAD', 'SHOULDER', 'SHIRT', 'CHEST', 'WAIST', 'LEGS', 'FEET', 'WRIST', 'HANDS', 'BACK', 'MAIN_HAND',
-    'OFF_HAND', 'RANGED', 'TABARD', 'NECK', 'FINGER_1', 'FINGER_2', 'TRINKET_1', 'TRINKET_2'];
+    'OFF_HAND', 'RANGED', 'TABARD'];
   const views = ['wow-classic-view', '7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d', '9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d'];
   for (const id of views) {
     for (const path of ['data', 'cached-data']) {
@@ -435,9 +435,8 @@ test('classic and forever characters carry an appearance matching their race, or
         assert.ok(appearance.customizations.every((c) => Object.keys(c).join() === 'optionId,choiceId' &&
           Number.isInteger(c.optionId) && Number.isInteger(c.choiceId)));
         assert.ok(appearance.items.length > 0);
-        assert.ok(appearance.items.every((i) => Object.keys(i).join() === 'itemId,slot,displayId,inventoryType' &&
-          Number.isInteger(i.itemId) && slots.includes(i.slot) && Number.isInteger(i.displayId) &&
-          Number.isInteger(i.inventoryType)));
+        assert.ok(appearance.items.every((i) => Object.keys(i).join() === 'itemId,slot' &&
+          Number.isInteger(i.itemId) && slots.includes(i.slot)));
       }
       assert.ok(characters.some((c) => c.appearance != null), id);
     }
