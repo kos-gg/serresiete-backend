@@ -616,7 +616,89 @@
           }
         ]
       },
-      "lastLogin": "2025-01-09T00:25:55+01:00"
+      "lastLogin": "2025-01-09T00:25:55+01:00",
+      "appearance": {
+        "raceId": 3,
+        "customizations": [
+          {
+            "optionId": 35,
+            "choiceId": 17433
+          },
+          {
+            "optionId": 36,
+            "choiceId": 17449
+          },
+          {
+            "optionId": 37,
+            "choiceId": 17455
+          },
+          {
+            "optionId": 38,
+            "choiceId": 17473
+          },
+          {
+            "optionId": 39,
+            "choiceId": 17477
+          }
+        ],
+        "items": [
+          {
+            "slot": "HEAD",
+            "displayId": 27804,
+            "inventoryType": 1
+          },
+          {
+            "slot": "SHOULDER",
+            "displayId": 10177,
+            "inventoryType": 3
+          },
+          {
+            "slot": "CHEST",
+            "displayId": 25203,
+            "inventoryType": 5
+          },
+          {
+            "slot": "WAIST",
+            "displayId": 5716,
+            "inventoryType": 6
+          },
+          {
+            "slot": "LEGS",
+            "displayId": 7622,
+            "inventoryType": 7
+          },
+          {
+            "slot": "FEET",
+            "displayId": 28660,
+            "inventoryType": 8
+          },
+          {
+            "slot": "WRIST",
+            "displayId": 30426,
+            "inventoryType": 9
+          },
+          {
+            "slot": "HANDS",
+            "displayId": 17689,
+            "inventoryType": 10
+          },
+          {
+            "slot": "BACK",
+            "displayId": 23097,
+            "inventoryType": 16
+          },
+          {
+            "slot": "MAIN_HAND",
+            "displayId": 20256,
+            "inventoryType": 17
+          },
+          {
+            "slot": "RANGED",
+            "displayId": 28518,
+            "inventoryType": 15
+          }
+        ]
+      }
     },
     {
       "type": "wow_classic",
@@ -1244,7 +1326,94 @@
           }
         ]
       },
-      "lastLogin": "2025-01-06T23:59:29+01:00"
+      "lastLogin": "2025-01-06T23:59:29+01:00",
+      "appearance": {
+        "raceId": 1,
+        "customizations": [
+          {
+            "optionId": 9,
+            "choiceId": 17161
+          },
+          {
+            "optionId": 10,
+            "choiceId": 17173
+          },
+          {
+            "optionId": 11,
+            "choiceId": 17185
+          },
+          {
+            "optionId": 12,
+            "choiceId": 17197
+          },
+          {
+            "optionId": 13,
+            "choiceId": 17207
+          }
+        ],
+        "items": [
+          {
+            "slot": "HEAD",
+            "displayId": 2457,
+            "inventoryType": 1
+          },
+          {
+            "slot": "SHOULDER",
+            "displayId": 29964,
+            "inventoryType": 3
+          },
+          {
+            "slot": "CHEST",
+            "displayId": 22442,
+            "inventoryType": 5
+          },
+          {
+            "slot": "WAIST",
+            "displayId": 29959,
+            "inventoryType": 6
+          },
+          {
+            "slot": "LEGS",
+            "displayId": 24162,
+            "inventoryType": 7
+          },
+          {
+            "slot": "FEET",
+            "displayId": 9017,
+            "inventoryType": 8
+          },
+          {
+            "slot": "WRIST",
+            "displayId": 29961,
+            "inventoryType": 9
+          },
+          {
+            "slot": "HANDS",
+            "displayId": 3979,
+            "inventoryType": 10
+          },
+          {
+            "slot": "BACK",
+            "displayId": 26278,
+            "inventoryType": 16
+          },
+          {
+            "slot": "MAIN_HAND",
+            "displayId": 29769,
+            "inventoryType": 13
+          },
+          {
+            "slot": "OFF_HAND",
+            "displayId": 25619,
+            "inventoryType": 13
+          },
+          {
+            "slot": "RANGED",
+            "displayId": 28557,
+            "inventoryType": 15
+          }
+        ]
+      }
     },
     {
       "type": "wow_classic",
@@ -1822,7 +1991,94 @@
           }
         ]
       },
-      "lastLogin": "2025-01-09T11:00:15+01:00"
+      "lastLogin": "2025-01-09T11:00:15+01:00",
+      "appearance": {
+        "raceId": 1,
+        "customizations": [
+          {
+            "optionId": 14,
+            "choiceId": 17216
+          },
+          {
+            "optionId": 15,
+            "choiceId": 17228
+          },
+          {
+            "optionId": 16,
+            "choiceId": 17243
+          },
+          {
+            "optionId": 17,
+            "choiceId": 17262
+          },
+          {
+            "optionId": 18,
+            "choiceId": 17272
+          }
+        ],
+        "items": [
+          {
+            "slot": "HEAD",
+            "displayId": 15321,
+            "inventoryType": 1
+          },
+          {
+            "slot": "SHOULDER",
+            "displayId": 3169,
+            "inventoryType": 3
+          },
+          {
+            "slot": "CHEST",
+            "displayId": 4451,
+            "inventoryType": 5
+          },
+          {
+            "slot": "WAIST",
+            "displayId": 28302,
+            "inventoryType": 6
+          },
+          {
+            "slot": "LEGS",
+            "displayId": 5469,
+            "inventoryType": 7
+          },
+          {
+            "slot": "FEET",
+            "displayId": 4440,
+            "inventoryType": 8
+          },
+          {
+            "slot": "WRIST",
+            "displayId": 15413,
+            "inventoryType": 9
+          },
+          {
+            "slot": "HANDS",
+            "displayId": 11175,
+            "inventoryType": 10
+          },
+          {
+            "slot": "BACK",
+            "displayId": 15110,
+            "inventoryType": 16
+          },
+          {
+            "slot": "MAIN_HAND",
+            "displayId": 12284,
+            "inventoryType": 13
+          },
+          {
+            "slot": "OFF_HAND",
+            "displayId": 1930,
+            "inventoryType": 13
+          },
+          {
+            "slot": "RANGED",
+            "displayId": 20664,
+            "inventoryType": 15
+          }
+        ]
+      }
     },
     {
       "type": "wow_classic",
@@ -2897,7 +3153,99 @@
           }
         ]
       },
-      "lastLogin": "2025-01-09T09:52:12+01:00"
+      "lastLogin": "2025-01-09T09:52:12+01:00",
+      "appearance": {
+        "raceId": 1,
+        "customizations": [
+          {
+            "optionId": 9,
+            "choiceId": 17161
+          },
+          {
+            "optionId": 10,
+            "choiceId": 17173
+          },
+          {
+            "optionId": 11,
+            "choiceId": 17185
+          },
+          {
+            "optionId": 12,
+            "choiceId": 17197
+          },
+          {
+            "optionId": 13,
+            "choiceId": 17207
+          }
+        ],
+        "items": [
+          {
+            "slot": "HEAD",
+            "displayId": 2457,
+            "inventoryType": 1
+          },
+          {
+            "slot": "SHOULDER",
+            "displayId": 24727,
+            "inventoryType": 3
+          },
+          {
+            "slot": "SHIRT",
+            "displayId": 10840,
+            "inventoryType": 4
+          },
+          {
+            "slot": "CHEST",
+            "displayId": 3831,
+            "inventoryType": 5
+          },
+          {
+            "slot": "WAIST",
+            "displayId": 14853,
+            "inventoryType": 6
+          },
+          {
+            "slot": "LEGS",
+            "displayId": 8160,
+            "inventoryType": 7
+          },
+          {
+            "slot": "FEET",
+            "displayId": 4622,
+            "inventoryType": 8
+          },
+          {
+            "slot": "WRIST",
+            "displayId": 8410,
+            "inventoryType": 9
+          },
+          {
+            "slot": "HANDS",
+            "displayId": 9543,
+            "inventoryType": 10
+          },
+          {
+            "slot": "BACK",
+            "displayId": 24013,
+            "inventoryType": 16
+          },
+          {
+            "slot": "MAIN_HAND",
+            "displayId": 25646,
+            "inventoryType": 21
+          },
+          {
+            "slot": "OFF_HAND",
+            "displayId": 25647,
+            "inventoryType": 22
+          },
+          {
+            "slot": "RANGED",
+            "displayId": 28515,
+            "inventoryType": 15
+          }
+        ]
+      }
     }
   ]
 }

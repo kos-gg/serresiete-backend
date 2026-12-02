@@ -419,6 +419,33 @@ test('view data: typed payload per game, unpublished views and missing activity'
   problem(await call('GET', '/views/lol-view/data', { token: await login('eric') }), 403, 'FORBIDDEN');
 });
 
+test('classic and forever characters carry an appearance matching their race, or none', async () => {
+  const service = await login('service');
+  const raceIds = { Human: 1, Orc: 2, Dwarf: 3, 'Night Elf': 4, Undead: 5, Tauren: 6, Gnome: 7, Troll: 8 };
+  const slots = ['HEAD', 'SHOULDER', 'SHIRT', 'CHEST', 'WAIST', 'LEGS', 'FEET', 'WRIST', 'HANDS', 'BACK', 'MAIN_HAND',
+    'OFF_HAND', 'RANGED', 'TABARD', 'NECK', 'FINGER_1', 'FINGER_2', 'TRINKET_1', 'TRINKET_2'];
+  const views = ['wow-classic-view', '7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d', '9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d'];
+  for (const id of views) {
+    for (const path of ['data', 'cached-data']) {
+      const characters = (await call('GET', `/views/${id}/${path}`, { token: service })).body.data;
+      for (const { appearance, race } of characters.filter((c) => c.appearance != null)) {
+        assert.deepEqual(Object.keys(appearance), ['raceId', 'customizations', 'items']);
+        assert.equal(appearance.raceId, raceIds[race]);
+        assert.ok(appearance.customizations.length > 0);
+        assert.ok(appearance.customizations.every((c) => Object.keys(c).join() === 'optionId,choiceId' &&
+          Number.isInteger(c.optionId) && Number.isInteger(c.choiceId)));
+        assert.ok(appearance.items.length > 0);
+        assert.ok(appearance.items.every((i) => Object.keys(i).join() === 'slot,displayId,inventoryType' &&
+          slots.includes(i.slot) && Number.isInteger(i.displayId) && Number.isInteger(i.inventoryType)));
+      }
+      assert.ok(characters.some((c) => c.appearance != null), id);
+    }
+  }
+  const classic = (await call('GET', '/views/wow-classic-view/data', { token: service })).body.data;
+  assert.equal(classic.find((c) => c.name === 'GelatoAlbert').appearance, undefined);
+  assert.equal(classic.find((c) => c.name === 'Marielle').appearance.raceId, 3);
+});
+
 // --- Operations ------------------------------------------------------------------------------
 
 test('operations are visible to their owner and to whoever can see any', async () => {
