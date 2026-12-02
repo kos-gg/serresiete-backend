@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 data class WowCustomization(val optionId: Long, val choiceId: Long)
 
 @Serializable
-data class WowAppearanceItem(val itemId: Long, val slot: String, val displayId: Long, val inventoryType: Int)
+data class WowAppearanceItem(val itemId: Long, val slot: String)
 
 @Serializable
 data class WowAppearance(

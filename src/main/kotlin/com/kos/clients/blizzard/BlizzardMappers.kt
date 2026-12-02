@@ -11,8 +11,6 @@ import com.kos.entities.domain.GuildRosterMember
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import com.kos.sources.wowclassic.WowAppearanceItemRef
-import com.kos.sources.wowclassic.WowCharacterAppearance
 import com.kos.sources.wowclassic.WowEquippedItemRef
 import com.kos.sources.wowclassic.WowItemDetails
 import com.kos.entities.domain.WowCharacter
@@ -85,10 +83,10 @@ fun GetWowMediaResponse.asset(key: String): String? = assets.find { it.key == ke
 fun GetWowEquipmentResponse.toEquippedItemRefs() =
     equippedItems.map { WowEquippedItemRef(it.item.id, it.slot.name, it.enchantments) }
 
-fun GetWowCharacterAppearanceResponse.toWowCharacterAppearance() = WowCharacterAppearance(
+fun GetWowCharacterAppearanceResponse.toWowAppearance() = WowAppearance(
     raceId = playableRace.id,
     customizations = customizations.map { WowCustomization(it.option.id, it.choice.id) },
-    items = items.map { WowAppearanceItemRef(it.id, it.slot.type) }
+    items = items.map { WowAppearanceItem(it.id, it.slot.type) }
 )
 
 fun GetWowForeverEquipmentResponse.toWowForeverEquippedItems() =

@@ -8,7 +8,6 @@ import com.kos.clients.ClientError
 import com.kos.clients.NotFound
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.wowhead.WowheadClient
-import com.kos.clients.wowhead.WowheadItemDisplay
 import com.kos.common.DynamicCache
 import com.kos.common.WithLogger
 import com.kos.datacache.DataCache
@@ -20,8 +19,7 @@ import com.kos.entities.domain.Entity
 import com.kos.entities.domain.WowForeverCharacter
 import com.kos.entities.domain.WowForeverEntity
 import com.kos.entities.sync.EntitySynchronizer
-import com.kos.sources.wowclassic.WowAppearanceResolver
-import com.kos.sources.wowclassic.WowCharacterAppearance
+import com.kos.sources.wowclassic.withoutSlotsWithoutModel
 import com.kos.sources.wowforever.media.WowForeverMedia
 import com.kos.sources.wowforever.media.WowForeverMediaKind
 import com.kos.sources.wowforever.media.WowForeverMediaRepository
@@ -50,7 +48,6 @@ class WowForeverEntitySynchronizer(
 ) : EntitySynchronizer, WithLogger("WowForeverEntitySynchronizer") {
 
     override val game: Game = Game.WOW_FOREVER
-    private val appearanceResolver = WowAppearanceResolver(wowheadClient)
     override val json: Json = Json {
         serializersModule = SerializersModule {
             polymorphic(Data::class) {
@@ -69,7 +66,6 @@ class WowForeverEntitySynchronizer(
             val dataChannel = Channel<DataCache>()
             val iconCache = DynamicCache<Either<ClientError, String?>>()
             val itemLevelCache = DynamicCache<Either<ClientError, Int>>()
-            val itemDisplayCache = DynamicCache<Either<ClientError, WowheadItemDisplay>>()
             val errorChannel = Channel<PartialFailure>()
 
             val errorsCollector = async {
@@ -90,8 +86,7 @@ class WowForeverEntitySynchronizer(
             val start = OffsetDateTime.now()
             wowForeverEntities.asFlow()
                 .parMapUnordered(concurrency) { entity ->
-                    synchronizeEntity(entity, iconCache, itemLevelCache, itemDisplayCache)
-                        .mapLeft { ThirdPartyCallFailed(entity.id, it) }
+                    synchronizeEntity(entity, iconCache, itemLevelCache).mapLeft { ThirdPartyCallFailed(entity.id, it) }
                 }
                 .collect { result ->
                     result.fold(
@@ -118,8 +113,7 @@ class WowForeverEntitySynchronizer(
     private suspend fun synchronizeEntity(
         entity: WowForeverEntity,
         iconCache: DynamicCache<Either<ClientError, String?>>,
-        itemLevelCache: DynamicCache<Either<ClientError, Int>>,
-        itemDisplayCache: DynamicCache<Either<ClientError, WowheadItemDisplay>>
+        itemLevelCache: DynamicCache<Either<ClientError, Int>>
     ): Either<ClientError, DataCache> = either {
         val profile = blizzardClient.getForeverProfile(entity.region, entity.name, entity.surname).bind()
         val cachedData = getCachedData(entity.id)
@@ -140,7 +134,7 @@ class WowForeverEntitySynchronizer(
                     it.appearance
                 )
             }
-            ?: fetchDetails(entity, profile, cachedData, itemLevelCache, itemDisplayCache)
+            ?: fetchDetails(entity, profile, cachedData, itemLevelCache)
 
         DataCache(
             entity.id,
@@ -260,8 +254,7 @@ class WowForeverEntitySynchronizer(
         entity: WowForeverEntity,
         profile: WowForeverCharacter,
         cachedData: WowForeverData?,
-        itemLevelCache: DynamicCache<Either<ClientError, Int>>,
-        itemDisplayCache: DynamicCache<Either<ClientError, WowheadItemDisplay>>
+        itemLevelCache: DynamicCache<Either<ClientError, Int>>
     ): WowForeverData {
         val equipment = getEquipment(entity).map { withItemLevels(it, cachedData?.items, itemLevelCache) }
         val specializations = getSpecializations(entity)
@@ -286,9 +279,7 @@ class WowForeverEntitySynchronizer(
             avatar = avatar.getOrNull(),
             pvp = pvp.getOrNull(),
             professions = professions.getOrNull(),
-            appearance = appearance.getOrNull()?.let {
-                appearanceResolver.resolve(it, "forever", cachedData?.appearance, itemDisplayCache)
-            }
+            appearance = appearance.getOrNull()?.withoutSlotsWithoutModel()
         ).orElse(cachedData)
 
         val everyDetailFetched =
@@ -394,7 +385,7 @@ class WowForeverEntitySynchronizer(
             .missingWhenNotFound()
             .onLeft { logger.warn("Couldn't fetch professions of wow forever entity ${entity.id}: $it") }
 
-    private suspend fun getAppearance(entity: WowForeverEntity): Either<ClientError, WowCharacterAppearance?> =
+    private suspend fun getAppearance(entity: WowForeverEntity): Either<ClientError, WowAppearance?> =
         blizzardClient.getForeverAppearance(entity.region, entity.name, entity.surname)
             .missingWhenNotFound()
             .onLeft { logger.warn("Couldn't fetch appearance of wow forever entity ${entity.id}: $it") }

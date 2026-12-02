@@ -45,12 +45,6 @@ val mockHttpClient = HttpClient(MockEngine) {
                         json
                     )
 
-                request.url.host == "www.wowhead.com" ->
-                    respond(
-                        """<wowhead><item><icon displayId="4593">inv_shoulder_06</icon><inventorySlot id="3">Shoulder</inventorySlot></item></wowhead>""",
-                        HttpStatusCode.OK
-                    )
-
                 path.endsWith("/appearance") ->
                     respond(
                         readResource("acceptance/files/responses/wow-classic/blizzard-character-appearance-response.json"),

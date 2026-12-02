@@ -43,7 +43,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
             dataCacheRepository,
             blizzardClient,
             blizzardDatabaseClient,
-                wowheadClient
+
             )
         val spied = spyk(wowClassicEntityCacheService)
         assertWowClassicCacheInvocation(
@@ -79,7 +79,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
             dataCacheRepository,
             blizzardClient,
             blizzardDatabaseClient,
-                wowheadClient
+
             )
         val spied = spyk(wowClassicEntityCacheService)
         assertWowClassicCacheInvocation(
@@ -117,7 +117,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
             dataCacheRepository,
             blizzardClient,
             blizzardDatabaseClient,
-                wowheadClient
+
             )
         val spied = spyk(wowClassicEntityCacheService)
         assertWowClassicCacheInvocation(
@@ -155,7 +155,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
                 dataCacheRepository,
                 blizzardClient,
                 blizzardDatabaseClient,
-                    wowheadClient
+
                 )
             val spied = spyk(wowClassicEntityCacheService)
             assertWowClassicCacheInvocation(

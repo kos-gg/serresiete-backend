@@ -2,7 +2,6 @@ package com.kos.sources.wowclassic
 
 import com.kos.datacache.domain.WowAppearance
 import com.kos.datacache.domain.WowClassicData
-import com.kos.datacache.domain.WowCustomization
 import com.kos.datacache.domain.WowItem
 import com.kos.datacache.domain.WowPrice
 import com.kos.datacache.domain.WowStats
@@ -16,13 +15,9 @@ data class WowEquippedItemRef(
     val enchantments: List<String>
 )
 
-data class WowAppearanceItemRef(val itemId: Long, val slot: String)
+private val slotsWithoutModel = setOf("NECK", "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2")
 
-data class WowCharacterAppearance(
-    val raceId: Long,
-    val customizations: List<WowCustomization>,
-    val items: List<WowAppearanceItemRef>
-)
+fun WowAppearance.withoutSlotsWithoutModel() = copy(items = items.filterNot { it.slot in slotsWithoutModel })
 
 data class WowItemDetails(
     val id: Long,

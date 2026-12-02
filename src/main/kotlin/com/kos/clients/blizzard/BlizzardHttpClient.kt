@@ -7,6 +7,7 @@ import com.kos.clients.blizzard.BlizzardHttpClient.BlizzardHttpClientConstants.B
 import com.kos.clients.domain.*
 import com.kos.clients.fetchFromApi
 import com.kos.common.WithLogger
+import com.kos.datacache.domain.WowAppearance
 import com.kos.datacache.domain.WowForeverProfessions
 import com.kos.datacache.domain.WowForeverPvp
 import com.kos.datacache.domain.WowForeverSpecialization
@@ -15,7 +16,6 @@ import com.kos.datacache.domain.WowStats
 import com.kos.entities.domain.*
 import com.kos.sources.wow.MythicKeystoneProfile
 import com.kos.sources.wowforever.WowForeverEquippedItem
-import com.kos.sources.wowclassic.WowCharacterAppearance
 import com.kos.sources.wowclassic.WowEquippedItemRef
 import com.kos.sources.wowclassic.WowItemDetails
 import io.ktor.client.*
@@ -244,13 +244,13 @@ class BlizzardHttpClient(
         region: String,
         name: String,
         surname: String
-    ): Either<ClientError, WowCharacterAppearance> {
+    ): Either<ClientError, WowAppearance> {
         logger.debug("getForeverAppearance for $region $name $surname")
         return fetchFromApi<GetWowCharacterAppearanceResponse> {
             client.get(url(region, "/profile/wow/character/${foreverCharacterSlug(name, surname)}/appearance?locale=en_US")) {
                 header(BATTLENET_NAMESPACE, foreverProfileNamespace(region))
             }
-        }.map { it.toWowCharacterAppearance() }
+        }.map { it.toWowAppearance() }
     }
 
     override suspend fun getCharacterMedia(
@@ -277,7 +277,7 @@ class BlizzardHttpClient(
         region: String,
         realm: String,
         character: String
-    ): Either<ClientError, WowCharacterAppearance> {
+    ): Either<ClientError, WowAppearance> {
         logger.debug("getCharacterAppearance for $region $realm $character")
         return fetchFromApi<GetWowCharacterAppearanceResponse> {
             client.get(
@@ -288,7 +288,7 @@ class BlizzardHttpClient(
             ) {
                 header(BATTLENET_NAMESPACE, classicNamespace(ClassicNamespaceKind.PROFILE, mode, region))
             }
-        }.map { it.toWowCharacterAppearance() }
+        }.map { it.toWowAppearance() }
     }
 
     override suspend fun getCharacterEquipment(

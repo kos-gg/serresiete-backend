@@ -5,7 +5,6 @@ import com.kos.clients.ClientError
 import com.kos.datacache.domain.*
 import com.kos.entities.domain.GuildRoster
 import com.kos.entities.domain.WowClassicMode
-import com.kos.sources.wowclassic.WowCharacterAppearance
 import com.kos.sources.wowclassic.WowEquippedItemRef
 import com.kos.sources.wowclassic.WowItemDetails
 import com.kos.entities.domain.WowCharacter
@@ -90,7 +89,7 @@ interface BlizzardClient {
         region: String,
         name: String,
         surname: String
-    ): Either<ClientError, WowCharacterAppearance>
+    ): Either<ClientError, WowAppearance>
 
     suspend fun getCharacterMedia(
         mode: WowClassicMode,
@@ -104,7 +103,7 @@ interface BlizzardClient {
         region: String,
         realm: String,
         character: String
-    ): Either<ClientError, WowCharacterAppearance>
+    ): Either<ClientError, WowAppearance>
 
     suspend fun getCharacterEquipment(
         mode: WowClassicMode,

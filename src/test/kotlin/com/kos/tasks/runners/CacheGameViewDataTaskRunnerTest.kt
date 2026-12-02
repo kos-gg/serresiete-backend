@@ -5,7 +5,6 @@ import com.kos.tasks.TaskFailed
 import com.kos.tasks.TaskCompleted
 import arrow.core.Either
 import com.kos.clients.blizzard.BlizzardClient
-import com.kos.clients.wowhead.WowheadClient
 import com.kos.clients.riot.RiotClient
 import com.kos.credentials.CredentialsService
 import com.kos.credentials.repository.CredentialsInMemoryRepository
@@ -67,8 +66,7 @@ class CacheGameViewDataTaskRunnerTest {
         wowClassicSynchronizer = WowClassicEntitySynchronizer(
             dataCacheRepo,
             blizzardClient,
-            wowItemsDatabaseRepository,
-            mock(WowheadClient::class.java)
+            wowItemsDatabaseRepository
         ),
         lolSynchronizer = LolEntitySynchronizer(dataCacheRepo, riotClient),
         wowForeverSynchronizer = mock()

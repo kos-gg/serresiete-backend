@@ -192,7 +192,6 @@ fun Application.module() {
         dataCacheRepository,
         blizzardClient,
         WowItemsDatabaseRepository(db),
-        wowheadClient,
         System.getenv("WOW_CLASSIC_SYNC_CONCURRENCY")?.toInt() ?: 10,
     )
     val wowEntitySynchronizer = WowEntitySynchronizer(

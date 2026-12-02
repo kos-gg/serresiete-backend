@@ -6,12 +6,9 @@ import com.kos.clients.NotFound
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.wowhead.WowheadClient
-import com.kos.clients.wowhead.WowheadItemDisplay
 import com.kos.datacache.domain.WowAppearance
 import com.kos.datacache.domain.WowAppearanceItem
 import com.kos.datacache.domain.WowCustomization
-import com.kos.sources.wowclassic.WowAppearanceItemRef
-import com.kos.sources.wowclassic.WowCharacterAppearance
 import com.kos.datacache.DataCache
 import com.kos.datacache.domain.Data
 import com.kos.datacache.domain.WowForeverData
@@ -81,23 +78,16 @@ class WowForeverEntitySynchronizerTest {
     }
 
     private suspend fun givenAppearance(
-        result: Either<ClientError, WowCharacterAppearance>,
+        result: Either<ClientError, WowAppearance>,
         entity: WowForeverEntity = basicWowForeverEntity
     ) {
         `when`(blizzardClient.getForeverAppearance(entity.region, entity.name, entity.surname)).thenReturn(result)
     }
 
-    private val shoulders = WowAppearanceItemRef(7352, "SHOULDER")
-    private val sword = WowAppearanceItemRef(16886, "MAIN_HAND")
+    private val shoulders = WowAppearanceItem(7352, "SHOULDER")
+    private val sword = WowAppearanceItem(16886, "MAIN_HAND")
     private val customizations = listOf(WowCustomization(58, 913))
-    private val shouldersAppearance = WowAppearanceItem(7352, "SHOULDER", 4593, 3)
-    private val swordAppearance = WowAppearanceItem(16886, "MAIN_HAND", 28586, 13)
-    private val cachedAppearance = WowAppearance(5, customizations, listOf(shouldersAppearance))
-
-    private suspend fun givenWowheadDisplays() {
-        `when`(wowheadClient.getItemDisplay("forever", shoulders.itemId)).thenReturn(Either.Right(WowheadItemDisplay(4593, 3)))
-        `when`(wowheadClient.getItemDisplay("forever", sword.itemId)).thenReturn(Either.Right(WowheadItemDisplay(28586, 13)))
-    }
+    private val cachedAppearance = WowAppearance(5, customizations, listOf(shoulders))
 
     private suspend fun givenProfessions(
         result: Either<ClientError, WowForeverProfessions>,
@@ -651,61 +641,35 @@ class WowForeverEntitySynchronizerTest {
     }
 
     @Test
-    fun `the appearance is stored with the wowhead forever display of every item`() {
+    fun `the appearance blizzard sends is stored`() {
         runBlocking {
             givenProfile()
-            givenAppearance(Either.Right(WowCharacterAppearance(5, customizations, listOf(shoulders, sword))))
-            givenWowheadDisplays()
+            givenAppearance(Either.Right(WowAppearance(5, customizations, listOf(shoulders, sword))))
 
             val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
 
             assertEquals(listOf(), errors)
-            assertEquals(WowAppearance(5, customizations, listOf(shouldersAppearance, swordAppearance)), cachedData().appearance)
+            assertEquals(WowAppearance(5, customizations, listOf(shoulders, sword)), cachedData().appearance)
         }
     }
 
     @Test
-    fun `an item whose display could not be fetched from wowhead is left out of the appearance`() {
+    fun `items of slots without model are left out of the appearance`() {
         runBlocking {
             givenProfile()
-            givenAppearance(Either.Right(WowCharacterAppearance(5, customizations, listOf(shoulders, sword))))
-            givenWowheadDisplays()
-            `when`(wowheadClient.getItemDisplay("forever", sword.itemId)).thenReturn(Either.Left(TimeoutError("timeout")))
-
-            val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
-
-            assertEquals(listOf(), errors)
-            assertEquals(listOf(shouldersAppearance), cachedData().appearance?.items)
-        }
-    }
-
-    @Test
-    fun `displays of items already in the cached appearance are not asked to wowhead again`() {
-        runBlocking {
-            givenPreviousData(previousData.copy(appearance = cachedAppearance))
-            givenProfile()
-            givenAppearance(Either.Right(WowCharacterAppearance(5, customizations, listOf(shoulders, sword))))
-            givenWowheadDisplays()
+            givenAppearance(
+                Either.Right(
+                    WowAppearance(
+                        5,
+                        customizations,
+                        listOf(WowAppearanceItem(12040, "NECK"), shoulders, WowAppearanceItem(17694, "FINGER_2"), sword)
+                    )
+                )
+            )
 
             synchronizer.synchronize(listOf(basicWowForeverEntity))
 
-            verify(wowheadClient, never()).getItemDisplay("forever", shoulders.itemId)
-            assertEquals(listOf(shouldersAppearance, swordAppearance), cachedData().appearance?.items)
-        }
-    }
-
-    @Test
-    fun `an item display shared by several characters of the same sync is asked to wowhead only once`() {
-        runBlocking {
-            givenProfile()
-            givenProfile(otherEntity)
-            givenAppearance(Either.Right(WowCharacterAppearance(5, customizations, listOf(sword))))
-            givenAppearance(Either.Right(WowCharacterAppearance(5, customizations, listOf(sword))), otherEntity)
-            givenWowheadDisplays()
-
-            synchronizer.synchronize(listOf(basicWowForeverEntity, otherEntity))
-
-            verify(wowheadClient, times(1)).getItemDisplay("forever", sword.itemId)
+            assertEquals(listOf(shoulders, sword), cachedData().appearance?.items)
         }
     }
 

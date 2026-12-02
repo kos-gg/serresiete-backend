@@ -12,6 +12,8 @@ import com.kos.datacache.BlizzardMockHelper.getWowCharacterResponse
 import com.kos.datacache.domain.ClassSpec
 import com.kos.datacache.domain.RunDetails
 import com.kos.datacache.domain.RunMember
+import com.kos.datacache.domain.WowAppearance
+import com.kos.datacache.domain.WowAppearanceItem
 import com.kos.datacache.domain.WowCustomization
 import com.kos.datacache.domain.WowForeverProfession
 import com.kos.datacache.domain.WowForeverProfessions
@@ -35,8 +37,6 @@ import java.time.ZoneId
 import com.kos.sources.wow.KeystoneBestRun
 import com.kos.sources.wow.MythicKeystoneProfile
 import com.kos.sources.wowforever.WowForeverEquippedItem
-import com.kos.sources.wowclassic.WowAppearanceItemRef
-import com.kos.sources.wowclassic.WowCharacterAppearance
 import com.kos.sources.wowclassic.WowEquippedItemRef
 import com.kos.sources.wowclassic.WowItemDetails
 import io.ktor.client.*
@@ -656,10 +656,10 @@ class BlizzardHttpClientTest {
         assertEquals(Either.Right("1.jpg"), blizzardClient.getForeverItemMedia("eu", 6125))
     }
 
-    private val characterAppearance = WowCharacterAppearance(
+    private val characterAppearance = WowAppearance(
         raceId = 5,
         customizations = listOf(WowCustomization(58, 913), WowCustomization(60, 948)),
-        items = listOf(WowAppearanceItemRef(7352, "SHOULDER"), WowAppearanceItemRef(16886, "MAIN_HAND"))
+        items = listOf(WowAppearanceItem(7352, "SHOULDER"), WowAppearanceItem(16886, "MAIN_HAND"))
     )
 
     @Test
