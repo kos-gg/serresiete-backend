@@ -39,7 +39,7 @@ class WowItemsDatabaseRepository(private val db: Database) : WowItemsRepository 
         }?.let { json.decodeFromString<GetWowItemResponse>(it).toWowItemDetails() }
 
     override suspend fun state(): WowItemsState {
-        return ioTransaction {
+        return ioTransaction(db) {
             WowItemsState(
                 WowClassicStaticItems.selectAll().map {
                     WowItemState(
@@ -53,7 +53,7 @@ class WowItemsDatabaseRepository(private val db: Database) : WowItemsRepository 
     }
 
     override suspend fun withState(initialState: WowItemsState): WowItemsRepository {
-        ioTransaction {
+        ioTransaction(db) {
             WowClassicStaticItems.batchInsert(initialState.wowItems) {
                 this[WowClassicStaticItems.id] = it.id
                 this[WowClassicStaticItems.media] = it.media

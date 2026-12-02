@@ -1,6 +1,7 @@
 package com.kos.roles
 
 import com.kos.activities.ActivitiesTestHelper.basicActivity
+import com.kos.common.whileAnotherDatabaseIsTheDefault
 import com.kos.roles.RolesTestHelper.basicRolesActivities
 import com.kos.roles.repository.RolesActivitiesDatabaseRepository
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
@@ -78,5 +79,14 @@ class RolesActivitiesDatabaseRepositoryTest : RolesActivitiesRepositoryTest() {
     @AfterAll
     fun afterAll() {
         embeddedPostgres.close()
+    }
+
+    @Test
+    fun `activities of a role come from the repository's database and not the default one`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(basicRolesActivities)
+            val activities = whileAnotherDatabaseIsTheDefault { repositoryWithState.getActivitiesFromRole(Role.USER) }
+            assertEquals(setOf(basicActivity), activities)
+        }
     }
 }

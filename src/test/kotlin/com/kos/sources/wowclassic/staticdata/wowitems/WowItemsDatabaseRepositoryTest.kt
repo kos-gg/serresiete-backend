@@ -2,6 +2,7 @@ package com.kos.sources.wowclassic.staticdata.wowitems
 
 import com.kos.clients.domain.AssetKeyValue
 import com.kos.clients.domain.GetWowMediaResponse
+import com.kos.common.whileAnotherDatabaseIsTheDefault
 import com.kos.datacache.BlizzardMockHelper.getWowItemResponse
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlinx.coroutines.runBlocking
@@ -61,6 +62,17 @@ class WowItemsDatabaseRepositoryTest {
     fun `an item that is not stored is not found`() = runBlocking {
         assertNull(repository.getItem(1))
         assertNull(repository.getItemMedia(1))
+    }
+
+    @Test
+    fun `items are stored and read in the repository's database and not the default one`() = runBlocking {
+        val stored = whileAnotherDatabaseIsTheDefault {
+            givenAWowClassicItemInDatabase()
+            repository.state()
+        }
+
+        assertEquals(listOf(1L), stored.wowItems.map { it.id })
+        assertEquals("Backwood Helm", repository.getItem(1)?.name)
     }
 
     private suspend fun givenAWowClassicItemInDatabase() {
