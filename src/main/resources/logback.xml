@@ -12,4 +12,5 @@
     <logger name="com.zaxxer.hikari.pool.HikariPool" level="INFO"/>
     <logger name="com.zaxxer.hikari.pool.PoolBase" level="INFO"/>
     <logger name="Exposed" level="INFO"/>
+    <logger name="io.ktor.auth.jwt" level="INFO"/>
 </configuration>
