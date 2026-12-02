@@ -1,0 +1,9 @@
+.git
+.gradle
+.kotlin
+.idea
+.claude
+.mcp.json
+.DS_Store
+build
+apimock
