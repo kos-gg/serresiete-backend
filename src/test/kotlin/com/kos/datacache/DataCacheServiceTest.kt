@@ -41,7 +41,7 @@ class DataCacheServiceTest {
 
             val data = createService(repo).getData(listOf<Long>(1, 3).map { it.withAlias(null) }, oldFirst = true).map { it.value }
             assertEquals(2, data.size)
-            assertEquals(listOf<Long>(1, 3), (data as List<WowData>).map { it.id })
+            assertEquals(listOf<Long>(1, 3), data.map { (it as WowData).id })
         }
     }
 
@@ -54,7 +54,7 @@ class DataCacheServiceTest {
             val data = createService(repo).getData(listOf(2L.withAlias(null)), oldFirst = true).map { it.value }
 
             assertEquals(1, data.size)
-            assertEquals(listOf(basicLolEntity.name), (data as List<LolData>).map { it.summonerName })
+            assertEquals(listOf(basicLolEntity.name), data.map { (it as LolData).summonerName })
         }
     }
 
@@ -69,7 +69,7 @@ class DataCacheServiceTest {
             )
             val data = createService(repo).getData(listOf(1L.withAlias(null)), oldFirst = true).map { it.value }
             assertEquals(1, data.size)
-            assertEquals(listOf(0.0), (data as List<WowData>).map { it.score })
+            assertEquals(listOf(0.0), data.map { (it as WowData).score })
         }
     }
 

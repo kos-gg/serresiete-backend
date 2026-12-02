@@ -23,6 +23,7 @@ import com.kos.sources.wowforever.media.WowForeverMedia
 import com.kos.sources.wowforever.media.WowForeverMediaKind
 import com.kos.sources.wowforever.media.WowForeverMediaRepository
 import com.kos.views.Game
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -56,7 +57,7 @@ class WowForeverEntitySynchronizer(
         encodeDefaults = false
     }
 
-    @OptIn(FlowPreview::class)
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     override suspend fun synchronize(entities: List<Entity>): List<PartialFailure> =
         coroutineScope {
             val wowForeverEntities = entities.filterIsInstance<WowForeverEntity>()

@@ -73,7 +73,7 @@ class WowClassicEntitySynchronizerTest {
     @Test
     fun `a hardcore character with the same id that is not a ghost is synced alive`() {
         runBlocking {
-            stubStatus(hardcoreEntity, Either.Right(WowCharacterStatus(hardcoreEntity.blizzardId!!, true)))
+            stubStatus(hardcoreEntity, Either.Right(WowCharacterStatus(hardcoreEntity.blizzardId, true)))
             stubSuccessfulBlizzardSync(hardcoreEntity)
             val dataCacheRepository = DataCacheInMemoryRepository().withState(listOf(wowClassicDataCache))
 
@@ -82,14 +82,14 @@ class WowClassicEntitySynchronizerTest {
             assertEquals(emptyList<PartialFailure>(), errors)
             assertEquals(2, dataCacheRepository.state().size)
             assertFalse(newestData(dataCacheRepository).isDead)
-            verify(blizzardClient).getCharacterEquipment(hardcoreEntity.mode!!, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name)
+            verify(blizzardClient).getCharacterEquipment(hardcoreEntity.mode, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name)
         }
     }
 
     @Test
     fun `a hardcore ghost stores its last full snapshot as dead and is never synced again`() {
         runBlocking {
-            stubStatus(hardcoreEntity, Either.Right(WowCharacterStatus(hardcoreEntity.blizzardId!!, true)))
+            stubStatus(hardcoreEntity, Either.Right(WowCharacterStatus(hardcoreEntity.blizzardId, true)))
             stubSuccessfulBlizzardSync(
                 hardcoreEntity,
                 Either.Right(getCharacterProfile(hardcoreEntity).getOrNull()!!.copy(level = 42, isDead = true))
@@ -105,7 +105,7 @@ class WowClassicEntitySynchronizerTest {
             assertTrue(newest.isDead)
             assertEquals(42, newest.level)
             verify(blizzardClient, times(1)).getClassicCharacterStatus(
-                hardcoreEntity.mode!!, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name
+                hardcoreEntity.mode, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name
             )
         }
     }
@@ -122,7 +122,7 @@ class WowClassicEntitySynchronizerTest {
             assertMarkedDeadFromCache(dataCacheRepository)
             assertEquals(hardcoreEntity, entitiesRepository.get(hardcoreEntity.id, Game.WOW_CLASSIC))
             verify(blizzardClient, never()).getClassicProfile(
-                hardcoreEntity.mode!!, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name
+                hardcoreEntity.mode, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name
             )
         }
     }
@@ -130,7 +130,7 @@ class WowClassicEntitySynchronizerTest {
     @Test
     fun `a hardcore character whose status is not valid is marked dead from its cached data`() {
         runBlocking {
-            stubStatus(hardcoreEntity, Either.Right(WowCharacterStatus(hardcoreEntity.blizzardId!!, false)))
+            stubStatus(hardcoreEntity, Either.Right(WowCharacterStatus(hardcoreEntity.blizzardId, false)))
             val dataCacheRepository = DataCacheInMemoryRepository().withState(listOf(wowClassicDataCache))
 
             val errors = synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
@@ -183,7 +183,7 @@ class WowClassicEntitySynchronizerTest {
     @Test
     fun `a hardcore character not found only in its profile fails the sync without changes`() {
         runBlocking {
-            stubStatus(hardcoreEntity, Either.Right(WowCharacterStatus(hardcoreEntity.blizzardId!!, true)))
+            stubStatus(hardcoreEntity, Either.Right(WowCharacterStatus(hardcoreEntity.blizzardId, true)))
             stubProfile(hardcoreEntity, Either.Left(NotFound))
 
             assertFailsWithoutChanges(NotFound)
@@ -202,7 +202,7 @@ class WowClassicEntitySynchronizerTest {
     @Test
     fun `a hardcore character whose profile fails fails the sync without changes`() {
         runBlocking {
-            stubStatus(hardcoreEntity, Either.Right(WowCharacterStatus(hardcoreEntity.blizzardId!!, true)))
+            stubStatus(hardcoreEntity, Either.Right(WowCharacterStatus(hardcoreEntity.blizzardId, true)))
             stubProfile(hardcoreEntity, Either.Left(TimeoutError("timeout")))
 
             assertFailsWithoutChanges(TimeoutError("timeout"))
@@ -241,12 +241,12 @@ class WowClassicEntitySynchronizerTest {
         WowClassicEntitySynchronizer(dataCacheRepository, blizzardClient, wowItemsDatabaseRepository)
 
     private suspend fun stubStatus(entity: WowEntity, status: Either<ClientError, WowCharacterStatus>) {
-        `when`(blizzardClient.getClassicCharacterStatus(entity.mode!!, entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getClassicCharacterStatus(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(status)
     }
 
     private suspend fun stubProfile(entity: WowEntity, profile: Either<ClientError, WowCharacter>) {
-        `when`(blizzardClient.getClassicProfile(entity.mode!!, entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getClassicProfile(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(profile)
     }
 
@@ -254,7 +254,7 @@ class WowClassicEntitySynchronizerTest {
     fun `an item blizzard fails to return is taken from the local items database`() {
         runBlocking {
             stubSuccessfulBlizzardSync(basicWowClassicEntity)
-            `when`(blizzardClient.getItem(basicWowClassicEntity.mode!!, basicWowClassicEntity.region, 18421))
+            `when`(blizzardClient.getItem(basicWowClassicEntity.mode, basicWowClassicEntity.region, 18421))
                 .thenReturn(Either.Left(TimeoutError("timeout")))
             `when`(wowItemsDatabaseRepository.getItem(18421))
                 .thenReturn(getWowItemResponse.toWowItemDetails())
@@ -275,7 +275,7 @@ class WowClassicEntitySynchronizerTest {
     fun `an item missing from both blizzard and the local items database fails the entity with blizzard's error`() {
         runBlocking {
             stubSuccessfulBlizzardSync(basicWowClassicEntity)
-            `when`(blizzardClient.getItem(basicWowClassicEntity.mode!!, basicWowClassicEntity.region, 18421))
+            `when`(blizzardClient.getItem(basicWowClassicEntity.mode, basicWowClassicEntity.region, 18421))
                 .thenReturn(Either.Left(TimeoutError("timeout")))
             `when`(wowItemsDatabaseRepository.getItem(18421)).thenReturn(null)
             val dataCacheRepository = DataCacheInMemoryRepository()
@@ -412,20 +412,20 @@ class WowClassicEntitySynchronizerTest {
         entity: WowEntity,
         characterProfile: Either<ClientError, WowCharacter> = getCharacterProfile(entity)
     ) {
-        stubStatus(entity, Either.Right(WowCharacterStatus(entity.blizzardId!!, true)))
-        `when`(blizzardClient.getClassicProfile(entity.mode!!, entity.region, entity.realm, entity.name))
+        stubStatus(entity, Either.Right(WowCharacterStatus(entity.blizzardId, true)))
+        `when`(blizzardClient.getClassicProfile(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(characterProfile)
-        `when`(blizzardClient.getCharacterMedia(entity.mode!!, entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterMedia(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(getCharacterMedia(entity))
-        `when`(blizzardClient.getCharacterEquipment(entity.mode!!, entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterEquipment(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(getCharacterEquipment())
-        `when`(blizzardClient.getCharacterStats(entity.mode!!, entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterStats(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(getCharacterStats())
-        `when`(blizzardClient.getCharacterSpecializations(entity.mode!!, entity.region, entity.realm, entity.name))
+        `when`(blizzardClient.getCharacterSpecializations(entity.mode, entity.region, entity.realm, entity.name))
             .thenReturn(getCharacterSpecializations())
-        `when`(blizzardClient.getItemMedia(entity.mode!!, entity.region, 18421))
+        `when`(blizzardClient.getItemMedia(entity.mode, entity.region, 18421))
             .thenReturn(getItemMedia())
-        `when`(blizzardClient.getItem(entity.mode!!, entity.region, 18421))
+        `when`(blizzardClient.getItem(entity.mode, entity.region, 18421))
             .thenReturn(getWowItemResponse())
     }
 }

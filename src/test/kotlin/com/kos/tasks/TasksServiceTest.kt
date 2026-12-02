@@ -73,7 +73,7 @@ class TasksServiceTest {
         assertEquals(TaskStatus(Status.ERROR), failed.taskStatus)
         assertEquals(arguments, failed.error?.arguments)
         assertTrue(failed.error!!.detail.startsWith("java.lang.IllegalStateException: boom"))
-        assertTrue(failed.error!!.detail.contains("\tat "))
+        assertTrue(failed.error.detail.contains("\tat "))
     }
 
     @Test

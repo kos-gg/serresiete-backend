@@ -36,7 +36,7 @@ import java.math.RoundingMode
 import java.time.Duration
 import java.time.OffsetDateTime
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class WowEntitySynchronizer(
     private val dataCacheRepository: DataCacheRepository,
     private val raiderIoClient: RaiderIoClient,

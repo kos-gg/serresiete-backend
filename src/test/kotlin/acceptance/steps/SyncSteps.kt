@@ -42,6 +42,7 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
     private val entitiesRepo = EntitiesDatabaseRepository(db)
     private val dataCacheRepo = DataCacheDatabaseRepository(db)
     private val mediaRepo = WowForeverMediaDatabaseRepository(db)
+    private val json = Json { ignoreUnknownKeys = true }
 
     @Given("a {string} sync event is posted for {string} {string} {string}")
     fun syncEventPosted(game: String, name: String, realm: String, region: String) {
@@ -154,7 +155,7 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
             assertNotNull(entity, "Entity $name not found in database")
             val cached = dataCacheRepo.get(entity.id).maxByOrNull { it.inserted }
             assertNotNull(cached, "No data cache entry found for entity $name")
-            Json { ignoreUnknownKeys = true }.decodeFromString<WowForeverData>(cached.data)
+            json.decodeFromString<WowForeverData>(cached.data)
         }
 
     @And("the Blizzard profile API returns 404")
@@ -215,7 +216,7 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
             assertNotNull(entity, "Entity $name not found in database")
             val cached = dataCacheRepo.get(entity.id).maxByOrNull { it.inserted }
             assertNotNull(cached, "No data cache entry found for entity $name")
-            val data = Json { ignoreUnknownKeys = true }.decodeFromString<WowClassicData>(cached.data)
+            val data = json.decodeFromString<WowClassicData>(cached.data)
             assertTrue(data.isDead, "Expected character $name to be marked as dead in data cache")
         }
     }

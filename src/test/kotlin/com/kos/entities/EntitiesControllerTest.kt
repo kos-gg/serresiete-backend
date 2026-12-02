@@ -124,7 +124,7 @@ class EntitiesControllerTest {
             )
         )
 
-        assertTrue(result.isLeft { it is BadRequest })
+        assertTrue(result.isLeft())
     }
 
     @Test
@@ -219,7 +219,7 @@ class EntitiesControllerTest {
                 )
             )
 
-            assertTrue(result.isLeft { it is BadRequest })
+            assertTrue(result.isLeft())
         }
     }
 
