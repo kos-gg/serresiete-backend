@@ -9,11 +9,15 @@
   needs to render it, or `null`/absent when it isn't known yet:
   - `raceId`: Blizzard's playable race id. The gender is the existing `gender`.
   - `customizations`: list of `{ optionId, choiceId }` (skin color, face, hair...).
-  - `items`: list of `{ itemId, slot, displayId, inventoryType }` for every equipped item, with Blizzard's `slot`
-    (`HEAD`, `SHOULDER`, `MAIN_HAND`...) and Wowhead's `displayId` and `inventoryType`. Items without a known display
-    are left out.
+  - `items`: list of `{ itemId, slot, displayId, inventoryType }` for every equipped item that shows on the model, with
+    Blizzard's `slot` (`HEAD`, `SHOULDER`, `MAIN_HAND`...) and Wowhead's `displayId` and `inventoryType`. Neck, rings,
+    trinkets and items without a known display are left out.
 
   When the appearance can't be fetched the last known one is kept.
+
+### Changed
+
+- **Requests to Wowhead are limited to 5 per second**, like the ones to Blizzard are limited to 100 per second.
 
 ## [8.3.0] - 01-12-2026
 

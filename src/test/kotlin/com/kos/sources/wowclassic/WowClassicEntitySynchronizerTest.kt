@@ -521,6 +521,24 @@ class WowClassicEntitySynchronizerTest {
     }
 
     @Test
+    fun `items of slots without model are not asked to wowhead`() {
+        runBlocking {
+            val ring = WowAppearanceItemRef(17694, "FINGER_1")
+            val necklace = WowAppearanceItemRef(12040, "NECK")
+            val trinket = WowAppearanceItemRef(11122, "TRINKET_2")
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            `when`(blizzardClient.getCharacterAppearance(hardcoreEntity.mode, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name))
+                .thenReturn(Either.Right(appearance.copy(items = listOf(necklace, shoulders, ring, trinket, sword))))
+            val dataCacheRepository = DataCacheInMemoryRepository()
+
+            synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            listOf(ring, necklace, trinket).forEach { verify(wowheadClient, never()).getItemDisplay("classic", it.itemId) }
+            assertEquals(listOf(shouldersAppearance, swordAppearance), newestData(dataCacheRepository).appearance?.items)
+        }
+    }
+
+    @Test
     fun `when the appearance could not be fetched the sync succeeds keeping the cached appearance`() {
         runBlocking {
             val cachedAppearance = WowAppearance(5, customizations, listOf(shouldersAppearance))

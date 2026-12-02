@@ -9,6 +9,8 @@ import com.kos.common.WithLogger
 import com.kos.datacache.domain.WowAppearance
 import com.kos.datacache.domain.WowAppearanceItem
 
+private val slotsWithoutModel = setOf("NECK", "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2")
+
 class WowAppearanceResolver(private val wowheadClient: WowheadClient) : WithLogger("WowAppearanceResolver") {
 
     suspend fun resolve(
@@ -21,7 +23,7 @@ class WowAppearanceResolver(private val wowheadClient: WowheadClient) : WithLogg
         return WowAppearance(
             appearance.raceId,
             appearance.customizations,
-            appearance.items.mapNotNull { item ->
+            appearance.items.filterNot { it.slot in slotsWithoutModel }.mapNotNull { item ->
                 cachedItems[item.itemId]?.copy(slot = item.slot)
                     ?: fetchItemDisplay(wowheadEnvironment, item.itemId, itemDisplayCache)
                         ?.let { WowAppearanceItem(item.itemId, item.slot, it.displayId, it.inventoryType) }
