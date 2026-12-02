@@ -643,56 +643,67 @@
         ],
         "items": [
           {
+            "itemId": 13102,
             "slot": "HEAD",
             "displayId": 27804,
             "inventoryType": 1
           },
           {
+            "itemId": 18681,
             "slot": "SHOULDER",
             "displayId": 10177,
             "inventoryType": 3
           },
           {
+            "itemId": 14154,
             "slot": "CHEST",
             "displayId": 25203,
             "inventoryType": 5
           },
           {
+            "itemId": 18740,
             "slot": "WAIST",
             "displayId": 5716,
             "inventoryType": 6
           },
           {
+            "itemId": 11841,
             "slot": "LEGS",
             "displayId": 7622,
             "inventoryType": 7
           },
           {
+            "itemId": 11822,
             "slot": "FEET",
             "displayId": 28660,
             "inventoryType": 8
           },
           {
+            "itemId": 16697,
             "slot": "WRIST",
             "displayId": 30426,
             "inventoryType": 9
           },
           {
+            "itemId": 11634,
             "slot": "HANDS",
             "displayId": 17689,
             "inventoryType": 10
           },
           {
+            "itemId": 11623,
             "slot": "BACK",
             "displayId": 23097,
             "inventoryType": 16
           },
           {
+            "itemId": 13161,
             "slot": "MAIN_HAND",
             "displayId": 20256,
             "inventoryType": 17
           },
           {
+            "itemId": 15282,
             "slot": "RANGED",
             "displayId": 28518,
             "inventoryType": 15
@@ -1353,61 +1364,73 @@
         ],
         "items": [
           {
+            "itemId": 12587,
             "slot": "HEAD",
             "displayId": 2457,
             "inventoryType": 1
           },
           {
+            "itemId": 16733,
             "slot": "SHOULDER",
             "displayId": 29964,
             "inventoryType": 3
           },
           {
+            "itemId": 11926,
             "slot": "CHEST",
             "displayId": 22442,
             "inventoryType": 5
           },
           {
+            "itemId": 16736,
             "slot": "WAIST",
             "displayId": 29959,
             "inventoryType": 6
           },
           {
+            "itemId": 13498,
             "slot": "LEGS",
             "displayId": 24162,
             "inventoryType": 7
           },
           {
+            "itemId": 13259,
             "slot": "FEET",
             "displayId": 9017,
             "inventoryType": 8
           },
           {
+            "itemId": 16735,
             "slot": "WRIST",
             "displayId": 29961,
             "inventoryType": 9
           },
           {
+            "itemId": 13963,
             "slot": "HANDS",
             "displayId": 3979,
             "inventoryType": 10
           },
           {
+            "itemId": 11626,
             "slot": "BACK",
             "displayId": 26278,
             "inventoryType": 16
           },
           {
+            "itemId": 17705,
             "slot": "MAIN_HAND",
             "displayId": 29769,
             "inventoryType": 13
           },
           {
+            "itemId": 13204,
             "slot": "OFF_HAND",
             "displayId": 25619,
             "inventoryType": 13
           },
           {
+            "itemId": 15323,
             "slot": "RANGED",
             "displayId": 28557,
             "inventoryType": 15
@@ -2018,61 +2041,73 @@
         ],
         "items": [
           {
+            "itemId": 8176,
             "slot": "HEAD",
             "displayId": 15321,
             "inventoryType": 1
           },
           {
+            "itemId": 14596,
             "slot": "SHOULDER",
             "displayId": 3169,
             "inventoryType": 3
           },
           {
+            "itemId": 4119,
             "slot": "CHEST",
             "displayId": 4451,
             "inventoryType": 5
           },
           {
+            "itemId": 13117,
             "slot": "WAIST",
             "displayId": 28302,
             "inventoryType": 6
           },
           {
+            "itemId": 9624,
             "slot": "LEGS",
             "displayId": 5469,
             "inventoryType": 7
           },
           {
+            "itemId": 9630,
             "slot": "FEET",
             "displayId": 4440,
             "inventoryType": 8
           },
           {
+            "itemId": 15380,
             "slot": "WRIST",
             "displayId": 15413,
             "inventoryType": 9
           },
           {
+            "itemId": 6727,
             "slot": "HANDS",
             "displayId": 11175,
             "inventoryType": 10
           },
           {
+            "itemId": 4114,
             "slot": "BACK",
             "displayId": 15110,
             "inventoryType": 16
           },
           {
+            "itemId": 6829,
             "slot": "MAIN_HAND",
             "displayId": 12284,
             "inventoryType": 13
           },
           {
+            "itemId": 10823,
             "slot": "OFF_HAND",
             "displayId": 1930,
             "inventoryType": 13
           },
           {
+            "itemId": 3493,
             "slot": "RANGED",
             "displayId": 20664,
             "inventoryType": 15
@@ -3180,66 +3215,79 @@
         ],
         "items": [
           {
+            "itemId": 12587,
             "slot": "HEAD",
             "displayId": 2457,
             "inventoryType": 1
           },
           {
+            "itemId": 16708,
             "slot": "SHOULDER",
             "displayId": 24727,
             "inventoryType": 3
           },
           {
+            "itemId": 2575,
             "slot": "SHIRT",
             "displayId": 10840,
             "inventoryType": 4
           },
           {
+            "itemId": 13944,
             "slot": "CHEST",
             "displayId": 3831,
             "inventoryType": 5
           },
           {
+            "itemId": 16713,
             "slot": "WAIST",
             "displayId": 14853,
             "inventoryType": 6
           },
           {
+            "itemId": 15062,
             "slot": "LEGS",
             "displayId": 8160,
             "inventoryType": 7
           },
           {
+            "itemId": 14641,
             "slot": "FEET",
             "displayId": 4622,
             "inventoryType": 8
           },
           {
+            "itemId": 13120,
             "slot": "WRIST",
             "displayId": 8410,
             "inventoryType": 9
           },
           {
+            "itemId": 15063,
             "slot": "HANDS",
             "displayId": 9543,
             "inventoryType": 10
           },
           {
+            "itemId": 13340,
             "slot": "BACK",
             "displayId": 24013,
             "inventoryType": 16
           },
           {
+            "itemId": 12940,
             "slot": "MAIN_HAND",
             "displayId": 25646,
             "inventoryType": 21
           },
           {
+            "itemId": 12939,
             "slot": "OFF_HAND",
             "displayId": 25647,
             "inventoryType": 22
           },
           {
+            "itemId": 15294,
             "slot": "RANGED",
             "displayId": 28515,
             "inventoryType": 15

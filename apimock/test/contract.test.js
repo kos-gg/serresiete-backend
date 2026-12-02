@@ -435,8 +435,9 @@ test('classic and forever characters carry an appearance matching their race, or
         assert.ok(appearance.customizations.every((c) => Object.keys(c).join() === 'optionId,choiceId' &&
           Number.isInteger(c.optionId) && Number.isInteger(c.choiceId)));
         assert.ok(appearance.items.length > 0);
-        assert.ok(appearance.items.every((i) => Object.keys(i).join() === 'slot,displayId,inventoryType' &&
-          slots.includes(i.slot) && Number.isInteger(i.displayId) && Number.isInteger(i.inventoryType)));
+        assert.ok(appearance.items.every((i) => Object.keys(i).join() === 'itemId,slot,displayId,inventoryType' &&
+          Number.isInteger(i.itemId) && slots.includes(i.slot) && Number.isInteger(i.displayId) &&
+          Number.isInteger(i.inventoryType)));
       }
       assert.ok(characters.some((c) => c.appearance != null), id);
     }
