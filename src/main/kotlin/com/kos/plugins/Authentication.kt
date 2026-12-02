@@ -18,7 +18,7 @@ import io.ktor.server.auth.*
 import io.ktor.server.auth.jwt.*
 import org.slf4j.LoggerFactory
 
-data class UserWithActivities(val name: String, val activities: Set<Activity>) : Principal
+data class UserWithActivities(val name: String, val activities: Set<Activity>)
 
 fun Application.configureAuthentication(
     credentialsService: CredentialsService,

@@ -6,7 +6,7 @@ import io.ktor.http.*
 import org.slf4j.Logger
 import java.io.IOException
 
-fun HttpRequestRetry.Configuration.defaultRetry(
+fun HttpRequestRetryConfig.defaultRetry(
     retryConfig: RetryConfig,
     logger: Logger,
     redact: (String) -> String
