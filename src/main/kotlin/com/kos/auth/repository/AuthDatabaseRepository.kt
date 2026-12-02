@@ -1,12 +1,11 @@
 package com.kos.auth.repository
 
 import com.kos.auth.Authorization
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.less
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 import java.time.OffsetDateTime
 
 class AuthDatabaseRepository(private val db: Database) : AuthRepository {
@@ -15,7 +14,7 @@ class AuthDatabaseRepository(private val db: Database) : AuthRepository {
     private val daysBeforeRefreshTokenExpires: Long = 30
 
     override suspend fun withState(initialState: List<Authorization>): AuthDatabaseRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Authorizations.batchInsert(initialState) {
                 this[Authorizations.userName] = it.userName
                 this[Authorizations.token] = it.token
@@ -52,7 +51,7 @@ class AuthDatabaseRepository(private val db: Database) : AuthRepository {
         token: String,
         isAccess: Boolean
     ) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Authorizations.insert {
                 it[Authorizations.userName] = userName
                 it[this.token] = token
@@ -66,25 +65,25 @@ class AuthDatabaseRepository(private val db: Database) : AuthRepository {
     }
 
     override suspend fun deleteTokensFromUser(userName: String): Boolean =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Authorizations.deleteWhere { this.userName.eq(userName) } > 0
         }
 
     override suspend fun getAuthorization(token: String): Authorization? {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Authorizations.selectAll().where { Authorizations.token eq token }.map { resultRowToAuthorization(it) }
                 .singleOrNull()
         }
     }
 
     override suspend fun deleteExpiredTokens(): Int {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Authorizations.deleteWhere { validUntil.less(OffsetDateTime.now().toString()) }
         }
     }
 
     override suspend fun state(): List<Authorization> {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Authorizations.selectAll().map { resultRowToAuthorization(it) }
         }
     }

@@ -3,10 +3,9 @@ package com.kos.entities.repository
 import com.kos.common.WithState
 import com.kos.entities.domain.*
 import com.kos.views.Game
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 
 class LolEntityDatabaseRepository(private val db: Database) :
     GameEntityRepository,
@@ -44,7 +43,7 @@ class LolEntityDatabaseRepository(private val db: Database) :
                 request.summonerLevel
             )
         }
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             EntitiesDatabaseRepository.Entities.batchInsert(charsToInsert) {
                 this[EntitiesDatabaseRepository.Entities.id] = it.id
             }
@@ -60,7 +59,7 @@ class LolEntityDatabaseRepository(private val db: Database) :
     }
 
     override suspend fun update(id: Long, entity: InsertEntityRequest): Int =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             when (entity) {
                 is LolEnrichedEntityRequest -> LolEntities.update({ LolEntities.id eq id }) {
                     it[name] = entity.name
@@ -74,11 +73,11 @@ class LolEntityDatabaseRepository(private val db: Database) :
             }
         }
 
-    override suspend fun get(id: Long): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(id: Long): Entity? = ioTransaction(db) {
         LolEntities.selectAll().where { LolEntities.id.eq(id) }.singleOrNull()?.let { resultRowToEntity(it) }
     }
 
-    override suspend fun get(request: EntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(request: EntityRequest): Entity? = ioTransaction(db) {
         request as LolEntityRequest
         LolEntities.selectAll().where {
             LolEntities.tag.eq(request.tag)
@@ -86,33 +85,33 @@ class LolEntityDatabaseRepository(private val db: Database) :
         }.map { resultRowToEntity(it) }.singleOrNull()
     }
 
-    override suspend fun get(entity: InsertEntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(entity: InsertEntityRequest): Entity? = ioTransaction(db) {
         entity as LolEnrichedEntityRequest
         LolEntities.selectAll().where {
             LolEntities.puuid.eq(entity.puuid)
         }.map { resultRowToEntity(it) }.singleOrNull()
     }
 
-    override suspend fun getAll(): List<Entity> = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun getAll(): List<Entity> = ioTransaction(db) {
         LolEntities.selectAll().map { resultRowToEntity(it) }
     }
 
     override suspend fun getOlderThan(olderThanMinutes: Long, maxEntities: Int): List<Entity> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             entitiesOlderThanQuery(LolEntities.id, Game.LOL, olderThanMinutes, ::resultRowToEntity, maxEntities)
         }
 
     suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             trackedEntitiesQuery(LolEntities.id, LolEntities.name, query, ::resultRowToEntity)
         }
 
-    override suspend fun state(): List<LolEntity> = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun state(): List<LolEntity> = ioTransaction(db) {
         LolEntities.selectAll().map { resultRowToEntity(it) }
     }
 
     override suspend fun withState(initialState: List<LolEntity>): LolEntityDatabaseRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             EntitiesDatabaseRepository.Entities.batchInsert(initialState) {
                 this[EntitiesDatabaseRepository.Entities.id] = it.id
             }

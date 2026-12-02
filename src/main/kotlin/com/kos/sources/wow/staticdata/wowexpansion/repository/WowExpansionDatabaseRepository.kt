@@ -1,10 +1,9 @@
 package com.kos.sources.wow.staticdata.wowexpansion.repository
 
 import com.kos.sources.wow.staticdata.wowexpansion.WowExpansion
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 
 class WowExpansionDatabaseRepository(private val db: Database) : WowExpansionRepository {
     object WowExpansions : Table("wow_expansions") {
@@ -16,7 +15,7 @@ class WowExpansionDatabaseRepository(private val db: Database) : WowExpansionRep
     }
 
     override suspend fun getExpansions(): List<WowExpansion> {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             WowExpansions.selectAll().map {
                 resultRowToWowExpansion(it)
             }
@@ -30,7 +29,7 @@ class WowExpansionDatabaseRepository(private val db: Database) : WowExpansionRep
     )
 
     override suspend fun state(): WowExpansionState {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             WowExpansionState(
                 WowExpansions.selectAll().map { resultRowToWowExpansion(it) }
             )
@@ -38,7 +37,7 @@ class WowExpansionDatabaseRepository(private val db: Database) : WowExpansionRep
     }
 
     override suspend fun withState(initialState: WowExpansionState): WowExpansionRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             WowExpansions.batchInsert(initialState.wowExpansions) {
                 this[WowExpansions.id] = it.id
                 this[WowExpansions.name] = it.name

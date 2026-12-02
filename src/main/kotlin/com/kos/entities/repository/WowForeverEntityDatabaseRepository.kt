@@ -3,11 +3,10 @@ package com.kos.entities.repository
 import com.kos.common.WithState
 import com.kos.entities.domain.*
 import com.kos.views.Game
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 
 class WowForeverEntityDatabaseRepository(private val db: Database) :
     GameEntityRepository,
@@ -37,7 +36,7 @@ class WowForeverEntityDatabaseRepository(private val db: Database) :
             .and(WowForeverEntities.region.eq(region))
 
     private suspend fun insertRows(entities: List<WowForeverEntity>): List<Entity> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             EntitiesDatabaseRepository.Entities.batchInsert(entities) {
                 this[EntitiesDatabaseRepository.Entities.id] = it.id
             }
@@ -57,7 +56,7 @@ class WowForeverEntityDatabaseRepository(private val db: Database) :
         })
 
     override suspend fun update(id: Long, entity: InsertEntityRequest): Int =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             when (entity) {
                 is WowForeverEntityRequest -> WowForeverEntities.update({ WowForeverEntities.id eq id }) {
                     it[name] = entity.name.lowercase()
@@ -70,12 +69,12 @@ class WowForeverEntityDatabaseRepository(private val db: Database) :
             }
         }
 
-    override suspend fun get(id: Long): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(id: Long): Entity? = ioTransaction(db) {
         WowForeverEntities.selectAll().where { WowForeverEntities.id.eq(id) }.singleOrNull()
             ?.let { resultRowToEntity(it) }
     }
 
-    override suspend fun get(request: EntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(request: EntityRequest): Entity? = ioTransaction(db) {
         request as WowForeverEntityRequest
         WowForeverEntities.selectAll()
             .where { byNameSurnameAndRegion(request.name, request.surname, request.region) }
@@ -83,7 +82,7 @@ class WowForeverEntityDatabaseRepository(private val db: Database) :
             .singleOrNull()
     }
 
-    override suspend fun get(entity: InsertEntityRequest): Entity? = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun get(entity: InsertEntityRequest): Entity? = ioTransaction(db) {
         entity as WowForeverEntityRequest
         WowForeverEntities.selectAll()
             .where {
@@ -97,7 +96,7 @@ class WowForeverEntityDatabaseRepository(private val db: Database) :
     override suspend fun getAll(): List<Entity> = state()
 
     override suspend fun getOlderThan(olderThanMinutes: Long, maxEntities: Int): List<Entity> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             entitiesOlderThanQuery(
                 WowForeverEntities.id,
                 Game.WOW_FOREVER,
@@ -108,11 +107,11 @@ class WowForeverEntityDatabaseRepository(private val db: Database) :
         }
 
     suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             trackedEntitiesQuery(WowForeverEntities.id, WowForeverEntities.name, query, ::resultRowToEntity)
         }
 
-    override suspend fun state(): List<WowForeverEntity> = newSuspendedTransaction(Dispatchers.IO, db) {
+    override suspend fun state(): List<WowForeverEntity> = ioTransaction(db) {
         WowForeverEntities.selectAll().map { resultRowToEntity(it) }
     }
 

@@ -4,14 +4,13 @@ import com.kos.clients.blizzard.asset
 import com.kos.clients.blizzard.toWowItemDetails
 import com.kos.clients.domain.GetWowItemResponse
 import com.kos.clients.domain.GetWowMediaResponse
-import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.selectAll
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 import com.kos.sources.wowclassic.WowItemDetails
 
 object WowClassicStaticItems : Table("wow_classic_static_items") {
@@ -28,19 +27,19 @@ class WowItemsDatabaseRepository(private val db: Database) : WowItemsRepository 
     }
 
     override suspend fun getItemMedia(id: Long): String? =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             WowClassicStaticItems.selectAll().where { WowClassicStaticItems.id.eq(id) }
                 .map { it[WowClassicStaticItems.media] }.singleOrNull()
         }?.let { json.decodeFromString<GetWowMediaResponse>(it).asset("icon") }
 
     override suspend fun getItem(id: Long): WowItemDetails? =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             WowClassicStaticItems.selectAll().where { WowClassicStaticItems.id.eq(id) }
                 .map { it[WowClassicStaticItems.item] }.singleOrNull()
         }?.let { json.decodeFromString<GetWowItemResponse>(it).toWowItemDetails() }
 
     override suspend fun state(): WowItemsState {
-        return newSuspendedTransaction(Dispatchers.IO) {
+        return ioTransaction {
             WowItemsState(
                 WowClassicStaticItems.selectAll().map {
                     WowItemState(
@@ -54,7 +53,7 @@ class WowItemsDatabaseRepository(private val db: Database) : WowItemsRepository 
     }
 
     override suspend fun withState(initialState: WowItemsState): WowItemsRepository {
-        newSuspendedTransaction(Dispatchers.IO) {
+        ioTransaction {
             WowClassicStaticItems.batchInsert(initialState.wowItems) {
                 this[WowClassicStaticItems.id] = it.id
                 this[WowClassicStaticItems.media] = it.media

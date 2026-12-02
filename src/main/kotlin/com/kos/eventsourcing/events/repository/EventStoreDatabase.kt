@@ -3,7 +3,6 @@ package com.kos.eventsourcing.events.repository
 import com.kos.common.WithLogger
 import com.kos.common._fold
 import com.kos.eventsourcing.events.*
-import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -12,7 +11,7 @@ import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.lessEq
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 import java.time.OffsetDateTime
 import kotlin.sequences.Sequence
 
@@ -68,7 +67,7 @@ class EventStoreDatabase(
         }
 
     private suspend fun skip(row: ResultRow, error: SerializationException) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             lockEventWrites()
             val firstTime = SkippedEvents.insertIgnore {
                 it[version] = row[Events.version]
@@ -116,7 +115,7 @@ class EventStoreDatabase(
 
 
     override suspend fun save(event: Event): Operation {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             lockEventWrites()
             insertEvent(event)
         }.also { newEvents.signal() }
@@ -144,7 +143,7 @@ class EventStoreDatabase(
     }
 
     override suspend fun getEvents(version: Long?, limit: Int): Sequence<EventWithVersion> {
-        val rows = newSuspendedTransaction(Dispatchers.IO, db) {
+        val rows = ioTransaction(db) {
             version._fold(
                 left = { Events.selectAll() },
                 right = { Events.selectAll().where { Events.version greater it } }
@@ -154,19 +153,19 @@ class EventStoreDatabase(
     }
 
     override suspend fun getEventsByOperationId(operationId: String): List<EventWithVersion> {
-        val rows = newSuspendedTransaction(Dispatchers.IO, db) {
+        val rows = ioTransaction(db) {
             Events.selectAll().where { Events.operationId eq operationId }.orderBy(Events.version).toList()
         }
         return rows.mapNotNull { readableEventOrNull(it) }
     }
 
     override suspend fun countEventsAfter(version: Long): Int =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Events.selectAll().where { Events.version greater version }.count().toInt()
         }
 
     override suspend fun firstEventAfter(version: Long): EventSummary? =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Events.selectAll().where { Events.version greater version }.orderBy(Events.version).limit(1).map {
                 EventSummary(
                     it[Events.version],
@@ -179,12 +178,12 @@ class EventStoreDatabase(
         }
 
     override suspend fun getSkippedEvents(): List<SkippedEvent> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             SkippedEvents.selectAll().orderBy(SkippedEvents.version, SortOrder.DESC).map { resultRowToSkippedEvent(it) }
         }
 
     override suspend fun getOperations(query: GetOperationsQuery): Pair<Int?, List<OperationSummary>> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             val firstVersion = Events.version.min().alias("first_version")
             val lastVersion = Events.version.max().alias("last_version")
             val eventCount = Events.version.count().alias("event_count")
@@ -239,7 +238,7 @@ class EventStoreDatabase(
         }
 
     override suspend fun getOperationEvents(operationId: String): List<OperationEvent> =
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Events.selectAll().where { Events.operationId eq operationId }.orderBy(Events.version).map {
                 OperationEvent(
                     it[Events.version],
@@ -252,7 +251,7 @@ class EventStoreDatabase(
         }
 
     override suspend fun deleteEventsOlderThan(timestamp: OffsetDateTime, upToVersion: Long): Int {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Events.deleteWhere {
                 Events.timestamp.less(timestamp) and Events.version.lessEq(upToVersion)
             }
@@ -260,14 +259,14 @@ class EventStoreDatabase(
     }
 
     override suspend fun state(): List<EventWithVersion> {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Events.selectAll().map { resultRowToEventWithVersion(it) }
         }
     }
 
     override suspend fun withState(initialState: List<EventWithVersion>): EventStore {
         val now = OffsetDateTime.now()
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Events.batchInsert(initialState) {
                 this[Events.aggregateRoot] = it.event.aggregateRoot
                 this[Events.operationId] = it.event.operationId

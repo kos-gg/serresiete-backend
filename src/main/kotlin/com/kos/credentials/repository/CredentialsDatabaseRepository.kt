@@ -4,16 +4,16 @@ import com.kos.credentials.Credentials
 import com.kos.credentials.CredentialsRole
 import com.kos.credentials.PatchCredentialRequest
 import com.kos.roles.Role
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
+import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
 import java.sql.SQLException
 
 class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepository {
     override suspend fun withState(initialState: CredentialsRepositoryState): CredentialsDatabaseRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Users.batchInsert(initialState.users) {
                 this[Users.userName] = it.userName
                 this[Users.password] = it.password
@@ -41,17 +41,17 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
     )
 
     override suspend fun getCredentials(): List<Credentials> {
-        return newSuspendedTransaction(Dispatchers.IO, db) { Users.selectAll().map { resultRowToUser(it) } }
+        return ioTransaction(db) { Users.selectAll().map { resultRowToUser(it) } }
     }
 
     override suspend fun getCredentials(userName: String): Credentials? {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Users.selectAll().where { Users.userName.eq(userName) }.map { resultRowToUser(it) }.singleOrNull()
         }
     }
 
     override suspend fun insertCredentials(userName: String, password: String?): Boolean {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             try {
                 Users.insert {
                     it[Users.userName] = userName
@@ -78,7 +78,7 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
     )
 
     override suspend fun editCredentials(userName: String, newPassword: String?) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Users.update({ Users.userName.eq(userName) }) {
                 it[password] = newPassword
             }
@@ -86,14 +86,14 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
     }
 
     override suspend fun getUserRoles(userName: String): List<Role> {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             CredentialsRoles.selectAll().where { CredentialsRoles.userName.eq(userName) }
                 .map { resultRowToCredentialsRoles(it).role }
         }
     }
 
     override suspend fun insertRoles(userName: String, roles: Set<Role>) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             CredentialsRoles.batchInsert(roles) {
                 this[CredentialsRoles.userName] = userName
                 this[CredentialsRoles.role] = it.toString()
@@ -102,7 +102,7 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
     }
 
     override suspend fun updateRoles(userName: String, roles: Set<Role>) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             CredentialsRoles.deleteWhere { CredentialsRoles.userName.eq(userName) }
             CredentialsRoles.batchInsert(roles) {
                 this[CredentialsRoles.userName] = userName
@@ -112,13 +112,13 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
     }
 
     override suspend fun deleteCredentials(user: String) {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Users.deleteWhere { userName.eq(user) }
         }
     }
 
     override suspend fun patch(userName: String, request: PatchCredentialRequest) {
-        newSuspendedTransaction {
+        suspendTransaction {
             request.password?.let {
                 Users.update({ Users.userName.eq(userName) }) {
                     it[password] = request.password
@@ -135,7 +135,7 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
     }
 
     override suspend fun state(): CredentialsRepositoryState {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             CredentialsRepositoryState(
                 Users.selectAll().map { resultRowToUser(it) },
                 CredentialsRoles.selectAll().map { resultRowToCredentialsRoles(it) }.groupBy { it.userName }

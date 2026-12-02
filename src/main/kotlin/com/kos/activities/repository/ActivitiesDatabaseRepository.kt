@@ -1,10 +1,9 @@
 package com.kos.activities.repository
 
 import com.kos.activities.Activity
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 
 class ActivitiesDatabaseRepository(private val db: Database) : ActivitiesRepository {
 
@@ -17,7 +16,7 @@ class ActivitiesDatabaseRepository(private val db: Database) : ActivitiesReposit
     private fun resultRowToActivity(row: ResultRow): Activity = row[Activities.activity]
 
     override suspend fun getActivities(): Set<Activity> {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Activities.selectAll().map { resultRowToActivity(it) }.toSet()
         }
     }
@@ -27,7 +26,7 @@ class ActivitiesDatabaseRepository(private val db: Database) : ActivitiesReposit
     }
 
     override suspend fun withState(initialState: Set<Activity>): ActivitiesRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Activities.batchInsert(initialState) {
                 this[Activities.activity] = it
             }

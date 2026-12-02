@@ -1,10 +1,9 @@
 package com.kos.roles.repository
 
 import com.kos.roles.Role
-import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
-import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
+import com.kos.common.ioTransaction
 
 class RolesDatabaseRepository(private val db: Database) : RolesRepository {
 
@@ -17,7 +16,7 @@ class RolesDatabaseRepository(private val db: Database) : RolesRepository {
     private fun resultRowToActivity(row: ResultRow): Role = Role.fromString(row[Roles.role])
 
     override suspend fun getRoles(): List<Role> {
-        return newSuspendedTransaction(Dispatchers.IO, db) {
+        return ioTransaction(db) {
             Roles.selectAll().map { resultRowToActivity(it) }
         }
     }
@@ -27,7 +26,7 @@ class RolesDatabaseRepository(private val db: Database) : RolesRepository {
     }
 
     override suspend fun withState(initialState: List<Role>): RolesRepository {
-        newSuspendedTransaction(Dispatchers.IO, db) {
+        ioTransaction(db) {
             Roles.batchInsert(initialState) {
                 this[Roles.role] = it.toString()
             }
