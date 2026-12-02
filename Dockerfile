@@ -1,8 +1,8 @@
 # Build stage
-FROM gradle:7-jdk17 AS build
+FROM gradle:8-jdk17 AS build
 COPY --chown=gradle:gradle . /home/gradle/src
 WORKDIR /home/gradle/src
-RUN gradle shadowJar --no-daemon
+RUN ./gradlew shadowJar --no-daemon
 
 # Final image stage
 FROM openjdk:17.0.2-jdk-slim-bullseye

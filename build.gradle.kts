@@ -5,9 +5,9 @@ val exposed_version: String by project
 val resilience4j_version: String by project
 
 plugins {
-    kotlin("jvm") version "1.9.0"
+    kotlin("jvm") version "2.4.20"
     id("io.ktor.plugin") version "2.3.2"
-    id("org.jetbrains.kotlin.plugin.serialization") version "1.8.0"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.20"
     id("com.github.johnrengelman.shadow") version "7.1.2"
     jacoco
 }
