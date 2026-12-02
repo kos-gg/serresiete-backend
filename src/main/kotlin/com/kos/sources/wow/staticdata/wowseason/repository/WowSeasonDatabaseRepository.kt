@@ -2,8 +2,9 @@ package com.kos.sources.wow.staticdata.wowseason.repository
 
 import com.kos.sources.wow.staticdata.wowseason.WowSeason
 import kotlinx.coroutines.Dispatchers
-import org.jetbrains.exposed.sql.*
-import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
+import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.jdbc.*
+import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
 
 class WowSeasonDatabaseRepository(private val db: Database) : WowSeasonRepository {
     object WowSeasons : Table("mythic_plus_seasons") {

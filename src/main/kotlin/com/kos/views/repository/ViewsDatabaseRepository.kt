@@ -9,10 +9,11 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
-import org.jetbrains.exposed.sql.*
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
-import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
+import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.jdbc.*
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
 import java.time.OffsetDateTime
 
 class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
@@ -229,7 +230,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
             val views = resultRowsToSimpleViews(
                 limit.fold(
                     { queryWithWhere },
-                    { queryWithWhere.limit(it, offset = ((page ?: 1) - 1).toLong() * it) }
+                    { queryWithWhere.limit(it).offset(((page ?: 1) - 1).toLong() * it) }
                 ).toList()
             )
 

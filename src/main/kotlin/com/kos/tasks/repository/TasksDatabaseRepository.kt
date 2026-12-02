@@ -8,11 +8,12 @@ import com.kos.tasks.TaskType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.jetbrains.exposed.sql.*
-import org.jetbrains.exposed.sql.javatime.timestampWithTimeZone
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
-import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
+import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.jdbc.*
+import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
 import java.time.OffsetDateTime
 
 class TasksDatabaseRepository(private val db: Database) : TasksRepository {
@@ -74,7 +75,7 @@ class TasksDatabaseRepository(private val db: Database) : TasksRepository {
             val totalCount = if (query.includeMetadata) filtered.count().toInt() else null
 
             val ordered = filtered.orderBy(Tasks.inserted to SortOrder.DESC, Tasks.id to SortOrder.ASC)
-            val records = (query.limit?.let { ordered.limit(it, offset = ((query.page ?: 1) - 1).toLong() * it) } ?: ordered)
+            val records = (query.limit?.let { ordered.limit(it).offset(((query.page ?: 1) - 1).toLong() * it) } ?: ordered)
                 .map { resultRowToTask(it) }
             Pair(totalCount, records)
         }

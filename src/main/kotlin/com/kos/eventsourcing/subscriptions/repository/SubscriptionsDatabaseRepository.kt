@@ -4,8 +4,9 @@ import com.kos.eventsourcing.subscriptions.SubscriptionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.jetbrains.exposed.sql.*
-import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
+import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.jdbc.*
+import org.jetbrains.exposed.v1.jdbc.transactions.experimental.newSuspendedTransaction
 import java.sql.Connection
 
 class SubscriptionsDatabaseRepository(private val db: Database) : SubscriptionsRepository {
