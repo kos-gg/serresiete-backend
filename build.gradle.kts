@@ -45,6 +45,8 @@ tasks.shadowJar {
 }
 
 tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.named<Test>("unitTest"))
+    executionData(layout.buildDirectory.file("jacoco/unitTest.exec"))
     violationRules {
         rule {
             limit {

@@ -15,10 +15,11 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Run unit tests
-        run: ./gradlew unitTest jacocoTestReport
+      - name: Run unit tests and check coverage
+        run: ./gradlew unitTest jacocoTestReport jacocoTestCoverageVerification
       - name: Upload coverage reports
         uses: codecov/codecov-action@v2
         env:
@@ -35,6 +36,7 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
       - name: Run acceptance tests
