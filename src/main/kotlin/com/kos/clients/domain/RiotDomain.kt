@@ -1,6 +1,5 @@
 package com.kos.clients.domain
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -68,11 +67,4 @@ data class LeagueEntryResponse(
     val wins: Int,
     val losses: Int,
     val hotStreak: Boolean
-)
-
-@Serializable
-data class RiotStatus(
-    @SerialName("status_code")
-    val statusCode: Int,
-    val message: String
 )

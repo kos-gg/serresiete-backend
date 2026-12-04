@@ -94,7 +94,6 @@ sealed interface InsertEntityRequest {
 }
 
 typealias EntityWithAlias = WithAlias<Entity>
-typealias InsertEntityRequestWithAlias = WithAlias<out InsertEntityRequest>
 
 fun <T> T.withAlias(alias: String?): WithAlias<T> = WithAlias(this, alias)
 
