@@ -34,11 +34,11 @@ import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
 import com.kos.entities.EntitiesTestHelper.gigaLolCharacterRequestList
 import com.kos.entities.EntitiesTestHelper.gigaLolEntityList
 import com.kos.entities.domain.*
-import com.kos.entities.guilds.GuildExistsResponse
-import com.kos.entities.guilds.GuildUpdater
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
+import com.kos.entities.groups.GuildExistsResponse
+import com.kos.entities.groups.GroupUpdater
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.sources.lol.LolEntityResolver
@@ -762,7 +762,7 @@ class EntitiesServiceTest {
         val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
         val wowClassicGuildUpdater =
             WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository())
-        val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
+        val wowGuildUpdater = GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
         return EntitiesService(
             entitiesRepository,
@@ -773,7 +773,7 @@ class EntitiesServiceTest {
             wowClassicGuildUpdater,
             wowGuildUpdater,
             wowForeverGuildResolver,
-            GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
+            GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
             DataCacheService(DataCacheInMemoryRepository()),
             EventStoreInMemory()
         )

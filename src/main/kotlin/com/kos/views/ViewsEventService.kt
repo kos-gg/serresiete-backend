@@ -7,7 +7,7 @@ import com.kos.entities.domain.ResolvedEntities
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.domain.inClassicMode
-import com.kos.entities.guilds.Guild
+import com.kos.entities.groups.Group
 import com.kos.eventsourcing.events.*
 import com.kos.views.repository.ViewsRepository
 
@@ -55,14 +55,14 @@ class ViewsEventService(
     private suspend fun List<EntityRequest>.inModeOfView(viewId: String): List<EntityRequest> =
         inModeOf(viewsRepository.get(viewId)?.extraArguments)
 
-    private suspend fun resolveGuildMembers(guildRequest: EntityRequest, game: Game): Pair<ResolvedEntities, Guild> =
+    private suspend fun resolveGuildMembers(guildRequest: EntityRequest, game: Game): Pair<ResolvedEntities, Group> =
         findTrackedGuild(guildRequest, game)
             ?.let { (guild, sourceViewId) -> membersOf(sourceViewId, game) to guild }
             ?: entitiesService.resolveGuild(guildRequest, game).let { resolvedGuild ->
                 ResolvedEntities(
                     entities = resolvedGuild.newMembers.map { it to null },
                     existing = resolvedGuild.existing.map { (_, entity) -> entity to null }
-                ) to resolvedGuild.guild
+                ) to resolvedGuild.group
             }
 
     private suspend fun membersOf(sourceViewId: String, game: Game): ResolvedEntities {
@@ -77,7 +77,7 @@ class ViewsEventService(
         return ResolvedEntities(entities = emptyList(), existing = existing)
     }
 
-    private suspend fun findTrackedGuild(guild: EntityRequest, game: Game): Pair<Guild, String>? =
+    private suspend fun findTrackedGuild(guild: EntityRequest, game: Game): Pair<Group, String>? =
         when (game) {
             Game.WOW -> (guild as WowEntityRequest)
                 .let { entitiesService.findTrackedGuild(it.name, it.realm, it.region, Game.WOW) }

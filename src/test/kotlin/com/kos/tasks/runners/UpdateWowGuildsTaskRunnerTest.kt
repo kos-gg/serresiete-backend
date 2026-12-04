@@ -1,9 +1,9 @@
 package com.kos.tasks.runners
 
-import com.kos.entities.guilds.repository.WowGuildsState
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.GuildUpdater
+import com.kos.entities.groups.repository.WowGuildsState
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.GroupUpdater
 import com.kos.tasks.TaskCompleted
 import com.kos.sources.wow.MythicKeystoneProfile
 import arrow.core.Either
@@ -48,7 +48,7 @@ class UpdateWowGuildsTaskRunnerTest {
         wowGuildResolver,
         mock(),
         mock(),
-        GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository),
+        GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository),
         mock(),
         mock(),
         mock(),

@@ -1,6 +1,6 @@
 package acceptance.steps
 
-import com.kos.entities.guilds.repository.WowGuildsDatabaseRepository
+import com.kos.entities.groups.repository.WowGuildsDatabaseRepository
 import acceptance.MockConfig
 import acceptance.ScenarioVariables
 import acceptance.WowRosterMember

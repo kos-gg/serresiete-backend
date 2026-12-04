@@ -1,7 +1,7 @@
 package com.kos.sources.wow
 
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.GuildUpdater
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.GroupUpdater
 import arrow.core.Either
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
@@ -11,7 +11,7 @@ import com.kos.clients.domain.WowCharacterResponse
 import com.kos.clients.domain.WowGuildResponse
 import com.kos.clients.domain.WowMemberResponse
 import com.kos.clients.domain.WowRosterMemberRealmResponse
-import com.kos.entities.GuildUpdateFailed
+import com.kos.entities.GroupUpdateFailed
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.WowEntity
 import com.kos.entities.domain.WowEntityRequest
@@ -40,7 +40,7 @@ class WowGuildUpdaterTest {
     private val entitiesRepository = EntitiesInMemoryRepository()
     private val viewsRepository = ViewsInMemoryRepository()
     private val guildResolver = WowGuildResolver(entitiesRepository, blizzardClient, seasonRepository)
-    private val updater = GuildUpdater(guildResolver, entitiesRepository, viewsRepository)
+    private val updater = GroupUpdater(guildResolver, entitiesRepository, viewsRepository)
 
     private val region = "eu"
     private val realm = "twisting-nether"
@@ -295,7 +295,7 @@ class WowGuildUpdaterTest {
                     if (id == brokenViewId) error("connection lost")
                     else viewsRepository.associateEntitiesIdsToView(entities, id)
             }
-            val updater = GuildUpdater(guildResolver, entitiesRepository, failingViewsRepository)
+            val updater = GroupUpdater(guildResolver, entitiesRepository, failingViewsRepository)
 
             val brokenMember = WowEntityRequest("brokenmember", region, realm)
             val healthyMember = WowEntityRequest("healthymember", region, realm)
@@ -319,8 +319,8 @@ class WowGuildUpdaterTest {
                 )
             )
 
-            val failure = errors.single() as GuildUpdateFailed
-            assertEquals("BrokenGuild", failure.guild.name)
+            val failure = errors.single() as GroupUpdateFailed
+            assertEquals("BrokenGuild", failure.group.name)
             assertTrue(failure.error().contains("connection lost"))
 
             val healthyMemberEntity = entitiesRepository.get(healthyMember as EntityRequest, Game.WOW)!!

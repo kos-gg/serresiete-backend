@@ -1,7 +1,7 @@
 package com.kos.views
 
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
-import com.kos.entities.guilds.GuildUpdater
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
+import com.kos.entities.groups.GroupUpdater
 import com.kos.activities.Activities
 import com.kos.assertTrue
 import com.kos.clients.blizzard.BlizzardClient
@@ -111,7 +111,7 @@ class ViewsControllerTest {
         val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
         val wowClassicGuildUpdater =
             WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepositoryWithState, dataCacheRepository)
-        val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepositoryWithState)
+        val wowGuildUpdater = GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepositoryWithState)
 
         val entitiesService = EntitiesService(
             entitiesRepository,

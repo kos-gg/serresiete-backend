@@ -1,6 +1,6 @@
 package com.kos.sources.wowclassic
 
-import com.kos.entities.guilds.WowGuild
+import com.kos.entities.groups.WowGuild
 import arrow.core.Either
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
@@ -13,7 +13,7 @@ import com.kos.datacache.BlizzardMockHelper
 import com.kos.entities.EntitiesTestHelper.basicWowClassicRequest
 import com.kos.entities.domain.WowClassicMode
 import com.kos.views.WowClassicExtraArguments
-import com.kos.entities.GuildUpdateFailed
+import com.kos.entities.GroupUpdateFailed
 import com.kos.entities.domain.EntityRequest
 import com.kos.datacache.TestHelper.wowClassicDataCache
 import com.kos.datacache.repository.DataCacheInMemoryRepository
@@ -158,7 +158,7 @@ class WowClassicGuildUpdaterTest {
                 )
             )
 
-            assertEquals(listOf(brokenGuild), errors.map { (it as GuildUpdateFailed).guild })
+            assertEquals(listOf(brokenGuild), errors.map { (it as GroupUpdateFailed).group })
             assertEquals(emptyList(), viewsRepository.get(brokenViewId)!!.entitiesIds)
 
             val healthyMember = entitiesRepository.get(basicWowRequest as EntityRequest, Game.WOW_CLASSIC)!!

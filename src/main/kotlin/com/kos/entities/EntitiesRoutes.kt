@@ -10,8 +10,8 @@ import com.kos.common.error.InvalidQueryParameter
 import com.kos.common.error.NotFound
 import com.kos.common.error.respondWithHandledError
 import com.kos.entities.domain.*
-import com.kos.entities.guilds.GuildExistsRequest
-import com.kos.entities.guilds.normalized
+import com.kos.entities.groups.GuildExistsRequest
+import com.kos.entities.groups.normalized
 import com.kos.plugins.UserWithActivities
 import com.kos.views.Game
 import com.kos.views.parsePositiveIntQueryParam

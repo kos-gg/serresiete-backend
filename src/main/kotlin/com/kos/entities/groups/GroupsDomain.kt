@@ -1,4 +1,4 @@
-package com.kos.entities.guilds
+package com.kos.entities.groups
 
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.WowEntityRequest
@@ -8,7 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-sealed interface Guild {
+sealed interface Group {
     val name: String
     val region: String
     val blizzardId: Long
@@ -21,7 +21,7 @@ data class WowGuild(
     val realm: String,
     override val region: String,
     override val blizzardId: Long
-) : Guild
+) : Group
 
 @Serializable
 @SerialName("wow_forever")
@@ -29,14 +29,14 @@ data class WowForeverGuild(
     override val name: String,
     override val region: String,
     override val blizzardId: Long
-) : Guild
+) : Group
 
-fun Guild.realmOrNull(): String? = when (this) {
+fun Group.realmOrNull(): String? = when (this) {
     is WowGuild -> realm
     is WowForeverGuild -> null
 }
 
-fun Guild.toRequest(): EntityRequest = when (this) {
+fun Group.toRequest(): EntityRequest = when (this) {
     is WowGuild -> WowEntityRequest(name, region, realm)
     is WowForeverGuild -> WowForeverEntityRequest(name = name, region = region)
 }
@@ -53,5 +53,5 @@ fun GuildExistsRequest.normalized(): GuildExistsRequest = copy(name = name.lower
 
 @Serializable
 data class GuildExistsResponse(
-    val guild: Guild?
+    val guild: Group?
 )

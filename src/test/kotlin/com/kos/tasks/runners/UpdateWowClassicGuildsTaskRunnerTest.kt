@@ -1,9 +1,9 @@
 package com.kos.tasks.runners
 
 import com.kos.datacache.repository.DataCacheInMemoryRepository
-import com.kos.entities.guilds.repository.WowGuildsState
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
-import com.kos.entities.guilds.WowGuild
+import com.kos.entities.groups.repository.WowGuildsState
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
+import com.kos.entities.groups.WowGuild
 import com.kos.tasks.TaskCompleted
 import arrow.core.Either
 import com.kos.clients.blizzard.BlizzardClient

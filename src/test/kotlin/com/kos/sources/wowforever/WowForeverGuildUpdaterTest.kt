@@ -1,11 +1,11 @@
 package com.kos.sources.wowforever
 
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.GuildUpdater
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.GroupUpdater
 import arrow.core.Either
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
-import com.kos.entities.GuildUpdateFailed
+import com.kos.entities.GroupUpdateFailed
 import com.kos.entities.domain.WowForeverEntity
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.domain.WowForeverGuildMember
@@ -27,7 +27,7 @@ class WowForeverGuildUpdaterTest {
     private val entitiesRepository = EntitiesInMemoryRepository()
     private val viewsRepository = ViewsInMemoryRepository()
     private val guildResolver = WowForeverGuildResolver(entitiesRepository, blizzardClient)
-    private val updater = GuildUpdater(guildResolver, entitiesRepository, viewsRepository)
+    private val updater = GroupUpdater(guildResolver, entitiesRepository, viewsRepository)
 
     private val region = "eu"
     private val guildName = "tsalab"
@@ -137,7 +137,7 @@ class WowForeverGuildUpdaterTest {
             val failures = updater.update(listOf(guild to viewId))
 
             assertEquals(1, failures.size)
-            assertEquals(guild, (failures.first() as GuildUpdateFailed).guild)
+            assertEquals(guild, (failures.first() as GroupUpdateFailed).group)
             assertEquals(setOf(memberId), viewMembers(viewId))
         }
     }
