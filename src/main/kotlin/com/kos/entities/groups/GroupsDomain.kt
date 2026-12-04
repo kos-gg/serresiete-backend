@@ -10,8 +10,19 @@ import kotlinx.serialization.Serializable
 @Serializable
 sealed interface Group {
     val name: String
+    val externalId: String
+    fun toRequest(): EntityRequest
+    fun description(): String
+}
+
+@Serializable
+sealed interface BlizzardGuild : Group {
     val region: String
     val blizzardId: Long
+    fun realmOrNull(): String?
+
+    override val externalId: String get() = blizzardId.toString()
+    override fun description(): String = "$name (${listOfNotNull(region, realmOrNull()).joinToString("/")})"
 }
 
 @Serializable
@@ -21,7 +32,10 @@ data class WowGuild(
     val realm: String,
     override val region: String,
     override val blizzardId: Long
-) : Group
+) : BlizzardGuild {
+    override fun realmOrNull(): String = realm
+    override fun toRequest(): EntityRequest = WowEntityRequest(name, region, realm)
+}
 
 @Serializable
 @SerialName("wow_forever")
@@ -29,16 +43,9 @@ data class WowForeverGuild(
     override val name: String,
     override val region: String,
     override val blizzardId: Long
-) : Group
-
-fun Group.realmOrNull(): String? = when (this) {
-    is WowGuild -> realm
-    is WowForeverGuild -> null
-}
-
-fun Group.toRequest(): EntityRequest = when (this) {
-    is WowGuild -> WowEntityRequest(name, region, realm)
-    is WowForeverGuild -> WowForeverEntityRequest(name = name, region = region)
+) : BlizzardGuild {
+    override fun realmOrNull(): String? = null
+    override fun toRequest(): EntityRequest = WowForeverEntityRequest(name = name, region = region)
 }
 
 @Serializable

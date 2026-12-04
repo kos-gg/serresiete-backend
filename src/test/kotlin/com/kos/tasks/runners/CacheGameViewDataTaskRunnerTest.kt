@@ -1,6 +1,5 @@
 package com.kos.tasks.runners
 
-import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import com.kos.tasks.TaskFailed
 import com.kos.tasks.TaskCompleted
 import arrow.core.Either
@@ -44,22 +43,12 @@ class CacheGameViewDataTaskRunnerTest {
     private val entitiesRepo = EntitiesInMemoryRepository()
     private val entitiesService = EntitiesService(
         entitiesRepo,
-        WowGuildsInMemoryRepository(),
         EntityResolverProvider(
             wowResolver = mock(),
-            wowGuildResolver = mock(),
             wowClassicResolver = mock(),
-            wowClassicGuildResolver = mock(),
             lolResolver = LolEntityResolver(entitiesRepo, riotClient),
-            wowForeverResolver = mock(),
-            wowForeverGuildResolver = mock()
+            wowForeverResolver = mock()
         ),
-        mock(),
-        mock(),
-        mock(),
-        mock(),
-        mock(),
-        mock(),
         mock(),
         mock()
     )

@@ -1,7 +1,9 @@
 package com.kos
 
 import com.kos.entities.groups.repository.WowGuildsDatabaseRepository
+import com.kos.entities.groups.GroupSource
 import com.kos.entities.groups.GroupUpdater
+import com.kos.entities.groups.GroupsService
 import com.kos.activities.ActivitiesController
 import com.kos.activities.ActivitiesService
 import com.kos.activities.repository.ActivitiesDatabaseRepository
@@ -171,12 +173,9 @@ fun Application.module() {
     val wowForeverGuildResolver = WowForeverGuildResolver(entitiesRepository, blizzardClient)
     val entityResolverProvider = EntityResolverProvider(
         wowResolver = wowResolver,
-        wowGuildResolver = wowGuildResolver,
         wowClassicResolver = wowClassicResolver,
-        wowClassicGuildResolver = wowClassicGuildResolver,
         lolResolver = lolResolver,
-        wowForeverResolver = wowForeverResolver,
-        wowForeverGuildResolver = wowForeverGuildResolver
+        wowForeverResolver = wowForeverResolver
     )
 
     val lolUpdater = LolEntityUpdater(riotHttpClient, entitiesRepository)
@@ -224,25 +223,28 @@ fun Application.module() {
     val dataCacheService =
         DataCacheService(dataCacheRepository)
 
-    val wowClassicGuildUpdater =
-        WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
-    val wowGuildUpdater = GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
-    val wowForeverGuildUpdater = GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
-
-    val entitiesService = EntitiesService(
-        entitiesRepository,
+    val groupsService = GroupsService(
         wowGuildsDatabaseRepository,
-        entityResolverProvider,
-        wowGuildResolver,
-        lolUpdater,
-        wowClassicGuildUpdater,
-        wowGuildUpdater,
-        wowForeverGuildResolver,
-        wowForeverGuildUpdater,
-        dataCacheService,
-        eventStore
+        mapOf(
+            Game.WOW to GroupSource(
+                wowGuildResolver,
+                GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository),
+                wowGuildResolver
+            ),
+            Game.WOW_CLASSIC to GroupSource(
+                wowClassicGuildResolver,
+                WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
+            ),
+            Game.WOW_FOREVER to GroupSource(
+                wowForeverGuildResolver,
+                GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
+                wowForeverGuildResolver
+            )
+        )
     )
-    val entitiesController = EntitiesController(dataCacheService, entitiesService)
+
+    val entitiesService = EntitiesService(entitiesRepository, entityResolverProvider, dataCacheService, eventStore)
+    val entitiesController = EntitiesController(dataCacheService, entitiesService, groupsService)
 
     val viewsService =
         ViewsService(
@@ -252,7 +254,7 @@ fun Application.module() {
             credentialsService,
             eventStore
         )
-    val viewsEventService = ViewsEventService(viewsRepository, entitiesService)
+    val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService)
     val viewsController = ViewsController(viewsService)
 
     val operationsService = OperationsService(eventStore)
@@ -309,11 +311,11 @@ fun Application.module() {
             TokenCleanupTaskRunner(authService),
             TaskCleanupTaskRunner(tasksRepository),
             EventCleanupTaskRunner(eventStore, subscriptionsRepository, eventSubscriptions.map { it.subscriptionName }.toSet()),
-            UpdateLolEntitiesTaskRunner(entitiesService),
+            UpdateLolEntitiesTaskRunner(entitiesService, lolUpdater),
             CacheClearTaskRunner(dataCacheService),
-            UpdateWowClassicGuildsTaskRunner(entitiesService),
-            UpdateWowGuildsTaskRunner(entitiesService),
-            UpdateWowForeverGuildsTaskRunner(entitiesService),
+            UpdateWowClassicGuildsTaskRunner(groupsService),
+            UpdateWowGuildsTaskRunner(groupsService),
+            UpdateWowForeverGuildsTaskRunner(groupsService),
             UpdateMythicPlusSeasonTaskRunner(wowSeasonService),
             CacheGameDataTaskRunner(
                 Game.LOL,

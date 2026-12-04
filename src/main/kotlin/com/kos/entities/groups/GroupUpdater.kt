@@ -10,78 +10,76 @@ import com.kos.entities.domain.InsertEntityRequest
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.views.repository.ViewsRepository
 
-class GroupUpdater<G : Group, M : InsertEntityRequest>(
-    private val guildResolver: GroupResolver<G, M>,
+class GroupUpdater<M : InsertEntityRequest>(
+    private val groupResolver: GroupResolver<*, M>,
     private val entitiesRepository: EntitiesRepository,
     private val viewsRepository: ViewsRepository
-) : EntityUpdater<Pair<G, String>>, WithLogger("GuildUpdater") {
+) : EntityUpdater<Pair<Group, String>>, WithLogger("GroupUpdater") {
 
-    override suspend fun update(entities: List<Pair<G, String>>): List<PartialFailure> =
-        entities.groupBy { it.first.blizzardId }
+    override suspend fun update(entities: List<Pair<Group, String>>): List<PartialFailure> =
+        entities.groupBy { it.first.externalId }
             .values
             .mapNotNull { rows ->
-                val guild = rows.first().first
-                update(guild, guild.toRequest(), rows.map { it.second })
+                val group = rows.first().first
+                update(group, group.toRequest(), rows.map { it.second })
             }
 
     suspend fun update(
-        guild: G,
+        group: Group,
         request: EntityRequest,
         viewIds: List<String>,
         canLeaveView: suspend (entityId: Long) -> Boolean = { true }
     ): PartialFailure? =
-        Either.catch { updateGuild(guild, request, viewIds, canLeaveView) }
+        Either.catch { updateGroup(group, request, viewIds, canLeaveView) }
             .leftOrNull()
-            ?.let { GroupUpdateFailed(guild, it) }
+            ?.let { GroupUpdateFailed(group, it) }
 
-    private suspend fun updateGuild(
-        guild: G,
+    private suspend fun updateGroup(
+        group: Group,
         request: EntityRequest,
         viewIds: List<String>,
         canLeaveView: suspend (entityId: Long) -> Boolean
     ) {
-        logger.info("Updating ${guildResolver.game} guild ${guild.description()} (${viewIds.size} view(s))")
-        val resolved = guildResolver.resolve(request)
+        logger.info("Updating ${groupResolver.game} group ${group.description()} (${viewIds.size} view(s))")
+        val resolved = groupResolver.resolve(request)
 
         renameChangedMembers(resolved)
 
-        val inserted = entitiesRepository.insert(resolved.newMembers, guildResolver.game)
+        val inserted = entitiesRepository.insert(resolved.newMembers, groupResolver.game)
         logger.info("Inserted new entities $inserted to EntityRepository")
 
-        val inGuild = (resolved.existing.map { (_, entity) -> entity.id } + inserted.map { it.id }).toSet()
-        syncViewMembership(guild, viewIds, inGuild, canLeaveView)
+        val inGroup = (resolved.existing.map { (_, entity) -> entity.id } + inserted.map { it.id }).toSet()
+        syncViewMembership(group, viewIds, inGroup, canLeaveView)
 
-        logger.info("Finished updating ${guildResolver.game} guild ${guild.description()}")
+        logger.info("Finished updating ${groupResolver.game} group ${group.description()}")
     }
 
-    private suspend fun renameChangedMembers(resolved: ResolvedGroup<G, M>) =
+    private suspend fun renameChangedMembers(resolved: ResolvedGroup<*, M>) =
         resolved.existing
-            .filter { (member, entity) -> guildResolver.hasMemberChanged(member, entity) }
-            .forEach { (member, entity) -> entitiesRepository.update(entity.id, member, guildResolver.game) }
-
-    private fun G.description(): String = "$name (${listOfNotNull(region, realmOrNull()).joinToString("/")})"
+            .filter { (member, entity) -> groupResolver.hasMemberChanged(member, entity) }
+            .forEach { (member, entity) -> entitiesRepository.update(entity.id, member, groupResolver.game) }
 
     private suspend fun syncViewMembership(
-        guild: G,
+        group: Group,
         viewIds: List<String>,
-        inGuild: Set<Long>,
+        inGroup: Set<Long>,
         canLeaveView: suspend (entityId: Long) -> Boolean
     ) {
         val currentlyAssociated = viewsRepository.get(viewIds.first())?.entitiesIds?.toSet().orEmpty()
-        val noLongerInGuild = (currentlyAssociated - inGuild).filter { canLeaveView(it) }.toSet()
-        val joinedGuild = inGuild - currentlyAssociated
+        val noLongerInGroup = (currentlyAssociated - inGroup).filter { canLeaveView(it) }.toSet()
+        val joinedGroup = inGroup - currentlyAssociated
 
-        if (noLongerInGuild.isNotEmpty()) {
+        if (noLongerInGroup.isNotEmpty()) {
             viewIds.forEach { viewId ->
-                logger.info("Disassociating ${noLongerInGuild.size} entities from viewId $viewId and guild ${guild.name}")
-                viewsRepository.disassociateEntitiesFromView(noLongerInGuild, viewId)
+                logger.info("Disassociating ${noLongerInGroup.size} entities from viewId $viewId and group ${group.name}")
+                viewsRepository.disassociateEntitiesFromView(noLongerInGroup, viewId)
             }
         }
 
-        if (joinedGuild.isNotEmpty()) {
+        if (joinedGroup.isNotEmpty()) {
             viewIds.forEach { viewId ->
-                logger.info("Associating $joinedGuild entities to viewId $viewId and guild ${guild.name}")
-                viewsRepository.associateEntitiesIdsToView(joinedGuild.map { it to null }, viewId)
+                logger.info("Associating $joinedGroup entities to viewId $viewId and group ${group.name}")
+                viewsRepository.associateEntitiesIdsToView(joinedGroup.map { it to null }, viewId)
             }
         }
     }

@@ -204,7 +204,7 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
         runBlocking {
             assertUntil(5, 1000) {
                 assertEquals(members, viewsRepo.get(scenarioVariables.viewId!!)!!.entitiesIds.size)
-                assertEquals(listOf(scenarioVariables.viewId), guildsRepo.getForeverGuilds().map { it.second })
+                assertEquals(listOf(scenarioVariables.viewId), guildsRepo.getTracked(Game.WOW_FOREVER).map { it.second })
             }
         }
     }

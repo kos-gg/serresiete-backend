@@ -1,14 +1,14 @@
 package com.kos.entities.groups.repository
 
 import com.kos.common.InMemoryRepository
+import com.kos.entities.domain.EntityRequest
 import com.kos.entities.groups.Group
 import com.kos.entities.groups.WowForeverGuild
 import com.kos.entities.groups.WowGuild
-import com.kos.entities.groups.realmOrNull
 import com.kos.views.Game
 
 class WowGuildsInMemoryRepository() :
-    WowGuildsRepository,
+    GroupsRepository,
     InMemoryRepository {
     private val guilds: MutableList<Triple<Group, String, Game>> = mutableListOf()
 
@@ -16,9 +16,9 @@ class WowGuildsInMemoryRepository() :
         guilds.clear()
     }
 
-    override suspend fun insertGuild(guild: Group, viewId: String, game: Game) {
-        val alreadyTracked = guilds.any { it.first.blizzardId == guild.blizzardId && it.third == game && it.second == viewId }
-        if (!alreadyTracked) guilds.add(Triple(guild.lowercased(), viewId, game))
+    override suspend fun insert(group: Group, viewId: String, game: Game) {
+        val alreadyTracked = guilds.any { it.first.externalId == group.externalId && it.third == game && it.second == viewId }
+        if (!alreadyTracked) guilds.add(Triple(group.lowercased(), viewId, game))
     }
 
     private fun Group.lowercased(): Group = when (this) {
@@ -26,34 +26,26 @@ class WowGuildsInMemoryRepository() :
         is WowForeverGuild -> copy(name = name.lowercase(), region = region.lowercase())
     }
 
-    override suspend fun getWowGuilds(game: Game): List<Pair<WowGuild, String>> =
-        guilds.filter { it.third == game }
-            .mapNotNull { (guild, viewId, _) -> (guild as? WowGuild)?.let { it to viewId } }
+    override suspend fun getTracked(game: Game): List<Pair<Group, String>> =
+        guilds.filter { it.third == game }.map { (guild, viewId, _) -> guild to viewId }
 
-    override suspend fun getForeverGuilds(): List<Pair<WowForeverGuild, String>> =
-        guilds.filter { it.third == Game.WOW_FOREVER }
-            .mapNotNull { (guild, viewId, _) -> (guild as? WowForeverGuild)?.let { it to viewId } }
+    override suspend fun findTracked(request: EntityRequest, game: Game): Pair<Group, String>? =
+        request.trackedGuildKey()?.let { key ->
+            guilds.firstOrNull {
+                val guild = it.first.asBlizzardGuild()
+                it.third == game &&
+                        guild.name == key.name.lowercase() &&
+                        guild.realmOrNull() == key.realm?.lowercase() &&
+                        guild.region == key.region.lowercase()
+            }?.let { it.first to it.second }
+        }
 
-    override suspend fun findTrackedGuild(
-        name: String,
-        realm: String?,
-        region: String,
-        game: Game
-    ): Pair<Group, String>? {
-        return guilds.firstOrNull {
-            it.third == game &&
-                    it.first.name == name.lowercase() &&
-                    it.first.realmOrNull() == realm?.lowercase() &&
-                    it.first.region == region.lowercase()
-        }?.let { it.first to it.second }
+    override suspend fun state(): GroupsState {
+        return GroupsState(guilds)
     }
 
-    override suspend fun state(): WowGuildsState {
-        return WowGuildsState(guilds)
-    }
-
-    override suspend fun withState(initialState: WowGuildsState): WowGuildsRepository {
-        guilds.addAll(initialState.guilds)
+    override suspend fun withState(initialState: GroupsState): GroupsRepository {
+        guilds.addAll(initialState.groups)
         return this
     }
 }

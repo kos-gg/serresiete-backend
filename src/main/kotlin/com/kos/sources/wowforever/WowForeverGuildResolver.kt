@@ -7,6 +7,7 @@ import com.kos.clients.NotFound
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.common.WithLogger
 import com.kos.entities.domain.*
+import com.kos.entities.groups.GroupExistenceChecker
 import com.kos.entities.groups.GroupResolver
 import com.kos.entities.groups.GroupWithMembers
 import com.kos.entities.groups.WowForeverGuild
@@ -17,7 +18,7 @@ import com.kos.views.Game
 class WowForeverGuildResolver(
     override val entitiesRepository: EntitiesRepository,
     private val blizzardClient: BlizzardClient
-) : GroupResolver<WowForeverGuild, WowForeverEntityRequest>, WithLogger("WowForeverGuildResolver") {
+) : GroupResolver<WowForeverGuild, WowForeverEntityRequest>, GroupExistenceChecker, WithLogger("WowForeverGuildResolver") {
     companion object {
         private const val MIN_MEMBER_LEVEL = 10
     }
@@ -56,9 +57,10 @@ class WowForeverGuildResolver(
     override fun hasMemberChanged(member: WowForeverEntityRequest, tracked: Entity): Boolean =
         (tracked as WowForeverEntity).let { member.name != it.name || member.surname != it.surname }
 
-    suspend fun exists(guild: WowForeverEntityRequest): Either<ClientError, WowForeverGuild> =
-        blizzardClient.getForeverGuildRoster(guild.region, guild.name)
-            .map { payload(it.guildId, guild) }
+    override suspend fun exists(group: EntityRequest): Either<ClientError, WowForeverGuild> =
+        (group as WowForeverEntityRequest).let { guild ->
+            blizzardClient.getForeverGuildRoster(guild.region, guild.name).map { payload(it.guildId, guild) }
+        }
 
     private fun payload(guildId: Long, guild: WowForeverEntityRequest): WowForeverGuild =
         WowForeverGuild(

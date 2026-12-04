@@ -1,7 +1,9 @@
 package com.kos.tasks.runners
 
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.GroupSource
 import com.kos.datacache.repository.DataCacheInMemoryRepository
-import com.kos.entities.groups.repository.WowGuildsState
+import com.kos.entities.groups.repository.GroupsState
 import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import com.kos.entities.groups.WowGuild
 import com.kos.tasks.TaskCompleted
@@ -11,8 +13,6 @@ import com.kos.clients.blizzard.toGuildRoster
 import com.kos.clients.blizzard.toWowCharacter
 import com.kos.clients.domain.*
 import com.kos.datacache.BlizzardMockHelper.getWowCharacterResponse
-import com.kos.entities.EntitiesService
-import com.kos.entities.EntityResolverProvider
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.sources.wowclassic.WowClassicEntityResolver
 import com.kos.sources.wowclassic.WowClassicGuildUpdater
@@ -36,20 +36,16 @@ class UpdateWowClassicGuildsTaskRunnerTest {
     private val viewsRepository = ViewsInMemoryRepository()
     private val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
     private val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
-    private val entitiesService = EntitiesService(
-        entitiesRepository,
+    private val groupsService = GroupsService(
         wowGuildsRepository,
-        EntityResolverProvider(wowResolver = mock(), wowGuildResolver = mock(), wowClassicResolver = wowClassicResolver, wowClassicGuildResolver = wowClassicGuildResolver, lolResolver = mock(), wowForeverResolver = mock(), wowForeverGuildResolver = mock()),
-        mock(),
-        mock(),
-        WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository()),
-        mock(),
-        mock(),
-        mock(),
-        mock(),
-        mock()
+        mapOf(
+            Game.WOW_CLASSIC to GroupSource(
+                wowClassicGuildResolver,
+                WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository())
+            )
+        )
     )
-    private val runner = UpdateWowClassicGuildsTaskRunner(entitiesService)
+    private val runner = UpdateWowClassicGuildsTaskRunner(groupsService)
 
     @Test
     fun `wow classic guilds are updated and task is recorded as successful`() = runBlocking {
@@ -64,7 +60,7 @@ class UpdateWowClassicGuildsTaskRunnerTest {
             WowClassicExtraArguments(WowClassicMode.ERA_HARDCORE, isGuild = true)
         )
         wowGuildsRepository.withState(
-            WowGuildsState(listOf(Triple(WowGuild(guild, realm, region, blizzardId), "1", Game.WOW_CLASSIC)))
+            GroupsState(listOf(Triple(WowGuild(guild, realm, region, blizzardId), "1", Game.WOW_CLASSIC)))
         )
         `when`(blizzardClient.getClassicGuildRoster(WowClassicMode.ERA_HARDCORE, region, realm, guild))
             .thenReturn(

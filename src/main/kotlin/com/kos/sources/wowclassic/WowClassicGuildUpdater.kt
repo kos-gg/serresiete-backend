@@ -7,6 +7,7 @@ import com.kos.entities.GroupUpdateFailed
 import com.kos.entities.PartialFailure
 import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntityRequest
+import com.kos.entities.groups.Group
 import com.kos.entities.groups.GroupUpdater
 import com.kos.entities.groups.WowGuild
 import com.kos.entities.repository.EntitiesRepository
@@ -18,15 +19,16 @@ class WowClassicGuildUpdater(
     entitiesRepository: EntitiesRepository,
     private val viewsRepository: ViewsRepository,
     dataCacheRepository: DataCacheRepository
-) : EntityUpdater<Pair<WowGuild, String>> {
+) : EntityUpdater<Pair<Group, String>> {
 
     private val guildUpdater = GroupUpdater(guildResolver, entitiesRepository, viewsRepository)
     private val cachedData = WowClassicCachedData(dataCacheRepository)
 
     override suspend fun update(
-        entities: List<Pair<WowGuild, String>>
+        entities: List<Pair<Group, String>>
     ): List<PartialFailure> =
-        entities.mapNotNull { (guild, viewId) ->
+        entities.mapNotNull { (group, viewId) ->
+            val guild = group as WowGuild
             Either.catch { modeOf(viewId, guild) }.fold(
                 ifLeft = { GroupUpdateFailed(guild, it) },
                 ifRight = { mode ->
