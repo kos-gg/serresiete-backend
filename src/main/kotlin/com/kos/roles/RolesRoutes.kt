@@ -1,5 +1,9 @@
 package com.kos.roles
 
+import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensureNotNull
+import com.kos.common.error.NotFound
 import com.kos.common.error.respondWithHandledError
 import com.kos.plugins.UserWithActivities
 import io.ktor.http.*
@@ -25,11 +29,13 @@ fun Route.rolesRouting(
             route("/{role}") {
                 get {
                     val userWithActivities = call.principal<UserWithActivities>()
-                    rolesController.getRole(
-                        userWithActivities?.name,
-                        userWithActivities?.activities.orEmpty(),
-                        Role.fromString(call.parameters["role"].orEmpty())
-                    ).fold({
+                    either {
+                        rolesController.getRole(
+                            userWithActivities?.name,
+                            userWithActivities?.activities.orEmpty(),
+                            parameterToRole(call.parameters["role"].orEmpty()).bind()
+                        ).bind()
+                    }.fold({
                         call.respondWithHandledError(it)
                     }, {
                         call.respond(HttpStatusCode.OK, it)
@@ -37,12 +43,14 @@ fun Route.rolesRouting(
                 }
                 put {
                     val userWithActivities = call.principal<UserWithActivities>()
-                    rolesController.setActivities(
-                        userWithActivities?.name,
-                        userWithActivities?.activities.orEmpty(),
-                        Role.fromString(call.parameters["role"].orEmpty()),
-                        call.receive()
-                    ).fold({
+                    either {
+                        rolesController.setActivities(
+                            userWithActivities?.name,
+                            userWithActivities?.activities.orEmpty(),
+                            parameterToRole(call.parameters["role"].orEmpty()).bind(),
+                            call.receive()
+                        ).bind()
+                    }.fold({
                         call.respondWithHandledError(it)
                     }, {
                         call.respond(HttpStatusCode.NoContent)
@@ -52,3 +60,6 @@ fun Route.rolesRouting(
         }
     }
 }
+
+fun parameterToRole(value: String): Either<NotFound, Role> =
+    either { ensureNotNull(Role.entries.find { it.toString() == value }) { NotFound(value) } }

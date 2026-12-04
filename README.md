@@ -1,6 +1,6 @@
 # SERRESIETE BACKEND
 
-[![codecov](https://codecov.io/gh/locl95/serresiete-backend/graph/badge.svg?token=DYT934CTMG)](https://codecov.io/gh/locl95/serresiete-backend)
+[![codecov](https://codecov.io/gh/kos-gg/serresiete-backend/graph/badge.svg?token=ZQM9R17WZE)](https://codecov.io/gh/kos-gg/serresiete-backend)
 
 Backend of:
 
