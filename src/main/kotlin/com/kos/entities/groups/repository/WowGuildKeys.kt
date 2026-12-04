@@ -13,9 +13,8 @@ fun Group.asBlizzardGuild(): BlizzardGuild = when (this) {
     is BlizzardGuild -> this
 }
 
-// wow_guilds doesn't store the classic mode, so a tracked classic guild can't be matched to the mode of a new view.
 fun EntityRequest.trackedGuildKey(): TrackedGuildKey? = when (this) {
-    is WowEntityRequest -> if (mode.isClassic) null else TrackedGuildKey(name, realm, region)
+    is WowEntityRequest -> TrackedGuildKey(name, realm, region)
     is WowForeverEntityRequest -> TrackedGuildKey(name, null, region)
     is LolEntityRequest -> null
 }
