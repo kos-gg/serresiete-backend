@@ -1,6 +1,22 @@
 package com.kos.views
 
+import arrow.core.Either
+import com.kos.activities.Activities
+import com.kos.auth.TokenMode
+import com.kos.common.error.NotFound
 import com.kos.common.getLeftOrNull
+import com.kos.eventsourcing.events.EventType
+import com.kos.eventsourcing.events.Operation
+import com.kos.plugins.accessToken
+import com.kos.plugins.routeTest
+import com.kos.views.ViewsTestHelper.basicSimpleWowView
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import io.ktor.server.testing.*
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -38,5 +54,100 @@ class ViewsRoutesTest {
         val result = parsePositiveIntQueryParam("page", "abc")
         assertTrue(result.isLeft())
         assertEquals("invalid query param[page]: abc\nallowed values: [a positive integer]", result.getLeftOrNull()?.message)
+    }
+
+    private val viewsController = mockk<ViewsController>()
+    private val activities = setOf(Activities.getAnyViews)
+    private val token = accessToken("user", activities)
+
+    private fun withViewsRoutes(test: suspend ApplicationTestBuilder.() -> Unit) =
+        routeTest({ viewsRouting(viewsController) }, test = test)
+
+    @Test
+    fun `a request without token is unauthorized and never reaches the controller`() = withViewsRoutes {
+        val response = client.get("/api/views")
+
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+        coVerify(exactly = 0) { viewsController.getViews(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a token signed with another secret is unauthorized`() = withViewsRoutes {
+        val response = client.get("/api/views") { bearerAuth(accessToken("user", activities, secret = "other")) }
+
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+    }
+
+    @Test
+    fun `a refresh token is not accepted as an access token`() = withViewsRoutes {
+        val response = client.get("/api/views") { bearerAuth(accessToken("user", activities, TokenMode.REFRESH)) }
+
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+    }
+
+    @Test
+    fun `get views passes the query params and the token principal to the controller`() = withViewsRoutes {
+        val expectedQuery = GetViewsQuery(Game.WOW, featured = true, page = 2, limit = 10, includeMetadata = true)
+        coEvery { viewsController.getViews("user", activities, expectedQuery) } returns
+                Either.Right(ViewMetadata(1) to listOf(basicSimpleWowView))
+
+        val response = client.get("/api/views?game=wow&featured=true&page=2&limit=10&include=metadata") {
+            bearerAuth(token)
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(
+            """{"metadata":{"totalCount":1},"records":[{"id":"1","name":"name","owner":"owner","published":true,"entitiesIds":[],"game":"WOW","featured":false}]}""",
+            response.bodyAsText()
+        )
+    }
+
+    @Test
+    fun `get views with an invalid page is a bad request and never reaches the controller`() = withViewsRoutes {
+        val response = client.get("/api/views?page=0") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        coVerify(exactly = 0) { viewsController.getViews(any(), any(), any()) }
+    }
+
+    @Test
+    fun `get views with an unknown game is a bad request`() = withViewsRoutes {
+        val response = client.get("/api/views?game=tetris") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        coVerify(exactly = 0) { viewsController.getViews(any(), any(), any()) }
+    }
+
+    @Test
+    fun `get view answers the controller error as a problem`() = withViewsRoutes {
+        coEvery { viewsController.getView("user", "42", activities) } returns Either.Left(NotFound("42"))
+
+        val response = client.get("/api/views/42") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        assertEquals(ContentType("application", "problem+json"), response.contentType()?.withoutParameters())
+    }
+
+    @Test
+    fun `create view with a malformed body is a bad request and never reaches the controller`() = withViewsRoutes {
+        val response = client.post("/api/views") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"missing everything else"}""")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        coVerify(exactly = 0) { viewsController.createView(any(), any(), any()) }
+    }
+
+    @Test
+    fun `delete view returns the operation from the controller`() = withViewsRoutes {
+        coEvery { viewsController.deleteView("user", "42", activities) } returns
+                Either.Right(Operation("op-1", EventType.VIEW_TO_BE_DELETED, "42"))
+
+        val response = client.delete("/api/views/42") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertTrue(response.bodyAsText().contains("\"id\":\"op-1\""))
     }
 }
