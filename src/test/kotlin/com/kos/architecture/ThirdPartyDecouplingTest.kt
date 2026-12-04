@@ -16,11 +16,7 @@ class ThirdPartyDecouplingTest {
     private val compositionRoot = "com.kos.ApplicationKt"
 
     private val pendingToDecouple: Set<String> = setOf(
-        "com.kos.scripts.BlizzardStaticItemsConverterKt",
-        "com.kos.scripts.StaticWowItem",
-        "com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository",
-        "com.kos.sources.wowclassic.staticdata.wowitems.scripts.BlizzardStaticItemsConverterKt",
-        "com.kos.sources.wowclassic.staticdata.wowitems.scripts.StaticWowItem"
+        "com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository"
     )
 
     private val allowedToKnowThirdPartyModels = DescribedPredicate.describe<JavaClass>(

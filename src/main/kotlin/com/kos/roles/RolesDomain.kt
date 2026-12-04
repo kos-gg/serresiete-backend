@@ -34,7 +34,4 @@ enum class Role {
 }
 
 @Serializable
-data class RoleRequest(val role: Role)
-
-@Serializable
 data class ActivitiesRequest(val activities: Set<Activity>)
