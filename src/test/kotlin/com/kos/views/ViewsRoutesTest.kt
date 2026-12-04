@@ -5,6 +5,7 @@ import com.kos.activities.Activities
 import com.kos.auth.TokenMode
 import com.kos.common.error.NotFound
 import com.kos.common.getLeftOrNull
+import com.kos.entities.domain.LolEntityRequest
 import com.kos.eventsourcing.events.EventType
 import com.kos.eventsourcing.events.Operation
 import com.kos.plugins.accessToken
@@ -149,5 +150,56 @@ class ViewsRoutesTest {
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertTrue(response.bodyAsText().contains("\"id\":\"op-1\""))
+    }
+
+    @Test
+    fun `get view data returns the data from the controller`() = withViewsRoutes {
+        coEvery { viewsController.getViewData("user", "42", activities) } returns Either.Right(ViewData("name", emptyList()))
+
+        val response = client.get("/api/views/42/data") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("""{"viewName":"name","data":[]}""", response.bodyAsText())
+    }
+
+    @Test
+    fun `get view cached data returns the cached data from the controller`() = withViewsRoutes {
+        coEvery { viewsController.getViewCachedData("user", "42", activities) } returns
+                Either.Right(ViewData("name", emptyList()))
+
+        val response = client.get("/api/views/42/cached-data") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("""{"viewName":"name","data":[]}""", response.bodyAsText())
+    }
+
+    @Test
+    fun `edit view passes the id and the normalized body to the controller`() = withViewsRoutes {
+        val request = ViewRequest("name", true, listOf(LolEntityRequest("Faker", "kr1", alias = "mid")), Game.LOL, false)
+        coEvery { viewsController.editView("user", request, "42", activities) } returns
+                Either.Right(Operation("op-1", EventType.VIEW_TO_BE_EDITED, "42"))
+
+        val response = client.put("/api/views/42") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"name","published":true,"entities":[{"type":"lol","name":"Faker","tag":"kr1","alias":"  mid  "}],"game":"LOL","featured":false}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+    }
+
+    @Test
+    fun `patch view passes the id and the body to the controller`() = withViewsRoutes {
+        val request = ViewPatchRequest(name = "new name", game = Game.WOW)
+        coEvery { viewsController.patchView("user", request, "42", activities) } returns
+                Either.Right(Operation("op-1", EventType.VIEW_TO_BE_PATCHED, "42"))
+
+        val response = client.patch("/api/views/42") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"new name","game":"WOW"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
     }
 }

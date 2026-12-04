@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.4.2] - 04-12-2026
+
+### Fixed
+
+- **LoL entities update after a restart**: the daily `updateLolEntitiesTask` computed its first run after a restart
+  with a one week period, so it could wait up to a week to run again. It now waits what is left of its day.
+
 ## [8.4.1] - 04-12-2026
 
 ### Fixed
