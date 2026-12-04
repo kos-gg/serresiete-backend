@@ -1,9 +1,9 @@
 package com.kos.views
 
-import com.kos.entities.guilds.repository.WowGuildsState
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
-import com.kos.entities.guilds.Guild
-import com.kos.entities.guilds.GuildUpdater
+import com.kos.entities.groups.repository.WowGuildsState
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
+import com.kos.entities.groups.Group
+import com.kos.entities.groups.GroupUpdater
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
 import com.kos.common.error.EntitiesDoNotMatchGame
@@ -1349,7 +1349,7 @@ class ViewsServiceTest {
         entitiesState: EntitiesState,
         dataCacheState: List<DataCache>,
         credentialState: CredentialsRepositoryState,
-        wowGuildsState: List<Triple<Guild, String, Game>> = listOf(),
+        wowGuildsState: List<Triple<Group, String, Game>> = listOf(),
     ): Pair<EventStore, ViewsService> {
         val viewsRepository = ViewsInMemoryRepository()
             .withState(viewsState)
@@ -1384,7 +1384,7 @@ class ViewsServiceTest {
 
         val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
         val wowClassicGuildUpdater = WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
-        val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
+        val wowGuildUpdater = GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
         val entitiesService = EntitiesService(
             entitiesRepository,

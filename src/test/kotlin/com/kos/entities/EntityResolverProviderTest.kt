@@ -1,6 +1,6 @@
 package com.kos.entities
 
-import com.kos.entities.guilds.GuildResolver
+import com.kos.entities.groups.GroupResolver
 import com.kos.views.Game
 import org.mockito.Mockito.mock
 import kotlin.test.Test
@@ -9,12 +9,12 @@ import kotlin.test.assertSame
 
 class EntityResolverProviderTest {
     private val wowResolver = mock(EntityResolver::class.java)
-    private val wowGuildResolver = mock(GuildResolver::class.java)
+    private val wowGuildResolver = mock(GroupResolver::class.java)
     private val wowClassicResolver = mock(EntityResolver::class.java)
-    private val wowClassicGuildResolver = mock(GuildResolver::class.java)
+    private val wowClassicGuildResolver = mock(GroupResolver::class.java)
     private val lolResolver = mock(EntityResolver::class.java)
     private val wowForeverResolver = mock(EntityResolver::class.java)
-    private val wowForeverGuildResolver = mock(GuildResolver::class.java)
+    private val wowForeverGuildResolver = mock(GroupResolver::class.java)
     private val provider = EntityResolverProvider(
         wowResolver = wowResolver,
         wowGuildResolver = wowGuildResolver,

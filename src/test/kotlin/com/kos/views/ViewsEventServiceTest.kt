@@ -1,11 +1,11 @@
 package com.kos.views
 
 import com.kos.datacache.repository.DataCacheInMemoryRepository
-import com.kos.entities.guilds.repository.WowGuildsState
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.Guild
-import com.kos.entities.guilds.GuildUpdater
+import com.kos.entities.groups.repository.WowGuildsState
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.Group
+import com.kos.entities.groups.GroupUpdater
 import arrow.core.Either
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
@@ -556,7 +556,7 @@ class ViewsEventServiceTest {
     private suspend fun createService(
         viewsState: ViewsState,
         entitiesState: EntitiesState,
-        wowGuildsState: List<Triple<Guild, String, Game>> = listOf(),
+        wowGuildsState: List<Triple<Group, String, Game>> = listOf(),
     ): ViewsEventService {
         val viewsRepository = ViewsInMemoryRepository()
             .withState(viewsState)
@@ -585,7 +585,7 @@ class ViewsEventServiceTest {
 
         val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
         val wowClassicGuildUpdater = WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository())
-        val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
+        val wowGuildUpdater = GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
         val entitiesService = EntitiesService(
             entitiesRepository,
@@ -596,7 +596,7 @@ class ViewsEventServiceTest {
             wowClassicGuildUpdater,
             wowGuildUpdater,
             wowForeverGuildResolver,
-            GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
+            GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
             mock(),
             mock()
         )

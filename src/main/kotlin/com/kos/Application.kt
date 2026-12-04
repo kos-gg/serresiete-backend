@@ -1,7 +1,7 @@
 package com.kos
 
-import com.kos.entities.guilds.repository.WowGuildsDatabaseRepository
-import com.kos.entities.guilds.GuildUpdater
+import com.kos.entities.groups.repository.WowGuildsDatabaseRepository
+import com.kos.entities.groups.GroupUpdater
 import com.kos.activities.ActivitiesController
 import com.kos.activities.ActivitiesService
 import com.kos.activities.repository.ActivitiesDatabaseRepository
@@ -224,8 +224,8 @@ fun Application.module() {
 
     val wowClassicGuildUpdater =
         WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
-    val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
-    val wowForeverGuildUpdater = GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
+    val wowGuildUpdater = GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
+    val wowForeverGuildUpdater = GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
 
     val entitiesService = EntitiesService(
         entitiesRepository,

@@ -7,7 +7,7 @@ import com.kos.entities.domain.GetTrackedEntitiesQuery
 import com.kos.entities.domain.GetTrackedEntitiesResponse
 import com.kos.entities.domain.LolEntityRequest
 import com.kos.entities.domain.WowEntityRequest
-import com.kos.entities.guilds.GuildExistsResponse
+import com.kos.entities.groups.GuildExistsResponse
 import com.kos.plugins.accessToken
 import com.kos.plugins.routeTest
 import com.kos.views.Game

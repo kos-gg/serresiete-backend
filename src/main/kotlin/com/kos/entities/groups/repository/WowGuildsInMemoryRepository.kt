@@ -1,27 +1,27 @@
-package com.kos.entities.guilds.repository
+package com.kos.entities.groups.repository
 
 import com.kos.common.InMemoryRepository
-import com.kos.entities.guilds.Guild
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.realmOrNull
+import com.kos.entities.groups.Group
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.realmOrNull
 import com.kos.views.Game
 
 class WowGuildsInMemoryRepository() :
     WowGuildsRepository,
     InMemoryRepository {
-    private val guilds: MutableList<Triple<Guild, String, Game>> = mutableListOf()
+    private val guilds: MutableList<Triple<Group, String, Game>> = mutableListOf()
 
     override fun clear() {
         guilds.clear()
     }
 
-    override suspend fun insertGuild(guild: Guild, viewId: String, game: Game) {
+    override suspend fun insertGuild(guild: Group, viewId: String, game: Game) {
         val alreadyTracked = guilds.any { it.first.blizzardId == guild.blizzardId && it.third == game && it.second == viewId }
         if (!alreadyTracked) guilds.add(Triple(guild.lowercased(), viewId, game))
     }
 
-    private fun Guild.lowercased(): Guild = when (this) {
+    private fun Group.lowercased(): Group = when (this) {
         is WowGuild -> copy(name = name.lowercase(), realm = realm.lowercase(), region = region.lowercase())
         is WowForeverGuild -> copy(name = name.lowercase(), region = region.lowercase())
     }
@@ -39,7 +39,7 @@ class WowGuildsInMemoryRepository() :
         realm: String?,
         region: String,
         game: Game
-    ): Pair<Guild, String>? {
+    ): Pair<Group, String>? {
         return guilds.firstOrNull {
             it.third == game &&
                     it.first.name == name.lowercase() &&

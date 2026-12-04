@@ -1,17 +1,17 @@
-package com.kos.entities.guilds
+package com.kos.entities.groups
 
 import arrow.core.Either
 import com.kos.common.WithLogger
 import com.kos.entities.EntityUpdater
-import com.kos.entities.GuildUpdateFailed
+import com.kos.entities.GroupUpdateFailed
 import com.kos.entities.PartialFailure
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.InsertEntityRequest
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.views.repository.ViewsRepository
 
-class GuildUpdater<G : Guild, M : InsertEntityRequest>(
-    private val guildResolver: GuildResolver<G, M>,
+class GroupUpdater<G : Group, M : InsertEntityRequest>(
+    private val guildResolver: GroupResolver<G, M>,
     private val entitiesRepository: EntitiesRepository,
     private val viewsRepository: ViewsRepository
 ) : EntityUpdater<Pair<G, String>>, WithLogger("GuildUpdater") {
@@ -32,7 +32,7 @@ class GuildUpdater<G : Guild, M : InsertEntityRequest>(
     ): PartialFailure? =
         Either.catch { updateGuild(guild, request, viewIds, canLeaveView) }
             .leftOrNull()
-            ?.let { GuildUpdateFailed(guild, it) }
+            ?.let { GroupUpdateFailed(guild, it) }
 
     private suspend fun updateGuild(
         guild: G,
@@ -54,9 +54,9 @@ class GuildUpdater<G : Guild, M : InsertEntityRequest>(
         logger.info("Finished updating ${guildResolver.game} guild ${guild.description()}")
     }
 
-    private suspend fun renameChangedMembers(resolved: ResolvedGuild<G, M>) =
+    private suspend fun renameChangedMembers(resolved: ResolvedGroup<G, M>) =
         resolved.existing
-            .filter { (member, entity) -> guildResolver.hasGuildMemberChanged(member, entity) }
+            .filter { (member, entity) -> guildResolver.hasMemberChanged(member, entity) }
             .forEach { (member, entity) -> entitiesRepository.update(entity.id, member, guildResolver.game) }
 
     private fun G.description(): String = "$name (${listOfNotNull(region, realmOrNull()).joinToString("/")})"

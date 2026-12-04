@@ -15,9 +15,9 @@ import com.kos.entities.domain.LolEntity
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntity
 import com.kos.entities.domain.WowForeverEntityRequest
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.repository.WowGuildsDatabaseRepository
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.repository.WowGuildsDatabaseRepository
 import com.kos.entities.repository.EntitiesDatabaseRepository
 import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonDatabaseRepository
 import com.kos.tasks.Status

@@ -27,7 +27,7 @@ import com.kos.entities.domain.hasValidRegion
 import com.kos.entities.domain.isBlizzardRegion
 import com.kos.entities.domain.missesMode
 import com.kos.entities.domain.missesSurname
-import com.kos.entities.guilds.GuildExistsResponse
+import com.kos.entities.groups.GuildExistsResponse
 import com.kos.views.Game
 
 class EntitiesController(

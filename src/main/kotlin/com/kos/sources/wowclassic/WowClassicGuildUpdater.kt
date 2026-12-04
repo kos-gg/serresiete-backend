@@ -3,12 +3,12 @@ package com.kos.sources.wowclassic
 import arrow.core.Either
 import com.kos.datacache.repository.DataCacheRepository
 import com.kos.entities.EntityUpdater
-import com.kos.entities.GuildUpdateFailed
+import com.kos.entities.GroupUpdateFailed
 import com.kos.entities.PartialFailure
 import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntityRequest
-import com.kos.entities.guilds.GuildUpdater
-import com.kos.entities.guilds.WowGuild
+import com.kos.entities.groups.GroupUpdater
+import com.kos.entities.groups.WowGuild
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.views.classicMode
 import com.kos.views.repository.ViewsRepository
@@ -20,7 +20,7 @@ class WowClassicGuildUpdater(
     dataCacheRepository: DataCacheRepository
 ) : EntityUpdater<Pair<WowGuild, String>> {
 
-    private val guildUpdater = GuildUpdater(guildResolver, entitiesRepository, viewsRepository)
+    private val guildUpdater = GroupUpdater(guildResolver, entitiesRepository, viewsRepository)
     private val cachedData = WowClassicCachedData(dataCacheRepository)
 
     override suspend fun update(
@@ -28,7 +28,7 @@ class WowClassicGuildUpdater(
     ): List<PartialFailure> =
         entities.mapNotNull { (guild, viewId) ->
             Either.catch { modeOf(viewId, guild) }.fold(
-                ifLeft = { GuildUpdateFailed(guild, it) },
+                ifLeft = { GroupUpdateFailed(guild, it) },
                 ifRight = { mode ->
                     val request = WowEntityRequest(guild.name, guild.region, guild.realm, mode = mode)
                     guildUpdater.update(guild, request, listOf(viewId), canLeaveView(mode))

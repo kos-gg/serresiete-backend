@@ -1,9 +1,9 @@
 package com.kos.tasks.runners
 
-import com.kos.entities.guilds.repository.WowGuildsState
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.GuildUpdater
+import com.kos.entities.groups.repository.WowGuildsState
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.GroupUpdater
 import arrow.core.Either
 import com.kos.clients.NotFound
 import com.kos.clients.blizzard.BlizzardClient
@@ -47,7 +47,7 @@ class UpdateWowForeverGuildsTaskRunnerTest {
         mock(),
         mock(),
         wowForeverGuildResolver,
-        GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
+        GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
         mock(),
         mock()
     )

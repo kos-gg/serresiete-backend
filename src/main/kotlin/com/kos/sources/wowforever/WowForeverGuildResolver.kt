@@ -7,9 +7,9 @@ import com.kos.clients.NotFound
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.common.WithLogger
 import com.kos.entities.domain.*
-import com.kos.entities.guilds.GuildResolver
-import com.kos.entities.guilds.GuildWithRoster
-import com.kos.entities.guilds.WowForeverGuild
+import com.kos.entities.groups.GroupResolver
+import com.kos.entities.groups.GroupWithMembers
+import com.kos.entities.groups.WowForeverGuild
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.views.Game
@@ -17,12 +17,12 @@ import com.kos.views.Game
 class WowForeverGuildResolver(
     override val entitiesRepository: EntitiesRepository,
     private val blizzardClient: BlizzardClient
-) : GuildResolver<WowForeverGuild, WowForeverEntityRequest>, WithLogger("WowForeverGuildResolver") {
+) : GroupResolver<WowForeverGuild, WowForeverEntityRequest>, WithLogger("WowForeverGuildResolver") {
 
     override val game = Game.WOW_FOREVER
 
-    override suspend fun resolveGuild(guild: EntityRequest): GuildWithRoster<WowForeverGuild, WowForeverEntityRequest> {
-        val guildRequest = guild as WowForeverEntityRequest
+    override suspend fun resolveGroup(group: EntityRequest): GroupWithMembers<WowForeverGuild, WowForeverEntityRequest> {
+        val guildRequest = group as WowForeverEntityRequest
         logger.info("Resolving guild ${guildRequest.name} (${guildRequest.region})")
 
         val roster =
@@ -42,13 +42,13 @@ class WowForeverGuildResolver(
             )
         }
 
-        return GuildWithRoster(payload(roster.guildId, guildRequest), wowForeverEntityRequests)
+        return GroupWithMembers(payload(roster.guildId, guildRequest), wowForeverEntityRequests)
     }
 
     override suspend fun resolveRoster(newMembers: List<WowForeverEntityRequest>): List<InsertEntityRequest> =
         newMembers
 
-    override fun hasGuildMemberChanged(member: WowForeverEntityRequest, tracked: Entity): Boolean =
+    override fun hasMemberChanged(member: WowForeverEntityRequest, tracked: Entity): Boolean =
         (tracked as WowForeverEntity).let { member.name != it.name || member.surname != it.surname }
 
     suspend fun exists(guild: WowForeverEntityRequest): Either<ClientError, WowForeverGuild> =

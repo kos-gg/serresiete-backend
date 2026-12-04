@@ -1,6 +1,6 @@
 package com.kos.sources.wowclassic
 
-import com.kos.entities.guilds.WowGuild
+import com.kos.entities.groups.WowGuild
 import arrow.core.Either
 import com.kos.clients.NotFound
 import com.kos.clients.TimeoutError
@@ -54,7 +54,7 @@ class WowClassicGuildResolverTest {
                 .let { res ->
                     assertEquals(listOf(basicWowRequest.name), res.newMembers.map { it.name })
                     assertEquals(listOf(mode), res.newMembers.map { (it as WowEntityRequest).mode })
-                    assertEquals(WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999), res.guild)
+                    assertEquals(WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999), res.group)
                 }
         }
     }

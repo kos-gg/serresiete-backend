@@ -1,10 +1,10 @@
-package com.kos.entities.guilds.repository
+package com.kos.entities.groups.repository
 
 import com.kos.common.getOrThrow
-import com.kos.entities.guilds.Guild
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.realmOrNull
+import com.kos.entities.groups.Group
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.realmOrNull
 import com.kos.views.Game
 import com.kos.views.repository.ViewsDatabaseRepository
 import org.jetbrains.exposed.v1.core.*
@@ -24,7 +24,7 @@ class WowGuildsDatabaseRepository(private val db: Database) : WowGuildsRepositor
         override val primaryKey = PrimaryKey(blizzardId, game, viewId)
     }
 
-    private fun rowToGuild(row: ResultRow): Pair<Guild, String> =
+    private fun rowToGuild(row: ResultRow): Pair<Group, String> =
         (rowToWowGuild(row) ?: rowToForeverGuild(row)) to row[WowGuilds.viewId]
 
     private fun rowToWowGuild(row: ResultRow): WowGuild? =
@@ -35,7 +35,7 @@ class WowGuildsDatabaseRepository(private val db: Database) : WowGuildsRepositor
     private fun rowToForeverGuild(row: ResultRow): WowForeverGuild =
         WowForeverGuild(row[WowGuilds.name], row[WowGuilds.region], row[WowGuilds.blizzardId])
 
-    override suspend fun insertGuild(guild: Guild, viewId: String, game: Game) {
+    override suspend fun insertGuild(guild: Group, viewId: String, game: Game) {
         ioTransaction(db) {
             WowGuilds.insertIgnore {
                 it[WowGuilds.blizzardId] = guild.blizzardId
@@ -65,7 +65,7 @@ class WowGuildsDatabaseRepository(private val db: Database) : WowGuildsRepositor
         realm: String?,
         region: String,
         game: Game
-    ): Pair<Guild, String>? {
+    ): Pair<Group, String>? {
         return ioTransaction(db) {
             WowGuilds.selectAll()
                 .where {

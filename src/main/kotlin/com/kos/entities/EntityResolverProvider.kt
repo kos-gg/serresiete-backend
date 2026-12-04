@@ -1,16 +1,16 @@
 package com.kos.entities
 
-import com.kos.entities.guilds.GuildResolver
+import com.kos.entities.groups.GroupResolver
 import com.kos.views.Game
 
 class EntityResolverProvider(
     private val wowResolver: EntityResolver,
-    private val wowGuildResolver: GuildResolver<*, *>,
+    private val wowGuildResolver: GroupResolver<*, *>,
     private val wowClassicResolver: EntityResolver,
-    private val wowClassicGuildResolver: GuildResolver<*, *>,
+    private val wowClassicGuildResolver: GroupResolver<*, *>,
     private val lolResolver: EntityResolver,
     private val wowForeverResolver: EntityResolver,
-    private val wowForeverGuildResolver: GuildResolver<*, *>
+    private val wowForeverGuildResolver: GroupResolver<*, *>
 ) {
     fun resolverFor(game: Game): EntityResolver = when (game) {
         Game.WOW -> wowResolver
@@ -19,7 +19,7 @@ class EntityResolverProvider(
         Game.WOW_FOREVER -> wowForeverResolver
     }
 
-    fun guildResolverFor(game: Game): GuildResolver<*, *> = when (game) {
+    fun guildResolverFor(game: Game): GroupResolver<*, *> = when (game) {
         Game.WOW -> wowGuildResolver
         Game.WOW_CLASSIC -> wowClassicGuildResolver
         Game.WOW_FOREVER -> wowForeverGuildResolver

@@ -1,6 +1,6 @@
 package com.kos.sources.wow
 
-import com.kos.entities.guilds.WowGuild
+import com.kos.entities.groups.WowGuild
 import arrow.core.Either
 import com.kos.clients.NotFound
 import com.kos.eventsourcing.subscriptions.ExpectedFailure
@@ -104,7 +104,7 @@ class WowGuildResolverTest {
                     )
                     assertEquals(
                         WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999),
-                        res.guild
+                        res.group
                     )
                 }
         }
@@ -170,7 +170,7 @@ class WowGuildResolverTest {
 
             resolver.resolve(mixedCaseRequest)
                 .let { res ->
-                    assertEquals(WowGuild("method", "twisting-nether", "eu", 999), res.guild)
+                    assertEquals(WowGuild("method", "twisting-nether", "eu", 999), res.group)
                 }
         }
     }

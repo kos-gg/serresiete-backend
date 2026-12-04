@@ -1,7 +1,7 @@
-package com.kos.entities.guilds.repository
+package com.kos.entities.groups.repository
 
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.WowGuild
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
 import com.kos.views.Game
 import com.kos.views.repository.ViewsDatabaseRepository
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres

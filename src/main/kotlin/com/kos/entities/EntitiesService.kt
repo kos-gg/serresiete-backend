@@ -9,13 +9,13 @@ import com.kos.common.WithLogger
 import com.kos.common.error.ThirdPartyUnavailable
 import com.kos.datacache.DataCacheService
 import com.kos.entities.domain.*
-import com.kos.entities.guilds.Guild
-import com.kos.entities.guilds.GuildExistsResponse
-import com.kos.entities.guilds.GuildUpdater
-import com.kos.entities.guilds.ResolvedGuild
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.repository.WowGuildsRepository
+import com.kos.entities.groups.Group
+import com.kos.entities.groups.GuildExistsResponse
+import com.kos.entities.groups.GroupUpdater
+import com.kos.entities.groups.ResolvedGroup
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.repository.WowGuildsRepository
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.Operation
@@ -35,9 +35,9 @@ data class EntitiesService(
     private val wowGuildResolver: WowGuildResolver,
     private val lolUpdater: LolEntityUpdater,
     private val wowClassicGuildUpdater: WowClassicGuildUpdater,
-    private val wowGuildUpdater: GuildUpdater<WowGuild, WowEntityRequest>,
+    private val wowGuildUpdater: GroupUpdater<WowGuild, WowEntityRequest>,
     private val wowForeverGuildResolver: WowForeverGuildResolver,
-    private val wowForeverGuildUpdater: GuildUpdater<WowForeverGuild, WowForeverEntityRequest>,
+    private val wowForeverGuildUpdater: GroupUpdater<WowForeverGuild, WowForeverEntityRequest>,
     private val dataCacheService: DataCacheService,
     private val eventStore: EventStore,
 ) : WithLogger("EntitiesService") {
@@ -103,7 +103,7 @@ data class EntitiesService(
         name: String,
         realm: String?,
         region: String,
-        fetchGuild: suspend () -> Either<ClientError, Guild>
+        fetchGuild: suspend () -> Either<ClientError, Group>
     ): Either<ThirdPartyUnavailable, GuildExistsResponse> =
         findTrackedGuild(name, realm, region, game)
             ?.let { (guild, _) -> Either.Right(GuildExistsResponse(guild)) }
@@ -122,7 +122,7 @@ data class EntitiesService(
     suspend fun resolveEntities(requestedEntities: List<EntityRequest>, game: Game): ResolvedEntities =
         entitiesResolverProvider.resolverFor(game).resolve(requestedEntities)
 
-    suspend fun resolveGuild(guild: EntityRequest, game: Game): ResolvedGuild<*, *> =
+    suspend fun resolveGuild(guild: EntityRequest, game: Game): ResolvedGroup<*, *> =
         entitiesResolverProvider.guildResolverFor(game).resolve(guild)
 
     suspend fun updateEntities(
@@ -156,10 +156,10 @@ data class EntitiesService(
     suspend fun get(game: Game): List<Entity> = entitiesRepository.get(game)
 
     suspend fun insert(entities: List<InsertEntityRequest>, game: Game) = entitiesRepository.insert(entities, game)
-    suspend fun insertGuild(guild: Guild, viewId: String, game: Game) =
+    suspend fun insertGuild(guild: Group, viewId: String, game: Game) =
         wowGuildsRepository.insertGuild(guild, viewId, game)
 
-    suspend fun findTrackedGuild(name: String, realm: String?, region: String, game: Game): Pair<Guild, String>? =
+    suspend fun findTrackedGuild(name: String, realm: String?, region: String, game: Game): Pair<Group, String>? =
         wowGuildsRepository.findTrackedGuild(name, realm, region, game)
 
     suspend fun getViewsFromEntity(id: Long, game: Game?): List<String> =

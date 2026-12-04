@@ -1,8 +1,8 @@
 package com.kos.entities
 
-import com.kos.entities.guilds.GuildExistsResponse
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.WowGuild
+import com.kos.entities.groups.GuildExistsResponse
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
 import arrow.core.Either
 import com.kos.activities.Activities
 import com.kos.common.error.MissingMode
