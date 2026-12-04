@@ -11,6 +11,16 @@ import com.kos.clients.domain.WowGuildResponse
 import com.kos.clients.riot.RiotClient
 import com.kos.common.error.ThirdPartyUnavailable
 import com.kos.datacache.BlizzardMockHelper
+import com.kos.datacache.DataCache
+import com.kos.datacache.DataCacheService
+import com.kos.datacache.TestHelper.outdatedDataCache
+import com.kos.datacache.TestHelper.wowDataCache
+import com.kos.datacache.domain.WowData
+import com.kos.eventsourcing.events.Event
+import com.kos.eventsourcing.events.EventType
+import com.kos.eventsourcing.events.Operation
+import com.kos.eventsourcing.events.RequestToBeSynced
+import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
 import com.kos.entities.EntitiesTestHelper.basicLolEntity2
 import com.kos.entities.EntitiesTestHelper.basicLolSummoner
@@ -639,6 +649,94 @@ class EntitiesServiceTest {
         }
     }
 
+    @Test
+    fun `getOrSync requests a sync without data for an entity we don't track`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory()
+            val entitiesService = createServiceWithCache(emptyEntitiesState, listOf(), eventStore)
+
+            val result = entitiesService.getOrSync(basicWowRequest to Game.WOW, "owner")
+
+            val event = eventStore.state().single().event
+            assertEquals(Event("/entity/-1", event.operationId, RequestToBeSynced(basicWowRequest, Game.WOW), "owner"), event)
+            assertEquals(EntityDataResponse(null, Operation(event.operationId, EventType.REQUEST_TO_BE_SYNCED)), result)
+        }
+    }
+
+    @Test
+    fun `getOrSync requests a sync without data for a tracked entity with nothing cached`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory()
+            val entitiesService =
+                createServiceWithCache(EntitiesState(listOf(basicWowEntity), listOf(), listOf()), listOf(), eventStore)
+
+            val result = entitiesService.getOrSync(basicWowRequest to Game.WOW, "owner")
+
+            val event = eventStore.state().single().event
+            assertEquals("/entity/${basicWowEntity.id}", event.aggregateRoot)
+            assertEquals(EntityDataResponse(null, Operation(event.operationId, EventType.REQUEST_TO_BE_SYNCED)), result)
+        }
+    }
+
+    @Test
+    fun `getOrSync returns the latest cached data and requests a sync when it is too old`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory()
+            val entitiesService = createServiceWithCache(
+                EntitiesState(listOf(basicWowEntity), listOf(), listOf()),
+                listOf(outdatedDataCache, outdatedDataCache.copy(inserted = outdatedDataCache.inserted.minusHours(1))),
+                eventStore
+            )
+
+            val result = entitiesService.getOrSync(basicWowRequest to Game.WOW, "owner")
+
+            val event = eventStore.state().single().event
+            assertEquals("/entity/${basicWowEntity.id}", event.aggregateRoot)
+            assertEquals(Operation(event.operationId, EventType.REQUEST_TO_BE_SYNCED), result.operation)
+            assertEquals(basicWowEntity.id, (result.data as WowData).id)
+        }
+    }
+
+    @Test
+    fun `getOrSync returns the cached data without requesting a sync when it is fresh`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory()
+            val entitiesService = createServiceWithCache(
+                EntitiesState(listOf(basicWowEntity), listOf(), listOf()),
+                listOf(wowDataCache),
+                eventStore
+            )
+
+            val result = entitiesService.getOrSync(basicWowRequest to Game.WOW, "owner")
+
+            assertEquals(listOf(), eventStore.state())
+            assertEquals(null, result.operation)
+            assertEquals(basicWowEntity.id, (result.data as WowData).id)
+        }
+    }
+
+    private suspend fun createServiceWithCache(
+        entitiesState: EntitiesState,
+        dataCaches: List<DataCache>,
+        eventStore: EventStoreInMemory
+    ): EntitiesService {
+        val dataCacheRepository = DataCacheInMemoryRepository().withState(dataCaches)
+        val entitiesRepository = EntitiesInMemoryRepository(dataCacheRepository).withState(entitiesState)
+        return EntitiesService(
+            entitiesRepository,
+            mock(),
+            mock(),
+            mock(),
+            mock(),
+            mock(),
+            mock(),
+            mock(),
+            mock(),
+            DataCacheService(dataCacheRepository),
+            eventStore
+        )
+    }
+
     private suspend fun createService(entitiesState: EntitiesState): EntitiesService {
         val entitiesRepository = EntitiesInMemoryRepository().withState(entitiesState)
         val wowGuildsRepository = WowGuildsInMemoryRepository()
@@ -675,7 +773,9 @@ class EntitiesServiceTest {
             wowClassicGuildUpdater,
             wowGuildUpdater,
             wowForeverGuildResolver,
-            GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
+            GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
+            DataCacheService(DataCacheInMemoryRepository()),
+            EventStoreInMemory()
         )
     }
 

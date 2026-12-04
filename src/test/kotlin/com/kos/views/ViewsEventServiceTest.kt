@@ -596,7 +596,9 @@ class ViewsEventServiceTest {
             wowClassicGuildUpdater,
             wowGuildUpdater,
             wowForeverGuildResolver,
-            GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
+            GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
+            mock(),
+            mock()
         )
 
         return ViewsEventService(viewsRepository, entitiesService)

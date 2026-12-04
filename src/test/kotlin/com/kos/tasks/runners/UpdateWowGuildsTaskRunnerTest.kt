@@ -50,6 +50,8 @@ class UpdateWowGuildsTaskRunnerTest {
         mock(),
         GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository),
         mock(),
+        mock(),
+        mock(),
         mock()
     )
     private val runner = UpdateWowGuildsTaskRunner(entitiesService)

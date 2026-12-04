@@ -32,7 +32,6 @@ import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
-import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.views.Game
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
@@ -549,8 +548,8 @@ class EntitiesControllerTest {
             val otherEntityCache = entityCache.copy(entityId = 2)
             dataCacheRepository.withState(listOf(entityCache, otherGameCache, otherEntityCache))
             val controller = EntitiesController(
-                DataCacheService(dataCacheRepository, entitiesRepository, EventStoreInMemory()),
-                EntitiesService(entitiesRepository, mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock())
+                DataCacheService(dataCacheRepository),
+                EntitiesService(entitiesRepository, mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock())
             )
 
             val result = controller.deleteEntity("client", setOf(Activities.deleteAnyEntity), 1, Game.WOW)

@@ -6,8 +6,6 @@ import com.kos.datacache.DataCacheService
 import com.kos.datacache.TestHelper.lolDataCache
 import com.kos.datacache.TestHelper.wowDataCache
 import com.kos.datacache.repository.DataCacheInMemoryRepository
-import com.kos.entities.repository.EntitiesInMemoryRepository
-import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.views.Game
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -16,7 +14,7 @@ import kotlin.test.assertEquals
 class CacheClearTaskRunnerTest {
 
     private val dataCacheRepo = DataCacheInMemoryRepository()
-    private val dataCacheService = DataCacheService(dataCacheRepo, EntitiesInMemoryRepository(), EventStoreInMemory())
+    private val dataCacheService = DataCacheService(dataCacheRepo)
     private val runner = CacheClearTaskRunner(dataCacheService)
 
     @Test

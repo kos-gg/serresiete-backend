@@ -1395,15 +1395,13 @@ class ViewsServiceTest {
             wowClassicGuildUpdater,
             wowGuildUpdater,
             mock(),
+            mock(),
+            mock(),
             mock()
         )
 
         val dataCacheService =
-            DataCacheService(
-                dataCacheRepository,
-                entitiesRepository,
-                eventStore
-            )
+            DataCacheService(dataCacheRepository)
         val service =
             ViewsService(
                 viewsRepository,

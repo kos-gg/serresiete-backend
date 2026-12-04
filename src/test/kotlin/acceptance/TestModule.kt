@@ -183,7 +183,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         )
 
     val wowSeasonService = WowSeasonService(staticDataRepository, seasonRepository, raiderIoHttpClient)
-    val dataCacheService = DataCacheService(dataCacheRepository, entitiesRepository, eventStore)
+    val dataCacheService = DataCacheService(dataCacheRepository)
 
     val wowClassicGuildUpdater =
         WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
@@ -198,7 +198,9 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         wowClassicGuildUpdater,
         wowGuildUpdater,
         wowForeverGuildResolver,
-        wowForeverGuildUpdater
+        wowForeverGuildUpdater,
+        dataCacheService,
+        eventStore
     )
     val entitiesController = EntitiesController(dataCacheService, entitiesService)
 

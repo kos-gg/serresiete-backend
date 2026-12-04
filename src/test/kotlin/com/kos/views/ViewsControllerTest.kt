@@ -88,11 +88,7 @@ class ViewsControllerTest {
         val credentialsRepositoryWithState = credentialsRepository.withState(credentialsState)
 
         val dataCacheService =
-            DataCacheService(
-                dataCacheRepositoryWithState,
-                charactersRepositoryWithState,
-                eventStore
-            )
+            DataCacheService(dataCacheRepositoryWithState)
 
         val wowGuildsRepository = WowGuildsInMemoryRepository()
 
@@ -125,6 +121,8 @@ class ViewsControllerTest {
             lolUpdater,
             wowClassicGuildUpdater,
             wowGuildUpdater,
+            mock(),
+            mock(),
             mock(),
             mock()
         )
