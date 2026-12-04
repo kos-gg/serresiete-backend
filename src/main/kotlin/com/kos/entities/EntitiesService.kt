@@ -53,17 +53,14 @@ data class EntitiesService(
             null -> EntityDataResponse(null, syncOperation(-1))
 
             else -> {
-                when (val maybeCachedRecord = dataCacheService.get(maybeEntity.id).maxByOrNull { it.inserted }) {
+                when (val cached = dataCacheService.getLatest(maybeEntity.id)) {
                     null -> EntityDataResponse(null, syncOperation(maybeEntity.id))
 
                     else -> {
-                        if (maybeCachedRecord.isTooOld()) {
-                            EntityDataResponse(
-                                dataCacheService.parseData(maybeCachedRecord),
-                                syncOperation(maybeEntity.id)
-                            )
+                        if (cached.isTooOld) {
+                            EntityDataResponse(cached.data, syncOperation(maybeEntity.id))
                         } else {
-                            EntityDataResponse(dataCacheService.parseData(maybeCachedRecord), null)
+                            EntityDataResponse(cached.data, null)
                         }
                     }
                 }

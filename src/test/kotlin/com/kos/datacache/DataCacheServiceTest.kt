@@ -65,6 +65,30 @@ class DataCacheServiceTest {
         }
     }
 
+    @Test
+    fun `getLatest returns the newest record parsed and whether it is too old`() {
+        runBlocking {
+            val repo = DataCacheInMemoryRepository().withState(
+                listOf(
+                    TestHelper.outdatedDataCache,
+                    TestHelper.outdatedDataCache.copy(inserted = TestHelper.outdatedDataCache.inserted.minusHours(1))
+                )
+            )
+
+            val latest = createService(repo).getLatest(1)
+
+            assertEquals(true, latest?.isTooOld)
+            assertEquals(1L, (latest?.data as WowData).id)
+        }
+    }
+
+    @Test
+    fun `getLatest returns nothing when the entity has no cached data`() {
+        runBlocking {
+            assertEquals(null, createService(DataCacheInMemoryRepository()).getLatest(1))
+        }
+    }
+
     private fun createService(dataCacheRepository: DataCacheInMemoryRepository) = DataCacheService(dataCacheRepository)
 
 }
