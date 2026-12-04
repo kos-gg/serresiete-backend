@@ -124,5 +124,6 @@ data class WowClassicData(
     val stats: WowStats,
     val specializations: WowTalents,
     @Serializable(with = OffsetDateTimeSerializer::class)
-    val lastLogin: OffsetDateTime
+    val lastLogin: OffsetDateTime,
+    val appearance: WowAppearance? = null
 ) : Data

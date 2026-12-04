@@ -19,6 +19,7 @@ import com.kos.entities.domain.Entity
 import com.kos.entities.domain.WowForeverCharacter
 import com.kos.entities.domain.WowForeverEntity
 import com.kos.entities.sync.EntitySynchronizer
+import com.kos.sources.wowclassic.withoutSlotsWithoutModel
 import com.kos.sources.wowforever.media.WowForeverMedia
 import com.kos.sources.wowforever.media.WowForeverMediaKind
 import com.kos.sources.wowforever.media.WowForeverMediaRepository
@@ -129,7 +130,8 @@ class WowForeverEntitySynchronizer(
                     it.stats,
                     it.avatar,
                     it.pvp,
-                    it.professions
+                    it.professions,
+                    it.appearance
                 )
             }
             ?: fetchDetails(entity, profile, cachedData, itemLevelCache)
@@ -260,6 +262,7 @@ class WowForeverEntitySynchronizer(
         val avatar = getAvatar(entity)
         val pvp = getPvp(entity)
         val professions = getProfessions(entity)
+        val appearance = getAppearance(entity)
 
         val equippedItemLevel = profile.equippedItemLevel
             ?: equipment.getOrNull()?.equippedItemLevel()
@@ -275,11 +278,12 @@ class WowForeverEntitySynchronizer(
             stats = statistics.getOrNull(),
             avatar = avatar.getOrNull(),
             pvp = pvp.getOrNull(),
-            professions = professions.getOrNull()
+            professions = professions.getOrNull(),
+            appearance = appearance.getOrNull()?.withoutSlotsWithoutModel()
         ).orElse(cachedData)
 
         val everyDetailFetched =
-            listOf(equipment, specializations, statistics, avatar, pvp, professions).all { it.isRight() }
+            listOf(equipment, specializations, statistics, avatar, pvp, professions, appearance).all { it.isRight() }
         return if (everyDetailFetched) foreverData
         else foreverData.copy(lastLogin = cachedData?.lastLogin ?: foreverData.lastLogin)
     }
@@ -324,7 +328,8 @@ class WowForeverEntitySynchronizer(
         stats: WowStats?,
         avatar: String?,
         pvp: WowForeverPvp?,
-        professions: WowForeverProfessions?
+        professions: WowForeverProfessions?,
+        appearance: WowAppearance?
     ) = WowForeverData(
         id = id,
         name = name,
@@ -346,7 +351,8 @@ class WowForeverEntitySynchronizer(
         stats = stats,
         avatar = avatar,
         pvp = pvp,
-        professions = professions
+        professions = professions,
+        appearance = appearance
     )
 
     private suspend fun getEquipment(entity: WowForeverEntity): Either<ClientError, List<WowForeverEquippedItem>?> =
@@ -378,6 +384,11 @@ class WowForeverEntitySynchronizer(
         blizzardClient.getForeverProfessions(entity.region, entity.name, entity.surname)
             .missingWhenNotFound()
             .onLeft { logger.warn("Couldn't fetch professions of wow forever entity ${entity.id}: $it") }
+
+    private suspend fun getAppearance(entity: WowForeverEntity): Either<ClientError, WowAppearance?> =
+        blizzardClient.getForeverAppearance(entity.region, entity.name, entity.surname)
+            .missingWhenNotFound()
+            .onLeft { logger.warn("Couldn't fetch appearance of wow forever entity ${entity.id}: $it") }
 
     private fun <A> Either<ClientError, A>.missingWhenNotFound(): Either<ClientError, A?> =
         either { recover({ bind() }) { if (it is NotFound) null else raise(it) } }

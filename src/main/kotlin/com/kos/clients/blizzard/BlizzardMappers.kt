@@ -83,6 +83,12 @@ fun GetWowMediaResponse.asset(key: String): String? = assets.find { it.key == ke
 fun GetWowEquipmentResponse.toEquippedItemRefs() =
     equippedItems.map { WowEquippedItemRef(it.item.id, it.slot.name, it.enchantments) }
 
+fun GetWowCharacterAppearanceResponse.toWowAppearance() = WowAppearance(
+    raceId = playableRace.id,
+    customizations = customizations.map { WowCustomization(it.option.id, it.choice.id) },
+    items = items.map { WowAppearanceItem(it.id, it.slot.type) }
+)
+
 fun GetWowForeverEquipmentResponse.toWowForeverEquippedItems() =
     equippedItems.map { equipped ->
         WowForeverEquippedItem(

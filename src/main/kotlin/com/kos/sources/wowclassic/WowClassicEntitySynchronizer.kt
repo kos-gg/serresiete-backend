@@ -211,9 +211,16 @@ class WowClassicEntitySynchronizer(
             avatar,
             fetchItems(entity, equippedItems, newestCachedData).bind(),
             stats,
-            WowTalents(specializations)
+            WowTalents(specializations),
+            fetchAppearance(entity, newestCachedData)
         )
     }
+
+    private suspend fun fetchAppearance(entity: WowEntity, newestCachedData: WowClassicData?): WowAppearance? =
+        blizzardClient.getCharacterAppearance(entity.classicMode, entity.region, entity.realm, entity.name)
+            .onLeft { logger.warn("Couldn't fetch appearance of wow classic entity ${entity.id}, keeping the cached one: $it") }
+            .map { it.withoutSlotsWithoutModel() }
+            .getOrElse { newestCachedData?.appearance }
 
     private suspend fun fetchItems(
         entity: WowEntity,

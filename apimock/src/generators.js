@@ -174,6 +174,19 @@ const PROFESSIONS = [
 const SECONDARY = [[129, 'First Aid'], [185, 'Cooking'], [356, 'Fishing']];
 const ICON = (name) => `https://render.worldofwarcraft.com/eu/icons/56/${name}.jpg`;
 
+const RACE_IDS = { Human: 1, Orc: 2, Dwarf: 3, 'Night Elf': 4, Undead: 5, Tauren: 6, Gnome: 7, Troll: 8 };
+// Option and choice ids of Wowhead's live model viewer (WoW Classic fixtures use the classic ones).
+const FOREVER_CUSTOMIZATIONS = {
+  Human: { Male: [[9, 2], [10, 21], [11, 45], [12, 62], [13, 77]], Female: [[14, 86], [15, 103], [16, 133], [17, 157]] },
+  Orc: { Male: [[19, 354], [20, 385], [21, 403], [22, 416], [23, 428]], Female: [[25, 441], [26, 473], [27, 491], [28, 506], [29, 518]] },
+  Dwarf: { Male: [[30, 525], [31, 552], [32, 572], [33, 591], [34, 605]], Female: [[35, 616], [36, 635], [37, 655], [38, 676]] },
+  'Night Elf': { Male: [[40, 696], [41, 720], [42, 738], [43, 750], [44, 8106]], Female: [[49, 802], [50, 826], [51, 844], [52, 859], [53, 871]] },
+  Undead: { Male: [[58, 913], [59, 921], [60, 948], [61, 961], [62, 967]], Female: [[63, 985], [64, 992], [65, 1012], [66, 1027], [67, 1038]] },
+  Tauren: { Male: [[68, 1046], [378, 1075], [71, 1085], [72, 1101], [73, 1108]], Female: [[74, 1115], [379, 1136], [77, 1144], [78, 1162], [79, 1170]] },
+  Gnome: { Male: [[80, 1175], [81, 1186], [82, 1200], [83, 1215], [84, 1228]], Female: [[85, 1236], [86, 1247], [87, 1261], [88, 1277], [89, 1290]] },
+  Troll: { Male: [[90, 1297], [91, 1316], [92, 1326], [93, 1339], [94, 1353]], Female: [[95, 1364], [96, 1383], [97, 1395], [98, 1407], [99, 1421]] },
+};
+
 const wowForever = (entity) => {
   const r = rng(`wow_forever-${entity.id}-${entity.name}`);
   const characterClass = pick(r, FOREVER_CLASSES);
@@ -181,6 +194,8 @@ const wowForever = (entity) => {
   const level = int(r, 5, 60);
   const template = classicTemplates[hash(entity.name) % classicTemplates.length];
   const ilvl = Math.max(1, Math.round(level * (0.9 + r() * 0.3)));
+  const race = pick(r, faction === 'Alliance' ? ['Human', 'Dwarf', 'Night Elf', 'Gnome'] : ['Orc', 'Undead', 'Tauren', 'Troll']);
+  const gender = pick(r, ['Male', 'Female']);
   const data = {
     type: 'wow_forever',
     id: entity.blizzardId ?? entity.id,
@@ -191,8 +206,8 @@ const wowForever = (entity) => {
     averageItemLevel: ilvl,
     equippedItemLevel: ilvl,
     characterClass,
-    race: pick(r, faction === 'Alliance' ? ['Human', 'Dwarf', 'Night Elf', 'Gnome'] : ['Orc', 'Undead', 'Tauren', 'Troll']),
-    gender: pick(r, ['Male', 'Female']),
+    race,
+    gender,
     faction,
     guild: pick(r, GUILDS),
     experience: int(r, 0, 200000),
@@ -221,6 +236,13 @@ const wowForever = (entity) => {
         .map(([id, name]) => ({ id, name, skillPoints: int(r, 1, 300), maxSkillPoints: 300, icon: ICON(`trade_${name.toLowerCase().replace(' ', '')}`) })),
     },
   };
+  if (template.appearance) {
+    data.appearance = {
+      raceId: RACE_IDS[race],
+      customizations: FOREVER_CUSTOMIZATIONS[race][gender].map(([optionId, choiceId]) => ({ optionId, choiceId })),
+      items: clone(template.appearance.items),
+    };
+  }
   return data;
 };
 

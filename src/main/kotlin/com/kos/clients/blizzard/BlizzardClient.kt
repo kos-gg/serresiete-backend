@@ -85,12 +85,25 @@ interface BlizzardClient {
 
     suspend fun getForeverProfessionMedia(region: String, id: Long): Either<ClientError, String?>
 
+    suspend fun getForeverAppearance(
+        region: String,
+        name: String,
+        surname: String
+    ): Either<ClientError, WowAppearance>
+
     suspend fun getCharacterMedia(
         mode: WowClassicMode,
         region: String,
         realm: String,
         character: String
     ): Either<ClientError, String?>
+
+    suspend fun getCharacterAppearance(
+        mode: WowClassicMode,
+        region: String,
+        realm: String,
+        character: String
+    ): Either<ClientError, WowAppearance>
 
     suspend fun getCharacterEquipment(
         mode: WowClassicMode,

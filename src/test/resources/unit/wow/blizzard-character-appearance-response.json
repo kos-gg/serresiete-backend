@@ -1,0 +1,16 @@
+{
+  "_links": {"self": {"href": "https://eu.api.blizzard.com/profile/wow/character/realm/name/appearance?namespace=profile-classic1x-eu"}},
+  "character": {"key": {"href": "https://eu.api.blizzard.com/profile/wow/character/realm/name?namespace=profile-classic1x-eu"}, "name": "Name", "id": 1, "realm": {"name": "Realm", "id": 5233, "slug": "realm"}},
+  "playable_race": {"key": {"href": "https://eu.api.blizzard.com/data/wow/playable-race/5?namespace=static-classic1x-eu"}, "name": "Undead", "id": 5},
+  "playable_class": {"key": {"href": "https://eu.api.blizzard.com/data/wow/playable-class/4?namespace=static-classic1x-eu"}, "name": "Rogue", "id": 4},
+  "gender": {"type": "MALE", "name": "Male"},
+  "faction": {"type": "HORDE", "name": "Horde"},
+  "items": [
+    {"id": 7352, "slot": {"type": "SHOULDER", "name": "Shoulders"}, "enchant": 0, "internal_slot_id": 2},
+    {"id": 16886, "slot": {"type": "MAIN_HAND", "name": "Main Hand"}, "enchant": 0, "internal_slot_id": 15}
+  ],
+  "customizations": [
+    {"option": {"name": "Skin Color", "id": 58}, "choice": {"id": 913, "display_order": 0}},
+    {"option": {"name": "Hair Style", "id": 60}, "choice": {"name": "Topknot", "id": 948, "display_order": 8}}
+  ]
+}

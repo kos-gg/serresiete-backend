@@ -1,5 +1,19 @@
 # Changelog
 
+## [8.4.0] - 02-12-2026
+
+### Added
+
+- **Character appearance in view data**: each WoW Classic (era, hardcore and anniversary) and WoW Forever character in
+  `data` of `GET /api/views/{id}/data` and `GET /api/views/{id}/cached-data` has `appearance`, what a 3D model viewer
+  needs to render it, or `null`/absent when it isn't known yet:
+  - `raceId`: Blizzard's playable race id. The gender is the existing `gender`.
+  - `customizations`: list of `{ optionId, choiceId }` (skin color, face, hair...).
+  - `items`: list of `{ itemId, slot }` for every equipped item that shows on the model, with Blizzard's `slot`
+    (`HEAD`, `SHOULDER`, `MAIN_HAND`...). Neck, rings and trinkets are left out.
+
+  When the appearance can't be fetched the last known one is kept.
+
 ## [8.3.0] - 01-12-2026
 
 ### Added

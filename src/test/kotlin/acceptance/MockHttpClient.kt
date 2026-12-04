@@ -45,6 +45,13 @@ val mockHttpClient = HttpClient(MockEngine) {
                         json
                     )
 
+                path.endsWith("/appearance") ->
+                    respond(
+                        readResource("acceptance/files/responses/wow-classic/blizzard-character-appearance-response.json"),
+                        HttpStatusCode.OK,
+                        json
+                    )
+
                 path.endsWith("/character-media") &&
                         request.headers["Battlenet-Namespace"]?.startsWith("profile-forever-") == true ->
                     respond(

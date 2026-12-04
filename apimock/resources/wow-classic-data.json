@@ -616,7 +616,78 @@
           }
         ]
       },
-      "lastLogin": "2025-01-09T00:25:55+01:00"
+      "lastLogin": "2025-01-09T00:25:55+01:00",
+      "appearance": {
+        "raceId": 3,
+        "customizations": [
+          {
+            "optionId": 35,
+            "choiceId": 17433
+          },
+          {
+            "optionId": 36,
+            "choiceId": 17449
+          },
+          {
+            "optionId": 37,
+            "choiceId": 17455
+          },
+          {
+            "optionId": 38,
+            "choiceId": 17473
+          },
+          {
+            "optionId": 39,
+            "choiceId": 17477
+          }
+        ],
+        "items": [
+          {
+            "itemId": 13102,
+            "slot": "HEAD"
+          },
+          {
+            "itemId": 18681,
+            "slot": "SHOULDER"
+          },
+          {
+            "itemId": 14154,
+            "slot": "CHEST"
+          },
+          {
+            "itemId": 18740,
+            "slot": "WAIST"
+          },
+          {
+            "itemId": 11841,
+            "slot": "LEGS"
+          },
+          {
+            "itemId": 11822,
+            "slot": "FEET"
+          },
+          {
+            "itemId": 16697,
+            "slot": "WRIST"
+          },
+          {
+            "itemId": 11634,
+            "slot": "HANDS"
+          },
+          {
+            "itemId": 11623,
+            "slot": "BACK"
+          },
+          {
+            "itemId": 13161,
+            "slot": "MAIN_HAND"
+          },
+          {
+            "itemId": 15282,
+            "slot": "RANGED"
+          }
+        ]
+      }
     },
     {
       "type": "wow_classic",
@@ -1244,7 +1315,82 @@
           }
         ]
       },
-      "lastLogin": "2025-01-06T23:59:29+01:00"
+      "lastLogin": "2025-01-06T23:59:29+01:00",
+      "appearance": {
+        "raceId": 1,
+        "customizations": [
+          {
+            "optionId": 9,
+            "choiceId": 17161
+          },
+          {
+            "optionId": 10,
+            "choiceId": 17173
+          },
+          {
+            "optionId": 11,
+            "choiceId": 17185
+          },
+          {
+            "optionId": 12,
+            "choiceId": 17197
+          },
+          {
+            "optionId": 13,
+            "choiceId": 17207
+          }
+        ],
+        "items": [
+          {
+            "itemId": 12587,
+            "slot": "HEAD"
+          },
+          {
+            "itemId": 16733,
+            "slot": "SHOULDER"
+          },
+          {
+            "itemId": 11926,
+            "slot": "CHEST"
+          },
+          {
+            "itemId": 16736,
+            "slot": "WAIST"
+          },
+          {
+            "itemId": 13498,
+            "slot": "LEGS"
+          },
+          {
+            "itemId": 13259,
+            "slot": "FEET"
+          },
+          {
+            "itemId": 16735,
+            "slot": "WRIST"
+          },
+          {
+            "itemId": 13963,
+            "slot": "HANDS"
+          },
+          {
+            "itemId": 11626,
+            "slot": "BACK"
+          },
+          {
+            "itemId": 17705,
+            "slot": "MAIN_HAND"
+          },
+          {
+            "itemId": 13204,
+            "slot": "OFF_HAND"
+          },
+          {
+            "itemId": 15323,
+            "slot": "RANGED"
+          }
+        ]
+      }
     },
     {
       "type": "wow_classic",
@@ -1822,7 +1968,82 @@
           }
         ]
       },
-      "lastLogin": "2025-01-09T11:00:15+01:00"
+      "lastLogin": "2025-01-09T11:00:15+01:00",
+      "appearance": {
+        "raceId": 1,
+        "customizations": [
+          {
+            "optionId": 14,
+            "choiceId": 17216
+          },
+          {
+            "optionId": 15,
+            "choiceId": 17228
+          },
+          {
+            "optionId": 16,
+            "choiceId": 17243
+          },
+          {
+            "optionId": 17,
+            "choiceId": 17262
+          },
+          {
+            "optionId": 18,
+            "choiceId": 17272
+          }
+        ],
+        "items": [
+          {
+            "itemId": 8176,
+            "slot": "HEAD"
+          },
+          {
+            "itemId": 14596,
+            "slot": "SHOULDER"
+          },
+          {
+            "itemId": 4119,
+            "slot": "CHEST"
+          },
+          {
+            "itemId": 13117,
+            "slot": "WAIST"
+          },
+          {
+            "itemId": 9624,
+            "slot": "LEGS"
+          },
+          {
+            "itemId": 9630,
+            "slot": "FEET"
+          },
+          {
+            "itemId": 15380,
+            "slot": "WRIST"
+          },
+          {
+            "itemId": 6727,
+            "slot": "HANDS"
+          },
+          {
+            "itemId": 4114,
+            "slot": "BACK"
+          },
+          {
+            "itemId": 6829,
+            "slot": "MAIN_HAND"
+          },
+          {
+            "itemId": 10823,
+            "slot": "OFF_HAND"
+          },
+          {
+            "itemId": 3493,
+            "slot": "RANGED"
+          }
+        ]
+      }
     },
     {
       "type": "wow_classic",
@@ -2897,7 +3118,86 @@
           }
         ]
       },
-      "lastLogin": "2025-01-09T09:52:12+01:00"
+      "lastLogin": "2025-01-09T09:52:12+01:00",
+      "appearance": {
+        "raceId": 1,
+        "customizations": [
+          {
+            "optionId": 9,
+            "choiceId": 17161
+          },
+          {
+            "optionId": 10,
+            "choiceId": 17173
+          },
+          {
+            "optionId": 11,
+            "choiceId": 17185
+          },
+          {
+            "optionId": 12,
+            "choiceId": 17197
+          },
+          {
+            "optionId": 13,
+            "choiceId": 17207
+          }
+        ],
+        "items": [
+          {
+            "itemId": 12587,
+            "slot": "HEAD"
+          },
+          {
+            "itemId": 16708,
+            "slot": "SHOULDER"
+          },
+          {
+            "itemId": 2575,
+            "slot": "SHIRT"
+          },
+          {
+            "itemId": 13944,
+            "slot": "CHEST"
+          },
+          {
+            "itemId": 16713,
+            "slot": "WAIST"
+          },
+          {
+            "itemId": 15062,
+            "slot": "LEGS"
+          },
+          {
+            "itemId": 14641,
+            "slot": "FEET"
+          },
+          {
+            "itemId": 13120,
+            "slot": "WRIST"
+          },
+          {
+            "itemId": 15063,
+            "slot": "HANDS"
+          },
+          {
+            "itemId": 13340,
+            "slot": "BACK"
+          },
+          {
+            "itemId": 12940,
+            "slot": "MAIN_HAND"
+          },
+          {
+            "itemId": 12939,
+            "slot": "OFF_HAND"
+          },
+          {
+            "itemId": 15294,
+            "slot": "RANGED"
+          }
+        ]
+      }
     }
   ]
 }

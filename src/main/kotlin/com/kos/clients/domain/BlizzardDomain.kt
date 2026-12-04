@@ -426,6 +426,26 @@ data class GetWowForeverEquipmentResponse(
 )
 
 @Serializable
+data class WowIdResponse(val id: Long)
+
+@Serializable
+data class WowAppearanceItemSlotResponse(val type: String)
+
+@Serializable
+data class WowAppearanceItemResponse(val id: Long, val slot: WowAppearanceItemSlotResponse)
+
+@Serializable
+data class WowCustomizationResponse(val option: WowIdResponse, val choice: WowIdResponse)
+
+@Serializable
+data class GetWowCharacterAppearanceResponse(
+    @SerialName("playable_race")
+    val playableRace: WowIdResponse,
+    val items: List<WowAppearanceItemResponse> = emptyList(),
+    val customizations: List<WowCustomizationResponse> = emptyList()
+)
+
+@Serializable
 data class WowForeverSpellResponse(val id: Long)
 
 @Serializable

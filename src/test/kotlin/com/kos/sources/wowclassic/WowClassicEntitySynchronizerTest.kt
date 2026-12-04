@@ -8,6 +8,9 @@ import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.blizzard.toWowCharacter
 import com.kos.clients.blizzard.toWowItemDetails
+import com.kos.datacache.domain.WowAppearance
+import com.kos.datacache.domain.WowAppearanceItem
+import com.kos.datacache.domain.WowCustomization
 import com.kos.datacache.domain.WowClassicData
 import com.kos.datacache.BlizzardMockHelper.getCharacterEquipment
 import com.kos.datacache.BlizzardMockHelper.getCharacterMedia
@@ -35,6 +38,7 @@ import com.kos.views.ViewsTestHelper.basicSimpleWowClassicView
 import com.kos.views.repository.ViewsInMemoryRepository
 import com.kos.views.repository.ViewsState
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -427,5 +431,100 @@ class WowClassicEntitySynchronizerTest {
             .thenReturn(getItemMedia())
         `when`(blizzardClient.getItem(entity.mode, entity.region, 18421))
             .thenReturn(getWowItemResponse())
+        `when`(blizzardClient.getCharacterAppearance(entity.mode, entity.region, entity.realm, entity.name))
+            .thenReturn(Either.Right(appearance))
+    }
+
+    private val shoulders = WowAppearanceItem(7352, "SHOULDER")
+    private val sword = WowAppearanceItem(16886, "MAIN_HAND")
+    private val customizations = listOf(WowCustomization(58, 913), WowCustomization(60, 948))
+    private val appearance = WowAppearance(5, customizations, listOf(shoulders, sword))
+
+    private fun cachedDataWith(appearance: WowAppearance): DataCache =
+        wowClassicDataCache.copy(
+            data = json.encodeToString(
+                json.decodeFromString<WowClassicData>(wowClassicDataCache.data).copy(appearance = appearance)
+            )
+        )
+
+    @Test
+    fun `the appearance blizzard sends is stored`() {
+        runBlocking {
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            val dataCacheRepository = DataCacheInMemoryRepository()
+
+            val errors = synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            assertEquals(emptyList<PartialFailure>(), errors)
+            assertEquals(appearance, newestData(dataCacheRepository).appearance)
+        }
+    }
+
+    @Test
+    fun `items of slots without model are left out of the appearance`() {
+        runBlocking {
+            val ring = WowAppearanceItem(17694, "FINGER_1")
+            val necklace = WowAppearanceItem(12040, "NECK")
+            val trinket = WowAppearanceItem(11122, "TRINKET_2")
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            `when`(blizzardClient.getCharacterAppearance(hardcoreEntity.mode, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name))
+                .thenReturn(Either.Right(appearance.copy(items = listOf(necklace, shoulders, ring, trinket, sword))))
+            val dataCacheRepository = DataCacheInMemoryRepository()
+
+            synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            assertEquals(listOf(shoulders, sword), newestData(dataCacheRepository).appearance?.items)
+        }
+    }
+
+    @Test
+    fun `when the appearance could not be fetched the sync succeeds keeping the cached appearance`() {
+        runBlocking {
+            val cachedAppearance = WowAppearance(5, customizations, listOf(shoulders))
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            `when`(blizzardClient.getCharacterAppearance(hardcoreEntity.mode, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name))
+                .thenReturn(Either.Left(TimeoutError("timeout")))
+            val dataCacheRepository = DataCacheInMemoryRepository().withState(listOf(cachedDataWith(cachedAppearance)))
+
+            val errors = synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            assertEquals(emptyList<PartialFailure>(), errors)
+            assertEquals(2, dataCacheRepository.state().size)
+            assertEquals(cachedAppearance, newestData(dataCacheRepository).appearance)
+        }
+    }
+
+    @Test
+    fun `when the appearance could not be fetched and there is no cached appearance, the appearance is unknown`() {
+        runBlocking {
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            `when`(blizzardClient.getCharacterAppearance(hardcoreEntity.mode, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name))
+                .thenReturn(Either.Left(NotFound))
+            val dataCacheRepository = DataCacheInMemoryRepository()
+
+            val errors = synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            assertEquals(emptyList<PartialFailure>(), errors)
+            assertEquals(null, newestData(dataCacheRepository).appearance)
+        }
+    }
+
+    @Test
+    fun `a cached appearance stored with item displays is still read`() {
+        runBlocking {
+            stubSuccessfulBlizzardSync(hardcoreEntity)
+            `when`(blizzardClient.getCharacterAppearance(hardcoreEntity.mode, hardcoreEntity.region, hardcoreEntity.realm, hardcoreEntity.name))
+                .thenReturn(Either.Left(TimeoutError("timeout")))
+            val cached = cachedDataWith(WowAppearance(5, customizations, listOf(shoulders)))
+            val cachedWithDisplays = cached.copy(
+                data = cached.data.replace("\"slot\":\"SHOULDER\"", "\"slot\":\"SHOULDER\",\"displayId\":4593,\"inventoryType\":3")
+            )
+            val dataCacheRepository = DataCacheInMemoryRepository().withState(listOf(cachedWithDisplays))
+
+            val errors = synchronizer(dataCacheRepository).synchronize(listOf(hardcoreEntity))
+
+            assertEquals(emptyList<PartialFailure>(), errors)
+            assertEquals(WowAppearance(5, customizations, listOf(shoulders)), newestData(dataCacheRepository).appearance)
+        }
     }
 }

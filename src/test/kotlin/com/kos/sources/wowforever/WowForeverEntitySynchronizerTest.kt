@@ -6,6 +6,9 @@ import com.kos.clients.NotFound
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.wowhead.WowheadClient
+import com.kos.datacache.domain.WowAppearance
+import com.kos.datacache.domain.WowAppearanceItem
+import com.kos.datacache.domain.WowCustomization
 import com.kos.datacache.DataCache
 import com.kos.datacache.domain.Data
 import com.kos.datacache.domain.WowForeverData
@@ -71,7 +74,20 @@ class WowForeverEntitySynchronizerTest {
         givenAvatar(Either.Right(foreverAvatar), entity)
         givenPvp(Either.Right(foreverPvp), entity)
         givenProfessions(Either.Right(noProfessions), entity)
+        givenAppearance(Either.Left(NotFound), entity)
     }
+
+    private suspend fun givenAppearance(
+        result: Either<ClientError, WowAppearance>,
+        entity: WowForeverEntity = basicWowForeverEntity
+    ) {
+        `when`(blizzardClient.getForeverAppearance(entity.region, entity.name, entity.surname)).thenReturn(result)
+    }
+
+    private val shoulders = WowAppearanceItem(7352, "SHOULDER")
+    private val sword = WowAppearanceItem(16886, "MAIN_HAND")
+    private val customizations = listOf(WowCustomization(58, 913))
+    private val cachedAppearance = WowAppearance(5, customizations, listOf(shoulders))
 
     private suspend fun givenProfessions(
         result: Either<ClientError, WowForeverProfessions>,
@@ -621,6 +637,71 @@ class WowForeverEntitySynchronizerTest {
             synchronizer.synchronize(listOf(basicWowForeverEntity))
 
             assertEquals(foreverData.copy(items = listOf(), talents = listOf(), avatar = null), cachedData())
+        }
+    }
+
+    @Test
+    fun `the appearance blizzard sends is stored`() {
+        runBlocking {
+            givenProfile()
+            givenAppearance(Either.Right(WowAppearance(5, customizations, listOf(shoulders, sword))))
+
+            val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            assertEquals(listOf(), errors)
+            assertEquals(WowAppearance(5, customizations, listOf(shoulders, sword)), cachedData().appearance)
+        }
+    }
+
+    @Test
+    fun `items of slots without model are left out of the appearance`() {
+        runBlocking {
+            givenProfile()
+            givenAppearance(
+                Either.Right(
+                    WowAppearance(
+                        5,
+                        customizations,
+                        listOf(WowAppearanceItem(12040, "NECK"), shoulders, WowAppearanceItem(17694, "FINGER_2"), sword)
+                    )
+                )
+            )
+
+            synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            assertEquals(listOf(shoulders, sword), cachedData().appearance?.items)
+        }
+    }
+
+    @Test
+    fun `when the appearance could not be fetched the previous appearance and login are kept`() {
+        runBlocking {
+            givenPreviousData(previousData.copy(appearance = cachedAppearance))
+            givenProfile()
+            givenAppearance(Either.Left(TimeoutError("timeout")))
+
+            val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            assertEquals(listOf(), errors)
+            assertEquals(cachedAppearance, cachedData().appearance)
+            assertEquals(previousData.lastLogin, cachedData().lastLogin)
+        }
+    }
+
+    @Test
+    fun `a character that has not logged out since the last sync keeps its cached appearance without fetching it`() {
+        runBlocking {
+            givenPreviousData(foreverData.copy(appearance = cachedAppearance))
+            givenProfile()
+
+            synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            assertEquals(cachedAppearance, cachedData().appearance)
+            verify(blizzardClient, never()).getForeverAppearance(
+                basicWowForeverEntity.region,
+                basicWowForeverEntity.name,
+                basicWowForeverEntity.surname
+            )
         }
     }
 
