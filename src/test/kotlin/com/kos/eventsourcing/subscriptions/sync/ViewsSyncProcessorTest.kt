@@ -195,6 +195,8 @@ class ViewsSyncProcessorTest {
             wowClassicGuildUpdater,
             wowGuildUpdater,
             mock(),
+            mock(),
+            mock(),
             mock()
         )
         return Pair(ViewsEventService(viewsRepository, entitiesService), viewsRepository)

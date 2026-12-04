@@ -86,6 +86,8 @@ abstract class SyncGameCharactersTestCommon {
                 wowClassicGuildUpdater,
                 wowGuildUpdater,
                 mock(),
+                mock(),
+                mock(),
                 mock()
             )
 

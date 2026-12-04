@@ -102,6 +102,8 @@ class EntitiesSyncProcessorTest {
                 wowClassicGuildUpdater,
                 wowGuildUpdater,
                 mock(),
+                mock(),
+                mock(),
                 mock()
             )
 

@@ -44,6 +44,8 @@ class UpdateLolEntitiesTaskRunnerTest {
         WowClassicGuildUpdater(mock(), entitiesRepository, ViewsInMemoryRepository(), DataCacheInMemoryRepository()),
         mock(),
         mock(),
+        mock(),
+        mock(),
         mock()
     )
     private val runner = UpdateLolEntitiesTaskRunner(entitiesService)

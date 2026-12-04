@@ -222,11 +222,7 @@ fun Application.module() {
         )
 
     val dataCacheService =
-        DataCacheService(
-            dataCacheRepository,
-            entitiesRepository,
-            eventStore
-        )
+        DataCacheService(dataCacheRepository)
 
     val wowClassicGuildUpdater =
         WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
@@ -242,9 +238,10 @@ fun Application.module() {
         wowClassicGuildUpdater,
         wowGuildUpdater,
         wowForeverGuildResolver,
-        wowForeverGuildUpdater
+        wowForeverGuildUpdater,
+        dataCacheService,
+        eventStore
     )
-    //TODO: This feels weird. Probably the responsibility of getOrSync should be on EntitiesService rather than DataCacheService
     val entitiesController = EntitiesController(dataCacheService, entitiesService)
 
     val viewsService =

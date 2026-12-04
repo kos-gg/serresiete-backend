@@ -47,7 +47,9 @@ class UpdateWowForeverGuildsTaskRunnerTest {
         mock(),
         mock(),
         wowForeverGuildResolver,
-        GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
+        GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
+        mock(),
+        mock()
     )
     private val runner = UpdateWowForeverGuildsTaskRunner(entitiesService)
 

@@ -7,6 +7,7 @@ import com.kos.clients.ClientError
 import com.kos.clients.NotFound
 import com.kos.common.WithLogger
 import com.kos.common.error.ThirdPartyUnavailable
+import com.kos.datacache.DataCacheService
 import com.kos.entities.domain.*
 import com.kos.entities.guilds.Guild
 import com.kos.entities.guilds.GuildExistsResponse
@@ -16,11 +17,16 @@ import com.kos.entities.guilds.WowForeverGuild
 import com.kos.entities.guilds.WowGuild
 import com.kos.entities.guilds.repository.WowGuildsRepository
 import com.kos.entities.repository.EntitiesRepository
+import com.kos.eventsourcing.events.Event
+import com.kos.eventsourcing.events.Operation
+import com.kos.eventsourcing.events.RequestToBeSynced
+import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowGuildResolver
 import com.kos.sources.wowforever.WowForeverGuildResolver
 import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.Game
+import java.util.*
 
 data class EntitiesService(
     private val entitiesRepository: EntitiesRepository,
@@ -32,7 +38,38 @@ data class EntitiesService(
     private val wowGuildUpdater: GuildUpdater<WowGuild, WowEntityRequest>,
     private val wowForeverGuildResolver: WowForeverGuildResolver,
     private val wowForeverGuildUpdater: GuildUpdater<WowForeverGuild, WowForeverEntityRequest>,
+    private val dataCacheService: DataCacheService,
+    private val eventStore: EventStore,
 ) : WithLogger("EntitiesService") {
+
+    suspend fun getOrSync(request: Pair<EntityRequest, Game>, owner: String): EntityDataResponse {
+
+        suspend fun syncOperation(entityId: Long): Operation {
+            val eventData = RequestToBeSynced(request.first, request.second)
+            return eventStore.save(Event("/entity/$entityId", UUID.randomUUID().toString(), eventData, owner))
+        }
+
+        return when (val maybeEntity = entitiesRepository.get(request.first, request.second)) {
+            null -> EntityDataResponse(null, syncOperation(-1))
+
+            else -> {
+                when (val maybeCachedRecord = dataCacheService.get(maybeEntity.id).maxByOrNull { it.inserted }) {
+                    null -> EntityDataResponse(null, syncOperation(maybeEntity.id))
+
+                    else -> {
+                        if (maybeCachedRecord.isTooOld()) {
+                            EntityDataResponse(
+                                dataCacheService.parseData(maybeCachedRecord),
+                                syncOperation(maybeEntity.id)
+                            )
+                        } else {
+                            EntityDataResponse(dataCacheService.parseData(maybeCachedRecord), null)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     suspend fun exists(
         requestedEntities: List<EntityRequest>,

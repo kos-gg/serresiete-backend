@@ -7,25 +7,15 @@ import com.kos.datacache.domain.WowData
 import com.kos.datacache.domain.WowForeverData
 import com.kos.datacache.domain.WowClassicData
 import com.kos.datacache.repository.DataCacheRepository
-import com.kos.entities.domain.EntityDataResponse
-import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.WithAlias
 import com.kos.entities.domain.withAlias
-import com.kos.entities.repository.EntitiesRepository
-import com.kos.eventsourcing.events.Event
-import com.kos.eventsourcing.events.Operation
-import com.kos.eventsourcing.events.RequestToBeSynced
-import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.views.Game
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
-import java.util.*
 
 data class DataCacheService(
-    private val dataCacheRepository: DataCacheRepository,
-    private val entitiesRepository: EntitiesRepository,
-    private val eventStore: EventStore
+    private val dataCacheRepository: DataCacheRepository
 ) : WithLogger("DataCacheService") {
 
     private val ttl: Long = 24
@@ -64,34 +54,5 @@ data class DataCacheService(
     suspend fun deleteByEntity(entityId: Long, game: Game): Int =
         dataCacheRepository.deleteByEntity(entityId, game)
 
-    suspend fun getOrSync(request: Pair<EntityRequest, Game>, owner: String): EntityDataResponse {
-
-        suspend fun syncOperation(entityId: Long): Operation {
-            val eventData = RequestToBeSynced(request.first, request.second)
-            return eventStore.save(Event("/entity/$entityId", UUID.randomUUID().toString(), eventData, owner))
-        }
-
-        return when (val maybeEntity = entitiesRepository.get(request.first, request.second)) {
-            null -> EntityDataResponse(null, syncOperation(-1))
-
-            else -> {
-                when (val maybeCachedRecord = get(maybeEntity.id).maxByOrNull { it.inserted }) {
-                    null -> EntityDataResponse(null, syncOperation(maybeEntity.id))
-
-                    else -> {
-                        if (maybeCachedRecord.isTooOld()) {
-                            EntityDataResponse(
-                                parseData(maybeCachedRecord),
-                                syncOperation(maybeEntity.id)
-                            )
-                        } else {
-                            EntityDataResponse(parseData(maybeCachedRecord), null)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun parseData(dataCache: DataCache): Data = json.decodeFromString<Data>(dataCache.data)
+    fun parseData(dataCache: DataCache): Data = json.decodeFromString<Data>(dataCache.data)
 }
