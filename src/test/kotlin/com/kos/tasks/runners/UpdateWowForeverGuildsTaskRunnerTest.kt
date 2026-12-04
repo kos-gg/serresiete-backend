@@ -1,14 +1,14 @@
 package com.kos.tasks.runners
 
-import com.kos.entities.groups.repository.WowGuildsState
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.GroupSource
+import com.kos.entities.groups.repository.GroupsState
 import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import com.kos.entities.groups.WowForeverGuild
 import com.kos.entities.groups.GroupUpdater
 import arrow.core.Either
 import com.kos.clients.NotFound
 import com.kos.clients.blizzard.BlizzardClient
-import com.kos.entities.EntitiesService
-import com.kos.entities.EntityResolverProvider
 import com.kos.entities.domain.WowForeverEntity
 import com.kos.entities.domain.WowForeverGuildMember
 import com.kos.entities.domain.WowForeverGuildRoster
@@ -30,28 +30,16 @@ class UpdateWowForeverGuildsTaskRunnerTest {
     private val wowGuildsRepository = WowGuildsInMemoryRepository()
     private val viewsRepository = ViewsInMemoryRepository()
     private val wowForeverGuildResolver = WowForeverGuildResolver(entitiesRepository, blizzardClient)
-    private val entitiesService = EntitiesService(
-        entitiesRepository,
+    private val groupsService = GroupsService(
         wowGuildsRepository,
-        EntityResolverProvider(
-            wowResolver = mock(),
-            wowGuildResolver = mock(),
-            wowClassicResolver = mock(),
-            wowClassicGuildResolver = mock(),
-            lolResolver = mock(),
-            wowForeverResolver = mock(),
-            wowForeverGuildResolver = wowForeverGuildResolver
-        ),
-        mock(),
-        mock(),
-        mock(),
-        mock(),
-        wowForeverGuildResolver,
-        GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
-        mock(),
-        mock()
+        mapOf(
+            Game.WOW_FOREVER to GroupSource(
+                wowForeverGuildResolver,
+                GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
+            )
+        )
     )
-    private val runner = UpdateWowForeverGuildsTaskRunner(entitiesService)
+    private val runner = UpdateWowForeverGuildsTaskRunner(groupsService)
 
     private val region = "eu"
     private val guild = "tsalab"
@@ -60,7 +48,7 @@ class UpdateWowForeverGuildsTaskRunnerTest {
     private suspend fun guildViewExists() {
         viewsRepository.create(viewId, "guild view", "sanxei", listOf(), Game.WOW_FOREVER, false, null)
         wowGuildsRepository.withState(
-            WowGuildsState(listOf(Triple(WowForeverGuild(guild, region, 104078), viewId, Game.WOW_FOREVER)))
+            GroupsState(listOf(Triple(WowForeverGuild(guild, region, 104078), viewId, Game.WOW_FOREVER)))
         )
     }
 

@@ -1,6 +1,7 @@
 package acceptance.steps
 
 import com.kos.entities.groups.repository.WowGuildsDatabaseRepository
+import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.groups.WowForeverGuild
 import acceptance.MockConfig
 import acceptance.ScenarioVariables
@@ -205,7 +206,7 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
         runBlocking {
             assertUntil(5, 1000) {
                 assertEquals(members, viewsRepo.get(scenarioVariables.viewId!!)!!.entitiesIds.size)
-                val (guild, viewId) = guildsRepo.findTrackedGuild(guildName.lowercase(), null, "eu", Game.WOW_FOREVER)!!
+                val (guild, viewId) = guildsRepo.findTracked(WowForeverEntityRequest(name = guildName, region = "eu"), Game.WOW_FOREVER)!!
                 assertEquals(scenarioVariables.viewId, viewId)
                 assertTrue(guild is WowForeverGuild)
             }

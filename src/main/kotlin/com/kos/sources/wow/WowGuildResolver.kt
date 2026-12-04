@@ -11,6 +11,7 @@ import com.kos.clients.blizzard.BlizzardClient
 import com.kos.common.WithLogger
 import com.kos.common.split
 import com.kos.entities.domain.*
+import com.kos.entities.groups.GroupExistenceChecker
 import com.kos.entities.groups.GroupResolver
 import com.kos.entities.groups.GroupWithMembers
 import com.kos.entities.groups.WowGuild
@@ -28,7 +29,7 @@ class WowGuildResolver(
     override val entitiesRepository: EntitiesRepository,
     private val blizzardClient: BlizzardClient,
     private val wowSeasonRepository: WowSeasonRepository
-) : GroupResolver<WowGuild, WowEntityRequest>, WithLogger("WowGuildResolver") {
+) : GroupResolver<WowGuild, WowEntityRequest>, GroupExistenceChecker, WithLogger("WowGuildResolver") {
     companion object {
         private const val MAX_CHARACTER_LEVEL = 90
         private const val SCORE_CUTOFF = 1000
@@ -83,8 +84,10 @@ class WowGuildResolver(
     override fun hasMemberChanged(member: WowEntityRequest, tracked: Entity): Boolean =
         (tracked as WowEntity).let { member.name != it.name || member.realm != it.realm }
 
-    suspend fun exists(guild: WowEntityRequest): Either<ClientError, WowGuild> =
-        blizzardClient.getRetailGuildRoster(guild.region, guild.realm, guild.name).map { payload(it.guildId, guild) }
+    override suspend fun exists(group: EntityRequest): Either<ClientError, WowGuild> =
+        (group as WowEntityRequest).let { guild ->
+            blizzardClient.getRetailGuildRoster(guild.region, guild.realm, guild.name).map { payload(it.guildId, guild) }
+        }
 
     private suspend fun scoreOf(
         req: WowEntityRequest,

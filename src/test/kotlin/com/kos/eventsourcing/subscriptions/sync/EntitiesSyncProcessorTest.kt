@@ -1,8 +1,5 @@
 package com.kos.eventsourcing.subscriptions.sync
 
-import com.kos.datacache.repository.DataCacheInMemoryRepository
-import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
-import com.kos.entities.groups.GroupUpdater
 import org.mockito.Mockito.mock
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
@@ -15,10 +12,8 @@ import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.EventWithVersion
 import com.kos.eventsourcing.events.ViewDeletedEvent
 import com.kos.sources.lol.LolEntityResolver
-import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wowclassic.WowClassicEntityResolver
-import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.Game
 import com.kos.views.SimpleView
 import com.kos.views.ViewEntity
@@ -31,9 +26,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito
 import kotlin.test.Test
-import com.kos.sources.wow.WowGuildResolver
-import com.kos.sources.wowclassic.WowClassicGuildResolver
-import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 
 class EntitiesSyncProcessorTest {
     private val riotClient = Mockito.mock(RiotClient::class.java)
@@ -69,43 +61,18 @@ class EntitiesSyncProcessorTest {
                 )
             )
 
-            val wowGuildsRepository = WowGuildsInMemoryRepository()
-
             val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
-            val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, WowSeasonInMemoryRepository())
             val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
-            val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
             val lolResolver = LolEntityResolver(entitiesRepository, riotClient)
-
-            val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
-            val wowClassicGuildUpdater =
-                WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository())
-            val wowGuildUpdater = GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
             val entitiesResolver = EntityResolverProvider(
                 wowResolver = wowResolver,
-                wowGuildResolver = wowGuildResolver,
                 wowClassicResolver = wowClassicResolver,
-                wowClassicGuildResolver = wowClassicGuildResolver,
                 lolResolver = lolResolver,
-                wowForeverResolver = mock(),
-                wowForeverGuildResolver = mock()
+                wowForeverResolver = mock()
             )
 
-
-            val service = EntitiesService(
-                entitiesRepository,
-                wowGuildsRepository,
-                entitiesResolver,
-                wowGuildResolver,
-                lolUpdater,
-                wowClassicGuildUpdater,
-                wowGuildUpdater,
-                mock(),
-                mock(),
-                mock(),
-                mock()
-            )
+            val service = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
 
             val eventData =
                 ViewDeletedEvent(
