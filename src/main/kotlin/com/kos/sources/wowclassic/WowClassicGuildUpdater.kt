@@ -28,6 +28,7 @@ class WowClassicGuildUpdater(
         entities: List<Pair<Group, String>>
     ): List<PartialFailure> =
         entities.mapNotNull { (group, viewId) ->
+            //TODO: Type GroupSource by its group (GroupSource<G : Group>) so this updater receives WowGuild without a cast
             val guild = group as WowGuild
             Either.catch { modeOf(viewId, guild) }.fold(
                 ifLeft = { GroupUpdateFailed(guild, it) },

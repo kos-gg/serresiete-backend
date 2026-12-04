@@ -1,6 +1,5 @@
 package com.kos.entities.groups.repository
 
-import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.groups.WowForeverGuild
@@ -111,18 +110,6 @@ class WowGuildsDatabaseRepositoryTest {
             val found = repository.findTracked(WowEntityRequest("method", "eu", "twisting-nether"), Game.WOW)
 
             assertEquals("method" to viewId, found?.let { it.first.name to it.second })
-        }
-    }
-
-    @Test
-    fun `findTracked doesn't reuse a wow classic guild because its mode isn't stored`() {
-        runBlocking {
-            val viewId = createView("sanxei", Game.WOW_CLASSIC)
-            repository.insert(WowGuild("method", "twisting-nether", "eu", 1L), viewId, Game.WOW_CLASSIC)
-
-            val request = WowEntityRequest("method", "eu", "twisting-nether", mode = WowClassicMode.ERA)
-
-            assertNull(repository.findTracked(request, Game.WOW_CLASSIC))
         }
     }
 

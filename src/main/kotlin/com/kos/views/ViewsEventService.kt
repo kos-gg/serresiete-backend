@@ -56,7 +56,7 @@ class ViewsEventService(
         inModeOf(viewsRepository.get(viewId)?.extraArguments)
 
     private suspend fun resolveGuildMembers(guildRequest: EntityRequest, game: Game): Pair<ResolvedEntities, Group> =
-        groupsService.findTracked(guildRequest, game)
+        findTrackedGuild(guildRequest, game)
             ?.let { (guild, sourceViewId) -> membersOf(sourceViewId, game) to guild }
             ?: groupsService.resolve(guildRequest, game).let { resolvedGuild ->
                 ResolvedEntities(
@@ -76,6 +76,12 @@ class ViewsEventService(
         }
         return ResolvedEntities(entities = emptyList(), existing = existing)
     }
+
+    private suspend fun findTrackedGuild(guild: EntityRequest, game: Game): Pair<Group, String>? =
+        when (game) {
+            Game.WOW, Game.WOW_FOREVER -> groupsService.findTracked(guild, game)
+            Game.WOW_CLASSIC, Game.LOL -> null
+        }
 
     suspend fun editView(viewToBeEditedEvent: ViewToBeEditedEvent): ViewEditedEvent {
         val resolved =
