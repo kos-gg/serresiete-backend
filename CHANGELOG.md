@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.4.1] - 04-12-2026
+
+### Fixed
+
+- **Unknown role answers `404`**: `GET /api/roles/{role}` and `PUT /api/roles/{role}` with a role that doesn't exist
+  answer `404` `NOT_FOUND` instead of `500` `INTERNAL_ERROR`.
+
 ## [8.4.0] - 02-12-2026
 
 ### Added

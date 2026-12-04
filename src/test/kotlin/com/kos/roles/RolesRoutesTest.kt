@@ -64,4 +64,24 @@ class RolesRoutesTest {
 
         assertEquals(HttpStatusCode.NoContent, response.status)
     }
+
+    @Test
+    fun `get an unknown role is not found and never reaches the controller`() = withRolesRoutes {
+        val response = client.get("/api/roles/wizard") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        coVerify(exactly = 0) { rolesController.getRole(any(), any(), any()) }
+    }
+
+    @Test
+    fun `set activities of an unknown role is not found and never reaches the controller`() = withRolesRoutes {
+        val response = client.put("/api/roles/wizard") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"activities":["a"]}""")
+        }
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        coVerify(exactly = 0) { rolesController.setActivities(any(), any(), any(), any()) }
+    }
 }
