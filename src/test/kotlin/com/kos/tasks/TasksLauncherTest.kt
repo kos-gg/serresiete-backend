@@ -7,7 +7,9 @@ import com.kos.tasks.runnables.CacheGameDataRunnable
 import com.kos.tasks.runnables.ScheduledTaskRunnable
 import com.kos.views.Game
 import io.mockk.coEvery
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +86,7 @@ class TasksLauncherTest {
             scheduled.add(Scheduled(firstArg(), secondArg(), thirdArg()))
             mockk()
         }
+        every { executorService.shutdown() } just Runs
 
         runBlocking {
             TasksLauncher(
