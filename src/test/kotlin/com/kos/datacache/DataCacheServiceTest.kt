@@ -10,15 +10,7 @@ import com.kos.datacache.TestHelper.lolDataCache
 import com.kos.datacache.TestHelper.wowDataCache
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
-import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.domain.withAlias
-import com.kos.entities.repository.EntitiesInMemoryRepository
-import com.kos.entities.repository.EntitiesState
-import com.kos.eventsourcing.events.repository.EventStoreInMemory
-import com.kos.views.ViewEntity
-import com.kos.views.ViewsTestHelper.basicSimpleWowClassicView
-import com.kos.views.repository.ViewsInMemoryRepository
-import com.kos.views.repository.ViewsState
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,37 +65,30 @@ class DataCacheServiceTest {
         }
     }
 
-    private suspend fun createService(dataCacheRepository: DataCacheInMemoryRepository): DataCacheService {
-        val viewsRepository = ViewsInMemoryRepository()
-            .withState(
-                ViewsState(
-                    listOf(basicSimpleWowClassicView.copy(entitiesIds = listOf(1))),
-                    basicSimpleWowClassicView.entitiesIds.map {
-                        ViewEntity(
-                            it,
-                            basicSimpleWowClassicView.id,
-                            "alias"
-                        )
-                    }
-                )
-            )
-        val entitiesRepository = EntitiesInMemoryRepository(dataCacheRepository, viewsRepository)
-            .withState(
-                EntitiesState(
-                    listOf(),
-                    listOf(basicWowClassicEntity, basicWowClassicEntity.copy(id = 2, blizzardId = 123)),
-                    listOf()
+    @Test
+    fun `getLatest returns the newest record parsed and whether it is too old`() {
+        runBlocking {
+            val repo = DataCacheInMemoryRepository().withState(
+                listOf(
+                    TestHelper.outdatedDataCache,
+                    TestHelper.outdatedDataCache.copy(inserted = TestHelper.outdatedDataCache.inserted.minusHours(1))
                 )
             )
 
-        val eventsStore = EventStoreInMemory()
+            val latest = createService(repo).getLatest(1)
 
-
-        return DataCacheService(
-            dataCacheRepository,
-            entitiesRepository,
-            eventsStore
-        )
+            assertEquals(true, latest?.isTooOld)
+            assertEquals(1L, (latest?.data as WowData).id)
+        }
     }
+
+    @Test
+    fun `getLatest returns nothing when the entity has no cached data`() {
+        runBlocking {
+            assertEquals(null, createService(DataCacheInMemoryRepository()).getLatest(1))
+        }
+    }
+
+    private fun createService(dataCacheRepository: DataCacheInMemoryRepository) = DataCacheService(dataCacheRepository)
 
 }

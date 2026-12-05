@@ -27,12 +27,16 @@ import com.kos.entities.domain.hasValidRegion
 import com.kos.entities.domain.isBlizzardRegion
 import com.kos.entities.domain.missesMode
 import com.kos.entities.domain.missesSurname
-import com.kos.entities.guilds.GuildExistsResponse
+import com.kos.entities.domain.WowEntityRequest
+import com.kos.entities.domain.WowForeverEntityRequest
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.GuildExistsResponse
 import com.kos.views.Game
 
 class EntitiesController(
     private val dataCacheService: DataCacheService,
-    private val entitiesService: EntitiesService
+    private val entitiesService: EntitiesService,
+    private val groupsService: GroupsService
 ) {
     suspend fun getEntityData(
         client: String?,
@@ -43,7 +47,7 @@ class EntitiesController(
             null -> Either.Left(NotAuthorized)
             else -> {
                 if (activities.contains(Activities.searchEntity)) {
-                    Either.Right(dataCacheService.getOrSync(maybeSearchRequestAndGame, client))
+                    Either.Right(entitiesService.getOrSync(maybeSearchRequestAndGame, client))
                 } else Either.Left(NotEnoughPermissions(client))
             }
         }
@@ -103,12 +107,12 @@ class EntitiesController(
         when (game) {
             Game.WOW -> {
                 val guildRealm = ensureNotNull(realm) { BadRequest("Realm is required to check a wow guild") }
-                entitiesService.wowGuildExists(name, region, guildRealm).bind()
+                groupsService.exists(WowEntityRequest(name, region, guildRealm), game).bind()
             }
 
             Game.WOW_FOREVER -> {
                 ensure(realm == null) { BadRequest("Wow forever guilds have no realm") }
-                entitiesService.wowForeverGuildExists(name, region).bind()
+                groupsService.exists(WowForeverEntityRequest(name = name, region = region), game).bind()
             }
 
             Game.WOW_CLASSIC, Game.LOL -> raise(BadRequest("Guild existence can't be checked for $game"))

@@ -1,11 +1,11 @@
 package com.kos.views
 
-import com.kos.datacache.repository.DataCacheInMemoryRepository
-import com.kos.entities.guilds.repository.WowGuildsState
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.Guild
-import com.kos.entities.guilds.GuildUpdater
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.GroupSource
+import com.kos.entities.groups.repository.GroupsState
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.Group
 import arrow.core.Either
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
@@ -36,11 +36,9 @@ import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.*
 import com.kos.sources.lol.LolEntityResolver
-import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wowforever.WowForeverGuildResolver
 import com.kos.sources.wowclassic.WowClassicEntityResolver
-import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.ViewsTestHelper.basicSimpleLolView
 import com.kos.views.ViewsTestHelper.basicSimpleWowView
 import com.kos.views.ViewsTestHelper.id
@@ -556,7 +554,7 @@ class ViewsEventServiceTest {
     private suspend fun createService(
         viewsState: ViewsState,
         entitiesState: EntitiesState,
-        wowGuildsState: List<Triple<Guild, String, Game>> = listOf(),
+        wowGuildsState: List<Triple<Group, String, Game>> = listOf(),
     ): ViewsEventService {
         val viewsRepository = ViewsInMemoryRepository()
             .withState(viewsState)
@@ -564,7 +562,7 @@ class ViewsEventServiceTest {
             .withState(entitiesState)
 
         val wowGuildsRepository = WowGuildsInMemoryRepository()
-            .withState(WowGuildsState(wowGuildsState))
+            .withState(GroupsState(wowGuildsState))
 
         val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
         val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, WowSeasonInMemoryRepository())
@@ -575,30 +573,22 @@ class ViewsEventServiceTest {
 
         val entitiesResolver = EntityResolverProvider(
             wowResolver = wowResolver,
-            wowGuildResolver = wowGuildResolver,
             wowClassicResolver = wowClassicResolver,
-            wowClassicGuildResolver = wowClassicGuildResolver,
             lolResolver = lolResolver,
-            wowForeverResolver = mock(),
-            wowForeverGuildResolver = wowForeverGuildResolver
+            wowForeverResolver = mock()
         )
 
-        val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
-        val wowClassicGuildUpdater = WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository())
-        val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
-
-        val entitiesService = EntitiesService(
-            entitiesRepository,
+        val groupsService = GroupsService(
             wowGuildsRepository,
-            entitiesResolver,
-            wowGuildResolver,
-            lolUpdater,
-            wowClassicGuildUpdater,
-            wowGuildUpdater,
-            wowForeverGuildResolver,
-            GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
+            mapOf(
+                Game.WOW to GroupSource(wowGuildResolver, mock()),
+                Game.WOW_CLASSIC to GroupSource(wowClassicGuildResolver, mock()),
+                Game.WOW_FOREVER to GroupSource(wowForeverGuildResolver, mock())
+            )
         )
 
-        return ViewsEventService(viewsRepository, entitiesService)
+        val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
+
+        return ViewsEventService(viewsRepository, entitiesService, groupsService)
     }
 }

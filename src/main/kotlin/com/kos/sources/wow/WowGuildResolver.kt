@@ -11,9 +11,10 @@ import com.kos.clients.blizzard.BlizzardClient
 import com.kos.common.WithLogger
 import com.kos.common.split
 import com.kos.entities.domain.*
-import com.kos.entities.guilds.GuildResolver
-import com.kos.entities.guilds.GuildWithRoster
-import com.kos.entities.guilds.WowGuild
+import com.kos.entities.groups.GroupExistenceChecker
+import com.kos.entities.groups.GroupResolver
+import com.kos.entities.groups.GroupWithMembers
+import com.kos.entities.groups.WowGuild
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonRepository
@@ -28,7 +29,7 @@ class WowGuildResolver(
     override val entitiesRepository: EntitiesRepository,
     private val blizzardClient: BlizzardClient,
     private val wowSeasonRepository: WowSeasonRepository
-) : GuildResolver<WowGuild, WowEntityRequest>, WithLogger("WowGuildResolver") {
+) : GroupResolver<WowGuild, WowEntityRequest>, GroupExistenceChecker, WithLogger("WowGuildResolver") {
     companion object {
         private const val MAX_CHARACTER_LEVEL = 90
         private const val SCORE_CUTOFF = 1000
@@ -36,8 +37,8 @@ class WowGuildResolver(
 
     override val game = Game.WOW
 
-    override suspend fun resolveGuild(guild: EntityRequest): GuildWithRoster<WowGuild, WowEntityRequest> {
-        val guildRequest = guild as WowEntityRequest
+    override suspend fun resolveGroup(group: EntityRequest): GroupWithMembers<WowGuild, WowEntityRequest> {
+        val guildRequest = group as WowEntityRequest
         logger.info("Resolving guild ${guildRequest.name} (${guildRequest.region}/${guildRequest.realm})")
 
         val roster =
@@ -59,7 +60,7 @@ class WowGuildResolver(
                 )
             }
 
-        return GuildWithRoster(payload(roster.guildId, guildRequest), wowEntityRequests)
+        return GroupWithMembers(payload(roster.guildId, guildRequest), wowEntityRequests)
     }
 
     override suspend fun resolveRoster(newMembers: List<WowEntityRequest>): List<InsertEntityRequest> {
@@ -80,11 +81,13 @@ class WowGuildResolver(
         return competitive.map { (req, _) -> req }
     }
 
-    override fun hasGuildMemberChanged(member: WowEntityRequest, tracked: Entity): Boolean =
+    override fun hasMemberChanged(member: WowEntityRequest, tracked: Entity): Boolean =
         (tracked as WowEntity).let { member.name != it.name || member.realm != it.realm }
 
-    suspend fun exists(guild: WowEntityRequest): Either<ClientError, WowGuild> =
-        blizzardClient.getRetailGuildRoster(guild.region, guild.realm, guild.name).map { payload(it.guildId, guild) }
+    override suspend fun exists(group: EntityRequest): Either<ClientError, WowGuild> =
+        (group as WowEntityRequest).let { guild ->
+            blizzardClient.getRetailGuildRoster(guild.region, guild.realm, guild.name).map { payload(it.guildId, guild) }
+        }
 
     private suspend fun scoreOf(
         req: WowEntityRequest,

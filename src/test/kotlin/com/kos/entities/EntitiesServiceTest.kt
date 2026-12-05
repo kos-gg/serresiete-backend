@@ -5,17 +5,22 @@ import arrow.core.Either
 import com.kos.clients.NotFound
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
-import com.kos.clients.blizzard.toGuildRoster
-import com.kos.clients.domain.GetWowRosterResponse
-import com.kos.clients.domain.WowGuildResponse
 import com.kos.clients.riot.RiotClient
-import com.kos.common.error.ThirdPartyUnavailable
 import com.kos.datacache.BlizzardMockHelper
+import com.kos.datacache.DataCache
+import com.kos.datacache.DataCacheService
+import com.kos.datacache.TestHelper.outdatedDataCache
+import com.kos.datacache.TestHelper.wowDataCache
+import com.kos.datacache.domain.WowData
+import com.kos.eventsourcing.events.Event
+import com.kos.eventsourcing.events.EventType
+import com.kos.eventsourcing.events.Operation
+import com.kos.eventsourcing.events.RequestToBeSynced
+import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
 import com.kos.entities.EntitiesTestHelper.basicLolEntity2
 import com.kos.entities.EntitiesTestHelper.basicLolSummoner
 import com.kos.entities.EntitiesTestHelper.basicPuuid
-import com.kos.entities.EntitiesTestHelper.basicRiotAccount
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
 import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
@@ -24,31 +29,18 @@ import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
 import com.kos.entities.EntitiesTestHelper.gigaLolCharacterRequestList
 import com.kos.entities.EntitiesTestHelper.gigaLolEntityList
 import com.kos.entities.domain.*
-import com.kos.entities.guilds.GuildExistsResponse
-import com.kos.entities.guilds.GuildUpdater
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.sources.lol.LolEntityResolver
-import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowEntityResolver
-import com.kos.sources.wow.WowGuildResolver
-import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
-import com.kos.sources.wowforever.WowForeverGuildResolver
 import com.kos.sources.wowclassic.WowClassicEntityResolver
-import com.kos.sources.wowclassic.WowClassicGuildResolver
-import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.Game
-import com.kos.views.repository.ViewsInMemoryRepository
 import kotlinx.coroutines.runBlocking
 import org.mockito.Mockito.*
 import org.mockito.kotlin.verifyNoInteractions
 import java.util.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.fail
 
 class EntitiesServiceTest {
     private val riotClient = mock(RiotClient::class.java)
@@ -67,7 +59,6 @@ class EntitiesServiceTest {
             `when`(blizzardClient.getRetailProfile(request2.region, request2.realm, request2.name)).thenReturn(
                 BlizzardMockHelper.getCharacterProfile(request2)
             )
-
 
             val entitiesService = createService(emptyEntitiesState)
 
@@ -380,29 +371,6 @@ class EntitiesServiceTest {
         }
     }
 
-
-    //TODO: Move wherever it belongs
-    @Test
-    fun `i can update lol characters`() {
-        runBlocking {
-            val initialState = EntitiesState(listOf(), listOf(), listOf(basicLolEntity))
-            val entitiesService = createService(initialState)
-            `when`(riotClient.getSummonerByPuuid(basicLolEntity.puuid)).thenReturn(
-                Either.Right(
-                    basicLolSummoner
-                )
-            )
-            `when`(riotClient.getAccountByPUUID(basicLolEntity.puuid)).thenReturn(
-                Either.Right(
-                    basicRiotAccount
-                )
-            )
-
-            val res = entitiesService.updateEntities(Game.LOL)
-            assertEquals(listOf(), res)
-        }
-    }
-
     @Test
     fun `given a request of create entity return a list of pairs with Ids and the alias propagated`() {
         runBlocking {
@@ -443,7 +411,6 @@ class EntitiesServiceTest {
                 listOf(basicLolEntity to alias),
             )
             val result = entitiesService.resolveEntities(listOf(request, requestNotInState), Game.LOL)
-
 
             result
                 .let { res ->
@@ -521,162 +488,92 @@ class EntitiesServiceTest {
     }
 
     @Test
-    fun `guildExists returns the guild payload when the guild exists`() {
+    fun `getOrSync requests a sync without data for an entity we don't track`() {
         runBlocking {
-            `when`(blizzardClient.getRetailGuildRoster("eu", "twisting-nether", "Method")).thenReturn(
-                Either.Right(
-                    GetWowRosterResponse(listOf(), WowGuildResponse(999)).toGuildRoster()
-                )
+            val eventStore = EventStoreInMemory()
+            val entitiesService = createServiceWithCache(emptyEntitiesState, listOf(), eventStore)
+
+            val result = entitiesService.getOrSync(basicWowRequest to Game.WOW, "owner")
+
+            val event = eventStore.state().single().event
+            assertEquals(Event("/entity/-1", event.operationId, RequestToBeSynced(basicWowRequest, Game.WOW), "owner"), event)
+            assertEquals(EntityDataResponse(null, Operation(event.operationId, EventType.REQUEST_TO_BE_SYNCED)), result)
+        }
+    }
+
+    @Test
+    fun `getOrSync requests a sync without data for a tracked entity with nothing cached`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory()
+            val entitiesService =
+                createServiceWithCache(EntitiesState(listOf(basicWowEntity), listOf(), listOf()), listOf(), eventStore)
+
+            val result = entitiesService.getOrSync(basicWowRequest to Game.WOW, "owner")
+
+            val event = eventStore.state().single().event
+            assertEquals("/entity/${basicWowEntity.id}", event.aggregateRoot)
+            assertEquals(EntityDataResponse(null, Operation(event.operationId, EventType.REQUEST_TO_BE_SYNCED)), result)
+        }
+    }
+
+    @Test
+    fun `getOrSync returns the latest cached data and requests a sync when it is too old`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory()
+            val entitiesService = createServiceWithCache(
+                EntitiesState(listOf(basicWowEntity), listOf(), listOf()),
+                listOf(outdatedDataCache, outdatedDataCache.copy(inserted = outdatedDataCache.inserted.minusHours(1))),
+                eventStore
             )
 
-            val entitiesService = createService(emptyEntitiesState)
+            val result = entitiesService.getOrSync(basicWowRequest to Game.WOW, "owner")
 
-            val result = entitiesService.wowGuildExists("Method", "eu", "twisting-nether")
-
-            result.onLeft { fail() }.onRight { res ->
-                assertEquals(WowGuild("method", "twisting-nether", "eu", 999), res.guild)
-            }
+            val event = eventStore.state().single().event
+            assertEquals("/entity/${basicWowEntity.id}", event.aggregateRoot)
+            assertEquals(Operation(event.operationId, EventType.REQUEST_TO_BE_SYNCED), result.operation)
+            assertEquals(basicWowEntity.id, (result.data as WowData).id)
         }
     }
 
     @Test
-    fun `guildExists returns a tracked guild without asking blizzard`() {
+    fun `getOrSync returns the cached data without requesting a sync when it is fresh`() {
         runBlocking {
-            val entitiesService = createService(emptyEntitiesState)
-            entitiesService.insertGuild(WowGuild("method", "twisting-nether", "eu", 999), "view-1", Game.WOW)
+            val eventStore = EventStoreInMemory()
+            val entitiesService = createServiceWithCache(
+                EntitiesState(listOf(basicWowEntity), listOf(), listOf()),
+                listOf(wowDataCache),
+                eventStore
+            )
 
-            val result = entitiesService.wowGuildExists("Method", "eu", "twisting-nether")
+            val result = entitiesService.getOrSync(basicWowRequest to Game.WOW, "owner")
 
-            result.onLeft { fail() }.onRight { res ->
-                assertEquals(WowGuild("method", "twisting-nether", "eu", 999), res.guild)
-            }
-            verifyNoInteractions(blizzardClient)
+            assertEquals(listOf(), eventStore.state())
+            assertEquals(null, result.operation)
+            assertEquals(basicWowEntity.id, (result.data as WowData).id)
         }
     }
 
-    @Test
-    fun `guildExists returns a null guild when it doesn't exist`() {
-        runBlocking {
-            `when`(blizzardClient.getRetailGuildRoster("eu", "twisting-nether", "Method"))
-                .thenReturn(Either.Left(NotFound))
-
-            val entitiesService = createService(emptyEntitiesState)
-
-            val result = entitiesService.wowGuildExists("Method", "eu", "twisting-nether")
-
-            result.onLeft { fail() }.onRight { res ->
-                assertEquals(null, res.guild)
-            }
-        }
-    }
-
-    @Test
-    fun `guildExists reports the third party as unavailable when blizzard can't be reached`() {
-        runBlocking {
-            `when`(blizzardClient.getRetailGuildRoster("eu", "twisting-nether", "Method"))
-                .thenReturn(Either.Left(TimeoutError("Request timeout has expired")))
-
-            val entitiesService = createService(emptyEntitiesState)
-
-            val result = entitiesService.wowGuildExists("Method", "eu", "twisting-nether")
-
-            assertEquals(Either.Left(ThirdPartyUnavailable), result)
-        }
-    }
-
-    @Test
-    fun `guildExists checks a wow forever guild in the forever roster`() {
-        runBlocking {
-            `when`(blizzardClient.getForeverGuildRoster("eu", "tsalab"))
-                .thenReturn(Either.Right(WowForeverGuildRoster(104078, listOf())))
-
-            val entitiesService = createService(emptyEntitiesState)
-
-            val result = entitiesService.wowForeverGuildExists("tsalab", "eu")
-
-            assertEquals(Either.Right(GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078))), result)
-        }
-    }
-
-    @Test
-    fun `guildExists returns a tracked wow forever guild without asking blizzard`() {
-        runBlocking {
-            val entitiesService = createService(emptyEntitiesState)
-            entitiesService.insertGuild(WowForeverGuild("tsalab", "eu", 104078), "view-1", Game.WOW_FOREVER)
-
-            val result = entitiesService.wowForeverGuildExists("tsalab", "eu")
-
-            assertEquals(Either.Right(GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078))), result)
-            verifyNoInteractions(blizzardClient)
-        }
-    }
-
-    @Test
-    fun `guildExists doesn't confuse a tracked retail guild with a wow forever guild of the same name`() {
-        runBlocking {
-            `when`(blizzardClient.getForeverGuildRoster("eu", "method")).thenReturn(Either.Left(NotFound))
-            val entitiesService = createService(emptyEntitiesState)
-            entitiesService.insertGuild(WowGuild("method", "twisting-nether", "eu", 999), "view-1", Game.WOW)
-
-            val result = entitiesService.wowForeverGuildExists("method", "eu")
-
-            assertEquals(Either.Right(GuildExistsResponse(null)), result)
-        }
-    }
-
-    @Test
-    fun `updateWowForeverGuilds only updates guilds tracked for wow forever`() {
-        runBlocking {
-            `when`(blizzardClient.getForeverGuildRoster("eu", "tsalab"))
-                .thenReturn(Either.Right(WowForeverGuildRoster(104078, listOf())))
-            val entitiesService = createService(emptyEntitiesState)
-            entitiesService.insertGuild(WowGuild("method", "twisting-nether", "eu", 999), "view-1", Game.WOW)
-            entitiesService.insertGuild(WowForeverGuild("tsalab", "eu", 104078), "view-2", Game.WOW_FOREVER)
-
-            assertEquals(listOf(), entitiesService.updateWowForeverGuilds())
-            verify(blizzardClient).getForeverGuildRoster("eu", "tsalab")
-            verifyNoMoreInteractions(blizzardClient)
-        }
+    private suspend fun createServiceWithCache(
+        entitiesState: EntitiesState,
+        dataCaches: List<DataCache>,
+        eventStore: EventStoreInMemory
+    ): EntitiesService {
+        val dataCacheRepository = DataCacheInMemoryRepository().withState(dataCaches)
+        val entitiesRepository = EntitiesInMemoryRepository(dataCacheRepository).withState(entitiesState)
+        return EntitiesService(entitiesRepository, mock(), DataCacheService(dataCacheRepository), eventStore)
     }
 
     private suspend fun createService(entitiesState: EntitiesState): EntitiesService {
         val entitiesRepository = EntitiesInMemoryRepository().withState(entitiesState)
-        val wowGuildsRepository = WowGuildsInMemoryRepository()
-        val viewsRepository = ViewsInMemoryRepository()
-
-        val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
-        val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, WowSeasonInMemoryRepository())
-        val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
-        val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
-        val lolResolver = LolEntityResolver(entitiesRepository, riotClient)
-        val wowForeverGuildResolver = WowForeverGuildResolver(entitiesRepository, blizzardClient)
 
         val entitiesResolverProvider = EntityResolverProvider(
-            wowResolver = wowResolver,
-            wowGuildResolver = wowGuildResolver,
-            wowClassicResolver = wowClassicResolver,
-            wowClassicGuildResolver = wowClassicGuildResolver,
-            lolResolver = lolResolver,
-            wowForeverResolver = mock(),
-            wowForeverGuildResolver = wowForeverGuildResolver
+            wowResolver = WowEntityResolver(entitiesRepository, blizzardClient),
+            wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient),
+            lolResolver = LolEntityResolver(entitiesRepository, riotClient),
+            wowForeverResolver = mock()
         )
 
-        val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
-        val wowClassicGuildUpdater =
-            WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository())
-        val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
-
-        return EntitiesService(
-            entitiesRepository,
-            wowGuildsRepository,
-            entitiesResolverProvider,
-            wowGuildResolver,
-            lolUpdater,
-            wowClassicGuildUpdater,
-            wowGuildUpdater,
-            wowForeverGuildResolver,
-            GuildUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
-        )
+        return EntitiesService(entitiesRepository, entitiesResolverProvider, DataCacheService(DataCacheInMemoryRepository()), EventStoreInMemory())
     }
 
     private fun assertResolvedEntities(expected: ResolvedEntities, actual: ResolvedEntities) {
