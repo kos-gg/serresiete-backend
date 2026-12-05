@@ -1,5 +1,15 @@
 # Changelog
 
+## [8.4.5] - 09-12-2026
+
+### Changed
+
+- **Guild update warnings say "group"**: when `updateWowGuilds`, `updateWowClassicGuilds` or `updateWowForeverGuilds`
+  can't update a guild, the task warning reads `Couldn't update group <name> (<region>/<realm>)` instead of
+  `Couldn't update guild ...`. Nothing else in the API changes.
+- Internal: guilds are modelled as groups, handled by a new `GroupsService` instead of `EntitiesService`, so other
+  games can add their own groups. Searching an entity (`getOrSync`) moved from `DataCacheService` to `EntitiesService`.
+
 ## [8.4.4] - 09-12-2026
 
 ### Changed
