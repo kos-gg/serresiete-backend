@@ -18,6 +18,9 @@ val acceptanceClassicMode = WowClassicMode.ERA_HARDCORE
 
 const val mockedClassicCharacterId = 30758927L
 
+const val wowForeverItemWithoutLevel = 15487L
+const val wowheadForeverItemLevel = 16
+
 fun wowEntityRequest(name: String, realm: String, region: String): WowEntityRequest =
     WowEntityRequest(name, region, realm)
 

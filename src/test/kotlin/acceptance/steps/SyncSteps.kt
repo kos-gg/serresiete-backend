@@ -7,6 +7,8 @@ import acceptance.acceptanceClassicMode
 import acceptance.wowClassicEntityRequest
 import acceptance.wowEntityRequest
 import acceptance.wowForeverEntityRequest
+import acceptance.wowForeverItemWithoutLevel
+import acceptance.wowheadForeverItemLevel
 import com.kos.datacache.domain.WowForeverData
 import com.kos.datacache.domain.WowClassicData
 import com.kos.datacache.repository.DataCacheDatabaseRepository
@@ -19,6 +21,7 @@ import com.kos.eventsourcing.events.EventType
 import com.kos.eventsourcing.events.RequestToBeSynced
 import com.kos.eventsourcing.events.ViewCreatedEvent
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
+import com.kos.sources.wowforever.itemlevels.WowForeverItemLevelDatabaseRepository
 import com.kos.sources.wowforever.media.WowForeverMediaDatabaseRepository
 import com.kos.sources.wowforever.media.WowForeverMediaKind
 import com.kos.views.Game
@@ -42,6 +45,7 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
     private val entitiesRepo = EntitiesDatabaseRepository(db)
     private val dataCacheRepo = DataCacheDatabaseRepository(db)
     private val mediaRepo = WowForeverMediaDatabaseRepository(db)
+    private val itemLevelRepo = WowForeverItemLevelDatabaseRepository(db)
     private val json = Json { ignoreUnknownKeys = true }
 
     @Given("a {string} sync event is posted for {string} {string} {string}")
@@ -145,6 +149,18 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
             assertEquals(
                 professions.associate { it.id to it.icon },
                 mediaRepo.getIcons(WowForeverMediaKind.PROFESSION, professions.map { it.id }.toSet())
+            )
+        }
+    }
+
+    @And("the WOW_FOREVER item level Blizzard didn't send for {string} {string} {string} comes from Wowhead and is stored")
+    fun wowForeverItemLevelFromWowheadIsStored(name: String, surname: String, region: String) {
+        val items = newestWowForeverData(name, surname, region).items.orEmpty()
+        assertEquals(wowheadForeverItemLevel, items.single { it.id == wowForeverItemWithoutLevel }.level)
+        runBlocking {
+            assertEquals(
+                mapOf(wowForeverItemWithoutLevel to wowheadForeverItemLevel),
+                itemLevelRepo.getLevels(items.map { it.id }.toSet())
             )
         }
     }
