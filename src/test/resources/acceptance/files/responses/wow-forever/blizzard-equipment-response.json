@@ -36,7 +36,6 @@
       ],
       "sell_price": {"value": 479, "display_strings": {"header": "Sell Price:", "gold": "0", "silver": "4", "copper": "79"}},
       "requirements": {"level": {"value": 11, "display_string": "Requires Level 11"}},
-      "level": {"value": 16, "display_string": "Item Level 16"},
       "durability": {"value": 50, "display_string": "Durability 50 / 75"}
     },
     {

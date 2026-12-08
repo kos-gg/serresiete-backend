@@ -60,6 +60,7 @@ Feature: Sync
     And the WOW_FOREVER data cache for "Sanxei" "Tarde" "eu" has the pvp summary
     And the WOW_FOREVER data cache for "Sanxei" "Tarde" "eu" has professions with icons
     And the WOW_FOREVER media table stores the icons of "Sanxei" "Tarde" "eu"
+    And the WOW_FOREVER item level Blizzard didn't send for "Sanxei" "Tarde" "eu" comes from Wowhead and is stored
     And a completed event is saved for the operation
 
   Scenario: WOW Forever sync tolerates a Blizzard profile failure and still completes the operation

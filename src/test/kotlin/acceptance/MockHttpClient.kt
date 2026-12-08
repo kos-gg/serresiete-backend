@@ -38,6 +38,9 @@ val mockHttpClient = HttpClient(MockEngine) {
             when {
                 request.hasMalformedClassicNamespace() -> respond("", HttpStatusCode.Forbidden, json)
 
+                path.startsWith("/forever/tooltip/item/") ->
+                    respond("""{"tooltip":"<!--ilvl-->$wowheadForeverItemLevel"}""", HttpStatusCode.OK, json)
+
                 path.contains("/token") ->
                     respond(
                         readResource("acceptance/files/responses/wow-classic/blizzard-token-response.json"),

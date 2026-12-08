@@ -66,6 +66,7 @@ import com.kos.sources.wowclassic.WowClassicEntityResolver
 import com.kos.sources.wowforever.WowForeverEntityResolver
 import com.kos.sources.wowforever.WowForeverEntitySynchronizer
 import com.kos.sources.wowforever.WowForeverGuildResolver
+import com.kos.sources.wowforever.itemlevels.WowForeverItemLevelDatabaseRepository
 import com.kos.sources.wowforever.media.WowForeverMediaDatabaseRepository
 import com.kos.sources.wowclassic.WowClassicEntitySynchronizer
 import com.kos.sources.wowclassic.WowClassicGuildResolver
@@ -172,7 +173,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
             dataCacheRepository,
             blizzardClient,
             WowheadHttpClient(HttpClient(mockHttpClient.engine) { wowheadHttpClientConfig(retryConfig) }),
-            wowForeverMediaRepository
+            wowForeverMediaRepository,
+            WowForeverItemLevelDatabaseRepository(db)
         )
     val entitySynchronizerProvider =
         EntitySynchronizerProvider(
