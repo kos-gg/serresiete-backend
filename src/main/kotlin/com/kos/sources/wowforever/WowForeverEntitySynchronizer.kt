@@ -292,11 +292,11 @@ class WowForeverEntitySynchronizer(
     ): List<WowForeverEquippedItem>? =
         equipment?.let { items ->
             val unknownItemIds = items.filter { it.hasUnknownLevel }.map { it.details.id }.toSet()
-            val storedItemIds =
+            val storedItemLevels =
                 if (unknownItemIds.isEmpty()) emptyMap() else itemLevelRepository.getLevels(unknownItemIds)
             items.map { item ->
                 if (item.hasUnknownLevel)
-                    (storedItemIds[item.details.id] ?: fetchItemLevel(item.details.id, itemLevelCache))
+                    (storedItemLevels[item.details.id] ?: fetchItemLevel(item.details.id, itemLevelCache))
                         ?.let { item.withLevel(it) } ?: item
                 else item
             }
