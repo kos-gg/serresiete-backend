@@ -20,6 +20,8 @@ import com.kos.entities.domain.WowForeverCharacter
 import com.kos.entities.domain.WowForeverEntity
 import com.kos.entities.sync.EntitySynchronizer
 import com.kos.sources.wowclassic.withoutSlotsWithoutModel
+import com.kos.sources.wowforever.itemlevels.WowForeverItemLevel
+import com.kos.sources.wowforever.itemlevels.WowForeverItemLevelRepository
 import com.kos.sources.wowforever.media.WowForeverMedia
 import com.kos.sources.wowforever.media.WowForeverMediaKind
 import com.kos.sources.wowforever.media.WowForeverMediaRepository
@@ -44,6 +46,7 @@ class WowForeverEntitySynchronizer(
     private val blizzardClient: BlizzardClient,
     private val wowheadClient: WowheadClient,
     private val mediaRepository: WowForeverMediaRepository,
+    private val itemLevelRepository: WowForeverItemLevelRepository,
     private val concurrency: Int = 10,
 ) : EntitySynchronizer, WithLogger("WowForeverEntitySynchronizer") {
 
@@ -256,7 +259,7 @@ class WowForeverEntitySynchronizer(
         cachedData: WowForeverData?,
         itemLevelCache: DynamicCache<Either<ClientError, Int>>
     ): WowForeverData {
-        val equipment = getEquipment(entity).map { withItemLevels(it, cachedData?.items, itemLevelCache) }
+        val equipment = getEquipment(entity).map { withItemLevels(it, itemLevelCache) }
         val specializations = getSpecializations(entity)
         val statistics = getStats(entity)
         val avatar = getAvatar(entity)
@@ -290,22 +293,24 @@ class WowForeverEntitySynchronizer(
 
     private suspend fun withItemLevels(
         equipment: List<WowForeverEquippedItem>?,
-        previousItems: List<WowItem>?,
         itemLevelCache: DynamicCache<Either<ClientError, Int>>
-    ): List<WowForeverEquippedItem>? {
-        val knownLevels = previousItems.orEmpty().filter { it.level > 0 }.associate { it.id to it.level }
-        return equipment?.map { item ->
-            if (item.hasUnknownLevel)
-                (knownLevels[item.details.id] ?: fetchItemLevel(item.details.id, itemLevelCache))
-                    ?.let { item.withLevel(it) } ?: item
-            else item
+    ): List<WowForeverEquippedItem>? =
+        equipment?.let { items ->
+            val unknownIds = items.filter { it.hasUnknownLevel }.map { it.details.id }.toSet()
+            val storedLevels = if (unknownIds.isEmpty()) emptyMap() else itemLevelRepository.getLevels(unknownIds)
+            items.map { item ->
+                if (item.hasUnknownLevel)
+                    (storedLevels[item.details.id] ?: fetchItemLevel(item.details.id, itemLevelCache))
+                        ?.let { item.withLevel(it) } ?: item
+                else item
+            }
         }
-    }
 
     private suspend fun fetchItemLevel(id: Long, itemLevelCache: DynamicCache<Either<ClientError, Int>>): Int? =
         itemLevelCache.get("$id") {
             wowheadClient.getForeverItemLevel(id)
                 .onLeft { logger.warn("Couldn't fetch item level of wow forever item $id: $it") }
+                .onRight { itemLevelRepository.insert(listOf(WowForeverItemLevel(id, it))) }
         }.getOrNull()
 
     private suspend fun getCachedData(entityId: Long): WowForeverData? =

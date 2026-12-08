@@ -34,6 +34,8 @@ import com.kos.sources.wowforever.WowForeverTestHelper.heroicStrike
 import com.kos.sources.wowforever.WowForeverTestHelper.heroicStrikeIcon
 import com.kos.sources.wowforever.WowForeverTestHelper.noProfessions
 import com.kos.sources.wowforever.WowForeverTestHelper.rend
+import com.kos.sources.wowforever.itemlevels.WowForeverItemLevel
+import com.kos.sources.wowforever.itemlevels.WowForeverItemLevelInMemoryRepository
 import com.kos.sources.wowforever.media.WowForeverMedia
 import com.kos.sources.wowforever.media.WowForeverMediaInMemoryRepository
 import com.kos.sources.wowforever.media.WowForeverMediaKind.ITEM
@@ -51,9 +53,15 @@ class WowForeverEntitySynchronizerTest {
     private val blizzardClient = mock(BlizzardClient::class.java)
     private val dataCacheRepository = DataCacheInMemoryRepository()
     private val mediaRepository = WowForeverMediaInMemoryRepository()
+    private val itemLevelRepository = WowForeverItemLevelInMemoryRepository()
     private val wowheadClient = mock(WowheadClient::class.java)
-    private val synchronizer =
-        WowForeverEntitySynchronizer(dataCacheRepository, blizzardClient, wowheadClient, mediaRepository)
+    private val synchronizer = WowForeverEntitySynchronizer(
+        dataCacheRepository,
+        blizzardClient,
+        wowheadClient,
+        mediaRepository,
+        itemLevelRepository
+    )
 
     private val beltIcon = "https://render.worldofwarcraft.com/forever-eu/icons/56/belt.jpg"
     private val rendIcon = "https://render.worldofwarcraft.com/forever-eu/icons/56/rend.jpg"
@@ -204,9 +212,9 @@ class WowForeverEntitySynchronizerTest {
     }
 
     @Test
-    fun `item levels of items the character already wore are reused and only new items are fetched from wowhead`() {
+    fun `item levels already stored are reused and only unknown items are fetched from wowhead`() {
         runBlocking {
-            givenPreviousData(previousData.copy(items = listOf(boots.withLevel(20).toWowItem(bootsIcon))))
+            itemLevelRepository.withState(listOf(WowForeverItemLevel(boots.details.id, 20)))
             givenProfile()
             givenEquipment(Either.Right(listOf(boots.withLevel(0), belt.withLevel(0))))
             `when`(blizzardClient.getForeverItemMedia("eu", boots.details.id)).thenReturn(Either.Right(bootsIcon))
@@ -217,6 +225,37 @@ class WowForeverEntitySynchronizerTest {
 
             verify(wowheadClient, never()).getForeverItemLevel(boots.details.id)
             assertEquals(listOf(20, 28), cachedData().items?.map { it.level })
+        }
+    }
+
+    @Test
+    fun `item levels fetched from wowhead are stored`() {
+        runBlocking {
+            givenProfile()
+            givenEquipment(Either.Right(listOf(belt.withLevel(0))))
+            `when`(blizzardClient.getForeverItemMedia("eu", belt.details.id)).thenReturn(Either.Right(beltIcon))
+            `when`(wowheadClient.getForeverItemLevel(belt.details.id)).thenReturn(Either.Right(28))
+
+            synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            assertEquals(listOf(WowForeverItemLevel(belt.details.id, 28)), itemLevelRepository.state())
+        }
+    }
+
+    @Test
+    fun `an item level stored by a previous sync is not fetched again from wowhead`() {
+        runBlocking {
+            givenProfile()
+            givenEquipment(Either.Right(listOf(belt.withLevel(0))))
+            givenProfile(otherEntity)
+            givenEquipment(Either.Right(listOf(belt.withLevel(0))), otherEntity)
+            `when`(blizzardClient.getForeverItemMedia("eu", belt.details.id)).thenReturn(Either.Right(beltIcon))
+            `when`(wowheadClient.getForeverItemLevel(belt.details.id)).thenReturn(Either.Right(28))
+
+            synchronizer.synchronize(listOf(basicWowForeverEntity))
+            synchronizer.synchronize(listOf(otherEntity))
+
+            verify(wowheadClient, times(1)).getForeverItemLevel(belt.details.id)
         }
     }
 
@@ -232,6 +271,7 @@ class WowForeverEntitySynchronizerTest {
 
             assertEquals(listOf(), errors)
             assertEquals(listOf(0), cachedData().items?.map { it.level })
+            assertEquals(listOf(), itemLevelRepository.state())
         }
     }
 

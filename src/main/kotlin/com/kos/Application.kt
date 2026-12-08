@@ -73,6 +73,7 @@ import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonDatabaseRepo
 import com.kos.sources.wowforever.WowForeverEntityResolver
 import com.kos.sources.wowforever.WowForeverGuildResolver
 import com.kos.sources.wowforever.WowForeverEntitySynchronizer
+import com.kos.sources.wowforever.itemlevels.WowForeverItemLevelDatabaseRepository
 import com.kos.sources.wowforever.media.WowForeverMediaDatabaseRepository
 import com.kos.sources.wowclassic.WowClassicEntityResolver
 import com.kos.sources.wowclassic.WowClassicEntitySynchronizer
@@ -208,6 +209,7 @@ fun Application.module() {
         blizzardClient,
         wowheadClient,
         wowForeverMediaRepository,
+        WowForeverItemLevelDatabaseRepository(db),
         System.getenv("WOW_FOREVER_SYNC_CONCURRENCY")?.toInt() ?: 10,
     )
 

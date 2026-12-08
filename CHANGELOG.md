@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.4.3] - 08-12-2026
+
+### Changed
+
+- **WoW Forever item levels are remembered across syncs**: an item level Blizzard doesn't send is looked up in the
+  database first and only asked to Wowhead when no character has worn that item before. A character synced for the
+  first time no longer asks Wowhead for items other characters already wear.
+
 ## [8.4.2] - 04-12-2026
 
 ### Fixed
