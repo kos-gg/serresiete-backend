@@ -26,15 +26,10 @@ import com.kos.sources.wowforever.media.WowForeverMedia
 import com.kos.sources.wowforever.media.WowForeverMediaKind
 import com.kos.sources.wowforever.media.WowForeverMediaRepository
 import com.kos.views.Game
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.async
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -296,11 +291,12 @@ class WowForeverEntitySynchronizer(
         itemLevelCache: DynamicCache<Either<ClientError, Int>>
     ): List<WowForeverEquippedItem>? =
         equipment?.let { items ->
-            val unknownIds = items.filter { it.hasUnknownLevel }.map { it.details.id }.toSet()
-            val storedLevels = if (unknownIds.isEmpty()) emptyMap() else itemLevelRepository.getLevels(unknownIds)
+            val unknownItemIds = items.filter { it.hasUnknownLevel }.map { it.details.id }.toSet()
+            val storedItemIds =
+                if (unknownItemIds.isEmpty()) emptyMap() else itemLevelRepository.getLevels(unknownItemIds)
             items.map { item ->
                 if (item.hasUnknownLevel)
-                    (storedLevels[item.details.id] ?: fetchItemLevel(item.details.id, itemLevelCache))
+                    (storedItemIds[item.details.id] ?: fetchItemLevel(item.details.id, itemLevelCache))
                         ?.let { item.withLevel(it) } ?: item
                 else item
             }

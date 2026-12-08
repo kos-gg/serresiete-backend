@@ -6,17 +6,8 @@ import com.kos.clients.NotFound
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.wowhead.WowheadClient
-import com.kos.datacache.domain.WowAppearance
-import com.kos.datacache.domain.WowAppearanceItem
-import com.kos.datacache.domain.WowCustomization
 import com.kos.datacache.DataCache
-import com.kos.datacache.domain.Data
-import com.kos.datacache.domain.WowForeverData
-import com.kos.datacache.domain.WowForeverProfession
-import com.kos.datacache.domain.WowForeverProfessions
-import com.kos.datacache.domain.WowForeverPvp
-import com.kos.datacache.domain.WowForeverSpecialization
-import com.kos.datacache.domain.WowStats
+import com.kos.datacache.domain.*
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesTestHelper.basicWowForeverEntity
 import com.kos.entities.ThirdPartyCallFailed
@@ -38,12 +29,9 @@ import com.kos.sources.wowforever.itemlevels.WowForeverItemLevel
 import com.kos.sources.wowforever.itemlevels.WowForeverItemLevelInMemoryRepository
 import com.kos.sources.wowforever.media.WowForeverMedia
 import com.kos.sources.wowforever.media.WowForeverMediaInMemoryRepository
-import com.kos.sources.wowforever.media.WowForeverMediaKind.ITEM
-import com.kos.sources.wowforever.media.WowForeverMediaKind.PROFESSION
-import com.kos.sources.wowforever.media.WowForeverMediaKind.SPELL
+import com.kos.sources.wowforever.media.WowForeverMediaKind.*
 import com.kos.views.Game
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.encodeToString
 import org.mockito.Mockito.*
 import java.time.OffsetDateTime
 import kotlin.test.Test
@@ -540,7 +528,14 @@ class WowForeverEntitySynchronizerTest {
             val storedMining = WowForeverMedia(PROFESSION, mining.id, miningIcon)
             mediaRepository.withState(listOf(storedMining))
             givenProfile()
-            givenProfessions(Either.Right(WowForeverProfessions(primaries = listOf(mining), secondaries = listOf(cooking))))
+            givenProfessions(
+                Either.Right(
+                    WowForeverProfessions(
+                        primaries = listOf(mining),
+                        secondaries = listOf(cooking)
+                    )
+                )
+            )
             `when`(blizzardClient.getForeverProfessionMedia("eu", cooking.id)).thenReturn(Either.Right(cookingIcon))
 
             val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
@@ -564,7 +559,8 @@ class WowForeverEntitySynchronizerTest {
     @Test
     fun `when the professions could not be fetched the previous professions are kept`() {
         runBlocking {
-            val previousProfessions = WowForeverProfessions(primaries = listOf(mining.copy(icon = miningIcon)), secondaries = listOf())
+            val previousProfessions =
+                WowForeverProfessions(primaries = listOf(mining.copy(icon = miningIcon)), secondaries = listOf())
             mediaRepository.withState(listOf(WowForeverMedia(PROFESSION, mining.id, miningIcon)))
             givenPreviousData(previousData.copy(professions = previousProfessions))
             givenProfile()
