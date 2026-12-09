@@ -88,6 +88,15 @@ WoW Classic has several modes: `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
 - `POST /entities/exists` with `"game": "WOW_CLASSIC"` needs each entity's own `"mode"`; an entity without one (or
   with `DEFAULT`) answers `400 MISSING_MODE`.
 
+## Guild views
+
+- A guild view must be published: `"published": false` answers `400 GUILD_VIEW_MUST_BE_PUBLISHED` on `POST`, `PUT`
+  and `PATCH` (in `PATCH`, an absent or `null` `published` is fine).
+- A guild is tracked by at most one view per game, of any owner. Creating another view of it answers
+  `409 GUILD_ALREADY_TRACKED` with the existing view id in `detail`. Guilds match case-insensitively by name, realm and
+  region (WoW Forever: name and region; WoW Classic: whatever the mode). Deleting the view frees the guild.
+- `/entities/exists/guild` answers `viewId`: the id of the view tracking the guild, or `null`.
+
 ## Simulating failures
 
 Names in requests drive the paths that depend on third parties:
@@ -95,7 +104,7 @@ Names in requests drive the paths that depend on third parties:
 | The name contains | Effect |
 | --- | --- |
 | `fail` | The operation processing it ends `FAILED`, with the reason in `error`. |
-| `notfound` | The character or guild doesn't exist: it's skipped in views, listed in `nonExisting` by `/entities/exists`, and `/entities/exists/guild` returns `{ "guild": null }`. |
+| `notfound` | The character or guild doesn't exist: it's skipped in views, listed in `nonExisting` by `/entities/exists`, and `/entities/exists/guild` returns `{ "guild": null, "viewId": null }`. |
 | `unchecked` | `/entities/exists` lists it in `unchecked`. A new one in a view is left out of it and listed in the completed operation's `uncheckedEntities`. |
 | `unavailable` | `/entities/exists/guild` answers `503 THIRD_PARTY_UNAVAILABLE`. |
 

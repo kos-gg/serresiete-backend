@@ -2,7 +2,7 @@
 const crypto = require('crypto');
 const path = require('path');
 const config = require('./config');
-const { GAME_NAMES, sameEntity, normalize, withMode } = require('./games');
+const { GAME_NAMES, sameEntity, sameGuild, normalize, withMode } = require('./games');
 const { generateData, lolSummoner, blizzardId, guildRoster } = require('./generators');
 
 const seedDir = path.join(__dirname, '..', 'resources', 'seed');
@@ -83,8 +83,14 @@ class Store {
       game: v.game,
       entities,
       extraArguments: seedExtraArguments(v),
+      guild: v.guild ?? null,
       lastSyncedAt: synced,
     });
+  }
+
+  guildViewId(game, guild) {
+    const view = [...this.views.values()].find((v) => v.game === game && v.guild && sameGuild(game, v.guild, guild));
+    return view?.id ?? null;
   }
 
   // --- Users & permissions ---------------------------------------------------------------------

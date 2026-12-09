@@ -163,13 +163,14 @@ module.exports = (store) => {
     if (game === 'WOW_CLASSIC' || game === 'LOL') {
       throw Problems.badRequest(`Guild existence can't be checked for ${game === 'WOW_CLASSIC' ? 'wow_classic' : 'lol'}`);
     }
-    if (name.includes('unavailable')) throw Problems.thirdPartyUnavailable();
-    if (isNotFound(name)) return res.json({ guild: null });
+    const viewId = store.guildViewId(game, { name, region: body.region, realm });
+    if (!viewId && name.includes('unavailable')) throw Problems.thirdPartyUnavailable();
+    if (!viewId && isNotFound(name)) return res.json({ guild: null, viewId: null });
     const id = blizzardId(`guild-${game}-${name}-${body.region}-${realm}`);
     const guild = game === 'WOW'
       ? { type: 'wow', name, realm, region: body.region, blizzardId: id }
       : { type: 'wow_forever', name, region: body.region, blizzardId: id };
-    return res.json({ guild });
+    return res.json({ guild, viewId });
   });
 
   return router;
