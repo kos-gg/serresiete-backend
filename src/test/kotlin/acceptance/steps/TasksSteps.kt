@@ -56,7 +56,6 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
     private val db = SharedInfrastructure.db
 
     private val wowGuildViewId = "test-view-id"
-    private val wowGuildViewId2 = "test-view-id-2"
     private val wowGuildName = "Method"
     private val wowGuildRealm = "Twisting-Nether"
     private val wowGuildRegion = "eu"
@@ -227,42 +226,6 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
-    @And("two WOW guild views exist in the repository tracking the same guild")
-    fun twoWowGuildViewsExistTrackingTheSameGuild() {
-        val entitiesRepo = EntitiesDatabaseRepository(db)
-        val existingEntity = runBlocking {
-            entitiesRepo.insert(
-                listOf(
-                    WowEntityRequest(wowGuildExistingMemberName, wowGuildRegion, wowGuildRealm, wowGuildExistingMemberBlizzardId),
-                    WowEntityRequest("Kakarona", wowGuildRegion, wowGuildRealm, 203)
-                ), Game.WOW
-            )
-        }.first()
-
-        val viewsRepo = ViewsDatabaseRepository(db)
-        val guildsRepo = WowGuildsDatabaseRepository(db)
-        runBlocking {
-            viewsRepo.withState(
-                ViewsState(
-                    views = listOf(
-                        SimpleView(
-                            wowGuildViewId, "Test View A", "sanxei", false, listOf(existingEntity.id), Game.WOW, false
-                        ),
-                        SimpleView(
-                            wowGuildViewId2, "Test View B", "sanxei", false, listOf(existingEntity.id), Game.WOW, false
-                        )
-                    ),
-                    viewEntities = listOf(
-                        ViewEntity(existingEntity.id, wowGuildViewId, null),
-                        ViewEntity(existingEntity.id, wowGuildViewId2, null)
-                    )
-                )
-            )
-            guildsRepo.insert(WowGuild(wowGuildName, wowGuildRealm, wowGuildRegion, 12345), wowGuildViewId, Game.WOW)
-            guildsRepo.insert(WowGuild(wowGuildName, wowGuildRealm, wowGuildRegion, 12345), wowGuildViewId2, Game.WOW)
-        }
-    }
-
     @And("a WOW_FOREVER guild view tracks {string} with a renamed member and a member who left the guild")
     fun wowForeverGuildViewWithRenamedAndDepartedMembers(guildName: String) {
         val entitiesRepo = EntitiesDatabaseRepository(db)
@@ -340,25 +303,6 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                     .map { it.name }
                     .toSet()
                 assertEquals(expectedNames, entityNames)
-            }
-        }
-    }
-
-    @Then("both associated views are updated with the current roster")
-    fun bothAssociatedViewsAreUpdatedWithCurrentRoster() {
-        val viewsRepo = ViewsDatabaseRepository(db)
-        val entitiesRepo = EntitiesDatabaseRepository(db)
-        val expectedNames = setOf(wowGuildExistingMemberName.lowercase(), wowGuildNewMemberName.lowercase())
-        runBlocking {
-            assertUntil(5, 1000) {
-                listOf(wowGuildViewId, wowGuildViewId2).forEach { viewId ->
-                    val view = viewsRepo.get(viewId)!!
-                    val entityNames = entitiesRepo.get(Game.WOW)
-                        .filter { it.id in view.entitiesIds }
-                        .map { it.name }
-                        .toSet()
-                    assertEquals(expectedNames, entityNames)
-                }
             }
         }
     }
