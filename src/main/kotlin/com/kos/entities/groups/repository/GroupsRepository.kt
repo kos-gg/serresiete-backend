@@ -11,6 +11,8 @@ interface GroupsRepository : WithState<GroupsState, GroupsRepository> {
     suspend fun getTracked(game: Game): List<Pair<Group, String>>
 
     suspend fun findTracked(request: EntityRequest, game: Game): Pair<Group, String>?
+
+    suspend fun trackingViewId(group: Group, game: Game): String?
 }
 
 data class GroupsState(

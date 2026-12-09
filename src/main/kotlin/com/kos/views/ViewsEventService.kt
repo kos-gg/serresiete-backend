@@ -8,6 +8,7 @@ import com.kos.entities.domain.inClassicMode
 import com.kos.entities.groups.Group
 import com.kos.entities.groups.GroupsService
 import com.kos.eventsourcing.events.*
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.views.repository.ViewsRepository
 
 class ViewsEventService(
@@ -55,33 +56,16 @@ class ViewsEventService(
     private suspend fun List<EntityRequest>.inModeOfView(viewId: String): List<EntityRequest> =
         inModeOf(viewsRepository.get(viewId)?.extraArguments)
 
-    private suspend fun resolveGuildMembers(guildRequest: EntityRequest, game: Game): Pair<ResolvedEntities, Group> =
-        findTrackedGuild(guildRequest, game)
-            ?.let { (guild, sourceViewId) -> membersOf(sourceViewId, game) to guild }
-            ?: groupsService.resolve(guildRequest, game).let { resolvedGuild ->
-                ResolvedEntities(
-                    entities = resolvedGuild.newMembers.map { it to null },
-                    existing = resolvedGuild.existing.map { (_, entity) -> entity to null }
-                ) to resolvedGuild.group
-            }
-
-    private suspend fun membersOf(sourceViewId: String, game: Game): ResolvedEntities {
-        val sourceView = checkNotNull(viewsRepository.get(sourceViewId)) {
-            "tracked guild's source view $sourceViewId no longer exists"
+    private suspend fun resolveGuildMembers(guildRequest: EntityRequest, game: Game): Pair<ResolvedEntities, Group> {
+        val resolvedGuild = groupsService.resolve(guildRequest, game)
+        groupsService.trackingViewId(resolvedGuild.group, game)?.let { viewId ->
+            throw ExpectedFailure("Guild ${resolvedGuild.group.description()} is already tracked by view $viewId")
         }
-        val existing = sourceView.entitiesIds.mapNotNull { id ->
-            entitiesService.get(id, game)?.let { entity ->
-                entity to viewsRepository.getViewEntity(sourceViewId, id)?.alias
-            }
-        }
-        return ResolvedEntities(entities = emptyList(), existing = existing)
+        return ResolvedEntities(
+            entities = resolvedGuild.newMembers.map { it to null },
+            existing = resolvedGuild.existing.map { (_, entity) -> entity to null }
+        ) to resolvedGuild.group
     }
-
-    private suspend fun findTrackedGuild(guild: EntityRequest, game: Game): Pair<Group, String>? =
-        when (game) {
-            Game.WOW, Game.WOW_FOREVER -> groupsService.findTracked(guild, game)
-            Game.WOW_CLASSIC, Game.LOL -> null
-        }
 
     suspend fun editView(viewToBeEditedEvent: ViewToBeEditedEvent): ViewEditedEvent {
         val resolved =

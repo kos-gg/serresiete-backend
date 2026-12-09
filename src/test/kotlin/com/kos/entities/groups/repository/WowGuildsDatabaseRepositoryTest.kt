@@ -63,34 +63,42 @@ class WowGuildsDatabaseRepositoryTest {
     }
 
     @Test
-    fun `inserting the same guild for a second view succeeds and both views are tracked`() {
+    fun `inserting a guild already tracked by another view of the same game keeps the first view tracking it`() {
         runBlocking {
             val viewA = createView("sanxei", Game.WOW)
-            val viewB = createView("sanxei", Game.WOW)
+            val viewB = createView("another-user", Game.WOW)
 
-            val first = repository.insert(WowGuild("guild", "realm", "region", 1L), viewA, Game.WOW)
-            assertEquals(Unit, first)
+            repository.insert(WowGuild("guild", "realm", "region", 1L), viewA, Game.WOW)
+            repository.insert(WowGuild("guild", "realm", "region", 1L), viewB, Game.WOW)
 
-            val second = repository.insert(WowGuild("guild", "realm", "region", 1L), viewB, Game.WOW)
-            assertEquals(Unit, second)
-
-            val trackedViewIds = repository.getTracked(Game.WOW).map { it.second }.toSet()
-            assertEquals(setOf(viewA, viewB), trackedViewIds)
+            assertEquals(listOf(viewA), repository.getTracked(Game.WOW).map { it.second })
         }
     }
 
     @Test
-    fun `deleting a view that tracks a guild cascades and removes the tracking row, but leaves other views' rows intact`() {
+    fun `deleting the view that tracks a guild frees the guild for another view`() {
         runBlocking {
             val viewA = createView("sanxei", Game.WOW)
             val viewB = createView("sanxei", Game.WOW)
             repository.insert(WowGuild("guild", "realm", "region", 1L), viewA, Game.WOW)
-            repository.insert(WowGuild("guild", "realm", "region", 1L), viewB, Game.WOW)
 
             viewsRepository.delete(viewA)
+            assertEquals(listOf(), repository.getTracked(Game.WOW))
 
-            val trackedViewIds = repository.getTracked(Game.WOW).map { it.second }.toSet()
-            assertEquals(setOf(viewB), trackedViewIds)
+            repository.insert(WowGuild("guild", "realm", "region", 1L), viewB, Game.WOW)
+            assertEquals(listOf(viewB), repository.getTracked(Game.WOW).map { it.second })
+        }
+    }
+
+    @Test
+    fun `trackingViewId finds the view tracking a guild by its blizzard id and game`() {
+        runBlocking {
+            val viewId = createView("sanxei", Game.WOW)
+            repository.insert(WowGuild("old-name", "realm", "region", 1L), viewId, Game.WOW)
+
+            assertEquals(viewId, repository.trackingViewId(WowGuild("new-name", "realm", "region", 1L), Game.WOW))
+            assertNull(repository.trackingViewId(WowGuild("old-name", "realm", "region", 1L), Game.WOW_CLASSIC))
+            assertNull(repository.trackingViewId(WowGuild("old-name", "realm", "region", 2L), Game.WOW))
         }
     }
 

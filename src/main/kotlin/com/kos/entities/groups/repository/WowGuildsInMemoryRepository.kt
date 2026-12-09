@@ -17,8 +17,7 @@ class WowGuildsInMemoryRepository() :
     }
 
     override suspend fun insert(group: Group, viewId: String, game: Game) {
-        val alreadyTracked = guilds.any { it.first.externalId == group.externalId && it.third == game && it.second == viewId }
-        if (!alreadyTracked) guilds.add(Triple(group.lowercased(), viewId, game))
+        if (trackingViewId(group, game) == null) guilds.add(Triple(group.lowercased(), viewId, game))
     }
 
     private fun Group.lowercased(): Group = when (this) {
@@ -39,6 +38,9 @@ class WowGuildsInMemoryRepository() :
                         guild.region == key.region.lowercase()
             }?.let { it.first to it.second }
         }
+
+    override suspend fun trackingViewId(group: Group, game: Game): String? =
+        guilds.firstOrNull { it.first.externalId == group.externalId && it.third == game }?.second
 
     override suspend fun state(): GroupsState {
         return GroupsState(guilds)

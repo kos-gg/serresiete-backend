@@ -47,9 +47,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowEntityRequest("Method", "eu", "twisting-nether"), Game.WOW)
 
-            result.onLeft { fail() }.onRight { res ->
-                assertEquals(WowGuild("method", "twisting-nether", "eu", 999), res.guild)
-            }
+            assertEquals(Either.Right(GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 999), null)), result)
         }
     }
 
@@ -61,9 +59,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowEntityRequest("Method", "eu", "twisting-nether"), Game.WOW)
 
-            result.onLeft { fail() }.onRight { res ->
-                assertEquals(WowGuild("method", "twisting-nether", "eu", 999), res.guild)
-            }
+            assertEquals(Either.Right(GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 999), "view-1")), result)
             verifyNoInteractions(blizzardClient)
         }
     }
@@ -78,9 +74,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowEntityRequest("Method", "eu", "twisting-nether"), Game.WOW)
 
-            result.onLeft { fail() }.onRight { res ->
-                assertEquals(null, res.guild)
-            }
+            assertEquals(Either.Right(GuildExistsResponse(null, null)), result)
         }
     }
 
@@ -108,7 +102,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowForeverEntityRequest(name = "tsalab", region = "eu"), Game.WOW_FOREVER)
 
-            assertEquals(Either.Right(GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078))), result)
+            assertEquals(Either.Right(GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078), null)), result)
         }
     }
 
@@ -120,7 +114,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowForeverEntityRequest(name = "tsalab", region = "eu"), Game.WOW_FOREVER)
 
-            assertEquals(Either.Right(GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078))), result)
+            assertEquals(Either.Right(GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078), "view-1")), result)
             verifyNoInteractions(blizzardClient)
         }
     }
@@ -134,7 +128,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowForeverEntityRequest(name = "method", region = "eu"), Game.WOW_FOREVER)
 
-            assertEquals(Either.Right(GuildExistsResponse(null)), result)
+            assertEquals(Either.Right(GuildExistsResponse(null, null)), result)
         }
     }
 
