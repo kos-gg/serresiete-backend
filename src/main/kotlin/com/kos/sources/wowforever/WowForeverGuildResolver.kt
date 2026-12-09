@@ -18,6 +18,9 @@ class WowForeverGuildResolver(
     override val entitiesRepository: EntitiesRepository,
     private val blizzardClient: BlizzardClient
 ) : GuildResolver<WowForeverGuild, WowForeverEntityRequest>, WithLogger("WowForeverGuildResolver") {
+    companion object {
+        private const val MIN_MEMBER_LEVEL = 10
+    }
 
     override val game = Game.WOW_FOREVER
 
@@ -33,14 +36,16 @@ class WowForeverGuildResolver(
                     else error("Third party call failed: $it")
                 }
 
-        val wowForeverEntityRequests = roster.members.map {
-            WowForeverEntityRequest(
-                it.name.lowercase(),
-                it.surname.lowercase(),
-                guildRequest.region,
-                it.id
-            )
-        }
+        val wowForeverEntityRequests = roster.members
+            .filter { it.level >= MIN_MEMBER_LEVEL }
+            .map {
+                WowForeverEntityRequest(
+                    it.name.lowercase(),
+                    it.surname.lowercase(),
+                    guildRequest.region,
+                    it.id
+                )
+            }
 
         return GuildWithRoster(payload(roster.guildId, guildRequest), wowForeverEntityRequests)
     }

@@ -282,9 +282,9 @@ class BlizzardHttpClientTest {
             result.map {
                 it.members.containsAll(
                     listOf(
-                        WowForeverGuildMember(10613158, "Sanxei", "Zugzug"),
-                        WowForeverGuildMember(11318652, "Eredeth", "Why"),
-                        WowForeverGuildMember(18285263, "Smårips", "Balast")
+                        WowForeverGuildMember(10613158, "Sanxei", "Zugzug", 13),
+                        WowForeverGuildMember(11318652, "Eredeth", "Why", 1),
+                        WowForeverGuildMember(18285263, "Smårips", "Balast", 2)
                     )
                 )
             }

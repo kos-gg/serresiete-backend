@@ -65,7 +65,7 @@ class WowForeverGuildUpdaterTest {
             val viewId = createGuildView("guild-view")
             val stayingId = trackedInView("staying", "here", 1, viewId)
             val leavingId = trackedInView("leaving", "gone", 2, viewId)
-            rosterIs(WowForeverGuildMember(1, "Staying", "Here"), WowForeverGuildMember(3, "Joining", "New"))
+            rosterIs(WowForeverGuildMember(1, "Staying", "Here", 60), WowForeverGuildMember(3, "Joining", "New", 60))
 
             val failures = updater.update(listOf(guild to viewId))
 
@@ -81,7 +81,7 @@ class WowForeverGuildUpdaterTest {
         runBlocking {
             val viewId = createGuildView("guild-view")
             val renamedId = trackedInView("oldname", "oldsurname", 1, viewId)
-            rosterIs(WowForeverGuildMember(1, "Newname", "Newsurname"))
+            rosterIs(WowForeverGuildMember(1, "Newname", "Newsurname", 60))
 
             updater.update(listOf(guild to viewId))
 
@@ -99,7 +99,7 @@ class WowForeverGuildUpdaterTest {
         runBlocking {
             val viewId = createGuildView("guild-view")
             val trackedElsewhereId = tracked("sanxei", "zugzug", 1)
-            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug"))
+            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60))
 
             updater.update(listOf(guild to viewId))
 
@@ -115,7 +115,7 @@ class WowForeverGuildUpdaterTest {
             val secondViewId = createGuildView("second-view")
             val leavingId = trackedInView("leaving", "gone", 2, firstViewId)
             viewsRepository.associateEntitiesIdsToView(listOf(leavingId to null), secondViewId)
-            rosterIs(WowForeverGuildMember(3, "Joining", "New"))
+            rosterIs(WowForeverGuildMember(3, "Joining", "New", 60))
 
             updater.update(listOf(guild to firstViewId, guild to secondViewId))
 

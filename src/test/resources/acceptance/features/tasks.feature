@@ -78,7 +78,7 @@ Feature: Tasks
     And a WOW_FOREVER guild view tracks "TSALAB" with a renamed member and a member who left the guild
     When they run the "updateWowForeverGuilds" task
     Then the task completes with status "SUCCESSFUL"
-    And the WOW_FOREVER guild view has the 32 roster members, the renamed one renamed in place and not the one who left
+    And the WOW_FOREVER guild view has the 27 roster members, the renamed one renamed in place and not the one who left
 
   Scenario: UPDATE_MYTHIC_PLUS_SEASON task updates mythic plus dungeons from current expansion
     And a current WOW season exists in the database

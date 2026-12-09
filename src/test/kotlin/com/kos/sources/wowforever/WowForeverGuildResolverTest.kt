@@ -45,7 +45,7 @@ class WowForeverGuildResolverTest {
     @Test
     fun `every roster member not tracked yet is resolved as a new entity with its blizzard id`() {
         runBlocking {
-            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug"), WowForeverGuildMember(2, "Smårips", "Balast"))
+            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60), WowForeverGuildMember(2, "Smårips", "Balast", 60))
 
             val resolved = resolverWith().resolve(guildRequest)
 
@@ -64,7 +64,7 @@ class WowForeverGuildResolverTest {
     fun `a tracked member is reused by blizzard id even when it was renamed`() {
         runBlocking {
             val renamed = WowForeverEntity(10, "oldname", "oldsurname", region, 1)
-            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug"), WowForeverGuildMember(2, "Eredeth", "Why"))
+            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60), WowForeverGuildMember(2, "Eredeth", "Why", 60))
 
             val resolved = resolverWith(renamed).resolve(guildRequest)
 
@@ -77,12 +77,36 @@ class WowForeverGuildResolverTest {
     fun `a member with the same name as a tracked character but another blizzard id is a new entity`() {
         runBlocking {
             val namesake = WowForeverEntity(10, "sanxei", "zugzug", region, 99)
-            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug"))
+            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60))
 
             val resolved = resolverWith(namesake).resolve(guildRequest)
 
             assertEquals(listOf(), resolved.existing)
             assertEquals(listOf(WowForeverEntityRequest("sanxei", "zugzug", region, 1)), resolved.newMembers)
+        }
+    }
+
+    @Test
+    fun `roster members below level 10 are left out because blizzard has no profile for them`() {
+        runBlocking {
+            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug", 10), WowForeverGuildMember(2, "Eredeth", "Why", 9))
+
+            val resolved = resolverWith().resolve(guildRequest)
+
+            assertEquals(listOf(WowForeverEntityRequest("sanxei", "zugzug", region, 1)), resolved.newMembers)
+        }
+    }
+
+    @Test
+    fun `a tracked member below level 10 is no longer part of the guild`() {
+        runBlocking {
+            val tracked = WowForeverEntity(10, "eredeth", "why", region, 2)
+            rosterIs(WowForeverGuildMember(2, "Eredeth", "Why", 9))
+
+            val resolved = resolverWith(tracked).resolve(guildRequest)
+
+            assertEquals(listOf(), resolved.existing)
+            assertEquals(listOf(), resolved.newMembers)
         }
     }
 
@@ -100,7 +124,7 @@ class WowForeverGuildResolverTest {
     @Test
     fun `no character profile is requested while resolving the roster`() {
         runBlocking {
-            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug"))
+            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60))
 
             resolverWith().resolve(guildRequest)
 
@@ -122,7 +146,7 @@ class WowForeverGuildResolverTest {
     @Test
     fun `exists returns the guild payload without realm`() {
         runBlocking {
-            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug"))
+            rosterIs(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60))
 
             assertEquals(
                 Either.Right(WowForeverGuild("tsalab", region, guildId)),

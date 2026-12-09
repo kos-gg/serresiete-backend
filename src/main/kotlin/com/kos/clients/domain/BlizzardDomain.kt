@@ -553,7 +553,8 @@ data class GetWowRosterResponse(
 data class WowForeverRosterCharacterResponse(
     val id: Long,
     val name: String,
-    val surname: String
+    val surname: String,
+    val level: Int
 )
 
 @Serializable

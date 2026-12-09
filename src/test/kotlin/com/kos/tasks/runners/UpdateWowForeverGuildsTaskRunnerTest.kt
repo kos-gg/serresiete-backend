@@ -66,7 +66,7 @@ class UpdateWowForeverGuildsTaskRunnerTest {
     fun `wow forever guilds are updated and task is recorded as successful`() = runBlocking {
         guildViewExists()
         `when`(blizzardClient.getForeverGuildRoster(region, guild))
-            .thenReturn(Either.Right(WowForeverGuildRoster(104078, listOf(WowForeverGuildMember(1, "Sanxei", "Zugzug")))))
+            .thenReturn(Either.Right(WowForeverGuildRoster(104078, listOf(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60)))))
 
         val result = runner.run(null)
 
