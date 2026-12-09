@@ -134,6 +134,13 @@ const sameEntity = (req, entity) => {
   return req.name === entity.name && (req.surname ?? '') === entity.surname && req.region === entity.region;
 };
 
+// Whether two guild requests designate the same guild of a game: case-insensitive, WoW Forever guilds have no realm
+// and WoW Classic modes don't matter.
+const sameGuild = (game, a, b) => {
+  const same = (x, y) => (x ?? '').toLowerCase() === (y ?? '').toLowerCase();
+  return same(a.name, b.name) && same(a.region, b.region) && (game === 'WOW_FOREVER' || same(a.realm, b.realm));
+};
+
 // Entity JSON, field order as in the Kotlin data classes.
 const entityJson = (e) => {
   if (e.type === 'wow') {
@@ -164,5 +171,6 @@ module.exports = {
   hasSurname,
   toEntityResponse,
   sameEntity,
+  sameGuild,
   entityJson,
 };

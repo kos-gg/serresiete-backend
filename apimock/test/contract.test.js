@@ -254,12 +254,98 @@ test('guild views track the whole roster', async () => {
   const token = await login('weewee');
   const res = await call('POST', '/views', {
     token,
-    body: wowView({ game: 'WOW_FOREVER', entities: [{ type: 'wow_forever', name: 'TSALAB', region: 'eu' }], extraArguments: { type: 'wow', isGuild: true } }),
+    body: wowView({ game: 'WOW_FOREVER', entities: [{ type: 'wow_forever', name: 'Ordo', region: 'eu' }], extraArguments: { type: 'wow', isGuild: true } }),
   });
   await settle(token, res.body.id);
   const view = await call('GET', `/views/${res.body.resourceId}`, { token });
   assert.ok(view.body.entities.length > 1);
   assert.deepEqual(view.body.extraArguments, { type: 'wow', isGuild: true });
+});
+
+const guildView = (overrides = {}) => wowView({
+  entities: [{ type: 'wow', name: 'Method', region: 'eu', realm: 'twisting-nether' }],
+  extraArguments: { type: 'wow', isGuild: true },
+  ...overrides,
+});
+const TSALAB_VIEW = '0c8e7a6b-2f1d-4e3c-9b8a-7f6e5d4c3b2a';
+
+test('guild views must be published', async () => {
+  const token = await login('eric');
+  const res = await call('POST', '/views', { token, body: guildView({ published: false }) });
+  assert.deepEqual(res.body, { status: 400, code: 'GUILD_VIEW_MUST_BE_PUBLISHED', title: 'Guild views must be published' });
+  problem(await call('POST', '/views', {
+    token, body: guildView({ published: false, entities: [{ type: 'wow', name: 'a', region: 'eu', realm: 'r' }, { type: 'wow', name: 'b', region: 'eu', realm: 'r' }] }),
+  }), 400, 'GUILD_VIEW_MORE_THAN_ONE_ENTITY');
+  assert.equal((await call('POST', '/views', { token, body: wowView({ published: false }) })).status, 200);
+});
+
+test('guild views cannot be unpublished by PUT or PATCH', async () => {
+  const token = await login('weewee');
+  const members = [{ type: 'wow_forever', name: 'tsalab1', surname: 'clan1', region: 'eu' }];
+  problem(await call('PUT', `/views/${TSALAB_VIEW}`, {
+    token, body: wowView({ game: 'WOW_FOREVER', entities: members, published: false }),
+  }), 400, 'GUILD_VIEW_MUST_BE_PUBLISHED');
+  problem(await call('PATCH', `/views/${TSALAB_VIEW}`, {
+    token, body: { game: 'WOW_FOREVER', published: false },
+  }), 400, 'GUILD_VIEW_MUST_BE_PUBLISHED');
+  for (const patch of [{ name: 'Renamed' }, { name: 'Renamed', published: null }, { published: true }]) {
+    const res = await call('PATCH', `/views/${TSALAB_VIEW}`, { token, body: { game: 'WOW_FOREVER', ...patch } });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal((await settle(token, res.body.id)).status, 'COMPLETED');
+  }
+  assert.equal((await call('GET', `/views/${TSALAB_VIEW}`, { token })).body.published, true);
+});
+
+test('a guild can only be tracked by one view per game', async () => {
+  const eric = await login('eric');
+  const weewee = await login('weewee');
+  const created = await call('POST', '/views', { token: eric, body: guildView() });
+  await settle(eric, created.body.id);
+  const viewId = created.body.resourceId;
+
+  const again = await call('POST', '/views', {
+    token: weewee, body: guildView({ entities: [{ type: 'wow', name: 'METHOD', region: 'EU', realm: 'Twisting-Nether' }] }),
+  });
+  assert.deepEqual(again.body, { status: 409, code: 'GUILD_ALREADY_TRACKED', title: 'Guild already tracked by a view', detail: viewId });
+  problem(await call('POST', '/views', { token: weewee, body: guildView({ published: false }) }), 400, 'GUILD_VIEW_MUST_BE_PUBLISHED');
+  const otherRealm = await call('POST', '/views', {
+    token: weewee, body: guildView({ entities: [{ type: 'wow', name: 'Method', region: 'eu', realm: 'tarren-mill' }] }),
+  });
+  assert.equal(otherRealm.status, 200);
+  const otherGame = await call('POST', '/views', {
+    token: weewee, body: guildView({ game: 'WOW_CLASSIC', extraArguments: { type: 'wow_classic', mode: 'ERA', isGuild: true } }),
+  });
+  assert.equal(otherGame.status, 200);
+
+  const tsalab = await call('POST', '/views', {
+    token: eric, body: wowView({ game: 'WOW_FOREVER', entities: [{ type: 'wow_forever', name: 'Tsalab', region: 'eu' }], extraArguments: { type: 'wow', isGuild: true } }),
+  });
+  assert.equal(tsalab.body.code, 'GUILD_ALREADY_TRACKED');
+  assert.equal(tsalab.body.detail, TSALAB_VIEW);
+});
+
+test('classic guilds are the same whatever the mode', async () => {
+  const token = await login('weewee');
+  const classicGuild = (mode) => guildView({ game: 'WOW_CLASSIC', extraArguments: { type: 'wow_classic', mode, isGuild: true } });
+  const created = await call('POST', '/views', { token, body: classicGuild('ERA') });
+  await settle(token, created.body.id);
+  const again = await call('POST', '/views', { token: await login('eric'), body: classicGuild('ANNIVERSARY') });
+  problem(again, 409, 'GUILD_ALREADY_TRACKED');
+  assert.equal(again.body.detail, created.body.resourceId);
+});
+
+test('deleting a guild view frees its guild', async () => {
+  const token = await login('weewee');
+  const deleted = await call('DELETE', `/views/${TSALAB_VIEW}`, { token });
+  await settle(token, deleted.body.id);
+  const exists = await call('POST', '/entities/exists/guild', { token, body: { name: 'tsalab', region: 'eu', game: 'WOW_FOREVER' } });
+  assert.equal(exists.body.viewId, null);
+  assert.equal(exists.body.guild.name, 'tsalab');
+  const recreated = await call('POST', '/views', {
+    token, body: wowView({ game: 'WOW_FOREVER', entities: [{ type: 'wow_forever', name: 'TSALAB', region: 'eu' }], extraArguments: { type: 'wow', isGuild: true } }),
+  });
+  assert.equal(recreated.status, 200, JSON.stringify(recreated.body));
+  assert.equal((await settle(token, recreated.body.id)).status, 'COMPLETED');
 });
 
 const classicView = (extraArguments, overrides = {}) => wowView({
@@ -746,7 +832,9 @@ test('guild exists follows the per-game rules', async () => {
   assert.equal(wow.body.guild.type, 'wow');
   const forever = await call('POST', '/entities/exists/guild', { token, body: { name: 'TSALAB', region: 'eu', game: 'WOW_FOREVER' } });
   assert.deepEqual(Object.keys(forever.body.guild), ['type', 'name', 'region', 'blizzardId']);
-  assert.deepEqual((await call('POST', '/entities/exists/guild', { token, body: { name: 'notfound', region: 'eu', realm: 'r' } })).body, { guild: null });
+  assert.equal(forever.body.viewId, TSALAB_VIEW);
+  assert.deepEqual((await call('POST', '/entities/exists/guild', { token, body: { name: 'notfound', region: 'eu', realm: 'r' } })).body, { guild: null, viewId: null });
+  assert.equal(wow.body.viewId, null);
   problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'x', region: 'eu' } }), 400, 'BAD_REQUEST');
   problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'x', region: 'eu', game: 'LOL' } }), 400, 'BAD_REQUEST');
   problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'unavailable', region: 'eu', realm: 'r' } }), 503, 'THIRD_PARTY_UNAVAILABLE');

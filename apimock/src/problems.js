@@ -21,6 +21,8 @@ const Problems = {
   tooManyEntities: p(400, 'TOO_MANY_ENTITIES', 'Too many entities in a view'),
   badRequest: (detail) => new ProblemError(400, 'BAD_REQUEST', 'Bad request', detail),
   guildViewMoreThanOneEntity: p(400, 'GUILD_VIEW_MORE_THAN_ONE_ENTITY', 'Guild views must have only 1 entity'),
+  guildViewMustBePublished: p(400, 'GUILD_VIEW_MUST_BE_PUBLISHED', 'Guild views must be published'),
+  guildAlreadyTracked: (viewId) => new ProblemError(409, 'GUILD_ALREADY_TRACKED', 'Guild already tracked by a view', viewId),
   guildSurnameNotAllowed: p(400, 'GUILD_SURNAME_NOT_ALLOWED', 'Guilds are identified by name only, surname is not allowed'),
   entitiesDoNotMatchGame: p(400, 'ENTITIES_DO_NOT_MATCH_GAME', "Entities don't match the view's game"),
   invalidRegion: p(400, 'INVALID_REGION', 'Region must be one of eu, us, kr, tw'),

@@ -91,6 +91,14 @@ module.exports = (store) => {
       if (request.entities.some(hasSurname)) throw Problems.guildSurnameNotAllowed();
     } else ensureSurnames(request.entities);
   };
+  const ensureGuildViewPublished = (published) => {
+    if (published === false) throw Problems.guildViewMustBePublished();
+  };
+  const ensureGuildNotTracked = (game, guild) => {
+    const viewId = store.guildViewId(game, guild);
+    if (viewId) throw Problems.guildAlreadyTracked(viewId);
+  };
+  const isGuildView = (view) => !!view.extraArguments?.isGuild;
 
   // Resolves requests into view entities (unknown characters are skipped, like the backend).
   // A guild view tracks every member of the guild's roster.
@@ -186,9 +194,13 @@ module.exports = (store) => {
     ensureMaxEntities(owner, request.entities);
     ensureEntities(request.entities, request.game);
     ensureRequest(request);
+    const isGuild = request.game !== 'LOL' && !!request.extraArguments?.isGuild;
+    if (isGuild) {
+      ensureGuildViewPublished(request.published);
+      ensureGuildNotTracked(request.game, request.entities[0]);
+    }
 
     const viewId = crypto.randomUUID();
-    const isGuild = request.game !== 'LOL' && !!request.extraArguments?.isGuild;
     const extraArguments = request.game === 'WOW_CLASSIC'
       ? { type: 'wow_classic', mode: request.extraArguments.mode, isGuild }
       : request.extraArguments ?? null;
@@ -211,6 +223,7 @@ module.exports = (store) => {
           game: request.game,
           entities: resolveViewEntities(request.game, extraArguments?.mode, request.entities, isGuild, op),
           extraArguments,
+          guild: isGuild ? request.entities[0] : null,
           lastSyncedAt: null,
         });
         return ['viewCreated', { ...viewEventData(getView(viewId)), owner, extraArguments, ...uncheckedOf(op) }];
@@ -231,6 +244,7 @@ module.exports = (store) => {
     ensureMaxEntities(req.user.name, request.entities);
     ensureEntities(request.entities, request.game);
     ensureSurnames(request.entities);
+    if (isGuildView(view)) ensureGuildViewPublished(request.published);
 
     res.json(startOperation(store, {
       type: 'viewToBeEdited',
@@ -261,6 +275,7 @@ module.exports = (store) => {
     ensureMaxEntities(req.user.name, request.entities);
     ensureEntities(request.entities, request.game);
     ensureSurnames(request.entities);
+    if (isGuildView(view)) ensureGuildViewPublished(request.published);
 
     res.json(startOperation(store, {
       type: 'viewToBePatched',
