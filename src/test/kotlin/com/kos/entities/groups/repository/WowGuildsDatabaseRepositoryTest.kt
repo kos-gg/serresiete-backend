@@ -1,8 +1,5 @@
 package com.kos.entities.groups.repository
 
-import com.kos.entities.domain.WowEntityRequest
-import com.kos.entities.domain.WowForeverEntityRequest
-import com.kos.entities.groups.WowForeverGuild
 import com.kos.entities.groups.WowGuild
 import com.kos.views.Game
 import com.kos.views.repository.ViewsDatabaseRepository
@@ -16,10 +13,9 @@ import org.junit.jupiter.api.TestInstance
 import java.util.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class WowGuildsDatabaseRepositoryTest {
+class WowGuildsDatabaseRepositoryTest : GroupsRepositoryTest() {
     private val embeddedPostgres = EmbeddedPostgres.start()
 
     private val flyway = Flyway
@@ -31,7 +27,7 @@ class WowGuildsDatabaseRepositoryTest {
 
     private val db = Database.connect(embeddedPostgres.postgresDatabase)
     private val viewsRepository = ViewsDatabaseRepository(db)
-    private val repository = WowGuildsDatabaseRepository(db)
+    override val repository = WowGuildsDatabaseRepository(db)
 
     @BeforeEach
     fun beforeEach() {
@@ -44,35 +40,10 @@ class WowGuildsDatabaseRepositoryTest {
         embeddedPostgres.close()
     }
 
-    private suspend fun createView(owner: String, game: Game): String {
+    override suspend fun createView(owner: String, game: Game): String {
         val id = UUID.randomUUID().toString()
         viewsRepository.create(id, "view-$id", owner, listOf(), game, false, null)
         return id
-    }
-
-    @Test
-    fun `redelivering the same guild insert for the same view succeeds as a no-op`() {
-        runBlocking {
-            val viewId = createView("sanxei", Game.WOW)
-
-            repository.insert(WowGuild("guild", "realm", "region", 1L), viewId, Game.WOW)
-            repository.insert(WowGuild("guild", "realm", "region", 1L), viewId, Game.WOW)
-
-            assertEquals(listOf(viewId), repository.getTracked(Game.WOW).map { it.second })
-        }
-    }
-
-    @Test
-    fun `inserting a guild already tracked by another view of the same game keeps the first view tracking it`() {
-        runBlocking {
-            val viewA = createView("sanxei", Game.WOW)
-            val viewB = createView("another-user", Game.WOW)
-
-            repository.insert(WowGuild("guild", "realm", "region", 1L), viewA, Game.WOW)
-            repository.insert(WowGuild("guild", "realm", "region", 1L), viewB, Game.WOW)
-
-            assertEquals(listOf(viewA), repository.getTracked(Game.WOW).map { it.second })
-        }
     }
 
     @Test
@@ -87,95 +58,6 @@ class WowGuildsDatabaseRepositoryTest {
 
             repository.insert(WowGuild("guild", "realm", "region", 1L), viewB, Game.WOW)
             assertEquals(listOf(viewB), repository.getTracked(Game.WOW).map { it.second })
-        }
-    }
-
-    @Test
-    fun `trackingViewId finds the view tracking a guild by its blizzard id and game`() {
-        runBlocking {
-            val viewId = createView("sanxei", Game.WOW)
-            repository.insert(WowGuild("old-name", "realm", "region", 1L), viewId, Game.WOW)
-
-            assertEquals(viewId, repository.trackingViewId(WowGuild("new-name", "realm", "region", 1L), Game.WOW))
-            assertNull(repository.trackingViewId(WowGuild("old-name", "realm", "region", 1L), Game.WOW_CLASSIC))
-            assertNull(repository.trackingViewId(WowGuild("old-name", "realm", "region", 2L), Game.WOW))
-        }
-    }
-
-    @Test
-    fun `findTracked returns null when no guild matches`() {
-        runBlocking {
-            assertNull(repository.findTracked(WowEntityRequest("guild", "region", "realm"), Game.WOW))
-        }
-    }
-
-    @Test
-    fun `findTracked finds an already-tracked guild case-insensitively`() {
-        runBlocking {
-            val viewId = createView("sanxei", Game.WOW)
-            repository.insert(WowGuild("Method", "Twisting-Nether", "EU", 1L), viewId, Game.WOW)
-
-            val found = repository.findTracked(WowEntityRequest("method", "eu", "twisting-nether"), Game.WOW)
-
-            assertEquals("method" to viewId, found?.let { it.first.name to it.second })
-        }
-    }
-
-    @Test
-    fun `the same blizzard guild id can be tracked independently for wow and wow_classic`() {
-        runBlocking {
-            val wowView = createView("sanxei", Game.WOW)
-            val wowClassicView = createView("sanxei", Game.WOW_CLASSIC)
-
-            val wowInsert = repository.insert(WowGuild("guild", "realm", "region", 1L), wowView, Game.WOW)
-            val wowClassicInsert = repository.insert(WowGuild("guild", "realm", "region", 1L), wowClassicView, Game.WOW_CLASSIC)
-
-            assertEquals(Unit, wowInsert)
-            assertEquals(Unit, wowClassicInsert)
-        }
-    }
-
-    @Test
-    fun `getGuilds only returns guilds tracked for the requested game`() {
-        runBlocking {
-            val wowView = createView("sanxei", Game.WOW)
-            val wowClassicView = createView("sanxei", Game.WOW_CLASSIC)
-
-            repository.insert(WowGuild("wow-guild", "realm", "region", 1L), wowView, Game.WOW)
-            repository.insert(WowGuild("hc-guild", "realm", "region", 2L), wowClassicView, Game.WOW_CLASSIC)
-
-            val wowGuilds = repository.getTracked(Game.WOW)
-
-            assertEquals(1, wowGuilds.size)
-            assertEquals("wow-guild", wowGuilds.single().first.name)
-        }
-    }
-
-    @Test
-    fun `a wow forever guild is stored without realm and found as a wow forever guild`() {
-        runBlocking {
-            val viewId = createView("sanxei", Game.WOW_FOREVER)
-            repository.insert(WowForeverGuild("TSALAB", "EU", 104078L), viewId, Game.WOW_FOREVER)
-
-            assertEquals(
-                WowForeverGuild("tsalab", "eu", 104078L) to viewId,
-                repository.findTracked(WowForeverEntityRequest(name = "tsalab", region = "eu"), Game.WOW_FOREVER)
-            )
-            assertEquals(listOf(WowForeverGuild("tsalab", "eu", 104078L) to viewId), repository.getTracked(Game.WOW_FOREVER))
-        }
-    }
-
-    @Test
-    fun `wow guilds and wow forever guilds are listed separately`() {
-        runBlocking {
-            val retailView = createView("sanxei", Game.WOW)
-            val foreverView = createView("sanxei", Game.WOW_FOREVER)
-            repository.insert(WowGuild("method", "twisting-nether", "eu", 1L), retailView, Game.WOW)
-            repository.insert(WowForeverGuild("tsalab", "eu", 2L), foreverView, Game.WOW_FOREVER)
-
-            assertEquals(listOf(WowGuild("method", "twisting-nether", "eu", 1L) to retailView), repository.getTracked(Game.WOW))
-            assertEquals(listOf(WowForeverGuild("tsalab", "eu", 2L) to foreverView), repository.getTracked(Game.WOW_FOREVER))
-            assertNull(repository.findTracked(WowEntityRequest("tsalab", "eu", "twisting-nether"), Game.WOW_FOREVER))
         }
     }
 }

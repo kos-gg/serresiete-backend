@@ -14,21 +14,16 @@
 - `POST /api/entities/exists/guild` also returns `viewId`: the id of the view that tracks the guild, or `null`.
 - A new guild view always resolves its roster from Blizzard; it no longer copies the members of another view of the
   same guild.
+- **Guild update warnings say "group"**: when `updateWowGuilds`, `updateWowClassicGuilds` or `updateWowForeverGuilds`
+  can't update a guild, the task warning reads `Couldn't update group <name> (<region>/<realm>)` instead of
+  `Couldn't update guild ...`.
+- Internal: guilds are modelled as groups, handled by a new `GroupsService` instead of `EntitiesService`, so other
+  games can add their own groups. Searching an entity (`getOrSync`) moved from `DataCacheService` to `EntitiesService`.
 
 ### Migration
 
-- `wow_guilds` primary key becomes `(blizzard_id, game)`. It fails if a guild is tracked by more than one view of the
-  same game, so check that before deploying.
-
-## [8.4.5] - 09-12-2026
-
-### Changed
-
-- **Guild update warnings say "group"**: when `updateWowGuilds`, `updateWowClassicGuilds` or `updateWowForeverGuilds`
-  can't update a guild, the task warning reads `Couldn't update group <name> (<region>/<realm>)` instead of
-  `Couldn't update guild ...`. Nothing else in the API changes.
-- Internal: guilds are modelled as groups, handled by a new `GroupsService` instead of `EntitiesService`, so other
-  games can add their own groups. Searching an entity (`getOrSync`) moved from `DataCacheService` to `EntitiesService`.
+- `V1796833840`: `wow_guilds` primary key becomes `(blizzard_id, game)`. It fails if a guild is tracked by more than
+  one view of the same game, so check that before deploying.
 
 ## [8.4.4] - 09-12-2026
 
