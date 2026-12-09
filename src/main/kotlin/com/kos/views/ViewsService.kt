@@ -19,6 +19,7 @@ import com.kos.entities.domain.missesSurname
 import com.kos.entities.domain.EntityWithAlias
 import com.kos.entities.domain.belongsTo
 import com.kos.entities.domain.withAlias
+import com.kos.entities.groups.GroupsService
 import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.views.repository.ViewsRepository
@@ -28,6 +29,7 @@ import java.util.*
 class ViewsService(
     private val viewsRepository: ViewsRepository,
     private val entitiesService: EntitiesService,
+    private val groupsService: GroupsService,
     private val dataCacheService: DataCacheService,
     private val credentialsService: CredentialsService,
     private val eventStore: EventStore
@@ -77,6 +79,7 @@ class ViewsService(
             ensureValidRegions(request.entities).bind()
             ensureAliases(request.entities).bind()
             ensureRequest(request).bind()
+            ensureGuildView(request).bind()
 
             val operationId = UUID.randomUUID().toString()
             val viewId = UUID.randomUUID().toString()
@@ -244,10 +247,18 @@ class ViewsService(
             Game.LOL -> Unit
         }
 
-        val isGuild = request.game != Game.LOL && request.extraArguments.isGuild
-        if (isGuild) {
+        if (request.isGuild) {
             ensure(request.entities.size == 1) { GuildViewMoreThanOneEntity }
             ensure(request.entities.none { it.hasSurname() }) { GuildSurnameNotAllowed }
         } else ensureSurnames(request.entities).bind()
+    }
+
+    private suspend fun ensureGuildView(request: ViewRequest): Either<CreateViewError, Unit> = either {
+        if (request.isGuild) {
+            ensure(request.published) { GuildViewMustBePublished }
+            groupsService.findTracked(request.entities.single(), request.game)?.let { (_, viewId) ->
+                raise(GuildAlreadyTracked(viewId))
+            }
+        }
     }
 }

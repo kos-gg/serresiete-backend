@@ -8,6 +8,7 @@ import com.kos.entities.domain.GetTrackedEntitiesResponse
 import com.kos.entities.domain.LolEntityRequest
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.groups.GuildExistsResponse
+import com.kos.entities.groups.WowGuild
 import com.kos.plugins.accessToken
 import com.kos.plugins.routeTest
 import com.kos.views.Game
@@ -151,7 +152,7 @@ class EntitiesRoutesTest {
     fun `guild exists passes the normalized guild name to the controller`() = withEntitiesRoutes {
         coEvery {
             entitiesController.guildExists("user", activities, "my guild", "eu", "zuljin", Game.WOW)
-        } returns Either.Right(GuildExistsResponse(null))
+        } returns Either.Right(GuildExistsResponse(null, null))
 
         val response = client.post("/api/entities/exists/guild") {
             bearerAuth(token)
@@ -160,6 +161,25 @@ class EntitiesRoutesTest {
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertEquals("""{"guild":null}""", response.bodyAsText())
+        assertEquals("""{"guild":null,"viewId":null}""", response.bodyAsText())
+    }
+
+    @Test
+    fun `guild exists responds with the view tracking the guild`() = withEntitiesRoutes {
+        coEvery {
+            entitiesController.guildExists("user", activities, "method", "eu", "twisting-nether", Game.WOW)
+        } returns Either.Right(GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 999), "view-1"))
+
+        val response = client.post("/api/entities/exists/guild") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"Method","region":"eu","realm":"twisting-nether"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(
+            """{"guild":{"type":"wow","name":"method","realm":"twisting-nether","region":"eu","blizzardId":999},"viewId":"view-1"}""",
+            response.bodyAsText()
+        )
     }
 }

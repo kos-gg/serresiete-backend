@@ -66,6 +66,7 @@ class CacheGameViewDataTaskRunnerTest {
         viewsRepo,
         entitiesService,
         mock(),
+        mock(),
         CredentialsService(CredentialsInMemoryRepository()),
         EventStoreInMemory()
     )

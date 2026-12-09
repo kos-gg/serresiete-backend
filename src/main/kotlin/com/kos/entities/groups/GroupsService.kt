@@ -30,13 +30,13 @@ class GroupsService(
 
     suspend fun exists(request: EntityRequest, game: Game): Either<ThirdPartyUnavailable, GuildExistsResponse> =
         findTracked(request, game)
-            ?.let { (group, _) -> Either.Right(GuildExistsResponse(group)) }
+            ?.let { (group, viewId) -> Either.Right(GuildExistsResponse(group, viewId)) }
             ?: either {
                 val existenceChecker = checkNotNull(sourceFor(game).existenceChecker) { "$game groups can't be checked" }
                 recover({
-                    GuildExistsResponse(existenceChecker.exists(request).bind())
+                    GuildExistsResponse(existenceChecker.exists(request).bind(), null)
                 }) {
-                    if (it is NotFound) GuildExistsResponse(null)
+                    if (it is NotFound) GuildExistsResponse(null, null)
                     else {
                         logger.warn("Couldn't check whether $game group $request exists: $it")
                         raise(ThirdPartyUnavailable)
@@ -54,6 +54,8 @@ class GroupsService(
 
     suspend fun findTracked(request: EntityRequest, game: Game): Pair<Group, String>? =
         groupsRepository.findTracked(request, game)
+
+    suspend fun trackingViewId(group: Group, game: Game): String? = groupsRepository.trackingViewId(group, game)
 
     private fun sourceFor(game: Game): GroupSource = checkNotNull(sources[game]) { "$game has no groups" }
 }

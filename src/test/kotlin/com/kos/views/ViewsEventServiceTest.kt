@@ -58,6 +58,9 @@ import org.mockito.kotlin.verify
 import java.util.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.sources.wow.WowGuildResolver
 import com.kos.sources.wowclassic.WowClassicGuildResolver
 import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
@@ -87,40 +90,35 @@ class ViewsEventServiceTest {
         }
 
         @Test
-        fun `creating a guild view for an already-tracked guild reuses its entities without calling blizzard or raiderio`() {
+        fun `creating a guild view of a guild already tracked by blizzard id fails without creating the view`() {
             runBlocking {
-                val existingViewId = "existing-guild-view"
                 val guildExtraArguments = WowExtraArguments(isGuild = true)
-                val guildRequest = WowEntityRequest("method", "eu", "twisting-nether")
-
-                val existingView = SimpleView(
-                    existingViewId, "Method roster", owner, false,
-                    listOf(basicWowEntity.id), Game.WOW, false, guildExtraArguments
+                `when`(blizzardClient.getRetailGuildRoster("eu", "twisting-nether", "method")).thenReturn(
+                    Either.Right(GetWowRosterResponse(listOf(), WowGuildResponse(999)).toGuildRoster())
+                )
+                val viewsRepository = ViewsInMemoryRepository()
+                val trackedUnderOldName = Triple<Group, String, Game>(
+                    WowGuild("old-name", "twisting-nether", "eu", 999L), "existing-guild-view", Game.WOW
                 )
 
                 val viewsEventService = createService(
-                    ViewsState(
-                        listOf(existingView),
-                        listOf(ViewEntity(basicWowEntity.id, existingViewId, "alias"))
-                    ),
-                    EntitiesState(listOf(basicWowEntity), listOf(), listOf()),
-                    wowGuildsState = listOf(
-                        Triple(WowGuild("method", "twisting-nether", "eu", 999L), existingViewId, Game.WOW)
-                    )
+                    ViewsState(listOf(), listOf()),
+                    emptyEntitiesState,
+                    wowGuildsState = listOf(trackedUnderOldName),
+                    viewsRepository = viewsRepository
                 )
 
-                assertEquals(
-                    ViewCreatedEvent(
-                        id, "Method roster copy", owner, listOf(basicWowEntity.id), published, Game.WOW, false, guildExtraArguments
-                    ),
+                val failure = assertFailsWith<ExpectedFailure> {
                     viewsEventService.createView(
                         ViewToBeCreatedEvent(
-                            id, "Method roster copy", published, listOf(guildRequest), Game.WOW, owner, false, guildExtraArguments
+                            id, name, published, listOf(WowEntityRequest("method", "eu", "twisting-nether")),
+                            Game.WOW, owner, false, guildExtraArguments
                         )
                     )
-                )
+                }
 
-                verifyNoInteractions(blizzardClient)
+                assertTrue(failure.message!!.contains("existing-guild-view"))
+                assertNull(viewsRepository.get(id))
             }
         }
 
@@ -158,29 +156,33 @@ class ViewsEventServiceTest {
         }
 
         @Test
-        fun `creating a second view for an already-tracked wow forever guild reuses its entities without calling blizzard again`() {
+        fun `creating a second view for an already-tracked wow forever guild resolves the roster again and fails`() {
             runBlocking {
                 val guildExtraArguments = WowExtraArguments(isGuild = true)
                 val guildRequest = WowForeverEntityRequest(name = "tsalab", region = "eu")
                 `when`(blizzardClient.getForeverGuildRoster("eu", "tsalab")).thenReturn(
                     Either.Right(WowForeverGuildRoster(104078, listOf(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60))))
                 )
+                val viewsRepository = ViewsInMemoryRepository()
 
-                val viewsEventService = createService(ViewsState(listOf(), listOf()), emptyEntitiesState)
+                val viewsEventService =
+                    createService(ViewsState(listOf(), listOf()), emptyEntitiesState, viewsRepository = viewsRepository)
 
-                val first = viewsEventService.createView(
+                viewsEventService.createView(
                     ViewToBeCreatedEvent(
                         "first", "TSALAB roster", published, listOf(guildRequest), Game.WOW_FOREVER, owner, false, guildExtraArguments
                     )
                 )
-                val second = viewsEventService.createView(
-                    ViewToBeCreatedEvent(
-                        "second", "TSALAB roster copy", published, listOf(guildRequest), Game.WOW_FOREVER, owner, false, guildExtraArguments
+                assertFailsWith<ExpectedFailure> {
+                    viewsEventService.createView(
+                        ViewToBeCreatedEvent(
+                            "second", "TSALAB roster copy", published, listOf(guildRequest), Game.WOW_FOREVER, owner, false, guildExtraArguments
+                        )
                     )
-                )
+                }
 
-                assertEquals(first.entities, second.entities)
-                verify(blizzardClient, times(1)).getForeverGuildRoster("eu", "tsalab")
+                assertNull(viewsRepository.get("second"))
+                verify(blizzardClient, times(2)).getForeverGuildRoster("eu", "tsalab")
             }
         }
     }
@@ -555,9 +557,9 @@ class ViewsEventServiceTest {
         viewsState: ViewsState,
         entitiesState: EntitiesState,
         wowGuildsState: List<Triple<Group, String, Game>> = listOf(),
+        viewsRepository: ViewsInMemoryRepository = ViewsInMemoryRepository(),
     ): ViewsEventService {
-        val viewsRepository = ViewsInMemoryRepository()
-            .withState(viewsState)
+        viewsRepository.withState(viewsState)
         val entitiesRepository = EntitiesInMemoryRepository()
             .withState(entitiesState)
 

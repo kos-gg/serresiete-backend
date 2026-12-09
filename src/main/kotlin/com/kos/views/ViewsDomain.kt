@@ -131,6 +131,12 @@ data class ViewPatchRequest(
     val featured: Boolean? = null
 )
 
+val ViewRequest.isGuild: Boolean
+    get() = game != Game.LOL && extraArguments.isGuild
+
+val View.isGuild: Boolean
+    get() = game != Game.LOL && extraArguments.isGuild
+
 fun ViewRequest.normalized(): ViewRequest = copy(entities = entities.map { it.normalized() })
 
 fun ViewPatchRequest.normalized(): ViewPatchRequest = copy(entities = entities?.map { it.normalized() })

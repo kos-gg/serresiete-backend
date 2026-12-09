@@ -21,7 +21,7 @@ class WowGuildsDatabaseRepository(private val db: Database) : GroupsRepository {
         val viewId = text("view_id").references(ViewsDatabaseRepository.Views.id, ReferenceOption.CASCADE)
         val game = text("game")
 
-        override val primaryKey = PrimaryKey(blizzardId, game, viewId)
+        override val primaryKey = PrimaryKey(blizzardId, game)
     }
 
     private fun rowToGuild(row: ResultRow): Pair<Group, String> =
@@ -56,6 +56,17 @@ class WowGuildsDatabaseRepository(private val db: Database) : GroupsRepository {
 
     override suspend fun findTracked(request: EntityRequest, game: Game): Pair<Group, String>? =
         request.trackedGuildKey()?.let { findTrackedGuild(it, game) }
+
+    override suspend fun trackingViewId(group: Group, game: Game): String? =
+        ioTransaction(db) {
+            WowGuilds.select(WowGuilds.viewId)
+                .where {
+                    WowGuilds.blizzardId.eq(group.asBlizzardGuild().blizzardId)
+                        .and(WowGuilds.game.eq(game.toString()))
+                }
+                .map { it[WowGuilds.viewId] }
+                .singleOrNull()
+        }
 
     private suspend fun findTrackedGuild(key: TrackedGuildKey, game: Game): Pair<Group, String>? {
         return ioTransaction(db) {

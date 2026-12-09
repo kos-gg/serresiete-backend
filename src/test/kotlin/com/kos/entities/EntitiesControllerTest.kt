@@ -370,7 +370,7 @@ class EntitiesControllerTest {
     @Test
     fun `guildExists delegates to the service and returns its result`() {
         runBlocking {
-            val response = GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 999))
+            val response = GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 999), "view-1")
             `when`(groupsService.exists(WowEntityRequest("Method", "eu", "twisting-nether"), Game.WOW))
                 .thenReturn(Either.Right(response))
 
@@ -405,7 +405,7 @@ class EntitiesControllerTest {
     @Test
     fun `guildExists checks a wow forever guild without realm`() {
         runBlocking {
-            val response = GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078))
+            val response = GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078), null)
             `when`(groupsService.exists(WowForeverEntityRequest(name = "tsalab", region = "eu"), Game.WOW_FOREVER))
                 .thenReturn(Either.Right(response))
 

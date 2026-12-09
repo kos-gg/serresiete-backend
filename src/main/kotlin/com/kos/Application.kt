@@ -250,6 +250,7 @@ fun Application.module() {
         ViewsService(
             viewsRepository,
             entitiesService,
+            groupsService,
             dataCacheService,
             credentialsService,
             eventStore

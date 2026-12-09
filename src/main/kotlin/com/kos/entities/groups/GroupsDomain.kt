@@ -60,5 +60,6 @@ fun GuildExistsRequest.normalized(): GuildExistsRequest = copy(name = name.lower
 
 @Serializable
 data class GuildExistsResponse(
-    val guild: Group?
+    val guild: Group?,
+    val viewId: String?
 )

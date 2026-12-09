@@ -208,7 +208,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val entitiesService = EntitiesService(entitiesRepository, entityResolverProvider, dataCacheService, eventStore)
     val entitiesController = EntitiesController(dataCacheService, entitiesService, groupsService)
 
-    val viewsService = ViewsService(viewsRepository, entitiesService, dataCacheService, credentialsService, eventStore)
+    val viewsService = ViewsService(viewsRepository, entitiesService, groupsService, dataCacheService, credentialsService, eventStore)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService)
     val viewsController = ViewsController(viewsService)
 
