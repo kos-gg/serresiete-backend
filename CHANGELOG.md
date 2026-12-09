@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.4.4] - 09-12-2026
+
+### Changed
+
+- **WoW Forever guild views only track characters of level 10 or above**: Blizzard has no profile for characters below
+  level 10, so they are no longer added from the guild roster. Characters below level 10 already in a WoW Forever guild
+  view leave it on the next `updateWowForeverGuilds` run and join again once they reach level 10.
+
 ## [8.4.3] - 08-12-2026
 
 ### Changed

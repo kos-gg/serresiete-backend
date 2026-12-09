@@ -135,7 +135,7 @@ class ViewsEventServiceTest {
                     Either.Right(
                         WowForeverGuildRoster(
                             104078,
-                            listOf(WowForeverGuildMember(1, "Sanxei", "Zugzug"), WowForeverGuildMember(2, "Eredeth", "Why"))
+                            listOf(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60), WowForeverGuildMember(2, "Eredeth", "Why", 60))
                         )
                     )
                 )
@@ -165,7 +165,7 @@ class ViewsEventServiceTest {
                 val guildExtraArguments = WowExtraArguments(isGuild = true)
                 val guildRequest = WowForeverEntityRequest(name = "tsalab", region = "eu")
                 `when`(blizzardClient.getForeverGuildRoster("eu", "tsalab")).thenReturn(
-                    Either.Right(WowForeverGuildRoster(104078, listOf(WowForeverGuildMember(1, "Sanxei", "Zugzug"))))
+                    Either.Right(WowForeverGuildRoster(104078, listOf(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60))))
                 )
 
                 val viewsEventService = createService(ViewsState(listOf(), listOf()), emptyEntitiesState)

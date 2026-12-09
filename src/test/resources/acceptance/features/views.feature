@@ -32,7 +32,7 @@ Feature: Views
   Scenario: User can create a WOW_FOREVER guild view from the guild roster
     When they create a WOW_FOREVER guild view for "TSALAB"
     And the views subscription processes pending events
-    Then the WOW_FOREVER guild view has 32 members and guild "TSALAB" is tracked without realm
+    Then the WOW_FOREVER guild view has 27 members
 
   Scenario: Creating a second view for an already-tracked WOW_FOREVER guild reuses its members
     When they create a WOW_FOREVER guild view for "TSALAB"

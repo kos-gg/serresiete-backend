@@ -188,7 +188,7 @@ fun GetWowRosterResponse.toGuildRoster() = GuildRoster(
 
 fun GetWowForeverRosterResponse.toWowForeverGuildRoster() = WowForeverGuildRoster(
     guild.id,
-    members.map { WowForeverGuildMember(it.character.id, it.character.name, it.character.surname) }
+    members.map { WowForeverGuildMember(it.character.id, it.character.name, it.character.surname, it.character.level) }
 )
 
 fun GetWowMythicKeystoneSeasonResponse.toMythicKeystoneProfile(): Either<JsonParseError, MythicKeystoneProfile> =

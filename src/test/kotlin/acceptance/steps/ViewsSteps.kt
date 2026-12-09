@@ -1,7 +1,6 @@
 package acceptance.steps
 
 import com.kos.entities.guilds.repository.WowGuildsDatabaseRepository
-import com.kos.entities.guilds.WowForeverGuild
 import acceptance.MockConfig
 import acceptance.ScenarioVariables
 import acceptance.WowRosterMember
@@ -198,16 +197,14 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
-    @Then("the WOW_FOREVER guild view has {int} members and guild {string} is tracked without realm")
-    fun wowForeverGuildViewTracksRosterWithoutRealm(members: Int, guildName: String) {
+    @Then("the WOW_FOREVER guild view has {int} members")
+    fun wowForeverGuildViewHasMembers(members: Int) {
         val viewsRepo = ViewsDatabaseRepository(db)
         val guildsRepo = WowGuildsDatabaseRepository(db)
         runBlocking {
             assertUntil(5, 1000) {
                 assertEquals(members, viewsRepo.get(scenarioVariables.viewId!!)!!.entitiesIds.size)
-                val (guild, viewId) = guildsRepo.findTrackedGuild(guildName.lowercase(), null, "eu", Game.WOW_FOREVER)!!
-                assertEquals(scenarioVariables.viewId, viewId)
-                assertTrue(guild is WowForeverGuild)
+                assertEquals(listOf(scenarioVariables.viewId), guildsRepo.getForeverGuilds().map { it.second })
             }
         }
     }

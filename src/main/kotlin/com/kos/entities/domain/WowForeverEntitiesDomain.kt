@@ -71,5 +71,6 @@ data class WowForeverGuildRoster(
 data class WowForeverGuildMember(
     val id: Long,
     val name: String,
-    val surname: String
+    val surname: String,
+    val level: Int
 )
