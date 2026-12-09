@@ -20,26 +20,28 @@ Feature: Views
       | WOW_CLASSIC |
       | WOW_FOREVER |
 
-  Scenario: Creating a second view for an already-tracked guild reuses its members
+  Scenario: Creating a second view for an already-tracked guild is rejected
     Given a current WOW season exists in the database
     And a WOW guild roster is available from the Blizzard API
     When they create a WOW guild view for "Method"
     And the views subscription processes pending events
     And they create a second WOW guild view for "Method"
-    And the views subscription processes pending events
-    Then both guild views have the same entities
+    Then the response status is 409
+    And the response error code is "GUILD_ALREADY_TRACKED"
+    And the response detail is the first guild view id
 
   Scenario: User can create a WOW_FOREVER guild view from the guild roster
     When they create a WOW_FOREVER guild view for "TSALAB"
     And the views subscription processes pending events
     Then the WOW_FOREVER guild view has 32 members and guild "TSALAB" is tracked without realm
 
-  Scenario: Creating a second view for an already-tracked WOW_FOREVER guild reuses its members
+  Scenario: Creating a second view for an already-tracked WOW_FOREVER guild is rejected
     When they create a WOW_FOREVER guild view for "TSALAB"
     And the views subscription processes pending events
     And they create a second WOW_FOREVER guild view for "TSALAB"
-    And the views subscription processes pending events
-    Then both guild views have the same entities
+    Then the response status is 409
+    And the response error code is "GUILD_ALREADY_TRACKED"
+    And the response detail is the first guild view id
 
   Scenario: Creating a WOW_CLASSIC view without a mode is rejected
     When they create a WOW_CLASSIC view without a mode

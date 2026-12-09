@@ -1,10 +1,10 @@
 package com.kos.views
 
+import com.kos.entities.groups.WowForeverGuild
 import com.kos.entities.groups.GroupsService
 import com.kos.entities.groups.GroupSource
 import com.kos.entities.groups.repository.GroupsState
 import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
-import com.kos.entities.groups.WowGuild
 import com.kos.entities.groups.Group
 import arrow.core.Either
 import com.kos.clients.TimeoutError
@@ -93,12 +93,11 @@ class ViewsEventServiceTest {
         fun `creating a guild view of a guild already tracked by blizzard id fails without creating the view`() {
             runBlocking {
                 val guildExtraArguments = WowExtraArguments(isGuild = true)
-                `when`(blizzardClient.getRetailGuildRoster("eu", "twisting-nether", "method")).thenReturn(
-                    Either.Right(GetWowRosterResponse(listOf(), WowGuildResponse(999)).toGuildRoster())
-                )
+                `when`(blizzardClient.getForeverGuildRoster("eu", "method"))
+                    .thenReturn(Either.Right(WowForeverGuildRoster(999, listOf())))
                 val viewsRepository = ViewsInMemoryRepository()
                 val trackedUnderOldName = Triple<Group, String, Game>(
-                    WowGuild("old-name", "twisting-nether", "eu", 999L), "existing-guild-view", Game.WOW
+                    WowForeverGuild("old-name", "eu", 999L), "existing-guild-view", Game.WOW_FOREVER
                 )
 
                 val viewsEventService = createService(
@@ -111,8 +110,8 @@ class ViewsEventServiceTest {
                 val failure = assertFailsWith<ExpectedFailure> {
                     viewsEventService.createView(
                         ViewToBeCreatedEvent(
-                            id, name, published, listOf(WowEntityRequest("method", "eu", "twisting-nether")),
-                            Game.WOW, owner, false, guildExtraArguments
+                            id, name, published, listOf(WowForeverEntityRequest(name = "method", region = "eu")),
+                            Game.WOW_FOREVER, owner, false, guildExtraArguments
                         )
                     )
                 }
