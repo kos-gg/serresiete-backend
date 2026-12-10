@@ -91,7 +91,12 @@ const guildExistsRequest = {
     region: required('string'),
     realm: optional('string'),
     game: field(game, { optional: true }),
+    mode: optional({ enum: WOW_MODES }),
   },
+};
+
+const groupExistsRequest = {
+  object: { ...guildExistsRequest.object, game: required(game) },
 };
 
 // --- Entity request helpers ------------------------------------------------------------------
@@ -135,10 +140,11 @@ const sameEntity = (req, entity) => {
 };
 
 // Whether two guild requests designate the same guild of a game: case-insensitive, WoW Forever guilds have no realm
-// and WoW Classic modes don't matter.
+// and WoW Classic guilds of different modes are different guilds.
 const sameGuild = (game, a, b) => {
   const same = (x, y) => (x ?? '').toLowerCase() === (y ?? '').toLowerCase();
-  return same(a.name, b.name) && same(a.region, b.region) && (game === 'WOW_FOREVER' || same(a.realm, b.realm));
+  return same(a.name, b.name) && same(a.region, b.region) && (game === 'WOW_FOREVER' || same(a.realm, b.realm))
+    && (game !== 'WOW_CLASSIC' || a.mode === b.mode);
 };
 
 // Entity JSON, field order as in the Kotlin data classes.
@@ -162,7 +168,7 @@ module.exports = {
   isBlizzardRegion,
   ROLE_LIMITS,
   ROLE_NAMES,
-  schemas: { entityRequest, viewRequest, viewPatchRequest, entitiesExistRequest, guildExistsRequest },
+  schemas: { entityRequest, viewRequest, viewPatchRequest, entitiesExistRequest, guildExistsRequest, groupExistsRequest },
   normalize,
   withMode,
   belongsTo,

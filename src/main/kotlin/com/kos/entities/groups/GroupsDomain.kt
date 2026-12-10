@@ -1,9 +1,9 @@
 package com.kos.entities.groups
 
 import com.kos.entities.domain.EntityRequest
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
-import com.kos.views.Game
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -31,10 +31,11 @@ data class WowGuild(
     override val name: String,
     val realm: String,
     override val region: String,
-    override val blizzardId: Long
+    override val blizzardId: Long,
+    val mode: WowClassicMode = WowClassicMode.DEFAULT
 ) : BlizzardGuild {
     override fun realmOrNull(): String = realm
-    override fun toRequest(): EntityRequest = WowEntityRequest(name, region, realm)
+    override fun toRequest(): EntityRequest = WowEntityRequest(name, region, realm, mode = mode)
 }
 
 @Serializable
@@ -48,18 +49,8 @@ data class WowForeverGuild(
     override fun toRequest(): EntityRequest = WowForeverEntityRequest(name = name, region = region)
 }
 
-@Serializable
-data class GuildExistsRequest(
-    val name: String,
-    val region: String,
-    val realm: String? = null,
-    val game: Game = Game.WOW
-)
-
-fun GuildExistsRequest.normalized(): GuildExistsRequest = copy(name = name.lowercase())
-
-@Serializable
-data class GuildExistsResponse(
-    val guild: Group?,
-    val viewId: String?
-)
+sealed interface GroupLookup {
+    data class Tracked(val group: Group, val viewId: String) : GroupLookup
+    data class Untracked(val group: Group) : GroupLookup
+    data object Missing : GroupLookup
+}

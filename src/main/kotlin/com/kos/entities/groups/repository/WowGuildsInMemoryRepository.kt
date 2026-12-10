@@ -35,12 +35,16 @@ class WowGuildsInMemoryRepository() :
                 it.third == game &&
                         guild.name == key.name.lowercase() &&
                         guild.realmOrNull() == key.realm?.lowercase() &&
-                        guild.region == key.region.lowercase()
+                        guild.region == key.region.lowercase() &&
+                        guild.mode() == key.mode
             }?.let { it.first to it.second }
         }
 
     override suspend fun trackingViewId(group: Group, game: Game): String? =
-        guilds.firstOrNull { it.first.externalId == group.externalId && it.third == game }?.second
+        guilds.firstOrNull {
+            it.first.externalId == group.externalId && it.third == game &&
+                    it.first.asBlizzardGuild().mode() == group.asBlizzardGuild().mode()
+        }?.second
 
     override suspend fun state(): GroupsState {
         return GroupsState(guilds)

@@ -26,6 +26,7 @@ import com.kos.views.Game
 import com.kos.views.repository.ViewsInMemoryRepository
 import kotlinx.coroutines.runBlocking
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -106,7 +107,7 @@ class WowClassicGuildUpdaterTest {
             stubRoster(mode, "Guild", "newname" to 103, "newbie" to 104)
             stubProfile(mode, "newbie", 104)
 
-            val errors = updater.update(listOf(WowGuild("Guild", realm, region, 7L) to viewId))
+            val errors = updater.update(listOf(WowGuild("Guild", realm, region, 7L, mode) to viewId))
 
             assertEquals(emptyList(), errors)
             val newbie = entitiesRepository.get(WowEntityRequest("newbie", region, realm, 104, mode = mode) as InsertEntityRequest, Game.WOW_CLASSIC)!!
@@ -123,10 +124,23 @@ class WowClassicGuildUpdaterTest {
             val viewId = createGuildView("era-guild-view", mode, listOf(1, 2, 3))
             stubRoster(mode, "Guild", "oldname" to 103)
 
-            val errors = updater.update(listOf(WowGuild("Guild", realm, region, 7L) to viewId))
+            val errors = updater.update(listOf(WowGuild("Guild", realm, region, 7L, mode) to viewId))
 
             assertEquals(emptyList(), errors)
             assertEquals(listOf(3L), viewsRepository.get(viewId)!!.entitiesIds)
+        }
+    }
+
+    @Test
+    fun `a guild without a wow classic mode is reported as failed without asking blizzard`() {
+        runBlocking {
+            val viewId = createGuildView("modeless-guild-view")
+            val guild = WowGuild("Guild", realm, region, 7L)
+
+            val errors = updater.update(listOf(guild to viewId))
+
+            assertEquals(listOf(guild), errors.map { (it as GroupUpdateFailed).group })
+            verifyNoInteractions(blizzardClient)
         }
     }
 
@@ -135,7 +149,7 @@ class WowClassicGuildUpdaterTest {
         runBlocking {
             val brokenViewId = createGuildView("broken-guild-view")
             val healthyViewId = createGuildView("healthy-guild-view")
-            val brokenGuild = WowGuild("BrokenGuild", realm, region, 1L)
+            val brokenGuild = WowGuild("BrokenGuild", realm, region, 1L, WowClassicMode.ANNIVERSARY)
             val brokenGuildError = TimeoutError("Request timeout has expired")
 
             `when`(blizzardClient.getClassicGuildRoster(WowClassicMode.ANNIVERSARY, region, realm, "BrokenGuild"))
@@ -154,7 +168,7 @@ class WowClassicGuildUpdaterTest {
             val errors = updater.update(
                 listOf(
                     brokenGuild to brokenViewId,
-                    WowGuild("HealthyGuild", realm, region, 2L) to healthyViewId
+                    WowGuild("HealthyGuild", realm, region, 2L, WowClassicMode.ANNIVERSARY) to healthyViewId
                 )
             )
 

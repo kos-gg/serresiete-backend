@@ -10,15 +10,7 @@ import com.kos.clients.blizzard.BlizzardClient
 import com.kos.common.WithLogger
 import com.kos.common.split
 import com.kos.entities.EntityResolver
-import com.kos.entities.domain.Entity
-import com.kos.entities.domain.EntityRequest
-import com.kos.entities.domain.InsertEntityRequest
-import com.kos.entities.domain.ResolvedEntities
-import com.kos.entities.domain.WowCharacter
-import com.kos.entities.domain.WowClassicMode
-import com.kos.entities.domain.WowEntity
-import com.kos.entities.domain.WowEntityRequest
-import com.kos.entities.domain.classicMode
+import com.kos.entities.domain.*
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.entities.repository.getCurrentAndNewEntities
 import com.kos.views.Game
@@ -52,7 +44,7 @@ class WowClassicEntityResolver(
         return ResolvedEntities(
             entities = resolutions.filterIsInstance<Resolution.New>().map { it.request to it.alias },
             existing = existing.map { it.value to it.alias } +
-                resolutions.filterIsInstance<Resolution.Tracked>().map { it.entity to it.alias },
+                    resolutions.filterIsInstance<Resolution.Tracked>().map { it.entity to it.alias },
             unchecked = unchecked
         )
     }

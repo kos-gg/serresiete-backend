@@ -1,6 +1,7 @@
 package com.kos.entities.groups.repository
 
 import com.kos.entities.domain.LolEntityRequest
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.groups.WowForeverGuild
@@ -136,6 +137,51 @@ abstract class GroupsRepositoryTest {
             repository.insert(WowGuild("method", "twisting-nether", "eu", 1L), viewId, Game.WOW)
 
             assertNull(repository.findTracked(WowEntityRequest("method", "eu", "draenor"), Game.WOW))
+        }
+    }
+
+    @Test
+    fun `findTracked finds a wow classic guild only in the mode it is tracked in`() {
+        runBlocking {
+            val viewId = createView("sanxei", Game.WOW_CLASSIC)
+            val guild = WowGuild("sanxei guild", "nightslayer", "eu", 1L, WowClassicMode.ANNIVERSARY)
+            repository.insert(guild, viewId, Game.WOW_CLASSIC)
+
+            assertEquals(
+                guild to viewId,
+                repository.findTracked(
+                    WowEntityRequest("sanxei guild", "eu", "nightslayer", mode = WowClassicMode.ANNIVERSARY),
+                    Game.WOW_CLASSIC
+                )
+            )
+            assertNull(
+                repository.findTracked(
+                    WowEntityRequest("sanxei guild", "eu", "nightslayer", mode = WowClassicMode.ERA),
+                    Game.WOW_CLASSIC
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `the same blizzard guild id can be tracked independently in each wow classic mode`() {
+        runBlocking {
+            val anniversaryView = createView("sanxei", Game.WOW_CLASSIC)
+            val eraView = createView("sanxei", Game.WOW_CLASSIC)
+            val anniversaryGuild = WowGuild("sanxei guild", "nightslayer", "eu", 1L, WowClassicMode.ANNIVERSARY)
+            val eraGuild = anniversaryGuild.copy(mode = WowClassicMode.ERA)
+
+            repository.insert(anniversaryGuild, anniversaryView, Game.WOW_CLASSIC)
+            repository.insert(eraGuild, eraView, Game.WOW_CLASSIC)
+
+            assertEquals(
+                setOf(anniversaryGuild to anniversaryView, eraGuild to eraView),
+                repository.getTracked(Game.WOW_CLASSIC).toSet()
+            )
+            assertEquals(eraView, repository.trackingViewId(eraGuild, Game.WOW_CLASSIC))
+            assertNull(
+                repository.trackingViewId(anniversaryGuild.copy(mode = WowClassicMode.ERA_HARDCORE), Game.WOW_CLASSIC)
+            )
         }
     }
 

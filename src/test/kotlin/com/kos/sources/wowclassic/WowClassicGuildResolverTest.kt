@@ -54,8 +54,39 @@ class WowClassicGuildResolverTest {
                 .let { res ->
                     assertEquals(listOf(basicWowRequest.name), res.newMembers.map { it.name })
                     assertEquals(listOf(mode), res.newMembers.map { (it as WowEntityRequest).mode })
-                    assertEquals(WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999), res.group)
+                    assertEquals(WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999, mode), res.group)
                 }
+        }
+    }
+
+    @Test
+    fun `exists returns the guild payload from the roster in the guild's mode without resolving members`() {
+        runBlocking {
+            `when`(blizzardClient.getClassicGuildRoster(mode, guildRequest.region, guildRequest.realm, guildRequest.name))
+                .thenReturn(
+                    Either.Right(
+                        GetWowRosterResponse(
+                            listOf(WowMemberResponse(WowCharacterResponse(basicWowRequest.name, 60))),
+                            WowGuildResponse(999)
+                        ).toGuildRoster()
+                    )
+                )
+
+            assertEquals(
+                Either.Right(WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999, mode)),
+                guildResolver.exists(guildRequest)
+            )
+            verify(blizzardClient, never()).getClassicProfile(org.mockito.kotlin.any(), anyString(), anyString(), anyString())
+        }
+    }
+
+    @Test
+    fun `exists returns not found when blizzard does not know the guild`() {
+        runBlocking {
+            `when`(blizzardClient.getClassicGuildRoster(mode, guildRequest.region, guildRequest.realm, guildRequest.name))
+                .thenReturn(Either.Left(NotFound))
+
+            assertEquals(Either.Left(NotFound), guildResolver.exists(guildRequest))
         }
     }
 

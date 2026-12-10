@@ -184,7 +184,7 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                     viewEntities = emptyList()
                 )
             )
-            guildsRepo.insert(WowGuild(guildName, realm, region, 12345), viewId, Game.WOW_CLASSIC)
+            guildsRepo.insert(WowGuild(guildName, realm, region, 12345, acceptanceClassicMode), viewId, Game.WOW_CLASSIC)
         }
     }
 

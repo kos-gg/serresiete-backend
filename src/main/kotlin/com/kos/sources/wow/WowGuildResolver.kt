@@ -11,7 +11,6 @@ import com.kos.clients.blizzard.BlizzardClient
 import com.kos.common.WithLogger
 import com.kos.common.split
 import com.kos.entities.domain.*
-import com.kos.entities.groups.GroupExistenceChecker
 import com.kos.entities.groups.GroupResolver
 import com.kos.entities.groups.GroupWithMembers
 import com.kos.entities.groups.WowGuild
@@ -29,7 +28,7 @@ class WowGuildResolver(
     override val entitiesRepository: EntitiesRepository,
     private val blizzardClient: BlizzardClient,
     private val wowSeasonRepository: WowSeasonRepository
-) : GroupResolver<WowGuild, WowEntityRequest>, GroupExistenceChecker, WithLogger("WowGuildResolver") {
+) : GroupResolver<WowGuild, WowEntityRequest>, WithLogger("WowGuildResolver") {
     companion object {
         private const val MAX_CHARACTER_LEVEL = 90
         private const val SCORE_CUTOFF = 1000
