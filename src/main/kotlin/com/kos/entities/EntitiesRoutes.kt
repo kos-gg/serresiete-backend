@@ -10,8 +10,6 @@ import com.kos.common.error.InvalidQueryParameter
 import com.kos.common.error.NotFound
 import com.kos.common.error.respondWithHandledError
 import com.kos.entities.domain.*
-import com.kos.entities.groups.GuildExistsRequest
-import com.kos.entities.groups.normalized
 import com.kos.plugins.UserWithActivities
 import com.kos.views.Game
 import com.kos.views.parsePositiveIntQueryParam
@@ -98,14 +96,34 @@ fun Route.entitiesRouting(
                 val request = call.receive<GuildExistsRequest>().normalized()
                 val userWithActivities = call.principal<UserWithActivities>()
 
-                entitiesController.guildExists(
+                entitiesController.groupExists(
                     userWithActivities?.name,
                     userWithActivities?.activities.orEmpty(),
                     request.name,
                     request.region,
                     request.realm,
-                    request.game
-                ).fold({
+                    request.game,
+                    request.mode
+                ).map { it.toGuildExistsResponse() }.fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(HttpStatusCode.OK, it)
+                })
+            }
+
+            post("/groups/exists") {
+                val request = call.receive<GroupExistsRequest>().normalized()
+                val userWithActivities = call.principal<UserWithActivities>()
+
+                entitiesController.groupExists(
+                    userWithActivities?.name,
+                    userWithActivities?.activities.orEmpty(),
+                    request.name,
+                    request.region,
+                    request.realm,
+                    request.game,
+                    request.mode
+                ).map { it.toGroupExistsResponse() }.fold({
                     call.respondWithHandledError(it)
                 }, {
                     call.respond(HttpStatusCode.OK, it)

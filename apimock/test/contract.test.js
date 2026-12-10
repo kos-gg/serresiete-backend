@@ -324,14 +324,29 @@ test('a guild can only be tracked by one view per game', async () => {
   assert.equal(tsalab.body.detail, TSALAB_VIEW);
 });
 
-test('classic guilds are the same whatever the mode', async () => {
+test('a classic guild is tracked once per mode', async () => {
   const token = await login('weewee');
-  const classicGuild = (mode) => guildView({ game: 'WOW_CLASSIC', extraArguments: { type: 'wow_classic', mode, isGuild: true } });
+  const eric = await login('eric');
+  const classicGuild = (mode) => guildView({
+    game: 'WOW_CLASSIC',
+    entities: [{ type: 'wow', name: 'Sanxei Guild', region: 'eu', realm: 'nightslayer' }],
+    extraArguments: { type: 'wow_classic', mode, isGuild: true },
+  });
   const created = await call('POST', '/views', { token, body: classicGuild('ERA') });
   await settle(token, created.body.id);
-  const again = await call('POST', '/views', { token: await login('eric'), body: classicGuild('ANNIVERSARY') });
-  problem(again, 409, 'GUILD_ALREADY_TRACKED');
-  assert.equal(again.body.detail, created.body.resourceId);
+  const sameMode = await call('POST', '/views', { token: eric, body: classicGuild('ERA') });
+  problem(sameMode, 409, 'GUILD_ALREADY_TRACKED');
+  assert.equal(sameMode.body.detail, created.body.resourceId);
+  const otherMode = await call('POST', '/views', { token: eric, body: classicGuild('ANNIVERSARY') });
+  assert.equal(otherMode.status, 200, JSON.stringify(otherMode.body));
+
+  const guildExists = (mode) => call('POST', '/entities/exists/guild', {
+    token, body: { name: 'Sanxei Guild', region: 'eu', realm: 'nightslayer', game: 'WOW_CLASSIC', mode },
+  });
+  const era = await guildExists('ERA');
+  assert.equal(era.body.viewId, created.body.resourceId);
+  assert.equal(era.body.guild.mode, 'ERA');
+  assert.equal((await guildExists('ERA_HARDCORE')).body.viewId, null);
 });
 
 test('deleting a guild view frees its guild', async () => {
@@ -837,7 +852,36 @@ test('guild exists follows the per-game rules', async () => {
   assert.equal(wow.body.viewId, null);
   problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'x', region: 'eu' } }), 400, 'BAD_REQUEST');
   problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'x', region: 'eu', game: 'LOL' } }), 400, 'BAD_REQUEST');
+  const classic = await call('POST', '/entities/exists/guild', {
+    token, body: { name: 'Sanxei Guild', region: 'eu', realm: 'nightslayer', game: 'WOW_CLASSIC', mode: 'ANNIVERSARY' },
+  });
+  assert.deepEqual(Object.keys(classic.body.guild), ['type', 'name', 'realm', 'region', 'blizzardId', 'mode']);
+  for (const mode of [undefined, 'DEFAULT', 'TBC']) {
+    problem(await call('POST', '/entities/exists/guild', {
+      token, body: { name: 'x', region: 'eu', realm: 'r', game: 'WOW_CLASSIC', ...(mode && { mode }) },
+    }), 400, 'BAD_REQUEST');
+  }
+  problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'x', region: 'eu', game: 'WOW_CLASSIC', mode: 'ERA' } }), 400, 'BAD_REQUEST');
+  problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'x', region: 'eu', realm: 'r', mode: 'ERA' } }), 400, 'BAD_REQUEST');
+  problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'x', region: 'eu', game: 'WOW_FOREVER', mode: 'ERA' } }), 400, 'BAD_REQUEST');
   problem(await call('POST', '/entities/exists/guild', { token, body: { name: 'unavailable', region: 'eu', realm: 'r' } }), 503, 'THIRD_PARTY_UNAVAILABLE');
+});
+
+test('group exists answers the guild check under group and needs the game', async () => {
+  const token = await login('service');
+  const groupExists = (body) => call('POST', '/entities/groups/exists', { token, body });
+  const forever = await groupExists({ name: 'TSALAB', region: 'eu', game: 'WOW_FOREVER' });
+  assert.equal(forever.status, 200);
+  assert.deepEqual(Object.keys(forever.body), ['group', 'viewId']);
+  assert.equal(forever.body.group.type, 'wow_forever');
+  assert.equal(forever.body.viewId, TSALAB_VIEW);
+  const classic = await groupExists({ name: 'Sanxei Guild', region: 'eu', realm: 'nightslayer', game: 'WOW_CLASSIC', mode: 'ERA' });
+  assert.equal(classic.body.group.mode, 'ERA');
+  assert.deepEqual((await groupExists({ name: 'notfound', region: 'eu', realm: 'r', game: 'WOW' })).body, { group: null, viewId: null });
+  problem(await groupExists({ name: 'Method', region: 'eu', realm: 'twisting-nether' }), 400, 'BAD_REQUEST');
+  problem(await groupExists({ name: 'x', region: 'eu', realm: 'r', game: 'WOW_CLASSIC' }), 400, 'BAD_REQUEST');
+  problem(await groupExists({ name: 'unavailable', region: 'eu', realm: 'r', game: 'WOW' }), 503, 'THIRD_PARTY_UNAVAILABLE');
+  assert.equal((await call('POST', '/entities/groups/exists', { body: { name: 'x', region: 'eu', game: 'WOW' } })).status, 401);
 });
 
 // --- Tasks -----------------------------------------------------------------------------------

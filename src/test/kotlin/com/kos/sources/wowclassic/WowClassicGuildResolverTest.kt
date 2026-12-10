@@ -54,7 +54,7 @@ class WowClassicGuildResolverTest {
                 .let { res ->
                     assertEquals(listOf(basicWowRequest.name), res.newMembers.map { it.name })
                     assertEquals(listOf(mode), res.newMembers.map { (it as WowEntityRequest).mode })
-                    assertEquals(WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999), res.group)
+                    assertEquals(WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999, mode), res.group)
                 }
         }
     }
@@ -73,7 +73,7 @@ class WowClassicGuildResolverTest {
                 )
 
             assertEquals(
-                Either.Right(WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999)),
+                Either.Right(WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999, mode)),
                 guildResolver.exists(guildRequest)
             )
             verify(blizzardClient, never()).getClassicProfile(org.mockito.kotlin.any(), anyString(), anyString(), anyString())

@@ -1,6 +1,5 @@
 package com.kos.entities.domain
 
-import com.kos.entities.groups.GuildExistsResponse
 import com.kos.entities.groups.WowForeverGuild
 import com.kos.entities.groups.WowGuild
 import com.kos.views.ViewExtraArguments
@@ -64,6 +63,18 @@ class TypeDiscriminatorTest {
         assertEquals(
             """{"guild":{"type":"wow_forever","name":"tsalab","region":"eu","blizzardId":104078},"viewId":null}""",
             json.encodeToString(GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078L), null))
+        )
+    }
+
+    @Test
+    fun `group exists responses carry the group under group and tell its kind`() {
+        assertEquals(
+            """{"group":{"type":"wow","name":"method","realm":"twisting-nether","region":"eu","blizzardId":1},"viewId":"view-1"}""",
+            json.encodeToString(GroupExistsResponse(WowGuild("method", "twisting-nether", "eu", 1L), "view-1"))
+        )
+        assertEquals(
+            """{"group":{"type":"wow_forever","name":"tsalab","region":"eu","blizzardId":104078},"viewId":null}""",
+            json.encodeToString(GroupExistsResponse(WowForeverGuild("tsalab", "eu", 104078L), null))
         )
     }
 }

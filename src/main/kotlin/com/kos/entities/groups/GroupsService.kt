@@ -22,17 +22,17 @@ class GroupsService(
     private val sources: Map<Game, GroupSource>
 ) : WithLogger("GroupsService") {
 
-    suspend fun exists(request: EntityRequest, game: Game): Either<ThirdPartyUnavailable, GuildExistsResponse> =
-        either {
+    suspend fun exists(request: EntityRequest, game: Game): Either<ThirdPartyUnavailable, GroupLookup> =
+        either<ThirdPartyUnavailable, GroupLookup> {
             val trackedGroup = findTracked(request, game)
 
-            trackedGroup?.let { (group, viewId) -> GuildExistsResponse(group, viewId) }
+            trackedGroup?.let { (group, viewId) -> GroupLookup.Tracked(group, viewId) }
                 ?: recover({
                     val checkedGroup = groupSource(game).resolver.exists(request).bind()
-                    GuildExistsResponse(checkedGroup, null)
+                    GroupLookup.Untracked(checkedGroup)
                 }) { error ->
                     when (error) {
-                        is NotFound -> GuildExistsResponse(null, null)
+                        is NotFound -> GroupLookup.Missing
                         else -> {
                             logger.warn("Couldn't check whether $game group $request exists: $error")
                             raise(ThirdPartyUnavailable)

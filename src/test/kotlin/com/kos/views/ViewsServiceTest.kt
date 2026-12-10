@@ -903,24 +903,39 @@ class ViewsServiceTest {
         }
 
         @Test
-        fun `creating a wow classic guild view of a guild tracked in another mode returns the tracking view`() {
+        fun `creating a wow classic guild view of a guild tracked in the same mode returns the tracking view`() {
             runBlocking {
                 val (eventStore, result) = createGuildView(
-                    ViewRequest(
-                        name,
-                        true,
-                        listOf(methodRequest),
-                        Game.WOW_CLASSIC,
-                        false,
-                        WowClassicExtraArguments(WowClassicMode.ANNIVERSARY, isGuild = true)
-                    ),
-                    GroupsState(listOf(Triple(method, "era-view", Game.WOW_CLASSIC)))
+                    classicGuildViewRequest(WowClassicMode.ANNIVERSARY),
+                    GroupsState(listOf(Triple(method.copy(mode = WowClassicMode.ANNIVERSARY), "anniversary-view", Game.WOW_CLASSIC)))
                 )
 
-                assertEquals(Either.Left(GuildAlreadyTracked("era-view")), result)
+                assertEquals(Either.Left(GuildAlreadyTracked("anniversary-view")), result)
                 assertNoEventsStored(eventStore)
             }
         }
+
+        @Test
+        fun `creating a wow classic guild view of a guild tracked only in another mode stores an event`() {
+            runBlocking {
+                val (eventStore, result) = createGuildView(
+                    classicGuildViewRequest(WowClassicMode.ANNIVERSARY),
+                    GroupsState(listOf(Triple(method.copy(mode = WowClassicMode.ERA), "era-view", Game.WOW_CLASSIC)))
+                )
+
+                result.onLeft { fail(it.toString()) }
+                assertEquals(1, eventStore.getEvents(null).toList().size)
+            }
+        }
+
+        private fun classicGuildViewRequest(mode: WowClassicMode) = ViewRequest(
+            name,
+            true,
+            listOf(methodRequest),
+            Game.WOW_CLASSIC,
+            false,
+            WowClassicExtraArguments(mode, isGuild = true)
+        )
 
         @Test
         fun `creating a wow forever guild view of a tracked guild returns the tracking view`() {

@@ -256,7 +256,7 @@ class ViewsService(
     private suspend fun ensureGuildView(request: ViewRequest): Either<CreateViewError, Unit> = either {
         if (request.isGuild) {
             ensure(request.published) { GuildViewMustBePublished }
-            groupsService.findTracked(request.entities.single(), request.game)?.let { (_, viewId) ->
+            groupsService.findTracked(request.entities.inModeOf(request.extraArguments).single(), request.game)?.let { (_, viewId) ->
                 raise(GuildAlreadyTracked(viewId))
             }
         }

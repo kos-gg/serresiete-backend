@@ -47,7 +47,8 @@ class WowClassicGuildResolver(
             name = guild.name,
             realm = guild.realm,
             region = guild.region,
-            blizzardId = guildRoster.guildId
+            blizzardId = guildRoster.guildId,
+            mode = guild.classicMode
         )
 
     suspend fun resolveRoster(

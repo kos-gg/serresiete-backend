@@ -197,7 +197,7 @@ module.exports = (store) => {
     const isGuild = request.game !== 'LOL' && !!request.extraArguments?.isGuild;
     if (isGuild) {
       ensureGuildViewPublished(request.published);
-      ensureGuildNotTracked(request.game, request.entities[0]);
+      ensureGuildNotTracked(request.game, withMode(request.entities[0], request.extraArguments?.mode));
     }
 
     const viewId = crypto.randomUUID();
@@ -223,7 +223,7 @@ module.exports = (store) => {
           game: request.game,
           entities: resolveViewEntities(request.game, extraArguments?.mode, request.entities, isGuild, op),
           extraArguments,
-          guild: isGuild ? request.entities[0] : null,
+          guild: isGuild ? withMode(request.entities[0], extraArguments?.mode) : null,
           lastSyncedAt: null,
         });
         return ['viewCreated', { ...viewEventData(getView(viewId)), owner, extraArguments, ...uncheckedOf(op) }];

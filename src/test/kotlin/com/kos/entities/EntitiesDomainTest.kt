@@ -8,8 +8,7 @@ import com.kos.entities.domain.LolEntityRequest
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.domain.normalized
-import com.kos.entities.groups.GuildExistsRequest
-import com.kos.entities.groups.normalized
+import com.kos.entities.domain.GuildExistsRequest
 import com.kos.views.Game
 import com.kos.views.ViewPatchRequest
 import com.kos.views.normalized

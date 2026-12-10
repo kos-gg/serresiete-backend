@@ -1,13 +1,13 @@
 package com.kos.entities
 
+import arrow.core.Either
+import com.kos.common.error.BadRequest
+import com.kos.entities.groups.GroupLookup
 import com.kos.entities.groups.GroupsService
-import com.kos.entities.groups.GuildExistsResponse
 import com.kos.entities.groups.WowForeverGuild
 import com.kos.entities.groups.WowGuild
-import arrow.core.Either
 import com.kos.activities.Activities
 import com.kos.common.error.MissingMode
-import com.kos.common.error.BadRequest
 import com.kos.common.error.EntitiesDoNotMatchGame
 import com.kos.common.error.EntityInUse
 import com.kos.common.error.InvalidRegion
@@ -94,23 +94,6 @@ class EntitiesControllerTest {
 
             assertEquals(Either.Left(InvalidRegion), result)
             verifyNoInteractions(entitiesService)
-        }
-    }
-
-    @Test
-    fun `guildExists rejects a region outside the blizzard regions without calling the service`() {
-        runBlocking {
-            val result = controller.guildExists(
-                "client",
-                setOf(Activities.checkEntitiesExist),
-                "Method",
-                "attacker.com#",
-                "twisting-nether",
-                Game.WOW
-            )
-
-            assertEquals(Either.Left(InvalidRegion), result)
-            verifyNoInteractions(groupsService)
         }
     }
 
@@ -351,43 +334,6 @@ class EntitiesControllerTest {
     }
 
     @Test
-    fun `guildExists returns not authorized for an anonymous client`() {
-        runBlocking {
-            val result =
-                controller.guildExists(null, setOf(Activities.checkEntitiesExist), "Method", "eu", "twisting-nether", Game.WOW)
-            assertEquals(Either.Left(NotAuthorized), result)
-        }
-    }
-
-    @Test
-    fun `guildExists returns not enough permissions when the client lacks the activity`() {
-        runBlocking {
-            val result = controller.guildExists("client", setOf(), "Method", "eu", "twisting-nether", Game.WOW)
-            assertEquals(Either.Left(NotEnoughPermissions("client")), result)
-        }
-    }
-
-    @Test
-    fun `guildExists delegates to the service and returns its result`() {
-        runBlocking {
-            val response = GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 999), "view-1")
-            `when`(groupsService.exists(WowEntityRequest("Method", "eu", "twisting-nether"), Game.WOW))
-                .thenReturn(Either.Right(response))
-
-            val result = controller.guildExists(
-                "client",
-                setOf(Activities.checkEntitiesExist),
-                "Method",
-                "eu",
-                "twisting-nether",
-                Game.WOW
-            )
-
-            assertEquals(Either.Right(response), result)
-        }
-    }
-
-    @Test
     fun `exists rejects a wow forever character without surname without calling the service`() {
         runBlocking {
             val result = controller.exists(
@@ -399,72 +345,6 @@ class EntitiesControllerTest {
 
             assertEquals(Either.Left(MissingSurname), result)
             verifyNoInteractions(entitiesService)
-        }
-    }
-
-    @Test
-    fun `guildExists checks a wow forever guild without realm`() {
-        runBlocking {
-            val response = GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078), null)
-            `when`(groupsService.exists(WowForeverEntityRequest(name = "tsalab", region = "eu"), Game.WOW_FOREVER))
-                .thenReturn(Either.Right(response))
-
-            val result = controller.guildExists(
-                "client",
-                setOf(Activities.checkEntitiesExist),
-                "tsalab",
-                "eu",
-                null,
-                Game.WOW_FOREVER
-            )
-
-            assertEquals(Either.Right(response), result)
-        }
-    }
-
-    @Test
-    fun `guildExists rejects a wow guild without realm without calling the service`() {
-        runBlocking {
-            val result = controller.guildExists("client", setOf(Activities.checkEntitiesExist), "Method", "eu", null, Game.WOW)
-
-            assertTrue(result.isLeft { it is BadRequest })
-            verifyNoInteractions(groupsService)
-        }
-    }
-
-    @Test
-    fun `guildExists rejects a wow forever guild with a realm without calling the service`() {
-        runBlocking {
-            val result = controller.guildExists(
-                "client", setOf(Activities.checkEntitiesExist), "tsalab", "eu", "twisting-nether", Game.WOW_FOREVER
-            )
-
-            assertTrue(result.isLeft { it is BadRequest })
-            verifyNoInteractions(groupsService)
-        }
-    }
-
-    @Test
-    fun `guildExists rejects games without guild existence checks without calling the service`() {
-        runBlocking {
-            val result = controller.guildExists(
-                "client", setOf(Activities.checkEntitiesExist), "Method", "eu", "twisting-nether", Game.WOW_CLASSIC
-            )
-
-            assertTrue(result.isLeft { it is BadRequest })
-            verifyNoInteractions(groupsService)
-        }
-    }
-
-    @Test
-    fun `guildExists rejects a wow forever guild outside the blizzard regions without calling the service`() {
-        runBlocking {
-            val result = controller.guildExists(
-                "client", setOf(Activities.checkEntitiesExist), "tsalab", "attacker.com#", null, Game.WOW_FOREVER
-            )
-
-            assertEquals(Either.Left(InvalidRegion), result)
-            verifyNoInteractions(groupsService)
         }
     }
 
@@ -593,5 +473,216 @@ class EntitiesControllerTest {
         assertEquals(HttpStatusCode.NotFound.value, problem?.status)
         assertEquals("NOT_FOUND", problem?.code)
         assertEquals("abc", problem?.detail)
+    }
+
+    @Test
+    fun `groupExists rejects a region outside the blizzard regions without calling the service`() {
+        runBlocking {
+            val result = controller.groupExists(
+                "client",
+                setOf(Activities.checkEntitiesExist),
+                "Method",
+                "attacker.com#",
+                "twisting-nether",
+                Game.WOW
+            )
+
+            assertEquals(Either.Left(InvalidRegion), result)
+            verifyNoInteractions(groupsService)
+        }
+    }
+
+    @Test
+    fun `groupExists returns not authorized for an anonymous client`() {
+        runBlocking {
+            val result =
+                controller.groupExists(null, setOf(Activities.checkEntitiesExist), "Method", "eu", "twisting-nether", Game.WOW)
+            assertEquals(Either.Left(NotAuthorized), result)
+        }
+    }
+
+    @Test
+    fun `groupExists returns not enough permissions when the client lacks the activity`() {
+        runBlocking {
+            val result = controller.groupExists("client", setOf(), "Method", "eu", "twisting-nether", Game.WOW)
+            assertEquals(Either.Left(NotEnoughPermissions("client")), result)
+        }
+    }
+
+    @Test
+    fun `groupExists delegates to the service and returns its result`() {
+        runBlocking {
+            val lookup = GroupLookup.Tracked(WowGuild("method", "twisting-nether", "eu", 999), "view-1")
+            `when`(groupsService.exists(WowEntityRequest("Method", "eu", "twisting-nether"), Game.WOW))
+                .thenReturn(Either.Right(lookup))
+
+            val result = controller.groupExists(
+                "client",
+                setOf(Activities.checkEntitiesExist),
+                "Method",
+                "eu",
+                "twisting-nether",
+                Game.WOW
+            )
+
+            assertEquals(Either.Right(lookup), result)
+        }
+    }
+
+    @Test
+    fun `groupExists checks a wow forever guild without realm`() {
+        runBlocking {
+            val lookup = GroupLookup.Untracked(WowForeverGuild("tsalab", "eu", 104078))
+            `when`(groupsService.exists(WowForeverEntityRequest(name = "tsalab", region = "eu"), Game.WOW_FOREVER))
+                .thenReturn(Either.Right(lookup))
+
+            val result = controller.groupExists(
+                "client",
+                setOf(Activities.checkEntitiesExist),
+                "tsalab",
+                "eu",
+                null,
+                Game.WOW_FOREVER
+            )
+
+            assertEquals(Either.Right(lookup), result)
+        }
+    }
+
+    @Test
+    fun `groupExists rejects a wow guild without realm without calling the service`() {
+        runBlocking {
+            val result = controller.groupExists("client", setOf(Activities.checkEntitiesExist), "Method", "eu", null, Game.WOW)
+
+            assertTrue(result.isLeft { it is BadRequest })
+            verifyNoInteractions(groupsService)
+        }
+    }
+
+    @Test
+    fun `groupExists rejects a wow forever guild with a realm without calling the service`() {
+        runBlocking {
+            val result = controller.groupExists(
+                "client", setOf(Activities.checkEntitiesExist), "tsalab", "eu", "twisting-nether", Game.WOW_FOREVER
+            )
+
+            assertTrue(result.isLeft { it is BadRequest })
+            verifyNoInteractions(groupsService)
+        }
+    }
+
+    @Test
+    fun `groupExists rejects lol, which has no guilds, without calling the service`() {
+        runBlocking {
+            val result = controller.groupExists(
+                "client", setOf(Activities.checkEntitiesExist), "Method", "eu", "twisting-nether", Game.LOL
+            )
+
+            assertTrue(result.isLeft { it is BadRequest })
+            verifyNoInteractions(groupsService)
+        }
+    }
+
+    @Test
+    fun `groupExists checks a wow classic guild in the requested mode`() {
+        runBlocking {
+            val lookup = GroupLookup.Untracked(WowGuild("sanxei guild", "nightslayer", "eu", 999, WowClassicMode.ANNIVERSARY))
+            `when`(
+                groupsService.exists(
+                    WowEntityRequest("sanxei guild", "eu", "nightslayer", mode = WowClassicMode.ANNIVERSARY),
+                    Game.WOW_CLASSIC
+                )
+            ).thenReturn(Either.Right(lookup))
+
+            val result = controller.groupExists(
+                "client",
+                setOf(Activities.checkEntitiesExist),
+                "sanxei guild",
+                "eu",
+                "nightslayer",
+                Game.WOW_CLASSIC,
+                WowClassicMode.ANNIVERSARY
+            )
+
+            assertEquals(Either.Right(lookup), result)
+        }
+    }
+
+    @Test
+    fun `groupExists rejects a wow classic guild without mode without calling the service`() {
+        runBlocking {
+            val result = controller.groupExists(
+                "client", setOf(Activities.checkEntitiesExist), "sanxei guild", "eu", "nightslayer", Game.WOW_CLASSIC
+            )
+
+            assertTrue(result.isLeft { it is BadRequest })
+            verifyNoInteractions(groupsService)
+        }
+    }
+
+    @Test
+    fun `groupExists rejects a wow classic guild in the retail mode without calling the service`() {
+        runBlocking {
+            val result = controller.groupExists(
+                "client",
+                setOf(Activities.checkEntitiesExist),
+                "sanxei guild",
+                "eu",
+                "nightslayer",
+                Game.WOW_CLASSIC,
+                WowClassicMode.DEFAULT
+            )
+
+            assertTrue(result.isLeft { it is BadRequest })
+            verifyNoInteractions(groupsService)
+        }
+    }
+
+    @Test
+    fun `groupExists rejects a wow classic guild without realm without calling the service`() {
+        runBlocking {
+            val result = controller.groupExists(
+                "client", setOf(Activities.checkEntitiesExist), "sanxei guild", "eu", null, Game.WOW_CLASSIC, WowClassicMode.ERA
+            )
+
+            assertTrue(result.isLeft { it is BadRequest })
+            verifyNoInteractions(groupsService)
+        }
+    }
+
+    @Test
+    fun `groupExists rejects a wow guild with a mode without calling the service`() {
+        runBlocking {
+            val result = controller.groupExists(
+                "client", setOf(Activities.checkEntitiesExist), "Method", "eu", "twisting-nether", Game.WOW, WowClassicMode.ERA
+            )
+
+            assertTrue(result.isLeft { it is BadRequest })
+            verifyNoInteractions(groupsService)
+        }
+    }
+
+    @Test
+    fun `groupExists rejects a wow forever guild with a mode without calling the service`() {
+        runBlocking {
+            val result = controller.groupExists(
+                "client", setOf(Activities.checkEntitiesExist), "tsalab", "eu", null, Game.WOW_FOREVER, WowClassicMode.ERA
+            )
+
+            assertTrue(result.isLeft { it is BadRequest })
+            verifyNoInteractions(groupsService)
+        }
+    }
+
+    @Test
+    fun `groupExists rejects a wow forever guild outside the blizzard regions without calling the service`() {
+        runBlocking {
+            val result = controller.groupExists(
+                "client", setOf(Activities.checkEntitiesExist), "tsalab", "attacker.com#", null, Game.WOW_FOREVER
+            )
+
+            assertEquals(Either.Left(InvalidRegion), result)
+            verifyNoInteractions(groupsService)
+        }
     }
 }
