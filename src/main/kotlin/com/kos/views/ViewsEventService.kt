@@ -4,16 +4,17 @@ import com.kos.common.WithLogger
 import com.kos.entities.EntitiesService
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.ResolvedEntities
-import com.kos.entities.domain.WowEntityRequest
-import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.domain.inClassicMode
-import com.kos.entities.guilds.Guild
+import com.kos.entities.groups.Group
+import com.kos.entities.groups.GroupsService
 import com.kos.eventsourcing.events.*
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.views.repository.ViewsRepository
 
 class ViewsEventService(
     private val viewsRepository: ViewsRepository,
-    private val entitiesService: EntitiesService
+    private val entitiesService: EntitiesService,
+    private val groupsService: GroupsService
 ) : WithLogger("ViewsEventService") {
 
     suspend fun createView(viewToBeCreatedEvent: ViewToBeCreatedEvent): ViewCreatedEvent {
@@ -40,7 +41,7 @@ class ViewsEventService(
         )
 
         guild?.let {
-            entitiesService.insertGuild(it, view.id, viewToBeCreatedEvent.game)
+            groupsService.insert(it, view.id, viewToBeCreatedEvent.game)
         }
 
         return ViewCreatedEvent.fromSimpleView(view, resolved.unchecked)
@@ -55,38 +56,16 @@ class ViewsEventService(
     private suspend fun List<EntityRequest>.inModeOfView(viewId: String): List<EntityRequest> =
         inModeOf(viewsRepository.get(viewId)?.extraArguments)
 
-    private suspend fun resolveGuildMembers(guildRequest: EntityRequest, game: Game): Pair<ResolvedEntities, Guild> =
-        findTrackedGuild(guildRequest, game)
-            ?.let { (guild, sourceViewId) -> membersOf(sourceViewId, game) to guild }
-            ?: entitiesService.resolveGuild(guildRequest, game).let { resolvedGuild ->
-                ResolvedEntities(
-                    entities = resolvedGuild.newMembers.map { it to null },
-                    existing = resolvedGuild.existing.map { (_, entity) -> entity to null }
-                ) to resolvedGuild.guild
-            }
-
-    private suspend fun membersOf(sourceViewId: String, game: Game): ResolvedEntities {
-        val sourceView = checkNotNull(viewsRepository.get(sourceViewId)) {
-            "tracked guild's source view $sourceViewId no longer exists"
+    private suspend fun resolveGuildMembers(guildRequest: EntityRequest, game: Game): Pair<ResolvedEntities, Group> {
+        val resolvedGuild = groupsService.resolve(guildRequest, game)
+        groupsService.trackingViewId(resolvedGuild.group, game)?.let { viewId ->
+            throw ExpectedFailure("Guild ${resolvedGuild.group.description()} is already tracked by view $viewId")
         }
-        val existing = sourceView.entitiesIds.mapNotNull { id ->
-            entitiesService.get(id, game)?.let { entity ->
-                entity to viewsRepository.getViewEntity(sourceViewId, id)?.alias
-            }
-        }
-        return ResolvedEntities(entities = emptyList(), existing = existing)
+        return ResolvedEntities(
+            entities = resolvedGuild.newMembers.map { it to null },
+            existing = resolvedGuild.existing.map { (_, entity) -> entity to null }
+        ) to resolvedGuild.group
     }
-
-    private suspend fun findTrackedGuild(guild: EntityRequest, game: Game): Pair<Guild, String>? =
-        when (game) {
-            Game.WOW -> (guild as WowEntityRequest)
-                .let { entitiesService.findTrackedGuild(it.name, it.realm, it.region, Game.WOW) }
-
-            Game.WOW_FOREVER -> (guild as WowForeverEntityRequest)
-                .let { entitiesService.findTrackedGuild(it.name, null, it.region, Game.WOW_FOREVER) }
-
-            Game.WOW_CLASSIC, Game.LOL -> null
-        }
 
     suspend fun editView(viewToBeEditedEvent: ViewToBeEditedEvent): ViewEditedEvent {
         val resolved =

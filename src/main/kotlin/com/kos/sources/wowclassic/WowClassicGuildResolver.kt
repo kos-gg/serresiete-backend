@@ -1,9 +1,9 @@
 package com.kos.sources.wowclassic
 
 import arrow.core.getOrElse
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.GuildWithRoster
-import com.kos.entities.guilds.GuildResolver
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.GroupWithMembers
+import com.kos.entities.groups.GroupResolver
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.NotFound
 import com.kos.entities.domain.Entity
@@ -22,23 +22,23 @@ class WowClassicGuildResolver(
     override val entitiesRepository: EntitiesRepository,
     private val blizzardClient: BlizzardClient,
     private val characterResolver: WowClassicEntityResolver
-) : GuildResolver<WowGuild, WowEntityRequest> {
+) : GroupResolver<WowGuild, WowEntityRequest> {
     companion object {
         private const val MIN_MEMBER_LEVEL = 10
     }
 
     override val game = Game.WOW_CLASSIC
 
-    override suspend fun resolveGuild(guild: EntityRequest): GuildWithRoster<WowGuild, WowEntityRequest> {
-        val guildReq = guild as WowEntityRequest
+    override suspend fun resolveGroup(group: EntityRequest): GroupWithMembers<WowGuild, WowEntityRequest> {
+        val guildReq = group as WowEntityRequest
         val (guildRoster, members) = resolveRoster(guildReq.classicMode, guildReq.region, guildReq.realm, guildReq.name)
-        return GuildWithRoster(payload(guildRoster, guildReq), members)
+        return GroupWithMembers(payload(guildRoster, guildReq), members)
     }
 
     override suspend fun resolveRoster(newMembers: List<WowEntityRequest>): List<InsertEntityRequest> =
         characterResolver.resolve(newMembers).entities.map { (request, _) -> request }
 
-    override fun hasGuildMemberChanged(member: WowEntityRequest, tracked: Entity): Boolean =
+    override fun hasMemberChanged(member: WowEntityRequest, tracked: Entity): Boolean =
         (tracked as WowEntity).let { member.name != it.name || member.realm != it.realm }
 
     private fun payload(guildRoster: GuildRoster, guild: WowEntityRequest): WowGuild =

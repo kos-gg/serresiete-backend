@@ -1,8 +1,8 @@
 package com.kos.eventsourcing.subscriptions.sync
 
-import com.kos.datacache.repository.DataCacheInMemoryRepository
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
-import com.kos.entities.guilds.GuildUpdater
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.GroupSource
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import org.mockito.Mockito.mock
 import com.kos.assertTrue
 import com.kos.clients.blizzard.BlizzardClient
@@ -15,10 +15,8 @@ import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.subscriptions.EventProcessOutcome.Processed
 import com.kos.sources.lol.LolEntityResolver
-import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wowclassic.WowClassicEntityResolver
-import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.Game
 import com.kos.views.ViewEntity
 import com.kos.views.ViewsEventService
@@ -171,33 +169,23 @@ class ViewsSyncProcessorTest {
         val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
         val lolResolver = LolEntityResolver(entitiesRepository, riotClient)
 
-        val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
-        val wowClassicGuildUpdater =
-            WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository())
-        val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
+        val groupsService = GroupsService(
+            wowGuildsRepository,
+            mapOf(
+                Game.WOW to GroupSource(wowGuildResolver, mock()),
+                Game.WOW_CLASSIC to GroupSource(wowClassicGuildResolver, mock())
+            )
+        )
 
         val entitiesResolver = EntityResolverProvider(
             wowResolver = wowResolver,
-            wowGuildResolver = wowGuildResolver,
             wowClassicResolver = wowClassicResolver,
-            wowClassicGuildResolver = wowClassicGuildResolver,
             lolResolver = lolResolver,
-            wowForeverResolver = mock(),
-            wowForeverGuildResolver = mock()
+            wowForeverResolver = mock()
         )
 
-        val entitiesService = EntitiesService(
-            entitiesRepository,
-            wowGuildsRepository,
-            entitiesResolver,
-            wowGuildResolver,
-            lolUpdater,
-            wowClassicGuildUpdater,
-            wowGuildUpdater,
-            mock(),
-            mock()
-        )
-        return Pair(ViewsEventService(viewsRepository, entitiesService), viewsRepository)
+        val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
+        return Pair(ViewsEventService(viewsRepository, entitiesService, groupsService), viewsRepository)
     }
 
     private suspend fun assertView(viewsRepository: ViewsRepository, name: String) {

@@ -1,8 +1,8 @@
 package com.kos.entities.domain
 
-import com.kos.entities.guilds.GuildExistsResponse
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.WowGuild
+import com.kos.entities.groups.GuildExistsResponse
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
 import com.kos.views.ViewExtraArguments
 import com.kos.views.WowExtraArguments
 import kotlinx.serialization.encodeToString
@@ -58,12 +58,12 @@ class TypeDiscriminatorTest {
     @Test
     fun `guild exists responses tell wow guilds from wow forever guilds`() {
         assertEquals(
-            """{"guild":{"type":"wow","name":"method","realm":"twisting-nether","region":"eu","blizzardId":1}}""",
-            json.encodeToString(GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 1L)))
+            """{"guild":{"type":"wow","name":"method","realm":"twisting-nether","region":"eu","blizzardId":1},"viewId":"view-1"}""",
+            json.encodeToString(GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 1L), "view-1"))
         )
         assertEquals(
-            """{"guild":{"type":"wow_forever","name":"tsalab","region":"eu","blizzardId":104078}}""",
-            json.encodeToString(GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078L)))
+            """{"guild":{"type":"wow_forever","name":"tsalab","region":"eu","blizzardId":104078},"viewId":null}""",
+            json.encodeToString(GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078L), null))
         )
     }
 }

@@ -1,9 +1,11 @@
 package com.kos.tasks.runners
 
-import com.kos.entities.guilds.repository.WowGuildsState
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.GuildUpdater
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.GroupSource
+import com.kos.entities.groups.repository.GroupsState
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.GroupUpdater
 import com.kos.tasks.TaskCompleted
 import com.kos.sources.wow.MythicKeystoneProfile
 import arrow.core.Either
@@ -13,12 +15,9 @@ import com.kos.clients.domain.GetWowRosterResponse
 import com.kos.clients.domain.WowCharacterResponse
 import com.kos.clients.domain.WowGuildResponse
 import com.kos.clients.domain.WowMemberResponse
-import com.kos.entities.EntitiesService
-import com.kos.entities.EntityResolverProvider
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.repository.EntitiesInMemoryRepository
-import com.kos.sources.wow.WowEntityResolver
 import com.kos.views.Game
 import com.kos.views.repository.ViewsInMemoryRepository
 import kotlinx.coroutines.runBlocking
@@ -39,20 +38,12 @@ class UpdateWowGuildsTaskRunnerTest {
     private val entitiesRepository = EntitiesInMemoryRepository()
     private val wowGuildsRepository = WowGuildsInMemoryRepository()
     private val viewsRepository = ViewsInMemoryRepository()
-    private val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
     private val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, seasonRepository)
-    private val entitiesService = EntitiesService(
-        entitiesRepository,
+    private val groupsService = GroupsService(
         wowGuildsRepository,
-        EntityResolverProvider(wowResolver = wowResolver, wowGuildResolver = wowGuildResolver, wowClassicResolver = mock(), wowClassicGuildResolver = mock(), lolResolver = mock(), wowForeverResolver = mock(), wowForeverGuildResolver = mock()),
-        wowGuildResolver,
-        mock(),
-        mock(),
-        GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository),
-        mock(),
-        mock()
+        mapOf(Game.WOW to GroupSource(wowGuildResolver, GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository)))
     )
-    private val runner = UpdateWowGuildsTaskRunner(entitiesService)
+    private val runner = UpdateWowGuildsTaskRunner(groupsService)
 
     @Test
     fun `wow guilds are updated and task is recorded as successful`() = runBlocking {
@@ -65,7 +56,7 @@ class UpdateWowGuildsTaskRunnerTest {
 
         viewsRepository.create(viewId, "guild view", "sanxei", listOf(), Game.WOW, false, null)
         wowGuildsRepository.withState(
-            WowGuildsState(listOf(Triple(WowGuild(guild, realm, region, blizzardId), viewId, Game.WOW)))
+            GroupsState(listOf(Triple(WowGuild(guild, realm, region, blizzardId), viewId, Game.WOW)))
         )
 
         `when`(blizzardClient.getRetailGuildRoster(region, realm, guild))

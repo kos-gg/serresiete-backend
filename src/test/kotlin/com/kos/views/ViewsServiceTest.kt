@@ -1,9 +1,5 @@
 package com.kos.views
 
-import com.kos.entities.guilds.repository.WowGuildsState
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
-import com.kos.entities.guilds.Guild
-import com.kos.entities.guilds.GuildUpdater
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
 import com.kos.common.error.EntitiesDoNotMatchGame
@@ -18,6 +14,10 @@ import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.common.error.TooMuchEntities
 import com.kos.common.error.TooMuchViews
 import com.kos.common.error.UserWithoutRoles
+import com.kos.common.error.CreateViewError
+import com.kos.common.error.GuildAlreadyTracked
+import com.kos.common.error.GuildViewMustBePublished
+import arrow.core.Either
 import com.kos.credentials.Credentials
 import com.kos.credentials.CredentialsService
 import com.kos.credentials.CredentialsTestHelper.emptyCredentialsInitialState
@@ -52,10 +52,8 @@ import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.roles.Role
 import com.kos.sources.lol.LolEntityResolver
-import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wowclassic.WowClassicEntityResolver
-import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.views.ViewsTestHelper.basicSimpleGameViews
 import com.kos.views.ViewsTestHelper.basicSimpleLolView
 import com.kos.views.ViewsTestHelper.basicSimpleLolViews
@@ -65,6 +63,11 @@ import com.kos.views.ViewsTestHelper.name
 import com.kos.views.ViewsTestHelper.owner
 import com.kos.views.ViewsTestHelper.published
 import com.kos.views.repository.ViewsInMemoryRepository
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.repository.GroupsState
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import com.kos.views.repository.ViewsState
 import io.mockk.InternalPlatformDsl.toStr
 import kotlinx.coroutines.runBlocking
@@ -76,9 +79,6 @@ import java.util.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
-import com.kos.sources.wow.WowGuildResolver
-import com.kos.sources.wowclassic.WowClassicGuildResolver
-import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 
 //TODO: Add testing for:
 //TODO: getData when view is from WOW
@@ -832,6 +832,131 @@ class ViewsServiceTest {
     }
 
     @Nested
+    inner class BehaviorOfCreateGuildViews {
+        private val method = WowGuild("method", "twisting-nether", "eu", 999)
+        private val methodRequest = WowEntityRequest("Method", "EU", "Twisting-Nether")
+
+        private suspend fun createGuildView(
+            request: ViewRequest,
+            groupsState: GroupsState = GroupsState(listOf())
+        ): Pair<EventStore, Either<CreateViewError, Operation>> {
+            val (eventStore, viewsService) = createService(
+                ViewsState(listOf(), listOf()),
+                emptyEntitiesState,
+                listOf(),
+                defaultCredentialsState,
+                groupsState
+            )
+            return eventStore to viewsService.create(owner, request)
+        }
+
+        private fun wowGuildViewRequest(published: Boolean = true) =
+            ViewRequest(name, published, listOf(methodRequest), Game.WOW, false, WowExtraArguments(isGuild = true))
+
+        @Test
+        fun `creating an unpublished guild view does not store an event`() {
+            runBlocking {
+                val (eventStore, result) = createGuildView(wowGuildViewRequest(published = false))
+
+                assertEquals(Either.Left(GuildViewMustBePublished), result)
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `creating an unpublished guild view of an already tracked guild fails for being unpublished`() {
+            runBlocking {
+                val (eventStore, result) = createGuildView(
+                    wowGuildViewRequest(published = false),
+                    GroupsState(listOf(Triple(method, "other-users-view", Game.WOW)))
+                )
+
+                assertEquals(Either.Left(GuildViewMustBePublished), result)
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `creating a guild view of a guild already tracked by any view returns that view`() {
+            runBlocking {
+                val (eventStore, result) = createGuildView(
+                    wowGuildViewRequest(),
+                    GroupsState(listOf(Triple(method, "other-users-view", Game.WOW)))
+                )
+
+                assertEquals(Either.Left(GuildAlreadyTracked("other-users-view")), result)
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `creating a guild view of a guild tracked in another game stores an event`() {
+            runBlocking {
+                val (eventStore, result) = createGuildView(
+                    wowGuildViewRequest(),
+                    GroupsState(listOf(Triple(method, "classic-view", Game.WOW_CLASSIC)))
+                )
+
+                result.onLeft { fail(it.toString()) }
+                assertEquals(1, eventStore.getEvents(null).toList().size)
+            }
+        }
+
+        @Test
+        fun `creating a wow classic guild view of a guild tracked in another mode returns the tracking view`() {
+            runBlocking {
+                val (eventStore, result) = createGuildView(
+                    ViewRequest(
+                        name,
+                        true,
+                        listOf(methodRequest),
+                        Game.WOW_CLASSIC,
+                        false,
+                        WowClassicExtraArguments(WowClassicMode.ANNIVERSARY, isGuild = true)
+                    ),
+                    GroupsState(listOf(Triple(method, "era-view", Game.WOW_CLASSIC)))
+                )
+
+                assertEquals(Either.Left(GuildAlreadyTracked("era-view")), result)
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `creating a wow forever guild view of a tracked guild returns the tracking view`() {
+            runBlocking {
+                val (eventStore, result) = createGuildView(
+                    ViewRequest(
+                        name,
+                        true,
+                        listOf(WowForeverEntityRequest(name = "TSALAB", region = "eu")),
+                        Game.WOW_FOREVER,
+                        false,
+                        WowExtraArguments(isGuild = true)
+                    ),
+                    GroupsState(listOf(Triple(WowForeverGuild("tsalab", "eu", 104078), "forever-view", Game.WOW_FOREVER)))
+                )
+
+                assertEquals(Either.Left(GuildAlreadyTracked("forever-view")), result)
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `creating an unpublished character view stores an event`() {
+            runBlocking {
+                val (eventStore, result) = createGuildView(
+                    ViewRequest(name, false, listOf(methodRequest), Game.WOW, false, WowExtraArguments(isGuild = false)),
+                    GroupsState(listOf(Triple(method, "guild-view", Game.WOW)))
+                )
+
+                result.onLeft { fail(it.toString()) }
+                assertEquals(1, eventStore.getEvents(null).toList().size)
+            }
+        }
+    }
+
+    @Nested
     inner class BehaviorOfEdit {
 
         @Test
@@ -1349,7 +1474,7 @@ class ViewsServiceTest {
         entitiesState: EntitiesState,
         dataCacheState: List<DataCache>,
         credentialState: CredentialsRepositoryState,
-        wowGuildsState: List<Triple<Guild, String, Game>> = listOf(),
+        groupsState: GroupsState = GroupsState(listOf()),
     ): Pair<EventStore, ViewsService> {
         val viewsRepository = ViewsInMemoryRepository()
             .withState(viewsState)
@@ -1363,51 +1488,26 @@ class ViewsServiceTest {
 
         val credentialsService = CredentialsService(credentialsRepository)
 
-        val wowGuildsRepository = WowGuildsInMemoryRepository()
-            .withState(WowGuildsState(wowGuildsState))
-
         val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
-        val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, WowSeasonInMemoryRepository())
         val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
-        val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
         val lolResolver = LolEntityResolver(entitiesRepository, riotClient)
 
         val entitiesResolver = EntityResolverProvider(
             wowResolver = wowResolver,
-            wowGuildResolver = wowGuildResolver,
             wowClassicResolver = wowClassicResolver,
-            wowClassicGuildResolver = wowClassicGuildResolver,
             lolResolver = lolResolver,
-            wowForeverResolver = mock(),
-            wowForeverGuildResolver = mock()
+            wowForeverResolver = mock()
         )
 
-        val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
-        val wowClassicGuildUpdater = WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, dataCacheRepository)
-        val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
-
-        val entitiesService = EntitiesService(
-            entitiesRepository,
-            wowGuildsRepository,
-            entitiesResolver,
-            wowGuildResolver,
-            lolUpdater,
-            wowClassicGuildUpdater,
-            wowGuildUpdater,
-            mock(),
-            mock()
-        )
+        val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
 
         val dataCacheService =
-            DataCacheService(
-                dataCacheRepository,
-                entitiesRepository,
-                eventStore
-            )
+            DataCacheService(dataCacheRepository)
         val service =
             ViewsService(
                 viewsRepository,
                 entitiesService,
+                GroupsService(WowGuildsInMemoryRepository().withState(groupsState), mapOf()),
                 dataCacheService,
                 credentialsService,
                 eventStore

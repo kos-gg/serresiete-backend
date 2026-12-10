@@ -1,6 +1,6 @@
 package acceptance.steps
 
-import com.kos.entities.guilds.repository.WowGuildsDatabaseRepository
+import com.kos.entities.groups.repository.WowGuildsDatabaseRepository
 import acceptance.MockConfig
 import acceptance.ScenarioVariables
 import acceptance.WowRosterMember
@@ -32,7 +32,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
@@ -170,7 +169,7 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
         scenarioVariables.game = game
         val requestBody = buildJsonObject {
             put("name", "guild roster")
-            put("published", false)
+            put("published", true)
             put("entities", JsonArray(listOf(guildRequest)))
             put("game", game.name)
             put("featured", false)
@@ -204,26 +203,15 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
         runBlocking {
             assertUntil(5, 1000) {
                 assertEquals(members, viewsRepo.get(scenarioVariables.viewId!!)!!.entitiesIds.size)
-                assertEquals(listOf(scenarioVariables.viewId), guildsRepo.getForeverGuilds().map { it.second })
+                assertEquals(listOf(scenarioVariables.viewId), guildsRepo.getTracked(Game.WOW_FOREVER).map { it.second })
             }
         }
     }
 
-    @Then("both guild views have the same entities")
-    fun bothGuildViewsHaveSameEntities() {
-        val viewsRepo = ViewsDatabaseRepository(db)
-        val firstId = firstGuildViewId!!
-        val secondId = scenarioVariables.viewId!!
-        runBlocking {
-            assertUntil(5, 1000) {
-                val first = viewsRepo.get(firstId)
-                val second = viewsRepo.get(secondId)
-                assertNotNull(first, "Expected first guild view to exist")
-                assertNotNull(second, "Expected second guild view to exist")
-                assertTrue(first.entitiesIds.isNotEmpty(), "Expected first guild view to have members")
-                assertEquals(first.entitiesIds.toSet(), second.entitiesIds.toSet())
-            }
-        }
+    @Then("the response detail is the first guild view id")
+    fun responseDetailIsFirstGuildViewId() {
+        val body = runBlocking { scenarioVariables.response.bodyAsText() }
+        assertEquals(firstGuildViewId, Json.parseToJsonElement(body).jsonObject["detail"]!!.jsonPrimitive.content)
     }
 
     @Given("they have an existing {string} view")

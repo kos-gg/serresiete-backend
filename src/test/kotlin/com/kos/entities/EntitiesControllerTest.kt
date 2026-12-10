@@ -1,8 +1,9 @@
 package com.kos.entities
 
-import com.kos.entities.guilds.GuildExistsResponse
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.WowGuild
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.GuildExistsResponse
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
 import arrow.core.Either
 import com.kos.activities.Activities
 import com.kos.common.error.MissingMode
@@ -32,7 +33,6 @@ import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
-import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.views.Game
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
@@ -47,7 +47,8 @@ import kotlin.test.assertTrue
 class EntitiesControllerTest {
     private val dataCacheService = mock(DataCacheService::class.java)
     private val entitiesService = mock(EntitiesService::class.java)
-    private val controller = EntitiesController(dataCacheService, entitiesService)
+    private val groupsService = mock(GroupsService::class.java)
+    private val controller = EntitiesController(dataCacheService, entitiesService, groupsService)
 
     @Test
     fun `exists returns not authorized for an anonymous client`() {
@@ -109,7 +110,7 @@ class EntitiesControllerTest {
             )
 
             assertEquals(Either.Left(InvalidRegion), result)
-            verifyNoInteractions(entitiesService)
+            verifyNoInteractions(groupsService)
         }
     }
 
@@ -369,8 +370,8 @@ class EntitiesControllerTest {
     @Test
     fun `guildExists delegates to the service and returns its result`() {
         runBlocking {
-            val response = GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 999))
-            `when`(entitiesService.wowGuildExists("Method", "eu", "twisting-nether"))
+            val response = GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 999), "view-1")
+            `when`(groupsService.exists(WowEntityRequest("Method", "eu", "twisting-nether"), Game.WOW))
                 .thenReturn(Either.Right(response))
 
             val result = controller.guildExists(
@@ -404,8 +405,8 @@ class EntitiesControllerTest {
     @Test
     fun `guildExists checks a wow forever guild without realm`() {
         runBlocking {
-            val response = GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078))
-            `when`(entitiesService.wowForeverGuildExists("tsalab", "eu"))
+            val response = GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078), null)
+            `when`(groupsService.exists(WowForeverEntityRequest(name = "tsalab", region = "eu"), Game.WOW_FOREVER))
                 .thenReturn(Either.Right(response))
 
             val result = controller.guildExists(
@@ -427,7 +428,7 @@ class EntitiesControllerTest {
             val result = controller.guildExists("client", setOf(Activities.checkEntitiesExist), "Method", "eu", null, Game.WOW)
 
             assertTrue(result.isLeft { it is BadRequest })
-            verifyNoInteractions(entitiesService)
+            verifyNoInteractions(groupsService)
         }
     }
 
@@ -439,7 +440,7 @@ class EntitiesControllerTest {
             )
 
             assertTrue(result.isLeft { it is BadRequest })
-            verifyNoInteractions(entitiesService)
+            verifyNoInteractions(groupsService)
         }
     }
 
@@ -451,7 +452,7 @@ class EntitiesControllerTest {
             )
 
             assertTrue(result.isLeft { it is BadRequest })
-            verifyNoInteractions(entitiesService)
+            verifyNoInteractions(groupsService)
         }
     }
 
@@ -463,7 +464,7 @@ class EntitiesControllerTest {
             )
 
             assertEquals(Either.Left(InvalidRegion), result)
-            verifyNoInteractions(entitiesService)
+            verifyNoInteractions(groupsService)
         }
     }
 
@@ -549,8 +550,9 @@ class EntitiesControllerTest {
             val otherEntityCache = entityCache.copy(entityId = 2)
             dataCacheRepository.withState(listOf(entityCache, otherGameCache, otherEntityCache))
             val controller = EntitiesController(
-                DataCacheService(dataCacheRepository, entitiesRepository, EventStoreInMemory()),
-                EntitiesService(entitiesRepository, mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock())
+                DataCacheService(dataCacheRepository),
+                EntitiesService(entitiesRepository, mock(), mock(), mock()),
+                mock()
             )
 
             val result = controller.deleteEntity("client", setOf(Activities.deleteAnyEntity), 1, Game.WOW)

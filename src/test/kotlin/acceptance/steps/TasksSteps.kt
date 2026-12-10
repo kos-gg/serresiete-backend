@@ -15,9 +15,9 @@ import com.kos.entities.domain.LolEntity
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntity
 import com.kos.entities.domain.WowForeverEntityRequest
-import com.kos.entities.guilds.WowForeverGuild
-import com.kos.entities.guilds.WowGuild
-import com.kos.entities.guilds.repository.WowGuildsDatabaseRepository
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.repository.WowGuildsDatabaseRepository
 import com.kos.entities.repository.EntitiesDatabaseRepository
 import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonDatabaseRepository
 import com.kos.tasks.Status
@@ -56,7 +56,6 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
     private val db = SharedInfrastructure.db
 
     private val wowGuildViewId = "test-view-id"
-    private val wowGuildViewId2 = "test-view-id-2"
     private val wowGuildName = "Method"
     private val wowGuildRealm = "Twisting-Nether"
     private val wowGuildRegion = "eu"
@@ -185,7 +184,7 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                     viewEntities = emptyList()
                 )
             )
-            guildsRepo.insertGuild(WowGuild(guildName, realm, region, 12345), viewId, Game.WOW_CLASSIC)
+            guildsRepo.insert(WowGuild(guildName, realm, region, 12345), viewId, Game.WOW_CLASSIC)
         }
     }
 
@@ -223,43 +222,7 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                     viewEntities = listOf(ViewEntity(existingEntity.id, wowGuildViewId, null))
                 )
             )
-            guildsRepo.insertGuild(WowGuild(wowGuildName, wowGuildRealm, wowGuildRegion, 12345), wowGuildViewId, Game.WOW)
-        }
-    }
-
-    @And("two WOW guild views exist in the repository tracking the same guild")
-    fun twoWowGuildViewsExistTrackingTheSameGuild() {
-        val entitiesRepo = EntitiesDatabaseRepository(db)
-        val existingEntity = runBlocking {
-            entitiesRepo.insert(
-                listOf(
-                    WowEntityRequest(wowGuildExistingMemberName, wowGuildRegion, wowGuildRealm, wowGuildExistingMemberBlizzardId),
-                    WowEntityRequest("Kakarona", wowGuildRegion, wowGuildRealm, 203)
-                ), Game.WOW
-            )
-        }.first()
-
-        val viewsRepo = ViewsDatabaseRepository(db)
-        val guildsRepo = WowGuildsDatabaseRepository(db)
-        runBlocking {
-            viewsRepo.withState(
-                ViewsState(
-                    views = listOf(
-                        SimpleView(
-                            wowGuildViewId, "Test View A", "sanxei", false, listOf(existingEntity.id), Game.WOW, false
-                        ),
-                        SimpleView(
-                            wowGuildViewId2, "Test View B", "sanxei", false, listOf(existingEntity.id), Game.WOW, false
-                        )
-                    ),
-                    viewEntities = listOf(
-                        ViewEntity(existingEntity.id, wowGuildViewId, null),
-                        ViewEntity(existingEntity.id, wowGuildViewId2, null)
-                    )
-                )
-            )
-            guildsRepo.insertGuild(WowGuild(wowGuildName, wowGuildRealm, wowGuildRegion, 12345), wowGuildViewId, Game.WOW)
-            guildsRepo.insertGuild(WowGuild(wowGuildName, wowGuildRealm, wowGuildRegion, 12345), wowGuildViewId2, Game.WOW)
+            guildsRepo.insert(WowGuild(wowGuildName, wowGuildRealm, wowGuildRegion, 12345), wowGuildViewId, Game.WOW)
         }
     }
 
@@ -287,7 +250,7 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                     viewEntities = tracked.map { ViewEntity(it.id, wowForeverGuildViewId, null) }
                 )
             )
-            guildsRepo.insertGuild(WowForeverGuild(guildName, "eu", 104078), wowForeverGuildViewId, Game.WOW_FOREVER)
+            guildsRepo.insert(WowForeverGuild(guildName, "eu", 104078), wowForeverGuildViewId, Game.WOW_FOREVER)
         }
     }
 
@@ -340,25 +303,6 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                     .map { it.name }
                     .toSet()
                 assertEquals(expectedNames, entityNames)
-            }
-        }
-    }
-
-    @Then("both associated views are updated with the current roster")
-    fun bothAssociatedViewsAreUpdatedWithCurrentRoster() {
-        val viewsRepo = ViewsDatabaseRepository(db)
-        val entitiesRepo = EntitiesDatabaseRepository(db)
-        val expectedNames = setOf(wowGuildExistingMemberName.lowercase(), wowGuildNewMemberName.lowercase())
-        runBlocking {
-            assertUntil(5, 1000) {
-                listOf(wowGuildViewId, wowGuildViewId2).forEach { viewId ->
-                    val view = viewsRepo.get(viewId)!!
-                    val entityNames = entitiesRepo.get(Game.WOW)
-                        .filter { it.id in view.entitiesIds }
-                        .map { it.name }
-                        .toSet()
-                    assertEquals(expectedNames, entityNames)
-                }
             }
         }
     }

@@ -1,7 +1,5 @@
 package com.kos.sources
 
-import com.kos.entities.guilds.repository.WowGuildsInMemoryRepository
-import com.kos.entities.guilds.GuildUpdater
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.raiderio.RaiderIoClient
 import com.kos.clients.riot.RiotClient
@@ -18,12 +16,10 @@ import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
 import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.lol.LolEntitySynchronizer
-import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wow.WowEntitySynchronizer
 import com.kos.sources.wowclassic.WowClassicEntityResolver
 import com.kos.sources.wowclassic.WowClassicEntitySynchronizer
-import com.kos.sources.wowclassic.WowClassicGuildUpdater
 import com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository
 import com.kos.views.Game
 import com.kos.views.ViewsTestHelper
@@ -31,9 +27,6 @@ import com.kos.views.repository.ViewsInMemoryRepository
 import io.mockk.coVerify
 import org.mockito.Mockito.mock
 import kotlin.test.assertEquals
-import com.kos.sources.wow.WowGuildResolver
-import com.kos.sources.wowclassic.WowClassicGuildResolver
-import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 
 abstract class SyncGameCharactersTestCommon {
     protected val raiderIoClient: RaiderIoClient = mock(RaiderIoClient::class.java)
@@ -50,44 +43,22 @@ abstract class SyncGameCharactersTestCommon {
             )
         )
 
-        val wowGuildsRepository = WowGuildsInMemoryRepository()
         val viewsRepository = ViewsInMemoryRepository()
 
         val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
-        val wowGuildResolver = WowGuildResolver(entitiesRepository, blizzardClient, WowSeasonInMemoryRepository())
         val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
-        val wowClassicGuildResolver = WowClassicGuildResolver(entitiesRepository, blizzardClient, wowClassicResolver)
         val lolResolver = LolEntityResolver(entitiesRepository, riotClient)
-
-        val lolUpdater = LolEntityUpdater(riotClient, entitiesRepository)
-        val wowClassicGuildUpdater =
-            WowClassicGuildUpdater(wowClassicGuildResolver, entitiesRepository, viewsRepository, DataCacheInMemoryRepository())
-        val wowGuildUpdater = GuildUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
 
         val entitiesResolver = EntityResolverProvider(
             wowResolver = wowResolver,
-            wowGuildResolver = wowGuildResolver,
             wowClassicResolver = wowClassicResolver,
-            wowClassicGuildResolver = wowClassicGuildResolver,
             lolResolver = lolResolver,
-            wowForeverResolver = mock(),
-            wowForeverGuildResolver = mock()
+            wowForeverResolver = mock()
         )
-
 
         val dataCacheRepository = DataCacheInMemoryRepository()
         val entitiesService =
-            EntitiesService(
-                entitiesRepository,
-                wowGuildsRepository,
-                entitiesResolver,
-                wowGuildResolver,
-                lolUpdater,
-                wowClassicGuildUpdater,
-                wowGuildUpdater,
-                mock(),
-                mock()
-            )
+            EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
 
         return Pair(entitiesService, dataCacheRepository)
     }
@@ -127,7 +98,6 @@ abstract class SyncGameCharactersTestCommon {
 
         assertEquals(expectedCacheSize, dataCacheRepository.state().size)
     }
-
 
     protected suspend fun assertWowCacheInvocation(
         entityToVerify: WowEntity,

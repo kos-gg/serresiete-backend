@@ -1,6 +1,6 @@
 package com.kos.sources.wowforever
 
-import com.kos.entities.guilds.WowForeverGuild
+import com.kos.entities.groups.WowForeverGuild
 import arrow.core.Either
 import com.kos.clients.NotFound
 import com.kos.eventsourcing.subscriptions.ExpectedFailure
@@ -117,7 +117,7 @@ class WowForeverGuildResolverTest {
 
             val resolved = resolverWith().resolve(guildRequest)
 
-            assertEquals(WowForeverGuild("tsalab", region, guildId), resolved.guild)
+            assertEquals(WowForeverGuild("tsalab", region, guildId), resolved.group)
         }
     }
 
