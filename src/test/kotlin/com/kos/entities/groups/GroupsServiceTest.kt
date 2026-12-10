@@ -185,13 +185,11 @@ class GroupsServiceTest {
             mapOf(
                 Game.WOW to GroupSource(
                     wowGuildResolver,
-                    GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository),
-                    wowGuildResolver
+                    GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
                 ),
                 Game.WOW_FOREVER to GroupSource(
                     wowForeverGuildResolver,
-                    GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
-                    wowForeverGuildResolver
+                    GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
                 )
             )
         )

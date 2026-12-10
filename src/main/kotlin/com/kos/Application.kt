@@ -228,8 +228,7 @@ fun Application.module() {
         mapOf(
             Game.WOW to GroupSource(
                 wowGuildResolver,
-                GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository),
-                wowGuildResolver
+                GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
             ),
             Game.WOW_CLASSIC to GroupSource(
                 wowClassicGuildResolver,
@@ -237,8 +236,7 @@ fun Application.module() {
             ),
             Game.WOW_FOREVER to GroupSource(
                 wowForeverGuildResolver,
-                GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
-                wowForeverGuildResolver
+                GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
             )
         )
     )

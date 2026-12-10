@@ -60,6 +60,37 @@ class WowClassicGuildResolverTest {
     }
 
     @Test
+    fun `exists returns the guild payload from the roster in the guild's mode without resolving members`() {
+        runBlocking {
+            `when`(blizzardClient.getClassicGuildRoster(mode, guildRequest.region, guildRequest.realm, guildRequest.name))
+                .thenReturn(
+                    Either.Right(
+                        GetWowRosterResponse(
+                            listOf(WowMemberResponse(WowCharacterResponse(basicWowRequest.name, 60))),
+                            WowGuildResponse(999)
+                        ).toGuildRoster()
+                    )
+                )
+
+            assertEquals(
+                Either.Right(WowGuild(guildRequest.name, guildRequest.realm, guildRequest.region, 999)),
+                guildResolver.exists(guildRequest)
+            )
+            verify(blizzardClient, never()).getClassicProfile(org.mockito.kotlin.any(), anyString(), anyString(), anyString())
+        }
+    }
+
+    @Test
+    fun `exists returns not found when blizzard does not know the guild`() {
+        runBlocking {
+            `when`(blizzardClient.getClassicGuildRoster(mode, guildRequest.region, guildRequest.realm, guildRequest.name))
+                .thenReturn(Either.Left(NotFound))
+
+            assertEquals(Either.Left(NotFound), guildResolver.exists(guildRequest))
+        }
+    }
+
+    @Test
     fun `filters out roster members below the minimum level before resolving them`() {
         runBlocking {
             `when`(blizzardClient.getClassicGuildRoster(mode, guildRequest.region, guildRequest.realm, guildRequest.name))
