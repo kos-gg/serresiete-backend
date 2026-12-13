@@ -773,7 +773,7 @@ class ViewsServiceTest {
                         SimpleView(
                             it.toStr(),
                             it.toStr(),
-                            owner,
+                            listOf(owner),
                             true,
                             listOf(),
                             Game.WOW,
@@ -1155,7 +1155,7 @@ class ViewsServiceTest {
                     ViewToBeDeletedEvent(
                         basicSimpleWowView.id,
                         basicSimpleWowView.name,
-                        basicSimpleWowView.owner,
+                        basicSimpleWowView.owners.single(),
                         basicSimpleWowView.entitiesIds,
                         basicSimpleWowView.published,
                         basicSimpleWowView.game,
@@ -1405,7 +1405,7 @@ class ViewsServiceTest {
 
                 val simpleView = basicSimpleLolView.copy(entitiesIds = listOf(1))
                 val view = View(
-                    simpleView.id, simpleView.name, simpleView.owner, simpleView.published, listOf(
+                    simpleView.id, simpleView.name, simpleView.owners, simpleView.published, listOf(
                         EntityWithAlias(basicLolEntity, null)
                     ), simpleView.game, simpleView.featured
                 )
@@ -1434,7 +1434,7 @@ class ViewsServiceTest {
             runBlocking {
                 val simpleView = basicSimpleLolView.copy(entitiesIds = listOf(1, 2))
                 val view = View(
-                    simpleView.id, simpleView.name, simpleView.owner, simpleView.published, listOf(
+                    simpleView.id, simpleView.name, simpleView.owners, simpleView.published, listOf(
                         EntityWithAlias(basicLolEntity, "kako"),
                         EntityWithAlias(basicLolEntity2, null)
                     ), simpleView.game, simpleView.featured

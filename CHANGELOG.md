@@ -1,5 +1,18 @@
 # Changelog
 
+## [9.0.0] - 13-12-2026
+
+### Changed (breaking — requires frontend update)
+
+- **Views have owners**: a view can have several owners. Every view response (`GET /api/views`, `GET /api/views/{id}`
+  and the lists of own views) answers `owners: ["..."]` instead of `owner: "..."`. Existing views keep their owner as
+  their only owner, and any of a view's owners can see, edit and delete it as its owner could before.
+
+### Migration
+
+- `V1797000000__View_owners`: moves `views.owner` into a new `view_owners` table and drops the column. It can't be
+  undone by redeploying the previous version: deploy the frontends right after the backend.
+
 ## [8.6.0] - 10-12-2026
 
 ### Added

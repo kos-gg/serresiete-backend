@@ -135,7 +135,7 @@ data class ViewCreatedEvent(
         fun fromSimpleView(simpleView: SimpleView, unchecked: List<EntityRequest>) = ViewCreatedEvent(
             simpleView.id,
             simpleView.name,
-            simpleView.owner,
+            simpleView.owners.single(),
             simpleView.entitiesIds,
             simpleView.published,
             simpleView.game,

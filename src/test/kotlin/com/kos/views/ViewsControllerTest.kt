@@ -232,7 +232,7 @@ class ViewsControllerTest {
         runBlocking {
             val controller = createController(
                 emptyCredentialsState,
-                ViewsState(listOf(basicSimpleWowView, basicSimpleWowView.copy(owner = "not-owner")), listOf()),
+                ViewsState(listOf(basicSimpleWowView, basicSimpleWowView.copy(owners = listOf("not-owner"))), listOf()),
                 emptyEntitiesState,
                 listOf()
             )
@@ -272,7 +272,7 @@ class ViewsControllerTest {
     @Test
     fun `i can get views returns all views if perms are given`() {
         runBlocking {
-            val notOwnerView = basicSimpleWowView.copy(owner = "not-owner")
+            val notOwnerView = basicSimpleWowView.copy(owners = listOf("not-owner"))
             val controller = createController(
                 emptyCredentialsState,
                 ViewsState(listOf(basicSimpleWowView, notOwnerView), listOf()),
@@ -293,7 +293,7 @@ class ViewsControllerTest {
     @Test
     fun `i can get view returns view only if i own it`() {
         runBlocking {
-            val notOwnerView = basicSimpleWowView.copy(owner = "not-owner", id = "2")
+            val notOwnerView = basicSimpleWowView.copy(owners = listOf("not-owner"), id = "2")
             val controller = createController(
                 emptyCredentialsState,
                 ViewsState(listOf(basicSimpleWowView, notOwnerView), listOf()),

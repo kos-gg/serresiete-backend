@@ -29,7 +29,7 @@ class EventCleanupTaskRunnerTest {
         basicSimpleWowView.published,
         listOf(),
         basicSimpleWowView.game,
-        basicSimpleWowView.owner,
+        basicSimpleWowView.owners.single(),
         basicSimpleWowView.featured,
         null
     )

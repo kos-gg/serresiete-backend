@@ -75,9 +75,9 @@ class CacheGameViewDataTaskRunnerTest {
         viewsService, entitiesService, entitySynchronizerProvider, cooldownSeconds
     )
 
-    private val lolView = SimpleView("test-view", "Test View", "sanxei", false, emptyList(), Game.LOL, false)
+    private val lolView = SimpleView("test-view", "Test View", listOf("sanxei"), false, emptyList(), Game.LOL, false)
     private val wowClassicView =
-        SimpleView("wohc-view", "WowClassic View", "sanxei", false, listOf(basicWowClassicEntity.id), Game.WOW_CLASSIC, false)
+        SimpleView("wohc-view", "WowClassic View", listOf("sanxei"), false, listOf(basicWowClassicEntity.id), Game.WOW_CLASSIC, false)
 
     @Test
     fun `view entities are synced and task is recorded as successful`() = runBlocking {

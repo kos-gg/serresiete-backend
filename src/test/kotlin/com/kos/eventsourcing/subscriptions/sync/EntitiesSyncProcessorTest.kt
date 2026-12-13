@@ -39,7 +39,7 @@ class EntitiesSyncProcessorTest {
             val charactersFromDeletedView: List<Long> = listOf(1, 2, 3)
             val expectedRemainingCharacters: List<Long> = listOf(1, 4, 5)
             val wowClassicRemainingView =
-                SimpleView("1", "wowClassicView", "owner", true, expectedRemainingCharacters, Game.WOW_CLASSIC, true)
+                SimpleView("1", "wowClassicView", listOf("owner"), true, expectedRemainingCharacters, Game.WOW_CLASSIC, true)
             val viewsRepository = ViewsInMemoryRepository().withState(
                 ViewsState(
                     listOf(wowClassicRemainingView),

@@ -48,7 +48,7 @@ class ViewsService(
                 View(
                     simpleView.id,
                     simpleView.name,
-                    simpleView.owner,
+                    simpleView.owners,
                     simpleView.published,
                     simpleView.entitiesIds.mapNotNull {
                         entitiesService.get(it, simpleView.game)
@@ -168,7 +168,7 @@ class ViewsService(
             eventData = ViewToBeDeletedEvent(
                 viewToDelete.id,
                 viewToDelete.name,
-                viewToDelete.owner,
+                viewToDelete.owners.first(),
                 viewToDelete.entitiesIds,
                 viewToDelete.published,
                 viewToDelete.game,

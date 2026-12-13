@@ -39,6 +39,9 @@ interface ViewsRepository : WithState<ViewsState, ViewsRepository> {
     ): ViewPatched
 
     suspend fun delete(id: String)
+    suspend fun addOwner(viewId: String, owner: String)
+    // Deletes the view in the same transaction when its last owner leaves.
+    suspend fun removeOwner(viewId: String, owner: String): List<String>
     suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>>
 
     suspend fun getViewEntity(viewId: String, entityId: Long): ViewEntity?

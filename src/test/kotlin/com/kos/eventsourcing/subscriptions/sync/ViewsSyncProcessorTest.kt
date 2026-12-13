@@ -193,7 +193,7 @@ class ViewsSyncProcessorTest {
         val insertedView = viewsRepository.state().views.first()
         assertEquals(ViewsTestHelper.id, insertedView.id)
         assertEquals(name, insertedView.name)
-        assertEquals(ViewsTestHelper.owner, insertedView.owner)
+        assertEquals(listOf(ViewsTestHelper.owner), insertedView.owners)
         assertEquals(listOf(), insertedView.entitiesIds)
         assertTrue(insertedView.published)
     }

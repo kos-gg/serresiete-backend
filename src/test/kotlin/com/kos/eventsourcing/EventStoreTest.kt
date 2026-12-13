@@ -60,7 +60,7 @@ abstract class EventStoreTest {
                 basicSimpleWowView.published,
                 listOf(),
                 basicSimpleWowView.game,
-                basicSimpleWowView.owner,
+                basicSimpleWowView.owners.single(),
                 basicSimpleWowView.featured,
                 null
             )
@@ -83,7 +83,7 @@ abstract class EventStoreTest {
                 basicSimpleWowView.published,
                 listOf(),
                 basicSimpleWowView.game,
-                basicSimpleWowView.owner,
+                basicSimpleWowView.owners.single(),
                 basicSimpleWowView.featured,
                 null
             )
@@ -105,7 +105,7 @@ abstract class EventStoreTest {
                 basicSimpleWowView.published,
                 listOf(),
                 basicSimpleWowView.game,
-                basicSimpleWowView.owner,
+                basicSimpleWowView.owners.single(),
                 basicSimpleWowView.featured,
                 null
             )
@@ -127,7 +127,7 @@ abstract class EventStoreTest {
                 basicSimpleWowView.published,
                 listOf(),
                 basicSimpleWowView.game,
-                basicSimpleWowView.owner,
+                basicSimpleWowView.owners.single(),
                 basicSimpleWowView.featured,
                 null
             )
@@ -151,7 +151,7 @@ abstract class EventStoreTest {
                 basicSimpleWowView.published,
                 listOf(),
                 basicSimpleWowView.game,
-                basicSimpleWowView.owner,
+                basicSimpleWowView.owners.single(),
                 basicSimpleWowView.featured,
                 null
             )
@@ -171,7 +171,7 @@ abstract class EventStoreTest {
                 basicSimpleWowView.published,
                 listOf(),
                 basicSimpleWowView.game,
-                basicSimpleWowView.owner,
+                basicSimpleWowView.owners.single(),
                 basicSimpleWowView.featured,
                 null
             )
@@ -193,7 +193,7 @@ abstract class EventStoreTest {
                 basicSimpleWowView.published,
                 listOf(),
                 basicSimpleWowView.game,
-                basicSimpleWowView.owner,
+                basicSimpleWowView.owners.single(),
                 basicSimpleWowView.featured,
                 null
             )
@@ -218,7 +218,7 @@ abstract class EventStoreTest {
                 basicSimpleWowView.published,
                 listOf(),
                 basicSimpleWowView.game,
-                basicSimpleWowView.owner,
+                basicSimpleWowView.owners.single(),
                 basicSimpleWowView.featured,
                 null
             )

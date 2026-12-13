@@ -204,10 +204,10 @@ abstract class ViewsRepositoryTest {
     @Test
     fun `getOwnViews with a query filters by owner, game, and featured, and includes totalCount`() {
         runBlocking {
-            val myLolView1 = basicSimpleLolView.copy(id = "own-1", owner = owner)
-            val myLolView2 = basicSimpleLolView.copy(id = "own-2", owner = owner, featured = true)
-            val myWowView = basicSimpleWowView.copy(id = "own-3", owner = owner)
-            val someoneElsesView = basicSimpleLolView.copy(id = "other-1", owner = "someone-else")
+            val myLolView1 = basicSimpleLolView.copy(id = "own-1", owners = listOf(owner))
+            val myLolView2 = basicSimpleLolView.copy(id = "own-2", owners = listOf(owner), featured = true)
+            val myWowView = basicSimpleWowView.copy(id = "own-3", owners = listOf(owner))
+            val someoneElsesView = basicSimpleLolView.copy(id = "other-1", owners = listOf("someone-else"))
 
             val repositoryWithState = repository.withState(
                 ViewsState(listOf(myLolView1, myLolView2, myWowView, someoneElsesView), listOf())
@@ -224,7 +224,7 @@ abstract class ViewsRepositoryTest {
     @Test
     fun `getOwnViews with a query paginates results`() {
         runBlocking {
-            val myViews = (1..3).map { basicSimpleLolView.copy(id = "own-$it", owner = owner) }
+            val myViews = (1..3).map { basicSimpleLolView.copy(id = "own-$it", owners = listOf(owner)) }
             val repositoryWithState = repository.withState(ViewsState(myViews, listOf()))
 
             val page = repositoryWithState.getOwnViews(owner, GetViewsQuery(null, false, 2, 1, false))
@@ -233,6 +233,79 @@ abstract class ViewsRepositoryTest {
             assertEquals(null, page.first.totalCount)
         }
     }
+
+    @Test
+    fun `a view is among the own views of each of its owners`() {
+        runBlocking {
+            val sharedView = basicSimpleWowView.copy(owners = listOf(owner, "sanxei"))
+            val repositoryWithState = repository.withState(ViewsState(listOf(sharedView), listOf()))
+
+            assertEquals(listOf(sharedView), repositoryWithState.getOwnViews(owner, allViews).second)
+            assertEquals(listOf(sharedView), repositoryWithState.getOwnViews("sanxei", allViews).second)
+            assertEquals(listOf(), repositoryWithState.getOwnViews("someone-else", allViews).second)
+        }
+    }
+
+    @Test
+    fun `i can add an owner to a view`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+
+            repositoryWithState.addOwner(id, "sanxei")
+
+            assertEquals(listOf(owner, "sanxei"), repositoryWithState.get(id)?.owners)
+        }
+    }
+
+    @Test
+    fun `adding an owner a view already has changes nothing`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+
+            repositoryWithState.addOwner(id, owner)
+
+            assertEquals(listOf(owner), repositoryWithState.get(id)?.owners)
+        }
+    }
+
+    @Test
+    fun `removing an owner who is not the last one keeps the view with the remaining owners`() {
+        runBlocking {
+            val sharedView = basicSimpleWowView.copy(owners = listOf(owner, "sanxei"))
+            val repositoryWithState = repository.withState(ViewsState(listOf(sharedView), listOf()))
+
+            val remainingOwners = repositoryWithState.removeOwner(id, owner)
+
+            assertEquals(listOf("sanxei"), remainingOwners)
+            assertEquals(listOf("sanxei"), repositoryWithState.get(id)?.owners)
+        }
+    }
+
+    @Test
+    fun `removing the last owner deletes the view`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+
+            val remainingOwners = repositoryWithState.removeOwner(id, owner)
+
+            assertEquals(listOf(), remainingOwners)
+            assertEquals(null, repositoryWithState.get(id))
+        }
+    }
+
+    @Test
+    fun `removing someone who is not an owner changes nothing`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+
+            val remainingOwners = repositoryWithState.removeOwner(id, "someone-else")
+
+            assertEquals(listOf(owner), remainingOwners)
+            assertEquals(basicSimpleWowView, repositoryWithState.get(id))
+        }
+    }
+
+    private val allViews = GetViewsQuery(null, false, null, null, false)
 
 
     @Test
@@ -255,7 +328,8 @@ abstract class ViewsRepositoryTest {
         runBlocking {
             val id = UUID.randomUUID().toString()
             val res = repository.create(id, name, owner, listOf(), Game.WOW, false)
-            assertEquals(owner, res.owner)
+            assertEquals(listOf(owner), res.owners)
+            assertEquals(listOf(owner), repository.get(id)?.owners)
             assertEquals(name, res.name)
             assertEquals(listOf(), res.entitiesIds)
             assertEquals(id, res.id)
@@ -520,7 +594,7 @@ abstract class ViewsRepositoryTest {
             val expected = SimpleView(
                 "id",
                 "name",
-                "owner",
+                listOf("owner"),
                 true,
                 listOf(),
                 Game.WOW_CLASSIC,
@@ -532,7 +606,7 @@ abstract class ViewsRepositoryTest {
                 repository.create(
                     expected.id,
                     expected.name,
-                    expected.owner,
+                    expected.owners.single(),
                     listOf(),
                     expected.game,
                     expected.featured,

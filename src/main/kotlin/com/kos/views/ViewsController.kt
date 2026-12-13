@@ -38,7 +38,7 @@ class ViewsController(
                 return when (val maybeView = viewsService.get(id)) {
                     null -> Either.Left(NotFound(id))
                     else -> {
-                        if ((maybeView.owner == client && activities.contains(Activities.getOwnView))
+                        if ((client in maybeView.owners && activities.contains(Activities.getOwnView))
                             || activities.contains(Activities.getAnyView)
                         ) Either.Right(maybeView)
                         else Either.Left(NotEnoughPermissions(client))
@@ -179,14 +179,14 @@ class ViewsController(
         maybeView: SimpleView,
         client: String?,
         activities: Set<Activity>
-    ) = ((maybeView.owner == client && activities.contains(Activities.deleteOwnView))
+    ) = ((client in maybeView.owners && activities.contains(Activities.deleteOwnView))
             || activities.contains(Activities.deleteAnyView))
 
     private fun canEditView(
         maybeView: View,
         client: String?,
         activities: Set<Activity>
-    ) = ((maybeView.owner == client && activities.contains(Activities.editOwnView))
+    ) = ((client in maybeView.owners && activities.contains(Activities.editOwnView))
             || activities.contains(Activities.editAnyView))
 
     private fun Pair<ViewMetadata, List<SimpleView>>.withMetadataIfRequested(

@@ -178,7 +178,7 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
             viewsRepo.withState(
                 ViewsState(
                     views = listOf(SimpleView(
-                            viewId, "Test View", "sanxei", false, emptyList(), Game.WOW_CLASSIC, false,
+                            viewId, "Test View", listOf("sanxei"), false, emptyList(), Game.WOW_CLASSIC, false,
                             WowClassicExtraArguments(acceptanceClassicMode, isGuild = true)
                         )),
                     viewEntities = emptyList()
@@ -216,7 +216,7 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                 ViewsState(
                     views = listOf(
                         SimpleView(
-                            wowGuildViewId, "Test View", "sanxei", false, listOf(existingEntity.id), Game.WOW, false
+                            wowGuildViewId, "Test View", listOf("sanxei"), false, listOf(existingEntity.id), Game.WOW, false
                         )
                     ),
                     viewEntities = listOf(ViewEntity(existingEntity.id, wowGuildViewId, null))
@@ -243,7 +243,7 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                 ViewsState(
                     views = listOf(
                         SimpleView(
-                            wowForeverGuildViewId, "Test View", "sanxei", false,
+                            wowForeverGuildViewId, "Test View", listOf("sanxei"), false,
                             tracked.map { it.id }, Game.WOW_FOREVER, false
                         )
                     ),
@@ -353,7 +353,7 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                         SimpleView(
                             viewId,
                             "Test LOL View",
-                            "sanxei",
+                            listOf("sanxei"),
                             false,
                             listOf(entity.id),
                             Game.LOL,
@@ -398,7 +398,7 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                 ViewsState(
                     views = listOf(
                         SimpleView(
-                            viewId, "Test LOL View", "sanxei", false, emptyList(), Game.LOL, false,
+                            viewId, "Test LOL View", listOf("sanxei"), false, emptyList(), Game.LOL, false,
                             lastSyncedAt = OffsetDateTime.now().minusSeconds(10)
                         )
                     ),

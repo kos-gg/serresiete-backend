@@ -98,7 +98,7 @@ class ViewsRoutesTest {
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals(
-            """{"metadata":{"totalCount":1},"records":[{"id":"1","name":"name","owner":"owner","published":true,"entitiesIds":[],"game":"WOW","featured":false}]}""",
+            """{"metadata":{"totalCount":1},"records":[{"id":"1","name":"name","owners":["owner"],"published":true,"entitiesIds":[],"game":"WOW","featured":false}]}""",
             response.bodyAsText()
         )
     }

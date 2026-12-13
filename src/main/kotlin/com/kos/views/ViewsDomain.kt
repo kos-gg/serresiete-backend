@@ -90,7 +90,7 @@ data class GetViewsQuery(
 data class SimpleView(
     val id: String,
     val name: String,
-    val owner: String,
+    val owners: List<String>,
     val published: Boolean,
     val entitiesIds: List<Long>,
     val game: Game,
@@ -104,7 +104,7 @@ data class SimpleView(
 data class View(
     val id: String,
     val name: String,
-    val owner: String,
+    val owners: List<String>,
     val published: Boolean,
     val entities: List<EntityWithAlias>,
     val game: Game,

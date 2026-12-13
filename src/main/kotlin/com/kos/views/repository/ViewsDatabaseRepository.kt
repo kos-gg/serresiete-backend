@@ -13,6 +13,8 @@ import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import com.kos.common.ioTransaction
+import org.jetbrains.exposed.v1.javatime.CurrentTimestampWithTimeZone
+import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import java.time.OffsetDateTime
 
 class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
@@ -33,12 +35,15 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
             Views.batchInsert(initialState.views) {
                 this[Views.id] = it.id
                 this[Views.name] = it.name
-                this[Views.owner] = it.owner
                 this[Views.published] = it.published
                 this[Views.game] = it.game.toString()
                 this[Views.featured] = it.featured
                 this[Views.lastSyncedAt] = it.lastSyncedAt?.toString()
                 this[Views.extraArguments] = it.extraArguments?.let { ea -> json.encodeToString<ViewExtraArguments>(ea) }
+            }
+            ViewOwners.batchInsert(initialState.views.flatMap { view -> view.owners.map { view.id to it } }) {
+                this[ViewOwners.viewId] = it.first
+                this[ViewOwners.owner] = it.second
             }
             ViewEntities.batchInsert(initialState.viewEntities) {
                 this[ViewEntities.viewId] = it.viewId
@@ -52,7 +57,6 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
     object Views : Table("views") {
         val id = varchar("id", 48)
         val name = varchar("name", 128)
-        val owner = varchar("owner", 48)
         val published = bool("published")
         val game = text("game")
         val featured = bool("featured")
@@ -62,11 +66,19 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         override val primaryKey = PrimaryKey(id)
     }
 
-    private fun resultRowToSimpleView(row: ResultRow, entityIds: List<Long>): SimpleView {
+    object ViewOwners : Table("view_owners") {
+        val viewId = varchar("view_id", 48).references(Views.id, onDelete = ReferenceOption.CASCADE)
+        val owner = varchar("owner", 48)
+        val joinedAt = timestampWithTimeZone("joined_at").defaultExpression(CurrentTimestampWithTimeZone)
+
+        override val primaryKey = PrimaryKey(viewId, owner)
+    }
+
+    private fun resultRowToSimpleView(row: ResultRow, entityIds: List<Long>, owners: List<String>): SimpleView {
         return SimpleView(
             row[Views.id],
             row[Views.name],
-            row[Views.owner],
+            owners,
             row[Views.published],
             entityIds,
             Game.fromString(row[Views.game]).getOrThrow(),
@@ -83,9 +95,22 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
             .where { ViewEntities.viewId inList viewIds }
             .map { resultRowToViewEntity(it) }
             .groupBy({ it.viewId }, { it.entityId })
+        val ownersByView = ownersOf(viewIds)
 
-        return rows.map { row -> resultRowToSimpleView(row, entityIdsByView[row[Views.id]] ?: emptyList()) }
+        return rows.map { row ->
+            resultRowToSimpleView(
+                row,
+                entityIdsByView[row[Views.id]] ?: emptyList(),
+                ownersByView[row[Views.id]] ?: emptyList()
+            )
+        }
     }
+
+    private fun ownersOf(viewIds: List<String>): Map<String, List<String>> =
+        ViewOwners.selectAll()
+            .where { ViewOwners.viewId inList viewIds }
+            .orderBy(ViewOwners.joinedAt to SortOrder.ASC, ViewOwners.owner to SortOrder.ASC)
+            .groupBy({ it[ViewOwners.viewId] }, { it[ViewOwners.owner] })
 
     object ViewEntities : Table("view_entities") {
         val entityId = long("entity_id").references(
@@ -123,17 +148,20 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
                 Views.insert {
                     it[Views.id] = id
                     it[Views.name] = name
-                    it[Views.owner] = owner
                     it[published] = true
                     it[Views.game] = game.toString()
                     it[Views.featured] = featured
                     it[Views.extraArguments] =
                         extraArguments?.let { ea -> json.encodeToString<ViewExtraArguments>(ea) }
                 }
+                ViewOwners.insert {
+                    it[viewId] = id
+                    it[ViewOwners.owner] = owner
+                }
             }
             associateEntitiesIdsToViewQuery(entitiesIds, id)
         }
-        return SimpleView(id, name, owner, true, entitiesIds.map { it.first }, game, featured, extraArguments)
+        return SimpleView(id, name, listOf(owner), true, entitiesIds.map { it.first }, game, featured, extraArguments)
     }
 
     override suspend fun edit(
@@ -203,6 +231,23 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         ioTransaction(db) { Views.deleteWhere { Views.id.eq(id) } }
     }
 
+    override suspend fun addOwner(viewId: String, owner: String) {
+        ioTransaction(db) {
+            ViewOwners.insertIgnore {
+                it[ViewOwners.viewId] = viewId
+                it[ViewOwners.owner] = owner
+            }
+        }
+    }
+
+    override suspend fun removeOwner(viewId: String, owner: String): List<String> =
+        ioTransaction(db) {
+            ViewOwners.deleteWhere { (ViewOwners.viewId eq viewId) and (ViewOwners.owner eq owner) }
+            val remainingOwners = ownersOf(listOf(viewId))[viewId] ?: emptyList()
+            if (remainingOwners.isEmpty()) Views.deleteWhere { id eq viewId }
+            remainingOwners
+        }
+
     override suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
         queryViews(owner = null, query)
 
@@ -214,7 +259,9 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         return ioTransaction(db) {
             val featuredCondition = if (featured) Views.featured eq true else null
             val gameCondition = game?.let { Views.game eq it.toString() }
-            val ownerCondition = owner?.let { Views.owner eq it }
+            val ownerCondition = owner?.let {
+                Views.id inSubQuery ViewOwners.select(ViewOwners.viewId).where { ViewOwners.owner eq it }
+            }
 
             val queryWithWhere =
                 Views.selectAll().adjustWhere {
