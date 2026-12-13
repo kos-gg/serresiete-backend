@@ -74,13 +74,13 @@ class ViewsService(
             when (val trackedView = trackingViewOf(request)) {
                 null -> {
                     ensureMaxNumberOfViews(owner, request.game).bind()
-                    saveViewToBeCreatedEvent(owner, request)
+                    saveViewCreation(owner, request)
                 }
 
                 else -> {
                     ensure(owner !in trackedView.owners) { AlreadyViewOwner(trackedView.id) }
                     ensureMaxNumberOfViews(owner, request.game).bind()
-                    saveViewOwnerToBeJoinedEvent(owner, trackedView.id)
+                    saveJoinView(owner, trackedView.id)
                 }
             }
         }
@@ -92,7 +92,7 @@ class ViewsService(
                 ?.let { (_, viewId) -> viewsRepository.get(viewId) }
         else null
 
-    private suspend fun saveViewOwnerToBeJoinedEvent(owner: String, viewId: String): Operation =
+    private suspend fun saveJoinView(owner: String, viewId: String): Operation =
         eventStore.save(
             Event(
                 "/views/$viewId",
@@ -102,7 +102,7 @@ class ViewsService(
             )
         ).copy(resourceId = viewId)
 
-    private suspend fun saveViewToBeCreatedEvent(owner: String, request: ViewRequest): Operation {
+    private suspend fun saveViewCreation(owner: String, request: ViewRequest): Operation {
         val operationId = UUID.randomUUID().toString()
         val viewId = UUID.randomUUID().toString()
         val aggregateRoot = "/views/$viewId"
@@ -180,10 +180,10 @@ class ViewsService(
     }
 
     suspend fun delete(owner: String, viewToDelete: SimpleView): Operation =
-        if (viewToDelete.isGuild && owner in viewToDelete.owners) saveLeave(owner, viewToDelete.id)
-        else saveDeletion(owner, viewToDelete)
+        if (viewToDelete.isGuild && owner in viewToDelete.owners) saveLeaveView(owner, viewToDelete.id)
+        else saveViewDeletion(owner, viewToDelete)
 
-    private suspend fun saveLeave(owner: String, viewId: String): Operation =
+    private suspend fun saveLeaveView(owner: String, viewId: String): Operation =
         eventStore.save(
             Event(
                 "/views/$viewId",
@@ -193,7 +193,7 @@ class ViewsService(
             )
         )
 
-    private suspend fun saveDeletion(owner: String, viewToDelete: SimpleView): Operation {
+    private suspend fun saveViewDeletion(owner: String, viewToDelete: SimpleView): Operation {
         val operationId = UUID.randomUUID().toString()
         val aggregateRoot = "/views/${viewToDelete.id}"
         val event = Event(
