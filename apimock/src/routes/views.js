@@ -18,7 +18,7 @@ const simpleViewJson = (v) => {
   const json = {
     id: v.id,
     name: v.name,
-    owner: v.owner,
+    owners: v.owners,
     published: v.published,
     entitiesIds: v.entities.map((e) => e.id),
     game: v.game,
@@ -47,8 +47,8 @@ module.exports = (store) => {
         return entity ? { ...entityJson(entity), alias } : null;
       })
       .filter(Boolean);
-    const { id, name, owner, published, game, featured, ...rest } = simple;
-    return { id, name, owner, published, entities, game, featured, ...rest };
+    const { id, name, owners, published, game, featured, ...rest } = simple;
+    return { id, name, owners, published, entities, game, featured, ...rest };
   };
 
   // --- Limits and validations (ViewsService) --------------------------------------------------
@@ -59,7 +59,7 @@ module.exports = (store) => {
     return Math.max(...roles.map((r) => ROLE_LIMITS[r][key]));
   };
   const ensureMaxViews = (owner, game) => {
-    const own = [...store.views.values()].filter((v) => v.owner === owner && v.game === game).length;
+    const own = [...store.views.values()].filter((v) => v.owners.includes(owner) && v.game === game).length;
     if (own >= maxFor(owner, 'maxViews')) throw Problems.tooManyViews();
   };
   const ensureMaxEntities = (owner, entities) => {
@@ -94,11 +94,14 @@ module.exports = (store) => {
   const ensureGuildViewPublished = (published) => {
     if (published === false) throw Problems.guildViewMustBePublished();
   };
-  const ensureGuildNotTracked = (game, guild) => {
-    const viewId = store.guildViewId(game, guild);
-    if (viewId) throw Problems.guildAlreadyTracked(viewId);
+  const isGuildView = (view) => view.game !== 'LOL' && !!view.extraArguments?.isGuild;
+  const isOwner = (req, view) => view.owners.includes(req.user.name);
+  // ViewsEventService.existingView: joining or leaving a view deleted meanwhile fails the operation.
+  const existingView = (id) => {
+    const view = store.views.get(id);
+    if (!view) throw new Error(`View ${id} no longer exists`);
+    return view;
   };
-  const isGuildView = (view) => !!view.extraArguments?.isGuild;
 
   // Resolves requests into view entities (unknown characters are skipped, like the backend).
   // A guild view tracks every member of the guild's roster.
@@ -121,6 +124,8 @@ module.exports = (store) => {
   const viewEventData = (v) => ({
     id: v.id, name: v.name, entities: v.entities.map((e) => e.id), published: v.published, game: v.game, featured: v.featured,
   });
+  // ViewToBeDeletedEvent / ViewDeletedEvent: the view's owners when it was deleted.
+  const deletedViewData = (v) => ({ id: v.id, name: v.name, owners: v.owners, ...viewEventData(v) });
 
   const syncView = (viewId) => {
     const view = store.views.get(viewId);
@@ -155,7 +160,7 @@ module.exports = (store) => {
       owner = req.user.name;
     }
     const all = [...store.views.values()].filter(
-      (v) => (!featured || v.featured) && (!game || v.game === game) && (!owner || v.owner === owner)
+      (v) => (!featured || v.featured) && (!game || v.game === game) && (!owner || v.owners.includes(owner))
     );
     const records = limit ? all.slice(((page ?? 1) - 1) * limit, (page ?? 1) * limit) : all;
     const body = { records: records.map(simpleViewJson) };
@@ -165,7 +170,7 @@ module.exports = (store) => {
 
   router.get('/views/:id', (req, res) => {
     const view = getView(req.params.id);
-    if (!((view.owner === req.user.name && can(req, A.getOwnView)) || can(req, A.getAnyView))) throw Problems.forbidden();
+    if (!((isOwner(req, view) && can(req, A.getOwnView)) || can(req, A.getAnyView))) throw Problems.forbidden();
     res.json(viewJson(view));
   });
 
@@ -190,14 +195,31 @@ module.exports = (store) => {
     ensure(req, A.createViews);
     if (request.featured && !can(req, A.featureView)) throw Problems.cantFeatureView();
     const owner = req.user.name;
-    ensureMaxViews(owner, request.game);
     ensureMaxEntities(owner, request.entities);
     ensureEntities(request.entities, request.game);
     ensureRequest(request);
     const isGuild = request.game !== 'LOL' && !!request.extraArguments?.isGuild;
-    if (isGuild) {
-      ensureGuildViewPublished(request.published);
-      ensureGuildNotTracked(request.game, withMode(request.entities[0], request.extraArguments?.mode));
+    if (isGuild) ensureGuildViewPublished(request.published);
+    const trackingView = isGuild
+      ? store.views.get(store.guildViewId(request.game, withMode(request.entities[0], request.extraArguments?.mode)))
+      : null;
+    if (trackingView?.owners.includes(owner)) throw Problems.alreadyViewOwner(trackingView.id);
+    ensureMaxViews(owner, request.game);
+
+    // Joining a guild's view: the user becomes one more of its owners.
+    if (trackingView) {
+      return res.json(startOperation(store, {
+        type: 'viewOwnerToBeJoined',
+        data: { id: trackingView.id, owner },
+        aggregateRoot: `/views/${trackingView.id}`,
+        owner,
+        resourceId: trackingView.id,
+        apply: () => {
+          const view = existingView(trackingView.id);
+          if (!view.owners.includes(owner)) view.owners = [...view.owners, owner];
+          return ['viewOwnerJoined', { id: view.id, owner }];
+        },
+      }));
     }
 
     const viewId = crypto.randomUUID();
@@ -217,7 +239,7 @@ module.exports = (store) => {
         store.views.set(viewId, {
           id: viewId,
           name: request.name,
-          owner,
+          owners: [owner],
           published: request.published,
           featured: request.featured,
           game: request.game,
@@ -233,18 +255,19 @@ module.exports = (store) => {
   });
 
   const canEdit = (req, view) =>
-    (view.owner === req.user.name && can(req, A.editOwnView)) || can(req, A.editAnyView);
+    (isOwner(req, view) && can(req, A.editOwnView)) || can(req, A.editAnyView);
 
   router.put('/views/:id', (req, res) => {
     const request = receive(req, schemas.viewRequest);
     request.entities = request.entities.map(normalize).map(trimAlias);
     const view = getView(req.params.id);
     if (!canEdit(req, view)) throw Problems.forbidden();
+    // A guild view's roster comes from the guild and its name is the one it was created with: no PUT, even for admins.
+    if (isGuildView(view)) throw Problems.guildViewNotEditable();
     if (view.featured !== request.featured && !can(req, A.featureView)) throw Problems.cantFeatureView();
     ensureMaxEntities(req.user.name, request.entities);
     ensureEntities(request.entities, request.game);
     ensureSurnames(request.entities);
-    if (isGuildView(view)) ensureGuildViewPublished(request.published);
 
     res.json(startOperation(store, {
       type: 'viewToBeEdited',
@@ -271,6 +294,7 @@ module.exports = (store) => {
     if (request.entities) request.entities = request.entities.map(normalize).map(trimAlias);
     const view = getView(req.params.id);
     if (!canEdit(req, view)) throw Problems.forbidden();
+    if (isGuildView(view) && (request.name != null || request.entities != null)) throw Problems.guildViewNotEditable();
     if (request.featured != null && !can(req, A.featureView)) throw Problems.cantFeatureView();
     ensureMaxEntities(req.user.name, request.entities);
     ensureEntities(request.entities, request.game);
@@ -302,17 +326,37 @@ module.exports = (store) => {
 
   router.delete('/views/:id', (req, res) => {
     const view = getView(req.params.id);
-    const allowed = (view.owner === req.user.name && can(req, A.deleteOwnView)) || can(req, A.deleteAnyView);
+    const allowed = (isOwner(req, view) && can(req, A.deleteOwnView)) || can(req, A.deleteAnyView);
     if (!allowed) throw Problems.forbidden();
+    const owner = req.user.name;
+    // An owner deleting a guild view leaves it; the view is deleted when its last owner leaves.
+    if (isGuildView(view) && isOwner(req, view)) {
+      return res.json(startOperation(store, {
+        type: 'viewOwnerToBeLeft',
+        data: { id: view.id, owner },
+        aggregateRoot: `/views/${view.id}`,
+        owner,
+        apply: () => {
+          const current = existingView(view.id);
+          const remainingOwners = current.owners.filter((o) => o !== owner);
+          if (remainingOwners.length > 0) {
+            current.owners = remainingOwners;
+            return ['viewOwnerLeft', { id: current.id, owner }];
+          }
+          store.views.delete(current.id);
+          return ['viewDeleted', deletedViewData(current)];
+        },
+      }));
+    }
     res.json(startOperation(store, {
       type: 'viewToBeDeleted',
-      data: { ...viewEventData(view), owner: view.owner },
+      data: deletedViewData(view),
       aggregateRoot: `/views/${view.id}`,
-      owner: req.user.name,
+      owner,
       // viewDeleted completes the operation; entities stay tracked, like the backend.
       apply: () => {
         store.views.delete(view.id);
-        return ['viewDeleted', { ...viewEventData(view), owner: view.owner }];
+        return ['viewDeleted', deletedViewData(view)];
       },
     }));
   });

@@ -25,12 +25,16 @@ const EVENT_CLASSES = {
   viewPatched: 'ViewPatchedEventEvent',
   viewToBeDeleted: 'ViewToBeDeletedEvent',
   viewDeleted: 'ViewDeletedEvent',
+  viewOwnerToBeJoined: 'ViewOwnerToBeJoinedEvent',
+  viewOwnerJoined: 'ViewOwnerJoinedEvent',
+  viewOwnerToBeLeft: 'ViewOwnerToBeLeftEvent',
+  viewOwnerLeft: 'ViewOwnerLeftEvent',
   requestToBeSynced: 'RequestToBeSynced',
   operationFailed: 'OperationFailedEvent',
   viewSyncCompleted: 'ViewSyncCompletedEvent',
   entitySyncCompleted: 'EntitySyncCompletedEvent',
 };
-const COMPLETION_EVENTS = ['viewSyncCompleted', 'viewDeleted', 'entitySyncCompleted'];
+const COMPLETION_EVENTS = ['viewSyncCompleted', 'viewDeleted', 'viewOwnerJoined', 'viewOwnerLeft', 'entitySyncCompleted'];
 
 const enumName = (eventType) => eventType.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase();
 

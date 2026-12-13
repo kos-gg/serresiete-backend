@@ -11,7 +11,12 @@ import acceptance.newEntityRow
 import acceptance.toGame
 import acceptance.viewExtraArguments
 import acceptance.viewExtraArgumentsJson
+import com.kos.entities.groups.WowGuild
 import com.kos.views.Game
+import com.kos.views.SimpleView
+import com.kos.views.WowExtraArguments
+import com.kos.views.repository.ViewsState
+import java.util.UUID
 import com.kos.views.ViewPatchRequest
 import com.kos.views.ViewRequest
 import com.kos.views.repository.ViewsDatabaseRepository
@@ -205,6 +210,42 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
                 assertEquals(members, viewsRepo.get(scenarioVariables.viewId!!)!!.entitiesIds.size)
                 assertEquals(listOf(scenarioVariables.viewId), guildsRepo.getTracked(Game.WOW_FOREVER).map { it.second })
             }
+        }
+    }
+
+    @Given("a WOW guild view for {string} owned by {string}")
+    fun wowGuildViewOwnedBy(guildName: String, owners: String) {
+        val viewId = UUID.randomUUID().toString()
+        val guildView = SimpleView(
+            viewId, guildName, owners.split(",").map { it.trim() }, true, listOf(), Game.WOW, false,
+            WowExtraArguments(isGuild = true)
+        )
+        runBlocking {
+            ViewsDatabaseRepository(db).withState(ViewsState(listOf(guildView), listOf()))
+            WowGuildsDatabaseRepository(db).insert(
+                WowGuild(guildName.lowercase(), "twisting-nether", "eu", 999L), viewId, Game.WOW
+            )
+        }
+        scenarioVariables.game = Game.WOW
+        scenarioVariables.viewId = viewId
+    }
+
+    @Then("the operation is on the first guild view")
+    fun operationIsOnFirstGuildView() {
+        assertEquals(firstGuildViewId, scenarioVariables.viewId)
+    }
+
+    @Then("the guild view is owned by {string}")
+    fun guildViewIsOwnedBy(owners: String) {
+        val view = runBlocking { ViewsDatabaseRepository(db).get(scenarioVariables.viewId!!) }
+        assertEquals(owners.split(",").map { it.trim() }, view?.owners)
+    }
+
+    @Then("the guild view no longer exists")
+    fun guildViewNoLongerExists() {
+        runBlocking {
+            assertEquals(null, ViewsDatabaseRepository(db).get(scenarioVariables.viewId!!))
+            assertEquals(listOf(), WowGuildsDatabaseRepository(db).getTracked(Game.WOW))
         }
     }
 

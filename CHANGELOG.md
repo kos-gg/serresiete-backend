@@ -6,7 +6,8 @@
 
 - **Views have owners**: a view can have several owners. Every view response (`GET /api/views`, `GET /api/views/{id}`
   and the lists of own views) answers `owners: ["..."]` instead of `owner: "..."`. Existing views keep their owner as
-  their only owner, and any of a view's owners can see, edit and delete it as its owner could before.
+  their only owner, and any of a view's owners can see, edit and delete it as its owner could before, except guild
+  views, which nobody edits and whose owners leave them instead of deleting them (below).
 - **Joining a guild view**: `POST /api/views` of a guild that already has a view no longer answers `409`
   `GUILD_ALREADY_TRACKED`: it adds the user as one more owner of that view and answers the same `Operation` as a
   creation, with `resourceId` the id of the existing view. Joining counts towards the user's maximum number of views

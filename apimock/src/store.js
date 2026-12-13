@@ -77,7 +77,7 @@ class Store {
     this.views.set(v.id, {
       id: v.id,
       name: v.name,
-      owner: v.owner,
+      owners: v.owners ?? [v.owner],
       published: v.published,
       featured: v.featured,
       game: v.game,

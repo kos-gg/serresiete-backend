@@ -17,13 +17,14 @@ import com.kos.entities.domain.LolEntityRequest
 import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.repository.EntitiesDatabaseRepository
 import com.kos.eventsourcing.events.Event
-import com.kos.eventsourcing.events.EventType
 import com.kos.eventsourcing.events.RequestToBeSynced
 import com.kos.eventsourcing.events.ViewCreatedEvent
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
 import com.kos.sources.wowforever.itemlevels.WowForeverItemLevelDatabaseRepository
 import com.kos.sources.wowforever.media.WowForeverMediaDatabaseRepository
 import com.kos.sources.wowforever.media.WowForeverMediaKind
+import com.kos.operations.OperationStatusType
+import com.kos.operations.OperationsService
 import com.kos.views.Game
 import com.kos.views.WowClassicExtraArguments
 import io.cucumber.java.en.And
@@ -263,11 +264,10 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
         val operationId = requireNotNull(scenarioVariables.operationId) { "No operationId in scenario" }
         runBlocking {
             val events = eventStore.getEventsByOperationId(operationId)
-            val completionEventTypes =
-                setOf(EventType.VIEW_SYNC_COMPLETED, EventType.VIEW_DELETED, EventType.ENTITY_SYNC_COMPLETED)
-            assertTrue(
-                events.any { it.event.eventData.eventType in completionEventTypes },
-                "Expected completion event for operation $operationId but found: ${events.map { it.event.eventData.eventType }}"
+            assertEquals(
+                OperationStatusType.COMPLETED,
+                OperationsService(eventStore).getOperationStatus(operationId, null)?.status,
+                "Expected operation $operationId to be completed but found: ${events.map { it.event.eventData.eventType }}"
             )
         }
     }
