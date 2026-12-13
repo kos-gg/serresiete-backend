@@ -2,19 +2,16 @@ package com.kos.views.repository
 
 import com.kos.common.fold
 import com.kos.common.getOrThrow
+import com.kos.common.ioTransaction
 import com.kos.entities.repository.EntitiesDatabaseRepository.Entities
 import com.kos.views.*
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.jetbrains.exposed.v1.core.*
-import org.jetbrains.exposed.v1.jdbc.*
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.inList
-import com.kos.common.ioTransaction
 import org.jetbrains.exposed.v1.javatime.CurrentTimestampWithTimeZone
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
+import org.jetbrains.exposed.v1.jdbc.*
 import java.time.OffsetDateTime
 
 class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
@@ -39,7 +36,8 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
                 this[Views.game] = it.game.toString()
                 this[Views.featured] = it.featured
                 this[Views.lastSyncedAt] = it.lastSyncedAt?.toString()
-                this[Views.extraArguments] = it.extraArguments?.let { ea -> json.encodeToString<ViewExtraArguments>(ea) }
+                this[Views.extraArguments] =
+                    it.extraArguments?.let { ea -> json.encodeToString<ViewExtraArguments>(ea) }
             }
             ViewOwners.batchInsert(initialState.views.flatMap { view -> view.owners.map { view.id to it } }) {
                 this[ViewOwners.viewId] = it.first
@@ -243,9 +241,8 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
     override suspend fun removeOwner(viewId: String, owner: String): List<String> =
         ioTransaction(db) {
             ViewOwners.deleteWhere { (ViewOwners.viewId eq viewId) and (ViewOwners.owner eq owner) }
-            val remainingOwners = ownersOf(listOf(viewId))[viewId] ?: emptyList()
-            if (remainingOwners.isEmpty()) Views.deleteWhere { id eq viewId }
-            remainingOwners
+            ownersOf(listOf(viewId))[viewId].orEmpty()
+                .also { remainingOwners -> if (remainingOwners.isEmpty()) Views.deleteWhere { id eq viewId } }
         }
 
     override suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =

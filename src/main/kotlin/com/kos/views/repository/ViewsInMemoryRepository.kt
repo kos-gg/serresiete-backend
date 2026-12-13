@@ -24,7 +24,8 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         featured: Boolean,
         extraArguments: ViewExtraArguments?
     ): SimpleView {
-        val simpleView = SimpleView(id, name, listOf(owner), true, entitiesIds.map { it.first }, game, featured, extraArguments)
+        val simpleView =
+            SimpleView(id, name, listOf(owner), true, entitiesIds.map { it.first }, game, featured, extraArguments)
         views.add(simpleView)
         entitiesIds.forEach { viewEntities.add(ViewEntity(it.first, id, it.second)) }
         return simpleView

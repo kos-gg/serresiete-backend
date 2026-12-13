@@ -1,40 +1,14 @@
 package com.kos.eventsourcing
 
 import com.kos.entities.domain.WowEntityRequest
-import com.kos.eventsourcing.events.Event
-import com.kos.eventsourcing.events.EventData
-import com.kos.eventsourcing.events.EventError
-import com.kos.eventsourcing.events.EventType
-import com.kos.eventsourcing.events.OperationFailedEvent
-import com.kos.eventsourcing.events.EventWithVersion
-import com.kos.eventsourcing.events.GetOperationsQuery
-import com.kos.eventsourcing.events.OperationSummary
-import com.kos.eventsourcing.events.RequestToBeSynced
-import com.kos.eventsourcing.events.NewEventsListener
-import com.kos.eventsourcing.events.NewEventsSignal
-import com.kos.eventsourcing.events.ViewCreatedEvent
-import com.kos.eventsourcing.events.ViewEditedEvent
-import com.kos.eventsourcing.events.ViewDeletedEvent
-import com.kos.eventsourcing.events.ViewPatchedEvent
-import com.kos.eventsourcing.events.ViewSyncCompletedEvent
-import com.kos.eventsourcing.events.ViewToBeDeletedEvent
-import com.kos.eventsourcing.events.ViewToBeCreatedEvent
-import com.kos.eventsourcing.events.ViewOwnerJoinedEvent
-import com.kos.eventsourcing.events.ViewOwnerLeftEvent
-import com.kos.eventsourcing.events.ViewOwnerToBeJoinedEvent
-import com.kos.eventsourcing.events.ViewOwnerToBeLeftEvent
+import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.views.Game
 import com.kos.views.ViewsTestHelper.basicSimpleWowView
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.joinAll
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.*
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.flywaydb.core.Flyway
@@ -91,8 +65,10 @@ abstract class EventStoreTest {
                 basicSimpleWowView.featured,
                 null
             )
-            val event1 = EventWithVersion(1, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
-            val event2 = EventWithVersion(2, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
+            val event1 =
+                EventWithVersion(1, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
+            val event2 =
+                EventWithVersion(2, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
             val storeWithEvents = store.withState(listOf(event1, event2))
             val expected = listOf(event1, event2)
 
@@ -113,8 +89,10 @@ abstract class EventStoreTest {
                 basicSimpleWowView.featured,
                 null
             )
-            val event1 = EventWithVersion(1, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
-            val event2 = EventWithVersion(2, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
+            val event1 =
+                EventWithVersion(1, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
+            val event2 =
+                EventWithVersion(2, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
             val storeWithEvents = store.withState(listOf(event1, event2))
             val expected = listOf(event2)
 
@@ -159,7 +137,8 @@ abstract class EventStoreTest {
                 basicSimpleWowView.featured,
                 null
             )
-            val event1 = EventWithVersion(1, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
+            val event1 =
+                EventWithVersion(1, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
             val storeWithEvents = store.withState(listOf(event1))
 
             assertEquals(emptyList(), storeWithEvents.getEventsByOperationId("unknown-op"))
@@ -213,6 +192,7 @@ abstract class EventStoreTest {
             assertEquals(2, remaining.single().version)
         }
     }
+
     @Test
     fun `failed events keep the error of the event that failed`() {
         runBlocking {
@@ -226,7 +206,8 @@ abstract class EventStoreTest {
                 basicSimpleWowView.featured,
                 null
             )
-            val failed = EventWithVersion(1, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
+            val failed =
+                EventWithVersion(1, Event("/credentials/client1", UUID.randomUUID().toString(), payload, "client1"))
 
             store.saveFailedEvent(failed, "boom")
 
@@ -264,7 +245,10 @@ abstract class EventStoreTest {
         runBlocking {
             val events = listOf(
                 EventWithVersion(1, Event("/views/view-1", "op", ViewSyncCompletedEvent("view-1"), "client1")),
-                EventWithVersion(2, Event("/views/view-1", "op", ViewSyncCompletedEvent("view-1"), "client1", causedBy = 1))
+                EventWithVersion(
+                    2,
+                    Event("/views/view-1", "op", ViewSyncCompletedEvent("view-1"), "client1", causedBy = 1)
+                )
             )
 
             assertEquals(events, store.withState(events).state())
@@ -285,9 +269,21 @@ abstract class EventStoreTest {
     fun `operations are summarized from their events, newest first`() {
         runBlocking {
             val request = WowEntityRequest("sanxei", "eu", "silvermoon")
-            saveOperationEvent("view-op", ViewToBeDeletedEvent("view-1", "name", listOf("client1"), listOf(), false, Game.WOW, false))
-            saveOperationEvent("entity-op", RequestToBeSynced(request, Game.WOW), aggregateRoot = "/entity/3", owner = "client2")
-            saveOperationEvent("view-op", ViewDeletedEvent("view-1", "name", listOf("client1"), listOf(), false, Game.WOW, false), causedBy = 1)
+            saveOperationEvent(
+                "view-op",
+                ViewToBeDeletedEvent("view-1", "name", listOf("client1"), listOf(), false, Game.WOW, false)
+            )
+            saveOperationEvent(
+                "entity-op",
+                RequestToBeSynced(request, Game.WOW),
+                aggregateRoot = "/entity/3",
+                owner = "client2"
+            )
+            saveOperationEvent(
+                "view-op",
+                ViewDeletedEvent("view-1", "name", listOf("client1"), listOf(), false, Game.WOW, false),
+                causedBy = 1
+            )
             saveOperationEvent("view-op", OperationFailedEvent("view-op"), causedBy = 1)
 
             val (totalCount, operations) = store.getOperations(allOperations)
@@ -318,8 +314,18 @@ abstract class EventStoreTest {
     @Test
     fun `operations can be filtered by owner, aggregate root prefix and operation id`() {
         runBlocking {
-            saveOperationEvent("op-1", ViewSyncCompletedEvent("view-1"), aggregateRoot = "/views/view-1", owner = "client1")
-            saveOperationEvent("op-2", ViewSyncCompletedEvent("view-2"), aggregateRoot = "/views/view-2", owner = "client2")
+            saveOperationEvent(
+                "op-1",
+                ViewSyncCompletedEvent("view-1"),
+                aggregateRoot = "/views/view-1",
+                owner = "client1"
+            )
+            saveOperationEvent(
+                "op-2",
+                ViewSyncCompletedEvent("view-2"),
+                aggregateRoot = "/views/view-2",
+                owner = "client2"
+            )
             saveOperationEvent("op-3", ViewSyncCompletedEvent("view-3"), aggregateRoot = "/entity/3", owner = "client1")
 
             suspend fun ids(query: GetOperationsQuery) = store.getOperations(query).second.map { it.id }
@@ -335,7 +341,13 @@ abstract class EventStoreTest {
     @Test
     fun `operations are paged and counted ignoring the paging`() {
         runBlocking {
-            (1..5).forEach { saveOperationEvent("op-$it", ViewSyncCompletedEvent("view-$it"), owner = if (it == 5) "client2" else "client1") }
+            (1..5).forEach {
+                saveOperationEvent(
+                    "op-$it",
+                    ViewSyncCompletedEvent("view-$it"),
+                    owner = if (it == 5) "client2" else "client1"
+                )
+            }
 
             val (totalCount, operations) = store.getOperations(
                 GetOperationsQuery("client1", null, null, page = 2, limit = 3, includeMetadata = true)
@@ -353,7 +365,10 @@ abstract class EventStoreTest {
     @Test
     fun `the events of an operation come in version order with their cause and data`() {
         runBlocking {
-            saveOperationEvent("op", ViewToBeDeletedEvent("view-1", "name", listOf("client1"), listOf(), false, Game.WOW, false))
+            saveOperationEvent(
+                "op",
+                ViewToBeDeletedEvent("view-1", "name", listOf("client1"), listOf(), false, Game.WOW, false)
+            )
             saveOperationEvent("other-op", ViewSyncCompletedEvent("view-2"))
             saveOperationEvent("op", ViewSyncCompletedEvent("view-1"), causedBy = 1)
 
@@ -493,7 +508,8 @@ class EventStoreDatabaseTest : EventStoreTest() {
                     it[operationId] = "op"
                     it[owner] = "client1"
                     it[eventType] = EventType.OPERATION_FAILED.toString()
-                    it[data] = """{"type":"com.kos.eventsourcing.events.OperationFailedEvent","operationId":"op","reason":"old"}"""
+                    it[data] =
+                        """{"type":"com.kos.eventsourcing.events.OperationFailedEvent","operationId":"op","reason":"old"}"""
                     it[timestamp] = OffsetDateTime.now()
                 }
             }
@@ -535,7 +551,13 @@ class EventStoreDatabaseTest : EventStoreTest() {
     private val unreadableData =
         """{"type":"com.kos.eventsourcing.events.RequestToBeSynced","request":{"type":"com.kos.entities.WowEntityRequest","name":"x"},"game":"WOW"}"""
 
-    private suspend fun insertRawEvent(version: Long, operationId: String, type: EventType, json: String, owner: String = "client1") =
+    private suspend fun insertRawEvent(
+        version: Long,
+        operationId: String,
+        type: EventType,
+        json: String,
+        owner: String = "client1"
+    ) =
         suspendTransaction(db) {
             EventStoreDatabase.Events.insert {
                 it[EventStoreDatabase.Events.version] = version
@@ -552,7 +574,12 @@ class EventStoreDatabaseTest : EventStoreTest() {
     fun `an event that cannot be read is skipped instead of blocking the ones after it`() {
         runBlocking {
             insertRawEvent(100, "op", EventType.REQUEST_TO_BE_SYNCED, unreadableData)
-            insertRawEvent(101, "other-op", EventType.OPERATION_FAILED, """{"type":"com.kos.eventsourcing.events.OperationFailedEvent","operationId":"other-op"}""")
+            insertRawEvent(
+                101,
+                "other-op",
+                EventType.OPERATION_FAILED,
+                """{"type":"com.kos.eventsourcing.events.OperationFailedEvent","operationId":"other-op"}"""
+            )
 
             assertEquals(listOf(101L), store.getEvents(99).map { it.version }.toList())
         }
@@ -576,7 +603,15 @@ class EventStoreDatabaseTest : EventStoreTest() {
             assertEquals(unreadableData, skipped.data)
             assertTrue(skipped.reason.contains("com.kos.entities.WowEntityRequest"))
             assertEquals(
-                listOf(Event("/credentials/client1", "op", OperationFailedEvent("op"), owner = "client1", causedBy = 100)),
+                listOf(
+                    Event(
+                        "/credentials/client1",
+                        "op",
+                        OperationFailedEvent("op"),
+                        owner = "client1",
+                        causedBy = 100
+                    )
+                ),
                 store.getEventsByOperationId("op").map { it.event }
             )
         }

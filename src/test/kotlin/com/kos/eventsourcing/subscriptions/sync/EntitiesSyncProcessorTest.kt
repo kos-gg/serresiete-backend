@@ -1,6 +1,5 @@
 package com.kos.eventsourcing.subscriptions.sync
 
-import org.mockito.Mockito.mock
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
 import com.kos.entities.EntitiesService
@@ -25,6 +24,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito
+import org.mockito.Mockito.mock
 import kotlin.test.Test
 
 class EntitiesSyncProcessorTest {
@@ -39,7 +39,15 @@ class EntitiesSyncProcessorTest {
             val charactersFromDeletedView: List<Long> = listOf(1, 2, 3)
             val expectedRemainingCharacters: List<Long> = listOf(1, 4, 5)
             val wowClassicRemainingView =
-                SimpleView("1", "wowClassicView", listOf("owner"), true, expectedRemainingCharacters, Game.WOW_CLASSIC, true)
+                SimpleView(
+                    "1",
+                    "wowClassicView",
+                    listOf("owner"),
+                    true,
+                    expectedRemainingCharacters,
+                    Game.WOW_CLASSIC,
+                    true
+                )
             val viewsRepository = ViewsInMemoryRepository().withState(
                 ViewsState(
                     listOf(wowClassicRemainingView),
@@ -103,7 +111,8 @@ class EntitiesSyncProcessorTest {
         runBlocking {
             val service = mockk<EntitiesService>()
             coEvery { service.getViewsFromEntity(1, Game.WOW_CLASSIC) } throws IllegalStateException("database is down")
-            val eventData = ViewDeletedEvent("deleted", "name", listOf("owner"), listOf(1), true, Game.WOW_CLASSIC, false)
+            val eventData =
+                ViewDeletedEvent("deleted", "name", listOf("owner"), listOf(1), true, Game.WOW_CLASSIC, false)
             val eventWithVersion = EventWithVersion(1L, Event(aggregateRoot, ViewsTestHelper.id, eventData, "owner"))
 
             assertThrows<IllegalStateException> {

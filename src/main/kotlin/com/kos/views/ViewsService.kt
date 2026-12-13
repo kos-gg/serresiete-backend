@@ -10,15 +10,7 @@ import com.kos.credentials.CredentialsService
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.domain.Data
 import com.kos.entities.EntitiesService
-import com.kos.entities.domain.EntityRequest
-import com.kos.entities.domain.WithAlias
-import com.kos.entities.domain.hasSurname
-import com.kos.entities.domain.hasValidAlias
-import com.kos.entities.domain.hasValidRegion
-import com.kos.entities.domain.missesSurname
-import com.kos.entities.domain.EntityWithAlias
-import com.kos.entities.domain.belongsTo
-import com.kos.entities.domain.withAlias
+import com.kos.entities.domain.*
 import com.kos.entities.groups.GroupsService
 import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.events.repository.EventStore
@@ -79,11 +71,18 @@ class ViewsService(
             ensureAliases(request.entities).bind()
             ensureRequest(request).bind()
 
-            val trackingView = trackingViewOf(request)
-            trackingView?.let { ensure(owner !in it.owners) { AlreadyViewOwner(it.id) } }
-            ensureMaxNumberOfViews(owner, request.game).bind()
+            when (val trackedView = trackingViewOf(request)) {
+                null -> {
+                    ensureMaxNumberOfViews(owner, request.game).bind()
+                    saveViewToBeCreatedEvent(owner, request)
+                }
 
-            trackingView?.let { saveJoin(owner, it.id) } ?: saveCreation(owner, request)
+                else -> {
+                    ensure(owner !in trackedView.owners) { AlreadyViewOwner(trackedView.id) }
+                    ensureMaxNumberOfViews(owner, request.game).bind()
+                    saveViewOwnerToBeJoinedEvent(owner, trackedView.id)
+                }
+            }
         }
     }
 
@@ -93,12 +92,17 @@ class ViewsService(
                 ?.let { (_, viewId) -> viewsRepository.get(viewId) }
         else null
 
-    private suspend fun saveJoin(owner: String, viewId: String): Operation =
+    private suspend fun saveViewOwnerToBeJoinedEvent(owner: String, viewId: String): Operation =
         eventStore.save(
-            Event("/views/$viewId", UUID.randomUUID().toString(), owner = owner, eventData = ViewOwnerToBeJoinedEvent(viewId, owner))
+            Event(
+                "/views/$viewId",
+                UUID.randomUUID().toString(),
+                owner = owner,
+                eventData = ViewOwnerToBeJoinedEvent(viewId, owner)
+            )
         ).copy(resourceId = viewId)
 
-    private suspend fun saveCreation(owner: String, request: ViewRequest): Operation {
+    private suspend fun saveViewToBeCreatedEvent(owner: String, request: ViewRequest): Operation {
         val operationId = UUID.randomUUID().toString()
         val viewId = UUID.randomUUID().toString()
         val aggregateRoot = "/views/$viewId"
@@ -181,7 +185,12 @@ class ViewsService(
 
     private suspend fun saveLeave(owner: String, viewId: String): Operation =
         eventStore.save(
-            Event("/views/$viewId", UUID.randomUUID().toString(), owner = owner, eventData = ViewOwnerToBeLeftEvent(viewId, owner))
+            Event(
+                "/views/$viewId",
+                UUID.randomUUID().toString(),
+                owner = owner,
+                eventData = ViewOwnerToBeLeftEvent(viewId, owner)
+            )
         )
 
     private suspend fun saveDeletion(owner: String, viewToDelete: SimpleView): Operation {

@@ -1,20 +1,12 @@
 package acceptance.steps
 
-import acceptance.MockConfig
-import acceptance.ScenarioVariables
-import acceptance.SharedInfrastructure
-import acceptance.WowRosterMember
-import acceptance.acceptanceClassicMode
+import acceptance.*
 import arrow.core.getOrElse
 import com.kos.auth.Authorization
 import com.kos.auth.repository.AuthDatabaseRepository
 import com.kos.common.getOrThrow
 import com.kos.datacache.repository.DataCacheDatabaseRepository
-import com.kos.entities.domain.LolEnrichedEntityRequest
-import com.kos.entities.domain.LolEntity
-import com.kos.entities.domain.WowEntityRequest
-import com.kos.entities.domain.WowForeverEntity
-import com.kos.entities.domain.WowForeverEntityRequest
+import com.kos.entities.domain.*
 import com.kos.entities.groups.WowForeverGuild
 import com.kos.entities.groups.WowGuild
 import com.kos.entities.groups.repository.WowGuildsDatabaseRepository
@@ -35,20 +27,16 @@ import io.cucumber.java.en.And
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
 import io.ktor.client.call.*
-import io.ktor.client.statement.*
 import io.ktor.client.request.*
+import io.ktor.client.statement.*
 import io.ktor.http.*
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.*
 import java.time.OffsetDateTime
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 
 class TasksSteps(private val scenarioVariables: ScenarioVariables) {
 
@@ -177,14 +165,20 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
         runBlocking {
             viewsRepo.withState(
                 ViewsState(
-                    views = listOf(SimpleView(
+                    views = listOf(
+                        SimpleView(
                             viewId, "Test View", listOf("sanxei"), false, emptyList(), Game.WOW_CLASSIC, false,
                             WowClassicExtraArguments(acceptanceClassicMode, isGuild = true)
-                        )),
+                        )
+                    ),
                     viewEntities = emptyList()
                 )
             )
-            guildsRepo.insert(WowGuild(guildName, realm, region, 12345, acceptanceClassicMode), viewId, Game.WOW_CLASSIC)
+            guildsRepo.insert(
+                WowGuild(guildName, realm, region, 12345, acceptanceClassicMode),
+                viewId,
+                Game.WOW_CLASSIC
+            )
         }
     }
 
@@ -203,7 +197,12 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
         val existingEntity = runBlocking {
             entitiesRepo.insert(
                 listOf(
-                    WowEntityRequest(wowGuildExistingMemberName, wowGuildRegion, wowGuildRealm, wowGuildExistingMemberBlizzardId),
+                    WowEntityRequest(
+                        wowGuildExistingMemberName,
+                        wowGuildRegion,
+                        wowGuildRealm,
+                        wowGuildExistingMemberBlizzardId
+                    ),
                     WowEntityRequest("Kakarona", wowGuildRegion, wowGuildRealm, 203)
                 ), Game.WOW
             )
@@ -216,7 +215,13 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                 ViewsState(
                     views = listOf(
                         SimpleView(
-                            wowGuildViewId, "Test View", listOf("sanxei"), false, listOf(existingEntity.id), Game.WOW, false
+                            wowGuildViewId,
+                            "Test View",
+                            listOf("sanxei"),
+                            false,
+                            listOf(existingEntity.id),
+                            Game.WOW,
+                            false
                         )
                     ),
                     viewEntities = listOf(ViewEntity(existingEntity.id, wowGuildViewId, null))

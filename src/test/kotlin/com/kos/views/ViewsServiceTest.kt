@@ -1,23 +1,9 @@
 package com.kos.views
 
+import arrow.core.Either
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
-import com.kos.common.error.EntitiesDoNotMatchGame
-import com.kos.common.error.ClassicModeRequired
-import com.kos.common.error.ExtraArgumentsWrongType
-import com.kos.common.error.GuildSurnameNotAllowed
-import com.kos.common.error.GuildViewMoreThanOneEntity
-import com.kos.common.error.MissingSurname
-import com.kos.common.error.InvalidRegion
-import com.kos.common.error.AliasTooLong
-import com.kos.entities.domain.WowForeverEntityRequest
-import com.kos.common.error.TooMuchEntities
-import com.kos.common.error.TooMuchViews
-import com.kos.common.error.AlreadyViewOwner
-import com.kos.common.error.UserWithoutRoles
-import com.kos.common.error.CreateViewError
-import com.kos.common.error.GuildViewMustBePublished
-import arrow.core.Either
+import com.kos.common.error.*
 import com.kos.credentials.Credentials
 import com.kos.credentials.CredentialsService
 import com.kos.credentials.CredentialsTestHelper.emptyCredentialsInitialState
@@ -26,11 +12,11 @@ import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.datacache.DataCache
 import com.kos.datacache.DataCacheService
-import com.kos.datacache.domain.Data
 import com.kos.datacache.RiotMockHelper.anotherRiotData
 import com.kos.datacache.RiotMockHelper.riotData
 import com.kos.datacache.TestHelper.anotherLolDataCache
 import com.kos.datacache.TestHelper.lolDataCache
+import com.kos.datacache.domain.Data
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
@@ -38,13 +24,13 @@ import com.kos.entities.EntitiesTestHelper.basicLolEntity2
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
 import com.kos.entities.EntitiesTestHelper.basicWowRequest2
 import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
-import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.EntityResolverProvider
-import com.kos.entities.domain.EntityRequest
-import com.kos.entities.domain.EntityWithAlias
-import com.kos.entities.domain.LolEntityRequest
-import com.kos.entities.domain.WowEntityRequest
-import com.kos.entities.domain.withAlias
+import com.kos.entities.domain.*
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.repository.GroupsState
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.*
@@ -63,17 +49,12 @@ import com.kos.views.ViewsTestHelper.name
 import com.kos.views.ViewsTestHelper.owner
 import com.kos.views.ViewsTestHelper.published
 import com.kos.views.repository.ViewsInMemoryRepository
-import com.kos.entities.groups.GroupsService
-import com.kos.entities.groups.WowForeverGuild
-import com.kos.entities.groups.WowGuild
-import com.kos.entities.groups.repository.GroupsState
-import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import com.kos.views.repository.ViewsState
 import io.mockk.InternalPlatformDsl.toStr
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
-import org.mockito.Mockito.*
+import org.mockito.Mockito.mock
 import java.time.OffsetDateTime
 import java.util.*
 import kotlin.test.Test
@@ -192,7 +173,10 @@ class ViewsServiceTest {
                     emptyCredentialsInitialState
                 )
 
-                assertEquals(basicSimpleLolViews, viewsService.getViews(GetViewsQuery(Game.LOL, false, null, null, true)).second)
+                assertEquals(
+                    basicSimpleLolViews,
+                    viewsService.getViews(GetViewsQuery(Game.LOL, false, null, null, true)).second
+                )
             }
         }
 
@@ -454,7 +438,13 @@ class ViewsServiceTest {
 
                 viewsService.create(
                     owner,
-                    ViewRequest(name, published, listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))), Game.LOL, false)
+                    ViewRequest(
+                        name,
+                        published,
+                        listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))),
+                        Game.LOL,
+                        false
+                    )
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -502,7 +492,12 @@ class ViewsServiceTest {
                     .onLeft { fail(it.toStr()) }
 
                 assertEventStoredCorrectly(
-                    eventStore, name, published, listOf(LolEntityRequest("kako", "EUW", "a".repeat(48))), Game.LOL, false
+                    eventStore,
+                    name,
+                    published,
+                    listOf(LolEntityRequest("kako", "EUW", "a".repeat(48))),
+                    Game.LOL,
+                    false
                 )
             }
         }
@@ -651,7 +646,11 @@ class ViewsServiceTest {
         @Test
         fun `creating a wow classic view without a mode does not store an event`() {
             runBlocking {
-                listOf(null, WowExtraArguments(isGuild = false), WowClassicExtraArguments(WowClassicMode.DEFAULT)).forEach { extraArguments ->
+                listOf(
+                    null,
+                    WowExtraArguments(isGuild = false),
+                    WowClassicExtraArguments(WowClassicMode.DEFAULT)
+                ).forEach { extraArguments ->
                     val (eventStore, viewsService) = createService(
                         ViewsState(listOf(), listOf()),
                         emptyEntitiesState,
@@ -878,9 +877,18 @@ class ViewsServiceTest {
         }
 
         private fun guildView(id: String, game: Game, owners: List<String> = listOf("other-user")) =
-            basicSimpleWowView.copy(id = id, owners = owners, game = game, extraArguments = WowExtraArguments(isGuild = true))
+            basicSimpleWowView.copy(
+                id = id,
+                owners = owners,
+                game = game,
+                extraArguments = WowExtraArguments(isGuild = true)
+            )
 
-        private suspend fun assertJoined(eventStore: EventStore, result: Either<CreateViewError, Operation>, viewId: String) {
+        private suspend fun assertJoined(
+            eventStore: EventStore,
+            result: Either<CreateViewError, Operation>,
+            viewId: String
+        ) {
             assertEquals(viewId, result.getOrNull()?.resourceId)
             assertOperation(result.getOrNull()!!, EventType.VIEW_OWNER_TO_BE_JOINED)
             assertEventStoredCorrectly(eventStore, ViewOwnerToBeJoinedEvent(viewId, owner))
@@ -926,7 +934,10 @@ class ViewsServiceTest {
                 val (eventStore, result) = createGuildView(
                     wowGuildViewRequest(),
                     GroupsState(listOf(Triple(method, "shared-view", Game.WOW))),
-                    ViewsState(listOf(guildView("shared-view", Game.WOW, owners = listOf("other-user", owner))), listOf())
+                    ViewsState(
+                        listOf(guildView("shared-view", Game.WOW, owners = listOf("other-user", owner))),
+                        listOf()
+                    )
                 )
 
                 assertEquals(Either.Left(AlreadyViewOwner("shared-view")), result)
@@ -972,7 +983,15 @@ class ViewsServiceTest {
             runBlocking {
                 val (eventStore, result) = createGuildView(
                     classicGuildViewRequest(WowClassicMode.ANNIVERSARY),
-                    GroupsState(listOf(Triple(method.copy(mode = WowClassicMode.ANNIVERSARY), "anniversary-view", Game.WOW_CLASSIC))),
+                    GroupsState(
+                        listOf(
+                            Triple(
+                                method.copy(mode = WowClassicMode.ANNIVERSARY),
+                                "anniversary-view",
+                                Game.WOW_CLASSIC
+                            )
+                        )
+                    ),
                     ViewsState(listOf(guildView("anniversary-view", Game.WOW_CLASSIC)), listOf())
                 )
 
@@ -1014,7 +1033,15 @@ class ViewsServiceTest {
                         false,
                         WowExtraArguments(isGuild = true)
                     ),
-                    GroupsState(listOf(Triple(WowForeverGuild("tsalab", "eu", 104078), "forever-view", Game.WOW_FOREVER))),
+                    GroupsState(
+                        listOf(
+                            Triple(
+                                WowForeverGuild("tsalab", "eu", 104078),
+                                "forever-view",
+                                Game.WOW_FOREVER
+                            )
+                        )
+                    ),
                     ViewsState(listOf(guildView("forever-view", Game.WOW_FOREVER)), listOf())
                 )
 
@@ -1026,7 +1053,14 @@ class ViewsServiceTest {
         fun `creating an unpublished character view stores an event`() {
             runBlocking {
                 val (eventStore, result) = createGuildView(
-                    ViewRequest(name, false, listOf(methodRequest), Game.WOW, false, WowExtraArguments(isGuild = false)),
+                    ViewRequest(
+                        name,
+                        false,
+                        listOf(methodRequest),
+                        Game.WOW,
+                        false,
+                        WowExtraArguments(isGuild = false)
+                    ),
                     GroupsState(listOf(Triple(method, "guild-view", Game.WOW)))
                 )
 
@@ -1156,6 +1190,7 @@ class ViewsServiceTest {
 
             }
         }
+
         @Test
         fun `editing a view with an alias longer than 48 characters does not store an event`() {
             runBlocking {
@@ -1168,7 +1203,13 @@ class ViewsServiceTest {
 
                 viewsService.edit(
                     owner, id,
-                    ViewRequest(name, published, listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))), Game.LOL, false)
+                    ViewRequest(
+                        name,
+                        published,
+                        listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))),
+                        Game.LOL,
+                        false
+                    )
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -1194,7 +1235,10 @@ class ViewsServiceTest {
                     .onRight { assertOperation(it, EventType.VIEW_TO_BE_EDITED) }
                     .onLeft { fail(it.toStr()) }
 
-                assertEventStoredCorrectly(eventStore, ViewToBeEditedEvent(id, name, published, entities, Game.LOL, false))
+                assertEventStoredCorrectly(
+                    eventStore,
+                    ViewToBeEditedEvent(id, name, published, entities, Game.LOL, false)
+                )
             }
         }
     }
@@ -1242,7 +1286,10 @@ class ViewsServiceTest {
         fun `an owner deleting a guild view leaves it`() {
             runBlocking {
                 val (eventStore, viewsService) = createService(
-                    ViewsState(listOf(sharedGuildView), listOf()), emptyEntitiesState, listOf(), emptyCredentialsInitialState
+                    ViewsState(listOf(sharedGuildView), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    emptyCredentialsInitialState
                 )
 
                 assertOperation(viewsService.delete(owner, sharedGuildView), EventType.VIEW_OWNER_TO_BE_LEFT)
@@ -1254,7 +1301,10 @@ class ViewsServiceTest {
         fun `someone who is not an owner deleting a guild view deletes it for every owner`() {
             runBlocking {
                 val (eventStore, viewsService) = createService(
-                    ViewsState(listOf(sharedGuildView), listOf()), emptyEntitiesState, listOf(), emptyCredentialsInitialState
+                    ViewsState(listOf(sharedGuildView), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    emptyCredentialsInitialState
                 )
 
                 assertOperation(viewsService.delete("admin", sharedGuildView), EventType.VIEW_TO_BE_DELETED)
@@ -1344,7 +1394,13 @@ class ViewsServiceTest {
 
                 viewsService.patch(
                     owner, id,
-                    ViewPatchRequest(null, null, listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))), Game.LOL, null)
+                    ViewPatchRequest(
+                        null,
+                        null,
+                        listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))),
+                        Game.LOL,
+                        null
+                    )
                 ).onRight {
                     fail()
                 }.onLeft {

@@ -12,6 +12,10 @@ data class ViewsState(
 interface ViewsRepository : WithState<ViewsState, ViewsRepository> {
     suspend fun getOwnViews(owner: String, query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>>
     suspend fun get(id: String): SimpleView?
+    suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>>
+    suspend fun getViewEntity(viewId: String, entityId: Long): ViewEntity?
+    suspend fun getViewEntities(viewId: String): List<ViewEntity>
+
     suspend fun create(
         id: String,
         name: String,
@@ -40,13 +44,7 @@ interface ViewsRepository : WithState<ViewsState, ViewsRepository> {
 
     suspend fun delete(id: String)
     suspend fun addOwner(viewId: String, owner: String)
-    // Deletes the view in the same transaction when its last owner leaves.
     suspend fun removeOwner(viewId: String, owner: String): List<String>
-    suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>>
-
-    suspend fun getViewEntity(viewId: String, entityId: Long): ViewEntity?
-    suspend fun getViewEntities(viewId: String): List<ViewEntity>
-
     suspend fun associateEntitiesIdsToView(entities: List<Pair<Long, String?>>, id: String)
     suspend fun disassociateEntitiesFromView(entities: Set<Long>, id: String)
     suspend fun updateLastSyncedAt(viewId: String, at: OffsetDateTime)

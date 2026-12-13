@@ -1,8 +1,8 @@
 package com.kos.operations
 
+import com.kos.entities.domain.WowEntityRequest
 import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
-import com.kos.entities.domain.WowEntityRequest
 import com.kos.views.Game
 import kotlinx.coroutines.runBlocking
 import java.util.*
@@ -53,7 +53,8 @@ class OperationsServiceTest {
         runBlocking {
             val viewId = UUID.randomUUID().toString()
             eventStore.save(
-                ownedEvent(ViewToBeCreatedEvent(
+                ownedEvent(
+                    ViewToBeCreatedEvent(
                         viewId, "view-name", false, listOf(), Game.WOW, "sanxei", false, null
                     )
                 )
@@ -72,7 +73,8 @@ class OperationsServiceTest {
         runBlocking {
             val viewId = UUID.randomUUID().toString()
             eventStore.save(
-                ownedEvent(ViewDeletedEvent(
+                ownedEvent(
+                    ViewDeletedEvent(
                         viewId, "view-name", listOf("sanxei"), listOf(), false, Game.WOW, false
                     )
                 )
@@ -126,7 +128,8 @@ class OperationsServiceTest {
                 UUID.randomUUID().toString(), "view-name", false, listOf(), Game.WOW, "sanxei", false, null
             )
             eventStore.save(
-                ownedEvent(OperationFailedEvent(
+                ownedEvent(
+                    OperationFailedEvent(
                         operationId,
                         EventError(EventType.VIEW_TO_BE_CREATED, 1, payload, "stack", "Character not found")
                     )
@@ -154,7 +157,14 @@ class OperationsServiceTest {
         runBlocking {
             val request = WowEntityRequest("sanxei", "eu", "silvermoon")
             eventStore.save(Event("/entity/3", operationId, RequestToBeSynced(request, Game.WOW), owner = "sanxei"))
-            eventStore.save(Event("/entity/3", operationId, EntitySyncCompletedEvent(request, Game.WOW), owner = "sanxei"))
+            eventStore.save(
+                Event(
+                    "/entity/3",
+                    operationId,
+                    EntitySyncCompletedEvent(request, Game.WOW),
+                    owner = "sanxei"
+                )
+            )
 
             assertEquals(
                 OperationStatus(operationId, OperationStatusType.COMPLETED),
@@ -169,12 +179,28 @@ class OperationsServiceTest {
             val viewId = UUID.randomUUID().toString()
             val unchecked = WowEntityRequest("b", "eu", "r")
             eventStore.save(
-                ownedEvent(ViewCreatedEvent(viewId, "view-name", "sanxei", listOf(1), false, Game.WOW, false, null, listOf(unchecked)))
+                ownedEvent(
+                    ViewCreatedEvent(
+                        viewId,
+                        "view-name",
+                        "sanxei",
+                        listOf(1),
+                        false,
+                        Game.WOW,
+                        false,
+                        null,
+                        listOf(unchecked)
+                    )
+                )
             )
             eventStore.save(ownedEvent(ViewSyncCompletedEvent(viewId)))
 
             assertEquals(
-                OperationStatus(operationId, OperationStatusType.COMPLETED, uncheckedEntities = listOf(unchecked.toResponse())),
+                OperationStatus(
+                    operationId,
+                    OperationStatusType.COMPLETED,
+                    uncheckedEntities = listOf(unchecked.toResponse())
+                ),
                 service.getOperationStatus(operationId, "sanxei")
             )
         }
@@ -226,11 +252,28 @@ class OperationsServiceTest {
     fun `operations are listed with the status of their events`() {
         runBlocking {
             val viewId = UUID.randomUUID().toString()
-            val toBeCreated = ViewToBeCreatedEvent(viewId, "view-name", false, listOf(), Game.WOW, "sanxei", false, null)
+            val toBeCreated =
+                ViewToBeCreatedEvent(viewId, "view-name", false, listOf(), Game.WOW, "sanxei", false, null)
             eventStore.save(Event(aggregateRoot, "completed-op", toBeCreated, "sanxei"))
-            eventStore.save(Event(aggregateRoot, "completed-op", ViewSyncCompletedEvent(viewId), "sanxei", causedBy = 1))
+            eventStore.save(
+                Event(
+                    aggregateRoot,
+                    "completed-op",
+                    ViewSyncCompletedEvent(viewId),
+                    "sanxei",
+                    causedBy = 1
+                )
+            )
             eventStore.save(Event(aggregateRoot, "failed-op", toBeCreated, "sanxei"))
-            eventStore.save(Event(aggregateRoot, "failed-op", OperationFailedEvent("failed-op"), "sanxei", causedBy = 3))
+            eventStore.save(
+                Event(
+                    aggregateRoot,
+                    "failed-op",
+                    OperationFailedEvent("failed-op"),
+                    "sanxei",
+                    causedBy = 3
+                )
+            )
             eventStore.save(Event(aggregateRoot, "pending-op", toBeCreated, "sanxei"))
 
             val response = service.getOperations(allOperations)
@@ -252,7 +295,15 @@ class OperationsServiceTest {
         runBlocking {
             val request = WowEntityRequest("sanxei", "eu", "silvermoon")
             eventStore.save(Event("/entity/3", operationId, RequestToBeSynced(request, Game.WOW), owner = "sanxei"))
-            eventStore.save(Event("/entity/3", operationId, EntitySyncCompletedEvent(request, Game.WOW), owner = "sanxei", causedBy = 1))
+            eventStore.save(
+                Event(
+                    "/entity/3",
+                    operationId,
+                    EntitySyncCompletedEvent(request, Game.WOW),
+                    owner = "sanxei",
+                    causedBy = 1
+                )
+            )
             val events = eventStore.getOperationEvents(operationId)
 
             assertEquals(
@@ -288,7 +339,20 @@ class OperationsServiceTest {
     fun `the events of an operation are returned with their cause`() {
         runBlocking {
             val viewId = UUID.randomUUID().toString()
-            eventStore.save(ownedEvent(ViewToBeCreatedEvent(viewId, "view-name", false, listOf(), Game.WOW, "sanxei", false, null)))
+            eventStore.save(
+                ownedEvent(
+                    ViewToBeCreatedEvent(
+                        viewId,
+                        "view-name",
+                        false,
+                        listOf(),
+                        Game.WOW,
+                        "sanxei",
+                        false,
+                        null
+                    )
+                )
+            )
             eventStore.save(Event(aggregateRoot, operationId, ViewSyncCompletedEvent(viewId), "sanxei", causedBy = 1))
 
             assertEquals(

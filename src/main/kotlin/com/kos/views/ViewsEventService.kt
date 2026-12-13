@@ -18,7 +18,8 @@ class ViewsEventService(
 
     suspend fun createView(viewToBeCreatedEvent: ViewToBeCreatedEvent): ViewCreatedEvent {
         val requested = viewToBeCreatedEvent.entities.inModeOf(viewToBeCreatedEvent.extraArguments)
-        val (resolved, guild) = when (val guildRequest = guildRequestOf(requested, viewToBeCreatedEvent.extraArguments)) {
+        val (resolved, guild) = when (val guildRequest =
+            guildRequestOf(requested, viewToBeCreatedEvent.extraArguments)) {
             null -> entitiesService.resolveEntities(requested, viewToBeCreatedEvent.game) to null
             else -> resolveGuildMembers(guildRequest, viewToBeCreatedEvent.game)
         }

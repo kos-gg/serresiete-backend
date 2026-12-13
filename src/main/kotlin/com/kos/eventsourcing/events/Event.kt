@@ -178,14 +178,14 @@ data class ViewEditedEvent(
     companion object {
         fun fromViewModified(id: String, game: Game, viewModified: ViewModified, unchecked: List<EntityRequest>) =
             ViewEditedEvent(
-            id,
-            viewModified.name,
-            viewModified.entities,
-            viewModified.published,
-            game,
-            viewModified.featured,
-            unchecked
-        )
+                id,
+                viewModified.name,
+                viewModified.entities,
+                viewModified.published,
+                game,
+                viewModified.featured,
+                unchecked
+            )
     }
 }
 
@@ -205,14 +205,14 @@ data class ViewPatchedEvent(
     companion object {
         fun fromViewPatched(id: String, game: Game, viewPatched: ViewPatched, unchecked: List<EntityRequest>) =
             ViewPatchedEvent(
-            id,
-            viewPatched.name,
-            viewPatched.entities,
-            viewPatched.published,
-            game,
-            viewPatched.featured,
-            unchecked
-        )
+                id,
+                viewPatched.name,
+                viewPatched.entities,
+                viewPatched.published,
+                game,
+                viewPatched.featured,
+                unchecked
+            )
     }
 }
 

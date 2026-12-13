@@ -40,21 +40,30 @@ class ViewsRoutesTest {
     fun `parsing zero is rejected as an invalid query param`() {
         val result = parsePositiveIntQueryParam("page", "0")
         assertTrue(result.isLeft())
-        assertEquals("invalid query param[page]: 0\nallowed values: [a positive integer]", result.getLeftOrNull()?.message)
+        assertEquals(
+            "invalid query param[page]: 0\nallowed values: [a positive integer]",
+            result.getLeftOrNull()?.message
+        )
     }
 
     @Test
     fun `parsing a negative number is rejected as an invalid query param`() {
         val result = parsePositiveIntQueryParam("limit", "-3")
         assertTrue(result.isLeft())
-        assertEquals("invalid query param[limit]: -3\nallowed values: [a positive integer]", result.getLeftOrNull()?.message)
+        assertEquals(
+            "invalid query param[limit]: -3\nallowed values: [a positive integer]",
+            result.getLeftOrNull()?.message
+        )
     }
 
     @Test
     fun `parsing a non-numeric value is rejected as an invalid query param`() {
         val result = parsePositiveIntQueryParam("page", "abc")
         assertTrue(result.isLeft())
-        assertEquals("invalid query param[page]: abc\nallowed values: [a positive integer]", result.getLeftOrNull()?.message)
+        assertEquals(
+            "invalid query param[page]: abc\nallowed values: [a positive integer]",
+            result.getLeftOrNull()?.message
+        )
     }
 
     private val viewsController = mockk<ViewsController>()
@@ -154,7 +163,12 @@ class ViewsRoutesTest {
 
     @Test
     fun `get view data returns the data from the controller`() = withViewsRoutes {
-        coEvery { viewsController.getViewData("user", "42", activities) } returns Either.Right(ViewData("name", emptyList()))
+        coEvery { viewsController.getViewData("user", "42", activities) } returns Either.Right(
+            ViewData(
+                "name",
+                emptyList()
+            )
+        )
 
         val response = client.get("/api/views/42/data") { bearerAuth(token) }
 
@@ -175,7 +189,8 @@ class ViewsRoutesTest {
 
     @Test
     fun `edit view passes the id and the normalized body to the controller`() = withViewsRoutes {
-        val request = ViewRequest("name", true, listOf(LolEntityRequest("Faker", "kr1", alias = "mid")), Game.LOL, false)
+        val request =
+            ViewRequest("name", true, listOf(LolEntityRequest("Faker", "kr1", alias = "mid")), Game.LOL, false)
         coEvery { viewsController.editView("user", request, "42", activities) } returns
                 Either.Right(Operation("op-1", EventType.VIEW_TO_BE_EDITED, "42"))
 

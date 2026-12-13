@@ -1,10 +1,6 @@
 package com.kos.operations
 
-import com.kos.eventsourcing.events.EventType
-import com.kos.eventsourcing.events.GetOperationsQuery
-import com.kos.eventsourcing.events.OperationEvent
-import com.kos.eventsourcing.events.OperationFailedEvent
-import com.kos.eventsourcing.events.ViewSyncTriggerEvent
+import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.events.repository.EventStore
 
 private val completionEventTypes = setOf(
@@ -23,7 +19,6 @@ private fun statusOf(eventTypes: Collection<EventType>): OperationStatusType = w
 
 class OperationsService(private val eventStore: EventStore) {
 
-    // owner = null returns the operation whoever started it.
     suspend fun getOperationStatus(operationId: String, owner: String?): OperationStatus? {
         val events = eventStore.getEventsByOperationId(operationId)
             .filter { owner == null || it.event.owner == owner }

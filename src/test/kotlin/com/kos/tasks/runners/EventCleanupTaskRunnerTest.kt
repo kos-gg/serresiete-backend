@@ -1,6 +1,5 @@
 package com.kos.tasks.runners
 
-import com.kos.tasks.TaskCompleted
 import arrow.core.Either
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.ViewToBeCreatedEvent
@@ -8,6 +7,7 @@ import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.eventsourcing.subscriptions.SubscriptionState
 import com.kos.eventsourcing.subscriptions.SubscriptionStatus
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsInMemoryRepository
+import com.kos.tasks.TaskCompleted
 import com.kos.views.ViewsTestHelper.basicSimpleWowView
 import io.mockk.coVerify
 import io.mockk.spyk

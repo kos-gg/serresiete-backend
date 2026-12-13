@@ -577,7 +577,10 @@ abstract class ViewsRepositoryTest {
             )
             repository.withState(
                 ViewsState(
-                    listOf(basicSimpleLolView.copy(entitiesIds = listOf(basicLolEntity.id, basicLolEntity2.id)), otherView),
+                    listOf(
+                        basicSimpleLolView.copy(entitiesIds = listOf(basicLolEntity.id, basicLolEntity2.id)),
+                        otherView
+                    ),
                     listOf(viewEntityOne, viewEntityTwo, ViewEntity(basicLolEntity.id, otherView.id, "other alias"))
                 )
             )

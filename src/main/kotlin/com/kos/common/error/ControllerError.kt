@@ -75,7 +75,11 @@ fun ControllerError.toProblem(): Problem =
             )
 
         is GuildSurnameNotAllowed ->
-            Problem(HttpStatusCode.BadRequest, "GUILD_SURNAME_NOT_ALLOWED", "Guilds are identified by name only, surname is not allowed")
+            Problem(
+                HttpStatusCode.BadRequest,
+                "GUILD_SURNAME_NOT_ALLOWED",
+                "Guilds are identified by name only, surname is not allowed"
+            )
 
         is GuildViewMustBePublished ->
             Problem(HttpStatusCode.BadRequest, "GUILD_VIEW_MUST_BE_PUBLISHED", "Guild views must be published")
@@ -125,7 +129,11 @@ fun ControllerError.toProblem(): Problem =
             Problem(HttpStatusCode.BadRequest, "NOT_A_SERVICE_ACCOUNT", "Not a service account", user)
 
         is ServiceAccountWithPassword ->
-            Problem(HttpStatusCode.BadRequest, "SERVICE_ACCOUNT_WITH_PASSWORD", "Service accounts can't have a password")
+            Problem(
+                HttpStatusCode.BadRequest,
+                "SERVICE_ACCOUNT_WITH_PASSWORD",
+                "Service accounts can't have a password"
+            )
 
         is PasswordRequired -> Problem(HttpStatusCode.BadRequest, "PASSWORD_REQUIRED", "Password required")
         is EntityInUse ->
