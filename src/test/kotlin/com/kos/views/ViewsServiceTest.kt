@@ -1155,7 +1155,7 @@ class ViewsServiceTest {
                     ViewToBeDeletedEvent(
                         basicSimpleWowView.id,
                         basicSimpleWowView.name,
-                        basicSimpleWowView.owners.single(),
+                        basicSimpleWowView.owners,
                         basicSimpleWowView.entitiesIds,
                         basicSimpleWowView.published,
                         basicSimpleWowView.game,

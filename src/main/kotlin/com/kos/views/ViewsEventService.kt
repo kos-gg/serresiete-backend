@@ -123,7 +123,7 @@ class ViewsEventService(
         return ViewDeletedEvent(
             event.id,
             event.name,
-            event.owner,
+            event.owners,
             event.entities,
             event.published,
             event.game,

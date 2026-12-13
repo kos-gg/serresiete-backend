@@ -73,7 +73,7 @@ class OperationsServiceTest {
             val viewId = UUID.randomUUID().toString()
             eventStore.save(
                 ownedEvent(ViewDeletedEvent(
-                        viewId, "view-name", "sanxei", listOf(), false, Game.WOW, false
+                        viewId, "view-name", listOf("sanxei"), listOf(), false, Game.WOW, false
                     )
                 )
             )
@@ -82,6 +82,28 @@ class OperationsServiceTest {
                 OperationStatus(operationId, OperationStatusType.COMPLETED),
                 service.getOperationStatus(operationId, "sanxei")
             )
+        }
+    }
+
+    @Test
+    fun `joining a view completes once the owner has joined`() {
+        runBlocking {
+            eventStore.save(ownedEvent(ViewOwnerToBeJoinedEvent("view-id", "sanxei")))
+            assertEquals(OperationStatusType.PENDING, service.getOperationStatus(operationId, "sanxei")?.status)
+
+            eventStore.save(ownedEvent(ViewOwnerJoinedEvent("view-id", "sanxei")))
+            assertEquals(OperationStatusType.COMPLETED, service.getOperationStatus(operationId, "sanxei")?.status)
+        }
+    }
+
+    @Test
+    fun `leaving a view completes once the owner has left`() {
+        runBlocking {
+            eventStore.save(ownedEvent(ViewOwnerToBeLeftEvent("view-id", "sanxei")))
+            assertEquals(OperationStatusType.PENDING, service.getOperationStatus(operationId, "sanxei")?.status)
+
+            eventStore.save(ownedEvent(ViewOwnerLeftEvent("view-id", "sanxei")))
+            assertEquals(OperationStatusType.COMPLETED, service.getOperationStatus(operationId, "sanxei")?.status)
         }
     }
 

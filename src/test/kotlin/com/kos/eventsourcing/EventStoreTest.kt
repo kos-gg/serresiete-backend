@@ -19,6 +19,10 @@ import com.kos.eventsourcing.events.ViewPatchedEvent
 import com.kos.eventsourcing.events.ViewSyncCompletedEvent
 import com.kos.eventsourcing.events.ViewToBeDeletedEvent
 import com.kos.eventsourcing.events.ViewToBeCreatedEvent
+import com.kos.eventsourcing.events.ViewOwnerJoinedEvent
+import com.kos.eventsourcing.events.ViewOwnerLeftEvent
+import com.kos.eventsourcing.events.ViewOwnerToBeJoinedEvent
+import com.kos.eventsourcing.events.ViewOwnerToBeLeftEvent
 import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
@@ -281,9 +285,9 @@ abstract class EventStoreTest {
     fun `operations are summarized from their events, newest first`() {
         runBlocking {
             val request = WowEntityRequest("sanxei", "eu", "silvermoon")
-            saveOperationEvent("view-op", ViewToBeDeletedEvent("view-1", "name", "client1", listOf(), false, Game.WOW, false))
+            saveOperationEvent("view-op", ViewToBeDeletedEvent("view-1", "name", listOf("client1"), listOf(), false, Game.WOW, false))
             saveOperationEvent("entity-op", RequestToBeSynced(request, Game.WOW), aggregateRoot = "/entity/3", owner = "client2")
-            saveOperationEvent("view-op", ViewDeletedEvent("view-1", "name", "client1", listOf(), false, Game.WOW, false), causedBy = 1)
+            saveOperationEvent("view-op", ViewDeletedEvent("view-1", "name", listOf("client1"), listOf(), false, Game.WOW, false), causedBy = 1)
             saveOperationEvent("view-op", OperationFailedEvent("view-op"), causedBy = 1)
 
             val (totalCount, operations) = store.getOperations(allOperations)
@@ -349,7 +353,7 @@ abstract class EventStoreTest {
     @Test
     fun `the events of an operation come in version order with their cause and data`() {
         runBlocking {
-            saveOperationEvent("op", ViewToBeDeletedEvent("view-1", "name", "client1", listOf(), false, Game.WOW, false))
+            saveOperationEvent("op", ViewToBeDeletedEvent("view-1", "name", listOf("client1"), listOf(), false, Game.WOW, false))
             saveOperationEvent("other-op", ViewSyncCompletedEvent("view-2"))
             saveOperationEvent("op", ViewSyncCompletedEvent("view-1"), causedBy = 1)
 
@@ -495,6 +499,36 @@ class EventStoreDatabaseTest : EventStoreTest() {
             }
 
             assertEquals(OperationFailedEvent("op"), store.getEventsByOperationId("op").single().event.eventData)
+        }
+    }
+
+    @Test
+    fun `view owner events are stored and read back`() {
+        runBlocking {
+            val ownerEvents = listOf(
+                ViewOwnerToBeJoinedEvent("view-id", "sanxei"),
+                ViewOwnerJoinedEvent("view-id", "sanxei"),
+                ViewOwnerToBeLeftEvent("view-id", "sanxei"),
+                ViewOwnerLeftEvent("view-id", "sanxei")
+            )
+            ownerEvents.forEach { store.save(Event("/views/view-id", "op", it, "sanxei")) }
+
+            assertEquals(ownerEvents, store.getEventsByOperationId("op").map { it.event.eventData })
+        }
+    }
+
+    @Test
+    fun `view deleted events stored with a single owner are read without owners`() {
+        runBlocking {
+            insertRawEvent(
+                1, "op", EventType.VIEW_DELETED,
+                """{"type":"com.kos.eventsourcing.events.ViewDeletedEvent","id":"view-id","name":"name","owner":"sanxei","entities":[1],"published":true,"game":"WOW","featured":false}"""
+            )
+
+            assertEquals(
+                ViewDeletedEvent("view-id", "name", emptyList(), listOf(1), true, Game.WOW, false),
+                store.getEventsByOperationId("op").single().event.eventData
+            )
         }
     }
 

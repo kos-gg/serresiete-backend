@@ -10,6 +10,8 @@ import com.kos.eventsourcing.events.repository.EventStore
 private val completionEventTypes = setOf(
     EventType.VIEW_SYNC_COMPLETED,
     EventType.VIEW_DELETED,
+    EventType.VIEW_OWNER_JOINED,
+    EventType.VIEW_OWNER_LEFT,
     EventType.ENTITY_SYNC_COMPLETED
 )
 

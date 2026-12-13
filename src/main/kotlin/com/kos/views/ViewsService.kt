@@ -168,7 +168,7 @@ class ViewsService(
             eventData = ViewToBeDeletedEvent(
                 viewToDelete.id,
                 viewToDelete.name,
-                viewToDelete.owners.first(),
+                viewToDelete.owners,
                 viewToDelete.entitiesIds,
                 viewToDelete.published,
                 viewToDelete.game,

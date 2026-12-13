@@ -7,6 +7,10 @@
 - **Views have owners**: a view can have several owners. Every view response (`GET /api/views`, `GET /api/views/{id}`
   and the lists of own views) answers `owners: ["..."]` instead of `owner: "..."`. Existing views keep their owner as
   their only owner, and any of a view's owners can see, edit and delete it as its owner could before.
+- **Operations viewer**: `viewToBeDeleted` and `viewDeleted` events carry `owners` (the owners of the view when it was
+  deleted) instead of `owner`; events stored before show no `owners`. New event types `viewOwnerToBeJoined`,
+  `viewOwnerJoined`, `viewOwnerToBeLeft` and `viewOwnerLeft`; an operation completes on `viewOwnerJoined` or
+  `viewOwnerLeft`.
 
 ### Migration
 

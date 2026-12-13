@@ -552,6 +552,26 @@ class ViewsEventServiceTest {
         }
     }
 
+    @Nested
+    inner class BehaviorOfDeleteView {
+        @Test
+        fun `a deleted view keeps who owned it`() {
+            runBlocking {
+                val sharedView = basicSimpleWowView.copy(owners = listOf(owner, "sanxei"))
+                val viewsEventService = createService(ViewsState(listOf(sharedView), listOf()), emptyEntitiesState)
+
+                val deleted = viewsEventService.deleteView(
+                    ViewToBeDeletedEvent(
+                        sharedView.id, sharedView.name, sharedView.owners, sharedView.entitiesIds,
+                        sharedView.published, sharedView.game, sharedView.featured
+                    )
+                )
+
+                assertEquals(listOf(owner, "sanxei"), deleted.owners)
+            }
+        }
+    }
+
     private suspend fun createService(
         viewsState: ViewsState,
         entitiesState: EntitiesState,

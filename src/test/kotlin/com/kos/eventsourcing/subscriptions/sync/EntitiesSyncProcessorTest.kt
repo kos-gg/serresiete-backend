@@ -78,7 +78,7 @@ class EntitiesSyncProcessorTest {
                 ViewDeletedEvent(
                     "deleted",
                     "name",
-                    "owner",
+                    listOf("owner"),
                     charactersFromDeletedView,
                     true,
                     Game.WOW_CLASSIC,
@@ -103,7 +103,7 @@ class EntitiesSyncProcessorTest {
         runBlocking {
             val service = mockk<EntitiesService>()
             coEvery { service.getViewsFromEntity(1, Game.WOW_CLASSIC) } throws IllegalStateException("database is down")
-            val eventData = ViewDeletedEvent("deleted", "name", "owner", listOf(1), true, Game.WOW_CLASSIC, false)
+            val eventData = ViewDeletedEvent("deleted", "name", listOf("owner"), listOf(1), true, Game.WOW_CLASSIC, false)
             val eventWithVersion = EventWithVersion(1L, Event(aggregateRoot, ViewsTestHelper.id, eventData, "owner"))
 
             assertThrows<IllegalStateException> {
