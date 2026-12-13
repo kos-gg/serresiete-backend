@@ -280,6 +280,23 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
+    @When("they check existence of WOW group {string} on realm {string} region {string}")
+    fun checkWowGroupExists(name: String, realm: String, region: String) {
+        val requestBody = buildJsonObject {
+            put("name", name)
+            put("realm", realm)
+            put("region", region)
+            put("game", Game.WOW.name)
+        }
+        scenarioVariables.response = runBlocking {
+            client.post("/api/entities/groups/exists") {
+                contentType(ContentType.Application.Json)
+                scenarioVariables.token?.let { bearerAuth(it) }
+                setBody(requestBody.toString())
+            }
+        }
+    }
+
     @When("they list tracked entities with query {string}")
     fun listTrackedEntities(query: String) {
         scenarioVariables.response = runBlocking {
@@ -365,6 +382,13 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
         val body = runBlocking { scenarioVariables.response.bodyAsText() }
         val guild = Json.parseToJsonElement(body).jsonObject["guild"]
         assertNotNull(guild?.takeIf { it.toString() != "null" }, "Expected guild to be present in the response")
+    }
+
+    @And("the group exists in the response")
+    fun groupExistsInResponse() {
+        val body = runBlocking { scenarioVariables.response.bodyAsText() }
+        val group = Json.parseToJsonElement(body).jsonObject["group"]
+        assertNotNull(group?.takeIf { it.toString() != "null" }, "Expected group to be present in the response")
     }
 
     @And("{string} is in the {string} bucket")

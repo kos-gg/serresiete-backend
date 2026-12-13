@@ -1,5 +1,7 @@
 package com.kos.entities.groups
 
+import arrow.core.Either
+import com.kos.clients.ClientError
 import com.kos.entities.domain.Entity
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.InsertEntityRequest
@@ -24,6 +26,8 @@ interface GroupResolver<G : Group, M : InsertEntityRequest> {
     suspend fun resolveRoster(newMembers: List<M>): List<InsertEntityRequest>
 
     fun hasMemberChanged(member: M, tracked: Entity): Boolean
+
+    suspend fun exists(group: EntityRequest): Either<ClientError, G>
 
     suspend fun resolve(group: EntityRequest): ResolvedGroup<G, M> {
         val (resolvedGroup, members) = resolveGroup(group)

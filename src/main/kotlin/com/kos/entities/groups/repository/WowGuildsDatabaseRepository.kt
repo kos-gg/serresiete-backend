@@ -2,6 +2,7 @@ package com.kos.entities.groups.repository
 
 import com.kos.common.getOrThrow
 import com.kos.entities.domain.EntityRequest
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.groups.Group
 import com.kos.entities.groups.WowForeverGuild
 import com.kos.entities.groups.WowGuild
@@ -20,8 +21,9 @@ class WowGuildsDatabaseRepository(private val db: Database) : GroupsRepository {
         val region = text("region")
         val viewId = text("view_id").references(ViewsDatabaseRepository.Views.id, ReferenceOption.CASCADE)
         val game = text("game")
+        val mode = text("mode")
 
-        override val primaryKey = PrimaryKey(blizzardId, game)
+        override val primaryKey = PrimaryKey(blizzardId, game, mode)
     }
 
     private fun rowToGuild(row: ResultRow): Pair<Group, String> =
@@ -29,7 +31,13 @@ class WowGuildsDatabaseRepository(private val db: Database) : GroupsRepository {
 
     private fun rowToWowGuild(row: ResultRow): WowGuild? =
         row[WowGuilds.realm]?.let { realm ->
-            WowGuild(row[WowGuilds.name], realm, row[WowGuilds.region], row[WowGuilds.blizzardId])
+            WowGuild(
+                row[WowGuilds.name],
+                realm,
+                row[WowGuilds.region],
+                row[WowGuilds.blizzardId],
+                WowClassicMode.valueOf(row[WowGuilds.mode])
+            )
         }
 
     private fun rowToForeverGuild(row: ResultRow): WowForeverGuild =
@@ -45,6 +53,7 @@ class WowGuildsDatabaseRepository(private val db: Database) : GroupsRepository {
                 it[WowGuilds.region] = guild.region.lowercase()
                 it[WowGuilds.viewId] = viewId
                 it[WowGuilds.game] = game.toString()
+                it[WowGuilds.mode] = guild.mode().name
             }
         }
     }
@@ -59,10 +68,12 @@ class WowGuildsDatabaseRepository(private val db: Database) : GroupsRepository {
 
     override suspend fun trackingViewId(group: Group, game: Game): String? =
         ioTransaction(db) {
+            val guild = group.asBlizzardGuild()
             WowGuilds.select(WowGuilds.viewId)
                 .where {
-                    WowGuilds.blizzardId.eq(group.asBlizzardGuild().blizzardId)
+                    WowGuilds.blizzardId.eq(guild.blizzardId)
                         .and(WowGuilds.game.eq(game.toString()))
+                        .and(WowGuilds.mode.eq(guild.mode().name))
                 }
                 .map { it[WowGuilds.viewId] }
                 .singleOrNull()
@@ -76,6 +87,7 @@ class WowGuildsDatabaseRepository(private val db: Database) : GroupsRepository {
                         .and(WowGuilds.name.eq(key.name.lowercase()))
                         .and(WowGuilds.realm.eq(key.realm?.lowercase()))
                         .and(WowGuilds.region.eq(key.region.lowercase()))
+                        .and(WowGuilds.mode.eq(key.mode.name))
                 }
                 .limit(1)
                 .map { rowToGuild(it) }
@@ -104,6 +116,7 @@ class WowGuildsDatabaseRepository(private val db: Database) : GroupsRepository {
                 this[WowGuilds.region] = guild.region.lowercase()
                 this[WowGuilds.viewId] = it.second
                 this[WowGuilds.game] = it.third.toString()
+                this[WowGuilds.mode] = guild.mode().name
             }
         }
 

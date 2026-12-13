@@ -6,7 +6,6 @@ import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.kos.activities.Activities
 import com.kos.activities.Activity
-import com.kos.common.error.BadRequest
 import com.kos.common.error.ControllerError
 import com.kos.common.error.EntitiesDoNotMatchGame
 import com.kos.common.error.EntityInUse
@@ -24,13 +23,15 @@ import com.kos.entities.domain.GetTrackedEntitiesQuery
 import com.kos.entities.domain.GetTrackedEntitiesResponse
 import com.kos.entities.domain.belongsTo
 import com.kos.entities.domain.hasValidRegion
-import com.kos.entities.domain.isBlizzardRegion
 import com.kos.entities.domain.missesMode
 import com.kos.entities.domain.missesSurname
+import com.kos.common.error.BadRequest
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
+import com.kos.entities.domain.isBlizzardRegion
+import com.kos.entities.groups.GroupLookup
 import com.kos.entities.groups.GroupsService
-import com.kos.entities.groups.GuildExistsResponse
 import com.kos.views.Game
 
 class EntitiesController(
@@ -93,29 +94,40 @@ class EntitiesController(
         entitiesService.delete(id)
     }
 
-    suspend fun guildExists(
+    suspend fun groupExists(
         client: String?,
         activities: Set<Activity>,
         name: String,
         region: String,
         realm: String?,
         game: Game,
-    ): Either<ControllerError, GuildExistsResponse> = either {
+        mode: WowClassicMode? = null,
+    ): Either<ControllerError, GroupLookup> = either {
         ensureNotNull(client) { NotAuthorized }
         ensure(activities.contains(Activities.checkEntitiesExist)) { NotEnoughPermissions(client) }
         ensure(isBlizzardRegion(region)) { InvalidRegion }
         when (game) {
             Game.WOW -> {
                 val guildRealm = ensureNotNull(realm) { BadRequest("Realm is required to check a wow guild") }
+                ensure(mode == null) { BadRequest("Wow guilds have no mode") }
                 groupsService.exists(WowEntityRequest(name, region, guildRealm), game).bind()
             }
 
             Game.WOW_FOREVER -> {
                 ensure(realm == null) { BadRequest("Wow forever guilds have no realm") }
+                ensure(mode == null) { BadRequest("Wow forever guilds have no mode") }
                 groupsService.exists(WowForeverEntityRequest(name = name, region = region), game).bind()
             }
 
-            Game.WOW_CLASSIC, Game.LOL -> raise(BadRequest("Guild existence can't be checked for $game"))
+            Game.WOW_CLASSIC -> {
+                val guildRealm = ensureNotNull(realm) { BadRequest("Realm is required to check a wow classic guild") }
+                val classicMode = ensureNotNull(mode?.takeIf { it.isClassic }) {
+                    BadRequest("A wow classic mode is required to check a wow classic guild")
+                }
+                groupsService.exists(WowEntityRequest(name, region, guildRealm, mode = classicMode), game).bind()
+            }
+
+            Game.LOL -> raise(BadRequest("Guild existence can't be checked for $game"))
         }
     }
 }

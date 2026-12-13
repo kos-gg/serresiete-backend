@@ -1,14 +1,16 @@
 package com.kos.entities
 
 import arrow.core.Either
+import com.kos.common.error.BadRequest
 import com.kos.entities.domain.EntitiesExistResponse
 import com.kos.entities.domain.EntityDataResponse
 import com.kos.entities.domain.GetTrackedEntitiesQuery
 import com.kos.entities.domain.GetTrackedEntitiesResponse
 import com.kos.entities.domain.LolEntityRequest
 import com.kos.entities.domain.WowEntityRequest
-import com.kos.entities.groups.GuildExistsResponse
+import com.kos.entities.groups.GroupLookup
 import com.kos.entities.groups.WowGuild
+import com.kos.entities.domain.WowClassicMode
 import com.kos.plugins.accessToken
 import com.kos.plugins.routeTest
 import com.kos.views.Game
@@ -151,8 +153,8 @@ class EntitiesRoutesTest {
     @Test
     fun `guild exists passes the normalized guild name to the controller`() = withEntitiesRoutes {
         coEvery {
-            entitiesController.guildExists("user", activities, "my guild", "eu", "zuljin", Game.WOW)
-        } returns Either.Right(GuildExistsResponse(null, null))
+            entitiesController.groupExists("user", activities, "my guild", "eu", "zuljin", Game.WOW)
+        } returns Either.Right(GroupLookup.Missing)
 
         val response = client.post("/api/entities/exists/guild") {
             bearerAuth(token)
@@ -167,8 +169,8 @@ class EntitiesRoutesTest {
     @Test
     fun `guild exists responds with the view tracking the guild`() = withEntitiesRoutes {
         coEvery {
-            entitiesController.guildExists("user", activities, "method", "eu", "twisting-nether", Game.WOW)
-        } returns Either.Right(GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 999), "view-1"))
+            entitiesController.groupExists("user", activities, "method", "eu", "twisting-nether", Game.WOW)
+        } returns Either.Right(GroupLookup.Tracked(WowGuild("method", "twisting-nether", "eu", 999), "view-1"))
 
         val response = client.post("/api/entities/exists/guild") {
             bearerAuth(token)
@@ -181,5 +183,127 @@ class EntitiesRoutesTest {
             """{"guild":{"type":"wow","name":"method","realm":"twisting-nether","region":"eu","blizzardId":999},"viewId":"view-1"}""",
             response.bodyAsText()
         )
+    }
+
+    @Test
+    fun `guild exists passes the wow classic mode to the controller and answers the guild in that mode`() = withEntitiesRoutes {
+        coEvery {
+            entitiesController.groupExists("user", activities, "sanxei guild", "eu", "nightslayer", Game.WOW_CLASSIC, WowClassicMode.ANNIVERSARY)
+        } returns Either.Right(GroupLookup.Untracked(WowGuild("sanxei guild", "nightslayer", "eu", 999, WowClassicMode.ANNIVERSARY)))
+
+        val response = client.post("/api/entities/exists/guild") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"Sanxei Guild","region":"eu","realm":"nightslayer","game":"WOW_CLASSIC","mode":"ANNIVERSARY"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(
+            """{"guild":{"type":"wow","name":"sanxei guild","realm":"nightslayer","region":"eu","blizzardId":999,"mode":"ANNIVERSARY"},"viewId":null}""",
+            response.bodyAsText()
+        )
+    }
+
+    @Test
+    fun `guild exists rejects an unknown mode as a bad request`() = withEntitiesRoutes {
+        val response = client.post("/api/entities/exists/guild") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"Sanxei Guild","region":"eu","realm":"nightslayer","game":"WOW_CLASSIC","mode":"RETAIL_CLASSIC"}""")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+    }
+
+    @Test
+    fun `group exists without token is unauthorized and never reaches the controller`() = withEntitiesRoutes {
+        val response = client.post("/api/entities/groups/exists") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"Method","region":"eu","realm":"twisting-nether","game":"WOW"}""")
+        }
+
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+        coVerify(exactly = 0) { entitiesController.groupExists(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `group exists passes the normalized group name to the controller and answers a missing group`() = withEntitiesRoutes {
+        coEvery {
+            entitiesController.groupExists("user", activities, "my guild", "eu", "zuljin", Game.WOW)
+        } returns Either.Right(GroupLookup.Missing)
+
+        val response = client.post("/api/entities/groups/exists") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"My Guild","region":"eu","realm":"zuljin","game":"WOW"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("""{"group":null,"viewId":null}""", response.bodyAsText())
+    }
+
+    @Test
+    fun `group exists responds with the group and the view tracking it`() = withEntitiesRoutes {
+        coEvery {
+            entitiesController.groupExists("user", activities, "method", "eu", "twisting-nether", Game.WOW)
+        } returns Either.Right(GroupLookup.Tracked(WowGuild("method", "twisting-nether", "eu", 999), "view-1"))
+
+        val response = client.post("/api/entities/groups/exists") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"Method","region":"eu","realm":"twisting-nether","game":"WOW"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(
+            """{"group":{"type":"wow","name":"method","realm":"twisting-nether","region":"eu","blizzardId":999},"viewId":"view-1"}""",
+            response.bodyAsText()
+        )
+    }
+
+    @Test
+    fun `group exists passes the wow classic mode and answers an untracked group in that mode`() = withEntitiesRoutes {
+        coEvery {
+            entitiesController.groupExists("user", activities, "sanxei guild", "eu", "nightslayer", Game.WOW_CLASSIC, WowClassicMode.ERA)
+        } returns Either.Right(GroupLookup.Untracked(WowGuild("sanxei guild", "nightslayer", "eu", 999, WowClassicMode.ERA)))
+
+        val response = client.post("/api/entities/groups/exists") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"Sanxei Guild","region":"eu","realm":"nightslayer","game":"WOW_CLASSIC","mode":"ERA"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(
+            """{"group":{"type":"wow","name":"sanxei guild","realm":"nightslayer","region":"eu","blizzardId":999,"mode":"ERA"},"viewId":null}""",
+            response.bodyAsText()
+        )
+    }
+
+    @Test
+    fun `group exists answers the controller's error as a problem`() = withEntitiesRoutes {
+        coEvery {
+            entitiesController.groupExists("user", activities, "method", "eu", null, Game.WOW)
+        } returns Either.Left(BadRequest("Realm is required to check a wow guild"))
+
+        val response = client.post("/api/entities/groups/exists") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"Method","region":"eu","game":"WOW"}""")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+    }
+
+    @Test
+    fun `group exists without game is a bad request and never reaches the controller`() = withEntitiesRoutes {
+        val response = client.post("/api/entities/groups/exists") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"name":"Method","region":"eu","realm":"twisting-nether"}""")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        coVerify(exactly = 0) { entitiesController.groupExists(any(), any(), any(), any(), any(), any(), any()) }
     }
 }

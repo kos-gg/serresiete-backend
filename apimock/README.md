@@ -94,8 +94,11 @@ WoW Classic has several modes: `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
   and `PATCH` (in `PATCH`, an absent or `null` `published` is fine).
 - A guild is tracked by at most one view per game, of any owner. Creating another view of it answers
   `409 GUILD_ALREADY_TRACKED` with the existing view id in `detail`. Guilds match case-insensitively by name, realm and
-  region (WoW Forever: name and region; WoW Classic: whatever the mode). Deleting the view frees the guild.
-- `/entities/exists/guild` answers `viewId`: the id of the view tracking the guild, or `null`.
+  region (WoW Forever: name and region; WoW Classic: also by mode). Deleting the view frees the guild.
+- `/entities/exists/guild` answers `viewId`: the id of the view tracking the guild, or `null`. WoW Classic guilds need
+  `realm` and a classic `mode` (`ANNIVERSARY`, `ERA` or `ERA_HARDCORE`); WoW and WoW Forever guilds take no `mode`.
+- `POST /entities/groups/exists` is the same check with `game` required, answering `{ "group": ..., "viewId": ... }`. It
+  replaces `/entities/exists/guild`, which is **deprecated** and stays until the frontend moves.
 
 ## Simulating failures
 
@@ -104,9 +107,9 @@ Names in requests drive the paths that depend on third parties:
 | The name contains | Effect |
 | --- | --- |
 | `fail` | The operation processing it ends `FAILED`, with the reason in `error`. |
-| `notfound` | The character or guild doesn't exist: it's skipped in views, listed in `nonExisting` by `/entities/exists`, and `/entities/exists/guild` returns `{ "guild": null, "viewId": null }`. |
+| `notfound` | The character or guild doesn't exist: it's skipped in views, listed in `nonExisting` by `/entities/exists`, `/entities/exists/guild` returns `{ "guild": null, "viewId": null }` and `/entities/groups/exists` `{ "group": null, "viewId": null }`. |
 | `unchecked` | `/entities/exists` lists it in `unchecked`. A new one in a view is left out of it and listed in the completed operation's `uncheckedEntities`. |
-| `unavailable` | `/entities/exists/guild` answers `503 THIRD_PARTY_UNAVAILABLE`. |
+| `unavailable` | `/entities/exists/guild` and `/entities/groups/exists` answer `503 THIRD_PARTY_UNAVAILABLE`. |
 
 ## Endpoints
 
@@ -130,7 +133,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | GET | `/entities?game=&name=&...` | `search entity` |
 | GET | `/entities/tracked?game=&name=&page=&limit=&include=metadata` | `get any entities` |
 | DELETE | `/entities/{game}/{id}` | `delete any entity` |
-| POST | `/entities/exists`, `/entities/exists/guild` | `check entities exist` |
+| POST | `/entities/exists`, `/entities/exists/guild`, `/entities/groups/exists` | `check entities exist` |
 | POST | `/tasks` | `run task` |
 | GET | `/tasks?type=`, `/tasks/{id}` | `get tasks`, `get task` (+ `get task errors` to include `error`) |
 | GET, POST | `/credentials` | `get any credentials`, `create credentials` |

@@ -7,7 +7,6 @@ import com.kos.clients.NotFound
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.common.WithLogger
 import com.kos.entities.domain.*
-import com.kos.entities.groups.GroupExistenceChecker
 import com.kos.entities.groups.GroupResolver
 import com.kos.entities.groups.GroupWithMembers
 import com.kos.entities.groups.WowForeverGuild
@@ -18,7 +17,7 @@ import com.kos.views.Game
 class WowForeverGuildResolver(
     override val entitiesRepository: EntitiesRepository,
     private val blizzardClient: BlizzardClient
-) : GroupResolver<WowForeverGuild, WowForeverEntityRequest>, GroupExistenceChecker, WithLogger("WowForeverGuildResolver") {
+) : GroupResolver<WowForeverGuild, WowForeverEntityRequest>, WithLogger("WowForeverGuildResolver") {
     companion object {
         private const val MIN_MEMBER_LEVEL = 10
     }

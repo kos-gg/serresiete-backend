@@ -8,6 +8,7 @@ import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.EntityWithAlias
 import com.kos.entities.domain.WithAlias
 import com.kos.entities.domain.WowClassicMode
+import com.kos.entities.domain.inClassicMode
 import com.kos.entities.domain.normalized
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -67,6 +68,9 @@ val ViewExtraArguments?.classicMode: WowClassicMode?
 
 val ViewExtraArguments?.hasClassicMode: Boolean
     get() = this is WowClassicExtraArguments && mode.isClassic
+
+fun List<EntityRequest>.inModeOf(extraArguments: ViewExtraArguments?): List<EntityRequest> =
+    extraArguments.classicMode?.let { inClassicMode(it) } ?: this
 
 @Serializable
 data class GetViewsResponse(val metadata: ViewMetadata? = null, val records: List<SimpleView>)

@@ -60,7 +60,7 @@ class UpdateWowClassicGuildsTaskRunnerTest {
             WowClassicExtraArguments(WowClassicMode.ERA_HARDCORE, isGuild = true)
         )
         wowGuildsRepository.withState(
-            GroupsState(listOf(Triple(WowGuild(guild, realm, region, blizzardId), "1", Game.WOW_CLASSIC)))
+            GroupsState(listOf(Triple(WowGuild(guild, realm, region, blizzardId, WowClassicMode.ERA_HARDCORE), "1", Game.WOW_CLASSIC)))
         )
         `when`(blizzardClient.getClassicGuildRoster(WowClassicMode.ERA_HARDCORE, region, realm, guild))
             .thenReturn(

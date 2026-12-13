@@ -1,5 +1,33 @@
 # Changelog
 
+## [8.6.0] - 10-12-2026
+
+### Added
+
+- **WoW Classic guild existence**: `POST /api/entities/exists/guild` accepts an optional `mode` (`ANNIVERSARY`, `ERA` or
+  `ERA_HARDCORE`) and checks `WOW_CLASSIC` guilds, which need `realm` and that `mode`; without it they still answer
+  `400`. `WOW` and `WOW_FOREVER` guilds answer `400` if `mode` is sent. A WoW Classic `guild` in the response carries its
+  `mode`.
+- **`POST /api/entities/groups/exists`**: checks whether a group (today, a WoW guild) exists and which view tracks it.
+  It takes the same body as `/api/entities/exists/guild` with `game` required, and answers
+  `{ "group": ..., "viewId": ... }`. `/api/entities/exists/guild` keeps answering as before until the frontend moves to
+  the new endpoint.
+
+### Deprecated
+
+- `POST /api/entities/exists/guild`: use `POST /api/entities/groups/exists`, which answers the same under `group`
+  instead of `guild`. It will be removed once the frontend has moved.
+
+### Changed
+
+- **WoW Classic guilds are tracked per mode**: a guild is only one view per game *and mode*, so `POST /api/views` of a
+  WoW Classic guild view no longer answers `409` `GUILD_ALREADY_TRACKED` when the guild only has a view in another mode.
+
+### Migration
+
+- `V1796900000`: `wow_guilds` gets a `mode` column (`DEFAULT` outside WoW Classic, the view's mode for WoW Classic
+  guilds) and its primary key becomes `(blizzard_id, game, mode)`.
+
 ## [8.5.0] - 09-12-2026
 
 ### Changed

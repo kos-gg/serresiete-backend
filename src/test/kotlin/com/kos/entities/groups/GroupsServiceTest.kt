@@ -12,7 +12,6 @@ import com.kos.clients.domain.GetWowRosterResponse
 import com.kos.clients.domain.WowGuildResponse
 import com.kos.common.error.ThirdPartyUnavailable
 import com.kos.entities.domain.*
-import com.kos.entities.groups.GuildExistsResponse
 import com.kos.entities.groups.GroupUpdater
 import com.kos.entities.groups.WowForeverGuild
 import com.kos.entities.groups.WowGuild
@@ -47,7 +46,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowEntityRequest("Method", "eu", "twisting-nether"), Game.WOW)
 
-            assertEquals(Either.Right(GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 999), null)), result)
+            assertEquals(Either.Right(GroupLookup.Untracked(WowGuild("method", "twisting-nether", "eu", 999))), result)
         }
     }
 
@@ -59,7 +58,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowEntityRequest("Method", "eu", "twisting-nether"), Game.WOW)
 
-            assertEquals(Either.Right(GuildExistsResponse(WowGuild("method", "twisting-nether", "eu", 999), "view-1")), result)
+            assertEquals(Either.Right(GroupLookup.Tracked(WowGuild("method", "twisting-nether", "eu", 999), "view-1")), result)
             verifyNoInteractions(blizzardClient)
         }
     }
@@ -74,7 +73,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowEntityRequest("Method", "eu", "twisting-nether"), Game.WOW)
 
-            assertEquals(Either.Right(GuildExistsResponse(null, null)), result)
+            assertEquals(Either.Right(GroupLookup.Missing), result)
         }
     }
 
@@ -102,7 +101,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowForeverEntityRequest(name = "tsalab", region = "eu"), Game.WOW_FOREVER)
 
-            assertEquals(Either.Right(GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078), null)), result)
+            assertEquals(Either.Right(GroupLookup.Untracked(WowForeverGuild("tsalab", "eu", 104078))), result)
         }
     }
 
@@ -114,7 +113,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowForeverEntityRequest(name = "tsalab", region = "eu"), Game.WOW_FOREVER)
 
-            assertEquals(Either.Right(GuildExistsResponse(WowForeverGuild("tsalab", "eu", 104078), "view-1")), result)
+            assertEquals(Either.Right(GroupLookup.Tracked(WowForeverGuild("tsalab", "eu", 104078), "view-1")), result)
             verifyNoInteractions(blizzardClient)
         }
     }
@@ -128,7 +127,7 @@ class GroupsServiceTest {
 
             val result = groupsService.exists(WowForeverEntityRequest(name = "method", region = "eu"), Game.WOW_FOREVER)
 
-            assertEquals(Either.Right(GuildExistsResponse(null, null)), result)
+            assertEquals(Either.Right(GroupLookup.Missing), result)
         }
     }
 
@@ -185,13 +184,11 @@ class GroupsServiceTest {
             mapOf(
                 Game.WOW to GroupSource(
                     wowGuildResolver,
-                    GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository),
-                    wowGuildResolver
+                    GroupUpdater(wowGuildResolver, entitiesRepository, viewsRepository)
                 ),
                 Game.WOW_FOREVER to GroupSource(
                     wowForeverGuildResolver,
-                    GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository),
-                    wowForeverGuildResolver
+                    GroupUpdater(wowForeverGuildResolver, entitiesRepository, viewsRepository)
                 )
             )
         )

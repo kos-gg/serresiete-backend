@@ -4,7 +4,6 @@ import com.kos.common.WithLogger
 import com.kos.entities.EntitiesService
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.ResolvedEntities
-import com.kos.entities.domain.inClassicMode
 import com.kos.entities.groups.Group
 import com.kos.entities.groups.GroupsService
 import com.kos.eventsourcing.events.*
@@ -49,9 +48,6 @@ class ViewsEventService(
 
     private fun guildRequestOf(requested: List<EntityRequest>, extraArguments: ViewExtraArguments?): EntityRequest? =
         requested.firstOrNull()?.takeIf { extraArguments.isGuild }
-
-    private fun List<EntityRequest>.inModeOf(extraArguments: ViewExtraArguments?): List<EntityRequest> =
-        extraArguments.classicMode?.let { inClassicMode(it) } ?: this
 
     private suspend fun List<EntityRequest>.inModeOfView(viewId: String): List<EntityRequest> =
         inModeOf(viewsRepository.get(viewId)?.extraArguments)

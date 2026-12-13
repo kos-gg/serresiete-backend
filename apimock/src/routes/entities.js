@@ -1,4 +1,4 @@
-// /entities, mirroring entities/EntitiesRoutes.kt, EntitiesController.kt and DataCacheService.getOrSync.
+// /entities, mirroring entities/EntitiesRoutes.kt, EntitiesController.kt and EntitiesService.getOrSync.
 const express = require('express');
 const config = require('../config');
 const A = require('../activities');
@@ -151,26 +151,42 @@ module.exports = (store) => {
     });
   });
 
-  router.post('/entities/exists/guild', (req, res) => {
-    const body = receive(req, schemas.guildExistsRequest);
+  // Mirrors EntitiesController.groupExists, shared by /entities/exists/guild and /entities/groups/exists: the group and the view
+  // tracking it, or { group: null, viewId: null } when the game's API doesn't know it.
+  const lookupGroup = (req, body, game) => {
     const name = body.name.toLowerCase();
-    const game = body.game ?? 'WOW';
     const realm = body.realm ?? null;
+    const mode = body.mode ?? null;
     ensure(req, A.checkEntitiesExist);
     if (!isBlizzardRegion(body.region)) throw Problems.invalidRegion();
     if (game === 'WOW' && realm === null) throw Problems.badRequest('Realm is required to check a wow guild');
+    if (game === 'WOW' && mode !== null) throw Problems.badRequest('Wow guilds have no mode');
     if (game === 'WOW_FOREVER' && realm !== null) throw Problems.badRequest('Wow forever guilds have no realm');
-    if (game === 'WOW_CLASSIC' || game === 'LOL') {
-      throw Problems.badRequest(`Guild existence can't be checked for ${game === 'WOW_CLASSIC' ? 'wow_classic' : 'lol'}`);
+    if (game === 'WOW_FOREVER' && mode !== null) throw Problems.badRequest('Wow forever guilds have no mode');
+    if (game === 'WOW_CLASSIC' && realm === null) throw Problems.badRequest('Realm is required to check a wow classic guild');
+    if (game === 'WOW_CLASSIC' && !isWowClassicMode(mode)) {
+      throw Problems.badRequest('A wow classic mode is required to check a wow classic guild');
     }
-    const viewId = store.guildViewId(game, { name, region: body.region, realm });
+    if (game === 'LOL') throw Problems.badRequest("Guild existence can't be checked for lol");
+    const viewId = store.guildViewId(game, { name, region: body.region, realm, ...(mode && { mode }) });
     if (!viewId && name.includes('unavailable')) throw Problems.thirdPartyUnavailable();
-    if (!viewId && isNotFound(name)) return res.json({ guild: null, viewId: null });
-    const id = blizzardId(`guild-${game}-${name}-${body.region}-${realm}`);
-    const guild = game === 'WOW'
-      ? { type: 'wow', name, realm, region: body.region, blizzardId: id }
-      : { type: 'wow_forever', name, region: body.region, blizzardId: id };
-    return res.json({ guild, viewId });
+    if (!viewId && isNotFound(name)) return { group: null, viewId: null };
+    const id = blizzardId(`guild-${game}-${name}-${body.region}-${realm}${mode ? `-${mode}` : ''}`);
+    const group = game === 'WOW_FOREVER'
+      ? { type: 'wow_forever', name, region: body.region, blizzardId: id }
+      : { type: 'wow', name, realm, region: body.region, blizzardId: id, ...(mode && { mode }) };
+    return { group, viewId };
+  };
+
+  router.post('/entities/exists/guild', (req, res) => {
+    const body = receive(req, schemas.guildExistsRequest);
+    const { group, viewId } = lookupGroup(req, body, body.game ?? 'WOW');
+    return res.json({ guild: group, viewId });
+  });
+
+  router.post('/entities/groups/exists', (req, res) => {
+    const body = receive(req, schemas.groupExistsRequest);
+    return res.json(lookupGroup(req, body, body.game));
   });
 
   return router;

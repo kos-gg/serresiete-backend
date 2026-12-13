@@ -1,19 +1,14 @@
 package com.kos.sources.wowclassic
 
+import arrow.core.Either
 import arrow.core.getOrElse
-import com.kos.entities.groups.WowGuild
-import com.kos.entities.groups.GroupWithMembers
-import com.kos.entities.groups.GroupResolver
-import com.kos.clients.blizzard.BlizzardClient
+import com.kos.clients.ClientError
 import com.kos.clients.NotFound
-import com.kos.entities.domain.Entity
-import com.kos.entities.domain.EntityRequest
-import com.kos.entities.domain.GuildRoster
-import com.kos.entities.domain.InsertEntityRequest
-import com.kos.entities.domain.WowClassicMode
-import com.kos.entities.domain.WowEntity
-import com.kos.entities.domain.WowEntityRequest
-import com.kos.entities.domain.classicMode
+import com.kos.clients.blizzard.BlizzardClient
+import com.kos.entities.domain.*
+import com.kos.entities.groups.GroupResolver
+import com.kos.entities.groups.GroupWithMembers
+import com.kos.entities.groups.WowGuild
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.views.Game
@@ -21,7 +16,7 @@ import com.kos.views.Game
 class WowClassicGuildResolver(
     override val entitiesRepository: EntitiesRepository,
     private val blizzardClient: BlizzardClient,
-    private val characterResolver: WowClassicEntityResolver
+    private val wowClassicEntityResolver: WowClassicEntityResolver
 ) : GroupResolver<WowGuild, WowEntityRequest> {
     companion object {
         private const val MIN_MEMBER_LEVEL = 10
@@ -36,17 +31,24 @@ class WowClassicGuildResolver(
     }
 
     override suspend fun resolveRoster(newMembers: List<WowEntityRequest>): List<InsertEntityRequest> =
-        characterResolver.resolve(newMembers).entities.map { (request, _) -> request }
+        wowClassicEntityResolver.resolve(newMembers).entities.map { (request, _) -> request }
 
     override fun hasMemberChanged(member: WowEntityRequest, tracked: Entity): Boolean =
         (tracked as WowEntity).let { member.name != it.name || member.realm != it.realm }
+
+    override suspend fun exists(group: EntityRequest): Either<ClientError, WowGuild> =
+        (group as WowEntityRequest).let { guild ->
+            blizzardClient.getClassicGuildRoster(guild.classicMode, guild.region, guild.realm, guild.name)
+                .map { payload(it, guild) }
+        }
 
     private fun payload(guildRoster: GuildRoster, guild: WowEntityRequest): WowGuild =
         WowGuild(
             name = guild.name,
             realm = guild.realm,
             region = guild.region,
-            blizzardId = guildRoster.guildId
+            blizzardId = guildRoster.guildId,
+            mode = guild.classicMode
         )
 
     suspend fun resolveRoster(

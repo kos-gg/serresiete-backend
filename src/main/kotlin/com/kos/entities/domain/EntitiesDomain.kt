@@ -2,6 +2,8 @@ package com.kos.entities.domain
 
 import com.kos.common.OffsetDateTimeSerializer
 import com.kos.datacache.domain.Data
+import com.kos.entities.groups.Group
+import com.kos.entities.groups.GroupLookup
 import com.kos.eventsourcing.events.Operation
 import com.kos.views.Game
 import kotlinx.serialization.*
@@ -114,6 +116,56 @@ data class EntitiesExistResponse(
     val nonExisting: List<EntityResponse>,
     val unchecked: List<EntityResponse>
 )
+
+@Deprecated("POST /api/entities/exists/guild is replaced by POST /api/entities/groups/exists", ReplaceWith("GroupExistsRequest"))
+@Serializable
+data class GuildExistsRequest(
+    val name: String,
+    val region: String,
+    val realm: String? = null,
+    val game: Game = Game.WOW,
+    val mode: WowClassicMode? = null
+)
+
+@Deprecated("POST /api/entities/exists/guild is replaced by POST /api/entities/groups/exists")
+fun GuildExistsRequest.normalized(): GuildExistsRequest = copy(name = name.lowercase())
+
+@Deprecated("POST /api/entities/exists/guild is replaced by POST /api/entities/groups/exists", ReplaceWith("GroupExistsResponse"))
+@Serializable
+data class GuildExistsResponse(
+    val guild: Group?,
+    val viewId: String?
+)
+
+@Deprecated("POST /api/entities/exists/guild is replaced by POST /api/entities/groups/exists", ReplaceWith("toGroupExistsResponse()"))
+fun GroupLookup.toGuildExistsResponse(): GuildExistsResponse = when (this) {
+    is GroupLookup.Tracked -> GuildExistsResponse(group, viewId)
+    is GroupLookup.Untracked -> GuildExistsResponse(group, null)
+    GroupLookup.Missing -> GuildExistsResponse(null, null)
+}
+
+@Serializable
+data class GroupExistsRequest(
+    val name: String,
+    val region: String,
+    val realm: String? = null,
+    val game: Game,
+    val mode: WowClassicMode? = null
+)
+
+fun GroupExistsRequest.normalized(): GroupExistsRequest = copy(name = name.lowercase())
+
+@Serializable
+data class GroupExistsResponse(
+    val group: Group?,
+    val viewId: String?
+)
+
+fun GroupLookup.toGroupExistsResponse(): GroupExistsResponse = when (this) {
+    is GroupLookup.Tracked -> GroupExistsResponse(group, viewId)
+    is GroupLookup.Untracked -> GroupExistsResponse(group, null)
+    GroupLookup.Missing -> GroupExistsResponse(null, null)
+}
 
 data class GetTrackedEntitiesQuery(
     val game: Game,
