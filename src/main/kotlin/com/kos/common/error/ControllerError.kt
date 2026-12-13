@@ -42,7 +42,7 @@ data object GuildViewMoreThanOneEntity : CreateViewError
 data object GuildSurnameNotAllowed : CreateViewError
 data object ClassicModeRequired : CreateViewError
 data object GuildViewMustBePublished : CreateViewError, EditViewError
-data class GuildAlreadyTracked(val viewId: String) : CreateViewError
+data class AlreadyViewOwner(val viewId: String) : CreateViewError
 data object TooMuchEntities : ViewEntitiesError
 data object UserWithoutRoles : ViewEntitiesError
 data object EntitiesDoNotMatchGame : ViewEntitiesError
@@ -79,8 +79,8 @@ fun ControllerError.toProblem(): Problem =
         is GuildViewMustBePublished ->
             Problem(HttpStatusCode.BadRequest, "GUILD_VIEW_MUST_BE_PUBLISHED", "Guild views must be published")
 
-        is GuildAlreadyTracked ->
-            Problem(HttpStatusCode.Conflict, "GUILD_ALREADY_TRACKED", "Guild already tracked by a view", viewId)
+        is AlreadyViewOwner ->
+            Problem(HttpStatusCode.Conflict, "ALREADY_VIEW_OWNER", "Already an owner of the guild's view", viewId)
 
         is EntitiesDoNotMatchGame ->
             Problem(HttpStatusCode.BadRequest, "ENTITIES_DO_NOT_MATCH_GAME", "Entities don't match the view's game")

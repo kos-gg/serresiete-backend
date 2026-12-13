@@ -7,6 +7,14 @@
 - **Views have owners**: a view can have several owners. Every view response (`GET /api/views`, `GET /api/views/{id}`
   and the lists of own views) answers `owners: ["..."]` instead of `owner: "..."`. Existing views keep their owner as
   their only owner, and any of a view's owners can see, edit and delete it as its owner could before.
+- **Joining a guild view**: `POST /api/views` of a guild that already has a view no longer answers `409`
+  `GUILD_ALREADY_TRACKED`: it adds the user as one more owner of that view and answers the same `Operation` as a
+  creation, with `resourceId` the id of the existing view. Joining counts towards the user's maximum number of views
+  (`400 TOO_MANY_VIEWS`), and someone who already owns that view gets `409 ALREADY_VIEW_OWNER` with its id in
+  `detail`.
+- **Leaving a guild view**: `DELETE /api/views/{id}` of a guild view by one of its owners removes them from the owners;
+  the view is deleted when its last owner leaves. Someone who deletes it without being an owner (`deleteAnyView`) still
+  deletes it for every owner.
 - **Operations viewer**: `viewToBeDeleted` and `viewDeleted` events carry `owners` (the owners of the view when it was
   deleted) instead of `owner`; events stored before show no `owners`. New event types `viewOwnerToBeJoined`,
   `viewOwnerJoined`, `viewOwnerToBeLeft` and `viewOwnerLeft`; an operation completes on `viewOwnerJoined` or

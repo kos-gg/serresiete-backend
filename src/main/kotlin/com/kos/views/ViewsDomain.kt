@@ -141,6 +141,9 @@ val ViewRequest.isGuild: Boolean
 val View.isGuild: Boolean
     get() = game != Game.LOL && extraArguments.isGuild
 
+val SimpleView.isGuild: Boolean
+    get() = game != Game.LOL && extraArguments.isGuild
+
 fun ViewRequest.normalized(): ViewRequest = copy(entities = entities.map { it.normalized() })
 
 fun ViewPatchRequest.normalized(): ViewPatchRequest = copy(entities = entities?.map { it.normalized() })

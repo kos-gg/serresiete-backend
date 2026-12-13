@@ -73,34 +73,51 @@ class ViewsService(
 
     suspend fun create(owner: String, request: ViewRequest): Either<CreateViewError, Operation> {
         return either {
-            ensureMaxNumberOfViews(owner, request.game).bind()
             ensureMaxNumberOfEntities(owner, request.entities).bind()
             ensureEntitiesMatchGame(request.entities, request.game).bind()
             ensureValidRegions(request.entities).bind()
             ensureAliases(request.entities).bind()
             ensureRequest(request).bind()
-            ensureGuildView(request).bind()
 
-            val operationId = UUID.randomUUID().toString()
-            val viewId = UUID.randomUUID().toString()
-            val aggregateRoot = "/views/$viewId"
-            val event = Event(
-                aggregateRoot,
-                operationId,
-                owner = owner,
-                eventData = ViewToBeCreatedEvent(
-                    viewId,
-                    request.name,
-                    request.published,
-                    request.entities,
-                    request.game,
-                    owner,
-                    request.featured,
-                    request.extraArguments
-                )
-            )
-            eventStore.save(event).copy(resourceId = viewId)
+            val trackingView = trackingViewOf(request)
+            trackingView?.let { ensure(owner !in it.owners) { AlreadyViewOwner(it.id) } }
+            ensureMaxNumberOfViews(owner, request.game).bind()
+
+            trackingView?.let { saveJoin(owner, it.id) } ?: saveCreation(owner, request)
         }
+    }
+
+    private suspend fun trackingViewOf(request: ViewRequest): SimpleView? =
+        if (request.isGuild)
+            groupsService.findTracked(request.entities.inModeOf(request.extraArguments).single(), request.game)
+                ?.let { (_, viewId) -> viewsRepository.get(viewId) }
+        else null
+
+    private suspend fun saveJoin(owner: String, viewId: String): Operation =
+        eventStore.save(
+            Event("/views/$viewId", UUID.randomUUID().toString(), owner = owner, eventData = ViewOwnerToBeJoinedEvent(viewId, owner))
+        ).copy(resourceId = viewId)
+
+    private suspend fun saveCreation(owner: String, request: ViewRequest): Operation {
+        val operationId = UUID.randomUUID().toString()
+        val viewId = UUID.randomUUID().toString()
+        val aggregateRoot = "/views/$viewId"
+        val event = Event(
+            aggregateRoot,
+            operationId,
+            owner = owner,
+            eventData = ViewToBeCreatedEvent(
+                viewId,
+                request.name,
+                request.published,
+                request.entities,
+                request.game,
+                owner,
+                request.featured,
+                request.extraArguments
+            )
+        )
+        return eventStore.save(event).copy(resourceId = viewId)
     }
 
     suspend fun edit(owner: String, id: String, request: ViewRequest): Either<EditViewError, Operation> {
@@ -158,7 +175,16 @@ class ViewsService(
         }
     }
 
-    suspend fun delete(owner: String, viewToDelete: SimpleView): Operation {
+    suspend fun delete(owner: String, viewToDelete: SimpleView): Operation =
+        if (viewToDelete.isGuild && owner in viewToDelete.owners) saveLeave(owner, viewToDelete.id)
+        else saveDeletion(owner, viewToDelete)
+
+    private suspend fun saveLeave(owner: String, viewId: String): Operation =
+        eventStore.save(
+            Event("/views/$viewId", UUID.randomUUID().toString(), owner = owner, eventData = ViewOwnerToBeLeftEvent(viewId, owner))
+        )
+
+    private suspend fun saveDeletion(owner: String, viewToDelete: SimpleView): Operation {
         val operationId = UUID.randomUUID().toString()
         val aggregateRoot = "/views/${viewToDelete.id}"
         val event = Event(
@@ -250,15 +276,7 @@ class ViewsService(
         if (request.isGuild) {
             ensure(request.entities.size == 1) { GuildViewMoreThanOneEntity }
             ensure(request.entities.none { it.hasSurname() }) { GuildSurnameNotAllowed }
-        } else ensureSurnames(request.entities).bind()
-    }
-
-    private suspend fun ensureGuildView(request: ViewRequest): Either<CreateViewError, Unit> = either {
-        if (request.isGuild) {
             ensure(request.published) { GuildViewMustBePublished }
-            groupsService.findTracked(request.entities.inModeOf(request.extraArguments).single(), request.game)?.let { (_, viewId) ->
-                raise(GuildAlreadyTracked(viewId))
-            }
-        }
+        } else ensureSurnames(request.entities).bind()
     }
 }

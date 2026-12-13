@@ -637,11 +637,11 @@ class ViewsControllerTest {
     )
 
     @Test
-    fun `creating a guild view of a tracked guild responds with the tracking view in the problem detail`() {
+    fun `creating a guild view of a tracked guild joins the tracking view`() {
         runBlocking {
             val controller = createController(
                 ownerWithUserRole,
-                ViewsState(listOf(), listOf()),
+                ViewsState(listOf(guildView.copy(id = "another-users-view", owners = listOf("another-user"))), listOf()),
                 emptyEntitiesState,
                 listOf(),
                 GroupsState(listOf(Triple(WowGuild("method", "twisting-nether", "eu", 999), "another-users-view", Game.WOW)))
@@ -660,8 +660,37 @@ class ViewsControllerTest {
                 setOf(Activities.createViews)
             )
 
+            assertEquals("another-users-view", result.getOrNull()?.resourceId)
+            assertEquals(EventType.VIEW_OWNER_TO_BE_JOINED, result.getOrNull()?.type)
+        }
+    }
+
+    @Test
+    fun `creating a guild view whose view the user already owns responds with that view in the problem detail`() {
+        runBlocking {
+            val controller = createController(
+                ownerWithUserRole,
+                ViewsState(listOf(guildView.copy(id = "owned-view", owners = listOf("owner"))), listOf()),
+                emptyEntitiesState,
+                listOf(),
+                GroupsState(listOf(Triple(WowGuild("method", "twisting-nether", "eu", 999), "owned-view", Game.WOW)))
+            )
+
+            val result = controller.createView(
+                "owner",
+                ViewRequest(
+                    "method",
+                    true,
+                    listOf(WowEntityRequest("method", "eu", "twisting-nether")),
+                    Game.WOW,
+                    false,
+                    WowExtraArguments(isGuild = true)
+                ),
+                setOf(Activities.createViews)
+            )
+
             assertEquals(
-                Problem(HttpStatusCode.Conflict, "GUILD_ALREADY_TRACKED", "Guild already tracked by a view", "another-users-view"),
+                Problem(HttpStatusCode.Conflict, "ALREADY_VIEW_OWNER", "Already an owner of the guild's view", "owned-view"),
                 result.leftOrNull()?.toProblem()
             )
         }
