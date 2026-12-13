@@ -572,6 +572,90 @@ class ViewsEventServiceTest {
         }
     }
 
+    @Nested
+    inner class BehaviorOfJoinAndLeaveView {
+        private val sharedView = basicSimpleWowView.copy(owners = listOf(owner, "sanxei"))
+
+        @Test
+        fun `joining a view makes the user one more of its owners`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val viewsEventService = createService(
+                    ViewsState(listOf(basicSimpleWowView), listOf()), emptyEntitiesState, viewsRepository = viewsRepository
+                )
+
+                val joined = viewsEventService.joinView(ViewOwnerToBeJoinedEvent(id, "sanxei"))
+
+                assertEquals(ViewOwnerJoinedEvent(id, "sanxei"), joined)
+                assertEquals(listOf(owner, "sanxei"), viewsRepository.get(id)?.owners)
+            }
+        }
+
+        @Test
+        fun `joining a view that no longer exists fails`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val viewsEventService =
+                    createService(ViewsState(listOf(), listOf()), emptyEntitiesState, viewsRepository = viewsRepository)
+
+                assertFailsWith<ExpectedFailure> {
+                    viewsEventService.joinView(ViewOwnerToBeJoinedEvent(id, "sanxei"))
+                }
+                assertNull(viewsRepository.get(id))
+            }
+        }
+
+        @Test
+        fun `leaving a view that has other owners keeps it for them`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val viewsEventService = createService(
+                    ViewsState(listOf(sharedView), listOf()), emptyEntitiesState, viewsRepository = viewsRepository
+                )
+
+                val left = viewsEventService.leaveView(ViewOwnerToBeLeftEvent(id, "sanxei"))
+
+                assertEquals(ViewOwnerLeftEvent(id, "sanxei"), left)
+                assertEquals(listOf(owner), viewsRepository.get(id)?.owners)
+            }
+        }
+
+        @Test
+        fun `the last owner leaving deletes the view`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val lastOwnersView = basicSimpleWowView.copy(entitiesIds = listOf(basicWowEntity.id))
+                val viewsEventService = createService(
+                    ViewsState(listOf(lastOwnersView), listOf(ViewEntity(basicWowEntity.id, id, null))),
+                    emptyEntitiesState,
+                    viewsRepository = viewsRepository
+                )
+
+                val left = viewsEventService.leaveView(ViewOwnerToBeLeftEvent(id, owner))
+
+                assertEquals(
+                    ViewDeletedEvent(
+                        id, name, listOf(owner), listOf(basicWowEntity.id),
+                        lastOwnersView.published, lastOwnersView.game, lastOwnersView.featured
+                    ),
+                    left
+                )
+                assertNull(viewsRepository.get(id))
+            }
+        }
+
+        @Test
+        fun `leaving a view that no longer exists fails`() {
+            runBlocking {
+                val viewsEventService = createService(ViewsState(listOf(), listOf()), emptyEntitiesState)
+
+                assertFailsWith<ExpectedFailure> {
+                    viewsEventService.leaveView(ViewOwnerToBeLeftEvent(id, owner))
+                }
+            }
+        }
+    }
+
     private suspend fun createService(
         viewsState: ViewsState,
         entitiesState: EntitiesState,

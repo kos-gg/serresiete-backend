@@ -153,6 +153,40 @@ class ViewsSyncProcessorTest {
         }
     }
 
+    @Test
+    fun `viewsProcessor joins the view on VIEW_OWNER_TO_BE_JOINED and emits that the owner joined`() {
+        runBlocking {
+            val (viewsEventService, viewsRepository) = createService(
+                ViewsState(listOf(ViewsTestHelper.basicSimpleWowView), listOf()),
+                EntitiesTestHelper.emptyEntitiesState
+            )
+            val eventData = ViewOwnerToBeJoinedEvent(ViewsTestHelper.id, "sanxei")
+            val eventWithVersion = EventWithVersion(1L, Event(aggregateRoot, operationId, eventData, "sanxei"))
+
+            val outcome = ViewsEventProcessor(eventWithVersion, viewsEventService).process()
+
+            assertEquals(Processed(ViewOwnerJoinedEvent(ViewsTestHelper.id, "sanxei")), outcome)
+            assertEquals(listOf(ViewsTestHelper.owner, "sanxei"), viewsRepository.get(ViewsTestHelper.id)?.owners)
+        }
+    }
+
+    @Test
+    fun `viewsProcessor leaves the view on VIEW_OWNER_TO_BE_LEFT and emits that the owner left`() {
+        runBlocking {
+            val (viewsEventService, viewsRepository) = createService(
+                ViewsState(listOf(ViewsTestHelper.basicSimpleWowView.copy(owners = listOf("owner", "sanxei"))), listOf()),
+                EntitiesTestHelper.emptyEntitiesState
+            )
+            val eventData = ViewOwnerToBeLeftEvent(ViewsTestHelper.id, "sanxei")
+            val eventWithVersion = EventWithVersion(1L, Event(aggregateRoot, operationId, eventData, "sanxei"))
+
+            val outcome = ViewsEventProcessor(eventWithVersion, viewsEventService).process()
+
+            assertEquals(Processed(ViewOwnerLeftEvent(ViewsTestHelper.id, "sanxei")), outcome)
+            assertEquals(listOf(ViewsTestHelper.owner), viewsRepository.get(ViewsTestHelper.id)?.owners)
+        }
+    }
+
     private suspend fun createService(
         viewsState: ViewsState,
         entitiesState: EntitiesState,
