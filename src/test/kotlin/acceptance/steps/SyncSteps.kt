@@ -1,26 +1,19 @@
 package acceptance.steps
 
-import acceptance.MockConfig
-import acceptance.SharedInfrastructure
-import acceptance.toGame
-import acceptance.acceptanceClassicMode
-import acceptance.wowClassicEntityRequest
-import acceptance.wowEntityRequest
-import acceptance.wowForeverEntityRequest
-import acceptance.wowForeverItemWithoutLevel
-import acceptance.wowheadForeverItemLevel
-import com.kos.datacache.domain.WowForeverData
+import acceptance.*
 import com.kos.datacache.domain.WowClassicData
+import com.kos.datacache.domain.WowForeverData
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.LolEntityRequest
 import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.repository.EntitiesDatabaseRepository
 import com.kos.eventsourcing.events.Event
-import com.kos.eventsourcing.events.EventType
 import com.kos.eventsourcing.events.RequestToBeSynced
 import com.kos.eventsourcing.events.ViewCreatedEvent
 import com.kos.eventsourcing.events.repository.EventStoreDatabase
+import com.kos.operations.OperationStatusType
+import com.kos.operations.OperationsService
 import com.kos.sources.wowforever.itemlevels.WowForeverItemLevelDatabaseRepository
 import com.kos.sources.wowforever.media.WowForeverMediaDatabaseRepository
 import com.kos.sources.wowforever.media.WowForeverMediaKind
@@ -128,7 +121,10 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
         assertNotNull(professions, "Expected professions in data cache of $name")
         assertEquals(listOf("Mining", "Blacksmithing"), professions.primaries.map { it.name })
         assertEquals(listOf("Cooking", "Fishing", "First Aid"), professions.secondaries.map { it.name })
-        assertTrue((professions.primaries + professions.secondaries).all { it.icon != null }, "Expected every profession of $name to have an icon")
+        assertTrue(
+            (professions.primaries + professions.secondaries).all { it.icon != null },
+            "Expected every profession of $name to have an icon"
+        )
     }
 
     @And("the WOW_FOREVER media table stores the icons of {string} {string} {string}")
@@ -167,7 +163,8 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
 
     private fun newestWowForeverData(name: String, surname: String, region: String): WowForeverData =
         runBlocking {
-            val entity = entitiesRepo.get(wowForeverEntityRequest(name, surname, region) as EntityRequest, Game.WOW_FOREVER)
+            val entity =
+                entitiesRepo.get(wowForeverEntityRequest(name, surname, region) as EntityRequest, Game.WOW_FOREVER)
             assertNotNull(entity, "Entity $name not found in database")
             val cached = dataCacheRepo.get(entity.id).maxByOrNull { it.inserted }
             assertNotNull(cached, "No data cache entry found for entity $name")
@@ -199,7 +196,8 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
         val operationId = UUID.randomUUID().toString()
         scenarioVariables.operationId = operationId
         runBlocking {
-            val entity = entitiesRepo.get(wowClassicEntityRequest(name, realm, region) as EntityRequest, Game.WOW_CLASSIC)
+            val entity =
+                entitiesRepo.get(wowClassicEntityRequest(name, realm, region) as EntityRequest, Game.WOW_CLASSIC)
             assertNotNull(entity, "Entity $name not found in database")
             val view = ViewCreatedEvent(
                 "view-of-$name", "view", "owner", listOf(entity.id), true, Game.WOW_CLASSIC, false,
@@ -263,11 +261,10 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
         val operationId = requireNotNull(scenarioVariables.operationId) { "No operationId in scenario" }
         runBlocking {
             val events = eventStore.getEventsByOperationId(operationId)
-            val completionEventTypes =
-                setOf(EventType.VIEW_SYNC_COMPLETED, EventType.VIEW_DELETED, EventType.ENTITY_SYNC_COMPLETED)
-            assertTrue(
-                events.any { it.event.eventData.eventType in completionEventTypes },
-                "Expected completion event for operation $operationId but found: ${events.map { it.event.eventData.eventType }}"
+            assertEquals(
+                OperationStatusType.COMPLETED,
+                OperationsService(eventStore).getOperationStatus(operationId, null)?.status,
+                "Expected operation $operationId to be completed but found: ${events.map { it.event.eventData.eventType }}"
             )
         }
     }

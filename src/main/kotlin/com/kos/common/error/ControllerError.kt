@@ -42,7 +42,8 @@ data object GuildViewMoreThanOneEntity : CreateViewError
 data object GuildSurnameNotAllowed : CreateViewError
 data object ClassicModeRequired : CreateViewError
 data object GuildViewMustBePublished : CreateViewError, EditViewError
-data class GuildAlreadyTracked(val viewId: String) : CreateViewError
+data class AlreadyViewOwner(val viewId: String) : CreateViewError
+data object GuildViewNotEditable : EditViewError
 data object TooMuchEntities : ViewEntitiesError
 data object UserWithoutRoles : ViewEntitiesError
 data object EntitiesDoNotMatchGame : ViewEntitiesError
@@ -74,13 +75,24 @@ fun ControllerError.toProblem(): Problem =
             )
 
         is GuildSurnameNotAllowed ->
-            Problem(HttpStatusCode.BadRequest, "GUILD_SURNAME_NOT_ALLOWED", "Guilds are identified by name only, surname is not allowed")
+            Problem(
+                HttpStatusCode.BadRequest,
+                "GUILD_SURNAME_NOT_ALLOWED",
+                "Guilds are identified by name only, surname is not allowed"
+            )
 
         is GuildViewMustBePublished ->
             Problem(HttpStatusCode.BadRequest, "GUILD_VIEW_MUST_BE_PUBLISHED", "Guild views must be published")
 
-        is GuildAlreadyTracked ->
-            Problem(HttpStatusCode.Conflict, "GUILD_ALREADY_TRACKED", "Guild already tracked by a view", viewId)
+        is GuildViewNotEditable ->
+            Problem(
+                HttpStatusCode.BadRequest,
+                "GUILD_VIEW_NOT_EDITABLE",
+                "Guild views can't be renamed or have their entities changed"
+            )
+
+        is AlreadyViewOwner ->
+            Problem(HttpStatusCode.Conflict, "ALREADY_VIEW_OWNER", "Already an owner of the guild's view", viewId)
 
         is EntitiesDoNotMatchGame ->
             Problem(HttpStatusCode.BadRequest, "ENTITIES_DO_NOT_MATCH_GAME", "Entities don't match the view's game")
@@ -117,7 +129,11 @@ fun ControllerError.toProblem(): Problem =
             Problem(HttpStatusCode.BadRequest, "NOT_A_SERVICE_ACCOUNT", "Not a service account", user)
 
         is ServiceAccountWithPassword ->
-            Problem(HttpStatusCode.BadRequest, "SERVICE_ACCOUNT_WITH_PASSWORD", "Service accounts can't have a password")
+            Problem(
+                HttpStatusCode.BadRequest,
+                "SERVICE_ACCOUNT_WITH_PASSWORD",
+                "Service accounts can't have a password"
+            )
 
         is PasswordRequired -> Problem(HttpStatusCode.BadRequest, "PASSWORD_REQUIRED", "Password required")
         is EntityInUse ->

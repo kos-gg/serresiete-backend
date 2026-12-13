@@ -7,9 +7,9 @@ object ViewsTestHelper {
     val owner = "owner"
     val published = true
     val featured = false
-    val basicSimpleWowView = SimpleView(id, name, owner, published, listOf(), Game.WOW, featured)
-    val basicSimpleWowClassicView = SimpleView(id, name, owner, published, listOf(), Game.WOW_CLASSIC, featured)
-    val basicSimpleLolView = SimpleView(id, name, owner, published, listOf(), Game.LOL, featured)
+    val basicSimpleWowView = SimpleView(id, name, listOf(owner), published, listOf(), Game.WOW, featured)
+    val basicSimpleWowClassicView = SimpleView(id, name, listOf(owner), published, listOf(), Game.WOW_CLASSIC, featured)
+    val basicSimpleLolView = SimpleView(id, name, listOf(owner), published, listOf(), Game.LOL, featured)
     val basicSimpleLolViews = listOf(
         basicSimpleLolView,
         basicSimpleLolView.copy(id = "2")
@@ -35,7 +35,7 @@ fun View.toSimple() =
     SimpleView(
         this.id,
         this.name,
-        this.owner,
+        this.owners,
         this.published,
         this.entities.map { it.value.id },
         this.game,

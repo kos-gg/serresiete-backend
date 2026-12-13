@@ -11,7 +11,7 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
     private val viewEntities: MutableList<ViewEntity> = mutableListOf()
 
     override suspend fun getOwnViews(owner: String, query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
-        paginate(views.filter { it.owner == owner }, query)
+        paginate(views.filter { owner in it.owners }, query)
 
     override suspend fun get(id: String): SimpleView? = views.find { it.id == id }
 
@@ -24,7 +24,8 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         featured: Boolean,
         extraArguments: ViewExtraArguments?
     ): SimpleView {
-        val simpleView = SimpleView(id, name, owner, true, entitiesIds.map { it.first }, game, featured, extraArguments)
+        val simpleView =
+            SimpleView(id, name, listOf(owner), true, entitiesIds.map { it.first }, game, featured, extraArguments)
         views.add(simpleView)
         entitiesIds.forEach { viewEntities.add(ViewEntity(it.first, id, it.second)) }
         return simpleView
@@ -43,7 +44,7 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         views.add(
             index,
             SimpleView(
-                id, name, oldView.owner, published, entities.map { it.first }, oldView.game, featured,
+                id, name, oldView.owners, published, entities.map { it.first }, oldView.game, featured,
                 oldView.extraArguments
             )
         )
@@ -65,7 +66,7 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         val simpleView = SimpleView(
             id,
             name ?: oldView.name,
-            oldView.owner,
+            oldView.owners,
             published ?: oldView.published,
             entities?.map { it.first } ?: oldView.entitiesIds,
             oldView.game,
@@ -87,6 +88,22 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         val index = views.indexOfFirst { it.id == id }
         views.removeAt(index)
         viewEntities.removeIf { it.viewId == id }
+    }
+
+    override suspend fun addOwner(viewId: String, owner: String) {
+        val index = views.indexOfFirst { it.id == viewId }
+        if (index != -1 && owner !in views[index].owners) {
+            views[index] = views[index].copy(owners = views[index].owners + owner)
+        }
+    }
+
+    override suspend fun removeOwner(viewId: String, owner: String): List<String> {
+        val index = views.indexOfFirst { it.id == viewId }
+        if (index == -1) return emptyList()
+        val remainingOwners = views[index].owners - owner
+        if (remainingOwners.isEmpty()) delete(viewId)
+        else views[index] = views[index].copy(owners = remainingOwners)
+        return remainingOwners
     }
 
     override suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =

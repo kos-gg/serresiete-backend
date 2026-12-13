@@ -122,7 +122,7 @@ test('admins list every view, users only their own', async () => {
   const all = await call('GET', '/views', { token: await login('weewee') });
   const own = await call('GET', '/views', { token: await login('eric') });
   assert.ok(all.body.records.length > own.body.records.length);
-  assert.ok(own.body.records.every((v) => v.owner === 'eric'));
+  assert.ok(own.body.records.every((v) => v.owners.includes('eric')));
   assert.equal('metadata' in all.body, false);
 });
 
@@ -279,49 +279,81 @@ test('guild views must be published', async () => {
   assert.equal((await call('POST', '/views', { token, body: wowView({ published: false }) })).status, 200);
 });
 
-test('guild views cannot be unpublished by PUT or PATCH', async () => {
-  const token = await login('weewee');
+test('guild views cannot be edited, only featured', async () => {
+  const token = await login('weewee'); // admin, owner of TSALAB_VIEW
   const members = [{ type: 'wow_forever', name: 'tsalab1', surname: 'clan1', region: 'eu' }];
-  problem(await call('PUT', `/views/${TSALAB_VIEW}`, {
-    token, body: wowView({ game: 'WOW_FOREVER', entities: members, published: false }),
-  }), 400, 'GUILD_VIEW_MUST_BE_PUBLISHED');
+  const notEditable = await call('PUT', `/views/${TSALAB_VIEW}`, {
+    token, body: wowView({ game: 'WOW_FOREVER', entities: members }),
+  });
+  assert.deepEqual(notEditable.body, {
+    status: 400, code: 'GUILD_VIEW_NOT_EDITABLE', title: "Guild views can't be renamed or have their entities changed",
+  });
+  for (const patch of [{ name: 'Renamed' }, { entities: members }]) {
+    problem(await call('PATCH', `/views/${TSALAB_VIEW}`, { token, body: { game: 'WOW_FOREVER', ...patch } }), 400, 'GUILD_VIEW_NOT_EDITABLE');
+  }
   problem(await call('PATCH', `/views/${TSALAB_VIEW}`, {
     token, body: { game: 'WOW_FOREVER', published: false },
   }), 400, 'GUILD_VIEW_MUST_BE_PUBLISHED');
-  for (const patch of [{ name: 'Renamed' }, { name: 'Renamed', published: null }, { published: true }]) {
+  for (const patch of [{ published: true }, { featured: true }]) {
     const res = await call('PATCH', `/views/${TSALAB_VIEW}`, { token, body: { game: 'WOW_FOREVER', ...patch } });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal((await settle(token, res.body.id)).status, 'COMPLETED');
   }
-  assert.equal((await call('GET', `/views/${TSALAB_VIEW}`, { token })).body.published, true);
+  const view = (await call('GET', `/views/${TSALAB_VIEW}`, { token })).body;
+  assert.equal(view.featured, true);
+  assert.notEqual(view.name, 'Renamed');
 });
 
-test('a guild can only be tracked by one view per game', async () => {
+test('creating the view of a tracked guild joins it as one more owner', async () => {
   const eric = await login('eric');
+  const kakoshi = await login('kakoshi');
   const weewee = await login('weewee');
   const created = await call('POST', '/views', { token: eric, body: guildView() });
   await settle(eric, created.body.id);
   const viewId = created.body.resourceId;
 
-  const again = await call('POST', '/views', {
-    token: weewee, body: guildView({ entities: [{ type: 'wow', name: 'METHOD', region: 'EU', realm: 'Twisting-Nether' }] }),
+  const joined = await call('POST', '/views', {
+    token: kakoshi, body: guildView({ entities: [{ type: 'wow', name: 'METHOD', region: 'EU', realm: 'Twisting-Nether' }] }),
   });
-  assert.deepEqual(again.body, { status: 409, code: 'GUILD_ALREADY_TRACKED', title: 'Guild already tracked by a view', detail: viewId });
-  problem(await call('POST', '/views', { token: weewee, body: guildView({ published: false }) }), 400, 'GUILD_VIEW_MUST_BE_PUBLISHED');
+  assert.equal(joined.status, 200, JSON.stringify(joined.body));
+  assert.equal(joined.body.type, 'VIEW_OWNER_TO_BE_JOINED');
+  assert.equal(joined.body.resourceId, viewId);
+  assert.equal((await settle(kakoshi, joined.body.id)).status, 'COMPLETED');
+  assert.deepEqual((await call('GET', `/views/${viewId}`, { token: kakoshi })).body.owners, ['eric', 'kakoshi']);
+
+  const again = await call('POST', '/views', { token: kakoshi, body: guildView() });
+  assert.deepEqual(again.body, { status: 409, code: 'ALREADY_VIEW_OWNER', title: "Already an owner of the guild's view", detail: viewId });
+  problem(await call('POST', '/views', { token: kakoshi, body: guildView({ published: false }) }), 400, 'GUILD_VIEW_MUST_BE_PUBLISHED');
+
   const otherRealm = await call('POST', '/views', {
     token: weewee, body: guildView({ entities: [{ type: 'wow', name: 'Method', region: 'eu', realm: 'tarren-mill' }] }),
   });
-  assert.equal(otherRealm.status, 200);
+  assert.equal(otherRealm.body.type, 'VIEW_TO_BE_CREATED');
+  assert.notEqual(otherRealm.body.resourceId, viewId);
   const otherGame = await call('POST', '/views', {
     token: weewee, body: guildView({ game: 'WOW_CLASSIC', extraArguments: { type: 'wow_classic', mode: 'ERA', isGuild: true } }),
   });
-  assert.equal(otherGame.status, 200);
+  assert.equal(otherGame.body.type, 'VIEW_TO_BE_CREATED');
 
   const tsalab = await call('POST', '/views', {
     token: eric, body: wowView({ game: 'WOW_FOREVER', entities: [{ type: 'wow_forever', name: 'Tsalab', region: 'eu' }], extraArguments: { type: 'wow', isGuild: true } }),
   });
-  assert.equal(tsalab.body.code, 'GUILD_ALREADY_TRACKED');
-  assert.equal(tsalab.body.detail, TSALAB_VIEW);
+  assert.equal(tsalab.body.resourceId, TSALAB_VIEW);
+});
+
+test('joining a guild view counts towards the maximum number of views, after checking the user is not an owner', async () => {
+  const eric = await login('eric'); // already owns one WOW view
+  const weewee = await login('weewee');
+  const tracked = await call('POST', '/views', { token: weewee, body: guildView() });
+  await settle(weewee, tracked.body.id);
+  const own = await call('POST', '/views', { token: eric, body: guildView({ entities: [{ type: 'wow', name: 'Echo', region: 'eu', realm: 'tarren-mill' }] }) });
+  await settle(eric, own.body.id);
+
+  problem(await call('POST', '/views', { token: eric, body: guildView() }), 400, 'TOO_MANY_VIEWS');
+  const alreadyOwner = await call('POST', '/views', {
+    token: eric, body: guildView({ entities: [{ type: 'wow', name: 'Echo', region: 'eu', realm: 'tarren-mill' }] }),
+  });
+  problem(alreadyOwner, 409, 'ALREADY_VIEW_OWNER');
 });
 
 test('a classic guild is tracked once per mode', async () => {
@@ -335,10 +367,9 @@ test('a classic guild is tracked once per mode', async () => {
   const created = await call('POST', '/views', { token, body: classicGuild('ERA') });
   await settle(token, created.body.id);
   const sameMode = await call('POST', '/views', { token: eric, body: classicGuild('ERA') });
-  problem(sameMode, 409, 'GUILD_ALREADY_TRACKED');
-  assert.equal(sameMode.body.detail, created.body.resourceId);
+  assert.equal(sameMode.body.resourceId, created.body.resourceId);
   const otherMode = await call('POST', '/views', { token: eric, body: classicGuild('ANNIVERSARY') });
-  assert.equal(otherMode.status, 200, JSON.stringify(otherMode.body));
+  assert.equal(otherMode.body.type, 'VIEW_TO_BE_CREATED', JSON.stringify(otherMode.body));
 
   const guildExists = (mode) => call('POST', '/entities/exists/guild', {
     token, body: { name: 'Sanxei Guild', region: 'eu', realm: 'nightslayer', game: 'WOW_CLASSIC', mode },
@@ -347,6 +378,43 @@ test('a classic guild is tracked once per mode', async () => {
   assert.equal(era.body.viewId, created.body.resourceId);
   assert.equal(era.body.guild.mode, 'ERA');
   assert.equal((await guildExists('ERA_HARDCORE')).body.viewId, null);
+});
+
+test('an owner deleting a guild view leaves it, and the last one to leave deletes it', async () => {
+  const eric = await login('eric');
+  const kakoshi = await login('kakoshi');
+  const created = await call('POST', '/views', { token: eric, body: guildView() });
+  await settle(eric, created.body.id);
+  const viewId = created.body.resourceId;
+  await settle(kakoshi, (await call('POST', '/views', { token: kakoshi, body: guildView() })).body.id);
+
+  const left = await call('DELETE', `/views/${viewId}`, { token: eric });
+  assert.equal(left.body.type, 'VIEW_OWNER_TO_BE_LEFT');
+  assert.equal((await settle(eric, left.body.id)).status, 'COMPLETED');
+  assert.deepEqual((await call('GET', `/views/${viewId}`, { token: kakoshi })).body.owners, ['kakoshi']);
+  problem(await call('GET', `/views/${viewId}`, { token: eric }), 403, 'FORBIDDEN');
+
+  const lastLeft = await call('DELETE', `/views/${viewId}`, { token: kakoshi });
+  assert.equal((await settle(kakoshi, lastLeft.body.id)).status, 'COMPLETED');
+  problem(await call('GET', `/views/${viewId}`, { token: kakoshi }), 404, 'NOT_FOUND');
+  const events = (await call('GET', `/operations/${lastLeft.body.id}/events`, { token: await login('weewee') })).body;
+  assert.deepEqual(events.map((e) => e.eventType), ['viewOwnerToBeLeft', 'viewDeleted']);
+  assert.deepEqual(events[1].data.owners, ['kakoshi']);
+});
+
+test('someone who can delete any view deletes a guild view for every owner', async () => {
+  const eric = await login('eric');
+  const kakoshi = await login('kakoshi');
+  const created = await call('POST', '/views', { token: eric, body: guildView() });
+  await settle(eric, created.body.id);
+  const viewId = created.body.resourceId;
+  await settle(kakoshi, (await call('POST', '/views', { token: kakoshi, body: guildView() })).body.id);
+
+  const weewee = await login('weewee');
+  const deleted = await call('DELETE', `/views/${viewId}`, { token: weewee });
+  assert.equal(deleted.body.type, 'VIEW_TO_BE_DELETED');
+  await settle(weewee, deleted.body.id);
+  problem(await call('GET', `/views/${viewId}`, { token: weewee }), 404, 'NOT_FOUND');
 });
 
 test('deleting a guild view frees its guild', async () => {

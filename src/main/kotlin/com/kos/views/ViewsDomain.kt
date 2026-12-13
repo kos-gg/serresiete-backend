@@ -4,12 +4,7 @@ import arrow.core.Either
 import com.kos.common.OffsetDateTimeSerializer
 import com.kos.common.error.InvalidGameType
 import com.kos.datacache.domain.Data
-import com.kos.entities.domain.EntityRequest
-import com.kos.entities.domain.EntityWithAlias
-import com.kos.entities.domain.WithAlias
-import com.kos.entities.domain.WowClassicMode
-import com.kos.entities.domain.inClassicMode
-import com.kos.entities.domain.normalized
+import com.kos.entities.domain.*
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
@@ -90,7 +85,7 @@ data class GetViewsQuery(
 data class SimpleView(
     val id: String,
     val name: String,
-    val owner: String,
+    val owners: List<String>,
     val published: Boolean,
     val entitiesIds: List<Long>,
     val game: Game,
@@ -104,7 +99,7 @@ data class SimpleView(
 data class View(
     val id: String,
     val name: String,
-    val owner: String,
+    val owners: List<String>,
     val published: Boolean,
     val entities: List<EntityWithAlias>,
     val game: Game,
@@ -139,6 +134,9 @@ val ViewRequest.isGuild: Boolean
     get() = game != Game.LOL && extraArguments.isGuild
 
 val View.isGuild: Boolean
+    get() = game != Game.LOL && extraArguments.isGuild
+
+val SimpleView.isGuild: Boolean
     get() = game != Game.LOL && extraArguments.isGuild
 
 fun ViewRequest.normalized(): ViewRequest = copy(entities = entities.map { it.normalized() })

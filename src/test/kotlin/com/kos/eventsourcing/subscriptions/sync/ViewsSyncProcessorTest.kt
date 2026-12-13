@@ -1,22 +1,24 @@
 package com.kos.eventsourcing.subscriptions.sync
 
-import com.kos.entities.groups.GroupsService
-import com.kos.entities.groups.GroupSource
-import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
-import org.mockito.Mockito.mock
 import com.kos.assertTrue
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntitiesTestHelper
 import com.kos.entities.EntityResolverProvider
+import com.kos.entities.groups.GroupSource
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.subscriptions.EventProcessOutcome.Processed
 import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.wow.WowEntityResolver
+import com.kos.sources.wow.WowGuildResolver
+import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 import com.kos.sources.wowclassic.WowClassicEntityResolver
+import com.kos.sources.wowclassic.WowClassicGuildResolver
 import com.kos.views.Game
 import com.kos.views.ViewEntity
 import com.kos.views.ViewsEventService
@@ -28,11 +30,9 @@ import io.mockk.coVerify
 import io.mockk.spyk
 import kotlinx.coroutines.runBlocking
 import org.mockito.Mockito
+import org.mockito.Mockito.mock
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import com.kos.sources.wow.WowGuildResolver
-import com.kos.sources.wowclassic.WowClassicGuildResolver
-import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 
 class ViewsSyncProcessorTest {
     private val riotClient = Mockito.mock(RiotClient::class.java)
@@ -153,6 +153,43 @@ class ViewsSyncProcessorTest {
         }
     }
 
+    @Test
+    fun `viewsProcessor joins the view on VIEW_OWNER_TO_BE_JOINED and emits that the owner joined`() {
+        runBlocking {
+            val (viewsEventService, viewsRepository) = createService(
+                ViewsState(listOf(ViewsTestHelper.basicSimpleWowView), listOf()),
+                EntitiesTestHelper.emptyEntitiesState
+            )
+            val eventData = ViewOwnerToBeJoinedEvent(ViewsTestHelper.id, "sanxei")
+            val eventWithVersion = EventWithVersion(1L, Event(aggregateRoot, operationId, eventData, "sanxei"))
+
+            val outcome = ViewsEventProcessor(eventWithVersion, viewsEventService).process()
+
+            assertEquals(Processed(ViewOwnerJoinedEvent(ViewsTestHelper.id, "sanxei")), outcome)
+            assertEquals(listOf(ViewsTestHelper.owner, "sanxei"), viewsRepository.get(ViewsTestHelper.id)?.owners)
+        }
+    }
+
+    @Test
+    fun `viewsProcessor leaves the view on VIEW_OWNER_TO_BE_LEFT and emits that the owner left`() {
+        runBlocking {
+            val (viewsEventService, viewsRepository) = createService(
+                ViewsState(
+                    listOf(ViewsTestHelper.basicSimpleWowView.copy(owners = listOf("owner", "sanxei"))),
+                    listOf()
+                ),
+                EntitiesTestHelper.emptyEntitiesState
+            )
+            val eventData = ViewOwnerToBeLeftEvent(ViewsTestHelper.id, "sanxei")
+            val eventWithVersion = EventWithVersion(1L, Event(aggregateRoot, operationId, eventData, "sanxei"))
+
+            val outcome = ViewsEventProcessor(eventWithVersion, viewsEventService).process()
+
+            assertEquals(Processed(ViewOwnerLeftEvent(ViewsTestHelper.id, "sanxei")), outcome)
+            assertEquals(listOf(ViewsTestHelper.owner), viewsRepository.get(ViewsTestHelper.id)?.owners)
+        }
+    }
+
     private suspend fun createService(
         viewsState: ViewsState,
         entitiesState: EntitiesState,
@@ -193,7 +230,7 @@ class ViewsSyncProcessorTest {
         val insertedView = viewsRepository.state().views.first()
         assertEquals(ViewsTestHelper.id, insertedView.id)
         assertEquals(name, insertedView.name)
-        assertEquals(ViewsTestHelper.owner, insertedView.owner)
+        assertEquals(listOf(ViewsTestHelper.owner), insertedView.owners)
         assertEquals(listOf(), insertedView.entitiesIds)
         assertTrue(insertedView.published)
     }

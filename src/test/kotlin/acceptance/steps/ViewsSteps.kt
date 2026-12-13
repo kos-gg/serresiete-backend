@@ -1,20 +1,11 @@
 package acceptance.steps
 
+import acceptance.*
+import com.kos.entities.groups.WowGuild
 import com.kos.entities.groups.repository.WowGuildsDatabaseRepository
-import acceptance.MockConfig
-import acceptance.ScenarioVariables
-import acceptance.WowRosterMember
-import acceptance.SharedInfrastructure
-import acceptance.entityRequestJson
-import acceptance.existingEntityRow
-import acceptance.newEntityRow
-import acceptance.toGame
-import acceptance.viewExtraArguments
-import acceptance.viewExtraArgumentsJson
-import com.kos.views.Game
-import com.kos.views.ViewPatchRequest
-import com.kos.views.ViewRequest
+import com.kos.views.*
 import com.kos.views.repository.ViewsDatabaseRepository
+import com.kos.views.repository.ViewsState
 import io.cucumber.java.en.And
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
@@ -23,16 +14,9 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
+import kotlinx.serialization.json.*
+import java.util.*
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
 
@@ -121,7 +105,8 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
 
     @Given("a WOW guild roster is available from the Blizzard API")
     fun wowGuildRosterIsAvailable() {
-        MockConfig.wowGuildRosterMembers = listOf(WowRosterMember("Kakarona", 90, 101), WowRosterMember("Threndil", 90, 102))
+        MockConfig.wowGuildRosterMembers =
+            listOf(WowRosterMember("Kakarona", 90, 101), WowRosterMember("Threndil", 90, 102))
     }
 
     @When("they create a {word} guild view for {string}")
@@ -203,8 +188,46 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
         runBlocking {
             assertUntil(5, 1000) {
                 assertEquals(members, viewsRepo.get(scenarioVariables.viewId!!)!!.entitiesIds.size)
-                assertEquals(listOf(scenarioVariables.viewId), guildsRepo.getTracked(Game.WOW_FOREVER).map { it.second })
+                assertEquals(
+                    listOf(scenarioVariables.viewId),
+                    guildsRepo.getTracked(Game.WOW_FOREVER).map { it.second })
             }
+        }
+    }
+
+    @Given("a WOW guild view for {string} owned by {string}")
+    fun wowGuildViewOwnedBy(guildName: String, owners: String) {
+        val viewId = UUID.randomUUID().toString()
+        val guildView = SimpleView(
+            viewId, guildName, owners.split(",").map { it.trim() }, true, listOf(), Game.WOW, false,
+            WowExtraArguments(isGuild = true)
+        )
+        runBlocking {
+            ViewsDatabaseRepository(db).withState(ViewsState(listOf(guildView), listOf()))
+            WowGuildsDatabaseRepository(db).insert(
+                WowGuild(guildName.lowercase(), "twisting-nether", "eu", 999L), viewId, Game.WOW
+            )
+        }
+        scenarioVariables.game = Game.WOW
+        scenarioVariables.viewId = viewId
+    }
+
+    @Then("the operation is on the first guild view")
+    fun operationIsOnFirstGuildView() {
+        assertEquals(firstGuildViewId, scenarioVariables.viewId)
+    }
+
+    @Then("the guild view is owned by {string}")
+    fun guildViewIsOwnedBy(owners: String) {
+        val view = runBlocking { ViewsDatabaseRepository(db).get(scenarioVariables.viewId!!) }
+        assertEquals(owners.split(",").map { it.trim() }, view?.owners)
+    }
+
+    @Then("the guild view no longer exists")
+    fun guildViewNoLongerExists() {
+        runBlocking {
+            assertEquals(null, ViewsDatabaseRepository(db).get(scenarioVariables.viewId!!))
+            assertEquals(listOf(), WowGuildsDatabaseRepository(db).getTracked(Game.WOW))
         }
     }
 

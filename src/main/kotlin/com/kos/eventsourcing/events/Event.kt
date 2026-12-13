@@ -33,6 +33,18 @@ enum class EventType {
     VIEW_DELETED {
         override fun toString(): String = "viewDeleted"
     },
+    VIEW_OWNER_TO_BE_JOINED {
+        override fun toString(): String = "viewOwnerToBeJoined"
+    },
+    VIEW_OWNER_JOINED {
+        override fun toString(): String = "viewOwnerJoined"
+    },
+    VIEW_OWNER_TO_BE_LEFT {
+        override fun toString(): String = "viewOwnerToBeLeft"
+    },
+    VIEW_OWNER_LEFT {
+        override fun toString(): String = "viewOwnerLeft"
+    },
     REQUEST_TO_BE_SYNCED {
         override fun toString(): String = "requestToBeSynced"
     },
@@ -57,6 +69,10 @@ enum class EventType {
                 "viewPatched" -> VIEW_PATCHED
                 "viewToBeDeleted" -> VIEW_TO_BE_DELETED
                 "viewDeleted" -> VIEW_DELETED
+                "viewOwnerToBeJoined" -> VIEW_OWNER_TO_BE_JOINED
+                "viewOwnerJoined" -> VIEW_OWNER_JOINED
+                "viewOwnerToBeLeft" -> VIEW_OWNER_TO_BE_LEFT
+                "viewOwnerLeft" -> VIEW_OWNER_LEFT
                 "requestToBeSynced" -> REQUEST_TO_BE_SYNCED
                 "operationFailed" -> OPERATION_FAILED
                 "viewSyncCompleted" -> VIEW_SYNC_COMPLETED
@@ -135,7 +151,7 @@ data class ViewCreatedEvent(
         fun fromSimpleView(simpleView: SimpleView, unchecked: List<EntityRequest>) = ViewCreatedEvent(
             simpleView.id,
             simpleView.name,
-            simpleView.owner,
+            simpleView.owners.single(),
             simpleView.entitiesIds,
             simpleView.published,
             simpleView.game,
@@ -162,14 +178,14 @@ data class ViewEditedEvent(
     companion object {
         fun fromViewModified(id: String, game: Game, viewModified: ViewModified, unchecked: List<EntityRequest>) =
             ViewEditedEvent(
-            id,
-            viewModified.name,
-            viewModified.entities,
-            viewModified.published,
-            game,
-            viewModified.featured,
-            unchecked
-        )
+                id,
+                viewModified.name,
+                viewModified.entities,
+                viewModified.published,
+                game,
+                viewModified.featured,
+                unchecked
+            )
     }
 }
 
@@ -189,14 +205,14 @@ data class ViewPatchedEvent(
     companion object {
         fun fromViewPatched(id: String, game: Game, viewPatched: ViewPatched, unchecked: List<EntityRequest>) =
             ViewPatchedEvent(
-            id,
-            viewPatched.name,
-            viewPatched.entities,
-            viewPatched.published,
-            game,
-            viewPatched.featured,
-            unchecked
-        )
+                id,
+                viewPatched.name,
+                viewPatched.entities,
+                viewPatched.published,
+                game,
+                viewPatched.featured,
+                unchecked
+            )
     }
 }
 
@@ -204,7 +220,7 @@ data class ViewPatchedEvent(
 data class ViewToBeDeletedEvent(
     val id: String,
     val name: String,
-    val owner: String,
+    val owners: List<String> = emptyList(),
     val entities: List<Long>,
     val published: Boolean,
     val game: Game,
@@ -217,13 +233,45 @@ data class ViewToBeDeletedEvent(
 data class ViewDeletedEvent(
     val id: String,
     val name: String,
-    val owner: String,
+    val owners: List<String> = emptyList(),
     val entities: List<Long>,
     val published: Boolean,
     val game: Game,
     val featured: Boolean
 ) : EventData {
     override val eventType: EventType = EventType.VIEW_DELETED
+}
+
+@Serializable
+data class ViewOwnerToBeJoinedEvent(
+    val id: String,
+    val owner: String
+) : EventData {
+    override val eventType: EventType = EventType.VIEW_OWNER_TO_BE_JOINED
+}
+
+@Serializable
+data class ViewOwnerJoinedEvent(
+    val id: String,
+    val owner: String
+) : EventData {
+    override val eventType: EventType = EventType.VIEW_OWNER_JOINED
+}
+
+@Serializable
+data class ViewOwnerToBeLeftEvent(
+    val id: String,
+    val owner: String
+) : EventData {
+    override val eventType: EventType = EventType.VIEW_OWNER_TO_BE_LEFT
+}
+
+@Serializable
+data class ViewOwnerLeftEvent(
+    val id: String,
+    val owner: String
+) : EventData {
+    override val eventType: EventType = EventType.VIEW_OWNER_LEFT
 }
 
 @Serializable

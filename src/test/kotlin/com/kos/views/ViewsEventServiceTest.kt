@@ -1,11 +1,5 @@
 package com.kos.views
 
-import com.kos.entities.groups.WowForeverGuild
-import com.kos.entities.groups.GroupsService
-import com.kos.entities.groups.GroupSource
-import com.kos.entities.groups.repository.GroupsState
-import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
-import com.kos.entities.groups.Group
 import arrow.core.Either
 import com.kos.clients.TimeoutError
 import com.kos.clients.blizzard.BlizzardClient
@@ -14,10 +8,8 @@ import com.kos.clients.domain.GetWowRosterResponse
 import com.kos.clients.domain.WowCharacterResponse
 import com.kos.clients.domain.WowGuildResponse
 import com.kos.clients.domain.WowMemberResponse
-import com.kos.entities.domain.WowClassicMode
-import com.kos.datacache.BlizzardMockHelper
-import com.kos.entities.domain.LolSummoner
 import com.kos.clients.riot.RiotClient
+import com.kos.datacache.BlizzardMockHelper
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
 import com.kos.entities.EntitiesTestHelper.basicLolEntity2
@@ -25,20 +17,24 @@ import com.kos.entities.EntitiesTestHelper.basicWowEntity
 import com.kos.entities.EntitiesTestHelper.basicWowEntity2
 import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
 import com.kos.entities.EntityResolverProvider
-import com.kos.entities.domain.LolEntityRequest
-import com.kos.entities.domain.WowEntity
-import com.kos.entities.domain.WowEntityRequest
-import com.kos.entities.domain.WowForeverEntity
-import com.kos.entities.domain.WowForeverEntityRequest
-import com.kos.entities.domain.WowForeverGuildMember
-import com.kos.entities.domain.WowForeverGuildRoster
+import com.kos.entities.domain.*
+import com.kos.entities.groups.Group
+import com.kos.entities.groups.GroupSource
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.WowForeverGuild
+import com.kos.entities.groups.repository.GroupsState
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.*
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.wow.WowEntityResolver
-import com.kos.sources.wowforever.WowForeverGuildResolver
+import com.kos.sources.wow.WowGuildResolver
+import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 import com.kos.sources.wowclassic.WowClassicEntityResolver
+import com.kos.sources.wowclassic.WowClassicGuildResolver
+import com.kos.sources.wowforever.WowForeverGuildResolver
 import com.kos.views.ViewsTestHelper.basicSimpleLolView
 import com.kos.views.ViewsTestHelper.basicSimpleWowView
 import com.kos.views.ViewsTestHelper.id
@@ -60,10 +56,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import com.kos.eventsourcing.subscriptions.ExpectedFailure
-import com.kos.sources.wow.WowGuildResolver
-import com.kos.sources.wowclassic.WowClassicGuildResolver
-import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonInMemoryRepository
 
 class ViewsEventServiceTest {
     private val riotClient = mock(RiotClient::class.java)
@@ -130,7 +122,10 @@ class ViewsEventServiceTest {
                     Either.Right(
                         WowForeverGuildRoster(
                             104078,
-                            listOf(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60), WowForeverGuildMember(2, "Eredeth", "Why", 60))
+                            listOf(
+                                WowForeverGuildMember(1, "Sanxei", "Zugzug", 60),
+                                WowForeverGuildMember(2, "Eredeth", "Why", 60)
+                            )
                         )
                     )
                 )
@@ -160,7 +155,12 @@ class ViewsEventServiceTest {
                 val guildExtraArguments = WowExtraArguments(isGuild = true)
                 val guildRequest = WowForeverEntityRequest(name = "tsalab", region = "eu")
                 `when`(blizzardClient.getForeverGuildRoster("eu", "tsalab")).thenReturn(
-                    Either.Right(WowForeverGuildRoster(104078, listOf(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60))))
+                    Either.Right(
+                        WowForeverGuildRoster(
+                            104078,
+                            listOf(WowForeverGuildMember(1, "Sanxei", "Zugzug", 60))
+                        )
+                    )
                 )
                 val viewsRepository = ViewsInMemoryRepository()
 
@@ -169,13 +169,27 @@ class ViewsEventServiceTest {
 
                 viewsEventService.createView(
                     ViewToBeCreatedEvent(
-                        "first", "TSALAB roster", published, listOf(guildRequest), Game.WOW_FOREVER, owner, false, guildExtraArguments
+                        "first",
+                        "TSALAB roster",
+                        published,
+                        listOf(guildRequest),
+                        Game.WOW_FOREVER,
+                        owner,
+                        false,
+                        guildExtraArguments
                     )
                 )
                 assertFailsWith<ExpectedFailure> {
                     viewsEventService.createView(
                         ViewToBeCreatedEvent(
-                            "second", "TSALAB roster copy", published, listOf(guildRequest), Game.WOW_FOREVER, owner, false, guildExtraArguments
+                            "second",
+                            "TSALAB roster copy",
+                            published,
+                            listOf(guildRequest),
+                            Game.WOW_FOREVER,
+                            owner,
+                            false,
+                            guildExtraArguments
                         )
                     )
                 }
@@ -384,7 +398,16 @@ class ViewsEventServiceTest {
                 assertEquals(
                     ViewCreatedEvent(id, name, owner, listOf(1), published, Game.WOW, false, null, listOf(unchecked)),
                     viewsEventService.createView(
-                        ViewToBeCreatedEvent(id, name, published, listOf(checked, unchecked), Game.WOW, owner, false, null)
+                        ViewToBeCreatedEvent(
+                            id,
+                            name,
+                            published,
+                            listOf(checked, unchecked),
+                            Game.WOW,
+                            owner,
+                            false,
+                            null
+                        )
                     )
                 )
             }
@@ -444,12 +467,26 @@ class ViewsEventServiceTest {
                 val extraArguments = WowClassicExtraArguments(WowClassicMode.ANNIVERSARY)
 
                 val created = viewsEventService.createView(
-                    ViewToBeCreatedEvent(id, name, published, listOf(request), Game.WOW_CLASSIC, owner, false, extraArguments)
+                    ViewToBeCreatedEvent(
+                        id,
+                        name,
+                        published,
+                        listOf(request),
+                        Game.WOW_CLASSIC,
+                        owner,
+                        false,
+                        extraArguments
+                    )
                 )
 
                 assertEquals(listOf(1L), created.entities)
                 assertEquals(extraArguments, created.extraArguments)
-                verify(blizzardClient).getClassicProfile(WowClassicMode.ANNIVERSARY, request.region, request.realm, request.name)
+                verify(blizzardClient).getClassicProfile(
+                    WowClassicMode.ANNIVERSARY,
+                    request.region,
+                    request.realm,
+                    request.name
+                )
             }
         }
 
@@ -467,7 +504,12 @@ class ViewsEventServiceTest {
                 )
 
                 assertEquals(listOf(1L), created.entities)
-                verify(blizzardClient, never()).getClassicProfile(WowClassicMode.ANNIVERSARY, request.region, request.realm, request.name)
+                verify(blizzardClient, never()).getClassicProfile(
+                    WowClassicMode.ANNIVERSARY,
+                    request.region,
+                    request.realm,
+                    request.name
+                )
             }
         }
 
@@ -491,7 +533,12 @@ class ViewsEventServiceTest {
 
                 assertEquals(listOf(1L), edited.entities)
                 assertEquals(listOf(1L), patched.entities)
-                verify(blizzardClient).getClassicProfile(WowClassicMode.ANNIVERSARY, request.region, request.realm, request.name)
+                verify(blizzardClient).getClassicProfile(
+                    WowClassicMode.ANNIVERSARY,
+                    request.region,
+                    request.realm,
+                    request.name
+                )
             }
         }
 
@@ -500,7 +547,11 @@ class ViewsEventServiceTest {
             runBlocking {
                 val mode = WowClassicMode.ERA_HARDCORE
                 `when`(blizzardClient.getClassicProfile(mode, request.region, request.realm, request.name))
-                    .thenReturn(Either.Right(BlizzardMockHelper.getCharacterProfile(request).getOrNull()!!.copy(id = 999)))
+                    .thenReturn(
+                        Either.Right(
+                            BlizzardMockHelper.getCharacterProfile(request).getOrNull()!!.copy(id = 999)
+                        )
+                    )
                 val oldPepe = WowEntity(1, request.name, request.region, request.realm, 12345, mode)
                 val oldView = basicSimpleWowView.copy(
                     id = "old-view",
@@ -548,6 +599,112 @@ class ViewsEventServiceTest {
                 )
 
                 assertEquals(listOf(1L), created.entities)
+            }
+        }
+    }
+
+    @Nested
+    inner class BehaviorOfDeleteView {
+        @Test
+        fun `a deleted view keeps who owned it`() {
+            runBlocking {
+                val sharedView = basicSimpleWowView.copy(owners = listOf(owner, "sanxei"))
+                val viewsEventService = createService(ViewsState(listOf(sharedView), listOf()), emptyEntitiesState)
+
+                val deleted = viewsEventService.deleteView(
+                    ViewToBeDeletedEvent(
+                        sharedView.id, sharedView.name, sharedView.owners, sharedView.entitiesIds,
+                        sharedView.published, sharedView.game, sharedView.featured
+                    )
+                )
+
+                assertEquals(listOf(owner, "sanxei"), deleted.owners)
+            }
+        }
+    }
+
+    @Nested
+    inner class BehaviorOfJoinAndLeaveView {
+        private val sharedView = basicSimpleWowView.copy(owners = listOf(owner, "sanxei"))
+
+        @Test
+        fun `joining a view makes the user one more of its owners`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val viewsEventService = createService(
+                    ViewsState(listOf(basicSimpleWowView), listOf()),
+                    emptyEntitiesState,
+                    viewsRepository = viewsRepository
+                )
+
+                val joined = viewsEventService.joinView(ViewOwnerToBeJoinedEvent(id, "sanxei"))
+
+                assertEquals(ViewOwnerJoinedEvent(id, "sanxei"), joined)
+                assertEquals(listOf(owner, "sanxei"), viewsRepository.get(id)?.owners)
+            }
+        }
+
+        @Test
+        fun `joining a view that no longer exists fails`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val viewsEventService =
+                    createService(ViewsState(listOf(), listOf()), emptyEntitiesState, viewsRepository = viewsRepository)
+
+                assertFailsWith<ExpectedFailure> {
+                    viewsEventService.joinView(ViewOwnerToBeJoinedEvent(id, "sanxei"))
+                }
+                assertNull(viewsRepository.get(id))
+            }
+        }
+
+        @Test
+        fun `leaving a view that has other owners keeps it for them`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val viewsEventService = createService(
+                    ViewsState(listOf(sharedView), listOf()), emptyEntitiesState, viewsRepository = viewsRepository
+                )
+
+                val left = viewsEventService.leaveView(ViewOwnerToBeLeftEvent(id, "sanxei"))
+
+                assertEquals(ViewOwnerLeftEvent(id, "sanxei"), left)
+                assertEquals(listOf(owner), viewsRepository.get(id)?.owners)
+            }
+        }
+
+        @Test
+        fun `the last owner leaving deletes the view`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val lastOwnersView = basicSimpleWowView.copy(entitiesIds = listOf(basicWowEntity.id))
+                val viewsEventService = createService(
+                    ViewsState(listOf(lastOwnersView), listOf(ViewEntity(basicWowEntity.id, id, null))),
+                    emptyEntitiesState,
+                    viewsRepository = viewsRepository
+                )
+
+                val left = viewsEventService.leaveView(ViewOwnerToBeLeftEvent(id, owner))
+
+                assertEquals(
+                    ViewDeletedEvent(
+                        id, name, listOf(owner), listOf(basicWowEntity.id),
+                        lastOwnersView.published, lastOwnersView.game, lastOwnersView.featured
+                    ),
+                    left
+                )
+                assertNull(viewsRepository.get(id))
+            }
+        }
+
+        @Test
+        fun `leaving a view that no longer exists fails`() {
+            runBlocking {
+                val viewsEventService = createService(ViewsState(listOf(), listOf()), emptyEntitiesState)
+
+                assertFailsWith<ExpectedFailure> {
+                    viewsEventService.leaveView(ViewOwnerToBeLeftEvent(id, owner))
+                }
             }
         }
     }

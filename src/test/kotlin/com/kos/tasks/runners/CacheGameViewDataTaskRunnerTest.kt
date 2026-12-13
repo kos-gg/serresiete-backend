@@ -1,7 +1,5 @@
 package com.kos.tasks.runners
 
-import com.kos.tasks.TaskFailed
-import com.kos.tasks.TaskCompleted
 import arrow.core.Either
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
@@ -20,6 +18,7 @@ import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.lol.LolEntitySynchronizer
 import com.kos.sources.wowclassic.WowClassicEntitySynchronizer
 import com.kos.sources.wowclassic.staticdata.wowitems.WowItemsDatabaseRepository
+import com.kos.tasks.TaskFailed
 import com.kos.views.Game
 import com.kos.views.SimpleView
 import com.kos.views.ViewsService
@@ -75,9 +74,17 @@ class CacheGameViewDataTaskRunnerTest {
         viewsService, entitiesService, entitySynchronizerProvider, cooldownSeconds
     )
 
-    private val lolView = SimpleView("test-view", "Test View", "sanxei", false, emptyList(), Game.LOL, false)
+    private val lolView = SimpleView("test-view", "Test View", listOf("sanxei"), false, emptyList(), Game.LOL, false)
     private val wowClassicView =
-        SimpleView("wohc-view", "WowClassic View", "sanxei", false, listOf(basicWowClassicEntity.id), Game.WOW_CLASSIC, false)
+        SimpleView(
+            "wohc-view",
+            "WowClassic View",
+            listOf("sanxei"),
+            false,
+            listOf(basicWowClassicEntity.id),
+            Game.WOW_CLASSIC,
+            false
+        )
 
     @Test
     fun `view entities are synced and task is recorded as successful`() = runBlocking {

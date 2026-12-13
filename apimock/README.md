@@ -90,11 +90,18 @@ WoW Classic has several modes: `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
 
 ## Guild views
 
-- A guild view must be published: `"published": false` answers `400 GUILD_VIEW_MUST_BE_PUBLISHED` on `POST`, `PUT`
-  and `PATCH` (in `PATCH`, an absent or `null` `published` is fine).
-- A guild is tracked by at most one view per game, of any owner. Creating another view of it answers
-  `409 GUILD_ALREADY_TRACKED` with the existing view id in `detail`. Guilds match case-insensitively by name, realm and
-  region (WoW Forever: name and region; WoW Classic: also by mode). Deleting the view frees the guild.
+- A guild view must be published: `"published": false` answers `400 GUILD_VIEW_MUST_BE_PUBLISHED` on `POST` and
+  `PATCH` (in `PATCH`, an absent or `null` `published` is fine).
+- A guild is tracked by at most one view per game, shared by its owners (views answer `owners`, a list). Creating the
+  view of a tracked guild joins it: the `Operation` (`VIEW_OWNER_TO_BE_JOINED`) has the existing view as
+  `resourceId`, and the user becomes one more owner. Joining counts towards the maximum number of views
+  (`400 TOO_MANY_VIEWS`); an owner trying again gets `409 ALREADY_VIEW_OWNER` with the view id in `detail`, checked
+  before the maximum. Guilds match case-insensitively by name, realm and region (WoW Forever: name and region; WoW
+  Classic: also by mode).
+- `DELETE` of a guild view by one of its owners leaves it (`VIEW_OWNER_TO_BE_LEFT`); the last owner to leave deletes
+  it and frees the guild. Someone with `delete any view` who isn't an owner deletes it for everyone.
+- Guild views can't be edited, not even by admins: `PUT`, and `PATCH` with `name` or `entities`, answer
+  `400 GUILD_VIEW_NOT_EDITABLE`. `PATCH` can still change `published` (to `true`) and `featured`.
 - `/entities/exists/guild` answers `viewId`: the id of the view tracking the guild, or `null`. WoW Classic guilds need
   `realm` and a classic `mode` (`ANNIVERSARY`, `ERA` or `ERA_HARDCORE`); WoW and WoW Forever guilds take no `mode`.
 - `POST /entities/groups/exists` is the same check with `game` required, answering `{ "group": ..., "viewId": ... }`. It

@@ -20,27 +20,58 @@ Feature: Views
       | WOW_CLASSIC |
       | WOW_FOREVER |
 
-  Scenario: Creating a second view for an already-tracked guild is rejected
+  Scenario: Creating a second view for a guild whose view they already own is rejected
     Given a current WOW season exists in the database
     And a WOW guild roster is available from the Blizzard API
     When they create a WOW guild view for "Method"
     And the views subscription processes pending events
     And they create a second WOW guild view for "Method"
     Then the response status is 409
-    And the response error code is "GUILD_ALREADY_TRACKED"
+    And the response error code is "ALREADY_VIEW_OWNER"
     And the response detail is the first guild view id
+
+  Scenario: Another user creating the view of a tracked guild joins it as one more owner
+    Given a current WOW season exists in the database
+    And a WOW guild roster is available from the Blizzard API
+    And "eric" exists in the database with role "user"
+    When they create a WOW guild view for "Method"
+    And the views subscription processes pending events
+    And "eric" has a valid token with activities "create a view, get own views, get own view, edit own view, delete own view, get operation status"
+    And they create a second WOW guild view for "Method"
+    Then the response status is 200
+    And the operation is on the first guild view
+    When the views subscription processes pending events
+    Then a completed event is saved for the operation
+    And the guild view is owned by "sanxei, eric"
+
+  Scenario: An owner leaving a guild view keeps it for the other owners
+    Given a WOW guild view for "Method" owned by "sanxei, eric"
+    When they DELETE the created view
+    And the views subscription processes pending events
+    Then a completed event is saved for the operation
+    And the guild view is owned by "eric"
+
+  Scenario: The guild view is deleted once all its owners have left
+    Given a WOW guild view for "Method" owned by "sanxei, eric"
+    When they DELETE the created view
+    And the views subscription processes pending events
+    And "eric" has a valid token with activities "create a view, get own views, get own view, edit own view, delete own view, get operation status"
+    And they DELETE the created view
+    And the views subscription processes pending events
+    Then a completed event is saved for the operation
+    And the guild view no longer exists
 
   Scenario: User can create a WOW_FOREVER guild view from the guild roster
     When they create a WOW_FOREVER guild view for "TSALAB"
     And the views subscription processes pending events
     Then the WOW_FOREVER guild view has 27 members
 
-  Scenario: Creating a second view for an already-tracked WOW_FOREVER guild is rejected
+  Scenario: Creating a second view for a WOW_FOREVER guild whose view they already own is rejected
     When they create a WOW_FOREVER guild view for "TSALAB"
     And the views subscription processes pending events
     And they create a second WOW_FOREVER guild view for "TSALAB"
     Then the response status is 409
-    And the response error code is "GUILD_ALREADY_TRACKED"
+    And the response error code is "ALREADY_VIEW_OWNER"
     And the response detail is the first guild view id
 
   Scenario: Creating a WOW_CLASSIC view without a mode is rejected

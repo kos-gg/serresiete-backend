@@ -18,7 +18,8 @@ class ViewsEventService(
 
     suspend fun createView(viewToBeCreatedEvent: ViewToBeCreatedEvent): ViewCreatedEvent {
         val requested = viewToBeCreatedEvent.entities.inModeOf(viewToBeCreatedEvent.extraArguments)
-        val (resolved, guild) = when (val guildRequest = guildRequestOf(requested, viewToBeCreatedEvent.extraArguments)) {
+        val (resolved, guild) = when (val guildRequest =
+            guildRequestOf(requested, viewToBeCreatedEvent.extraArguments)) {
             null -> entitiesService.resolveEntities(requested, viewToBeCreatedEvent.game) to null
             else -> resolveGuildMembers(guildRequest, viewToBeCreatedEvent.game)
         }
@@ -118,12 +119,35 @@ class ViewsEventService(
         )
     }
 
+    suspend fun joinView(event: ViewOwnerToBeJoinedEvent): ViewOwnerJoinedEvent {
+        existingView(event.id)
+        viewsRepository.addOwner(event.id, event.owner)
+        return ViewOwnerJoinedEvent(event.id, event.owner)
+    }
+
+    suspend fun leaveView(event: ViewOwnerToBeLeftEvent): EventData {
+        val view = existingView(event.id)
+        val remainingOwners = viewsRepository.removeOwner(event.id, event.owner)
+        return if (remainingOwners.isEmpty()) ViewDeletedEvent(
+            view.id,
+            view.name,
+            view.owners,
+            view.entitiesIds,
+            view.published,
+            view.game,
+            view.featured
+        ) else ViewOwnerLeftEvent(event.id, event.owner)
+    }
+
+    private suspend fun existingView(id: String): SimpleView =
+        viewsRepository.get(id) ?: throw ExpectedFailure("View $id no longer exists")
+
     suspend fun deleteView(event: ViewToBeDeletedEvent): ViewDeletedEvent {
         viewsRepository.delete(event.id)
         return ViewDeletedEvent(
             event.id,
             event.name,
-            event.owner,
+            event.owners,
             event.entities,
             event.published,
             event.game,

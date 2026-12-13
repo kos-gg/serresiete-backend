@@ -1,12 +1,43 @@
 # Changelog
 
+## [9.0.0] - 13-12-2026
+
+### Changed (breaking — requires frontend update)
+
+- **Views have owners**: a view can have several owners. Every view response (`GET /api/views`, `GET /api/views/{id}`
+  and the lists of own views) answers `owners: ["..."]` instead of `owner: "..."`. Existing views keep their owner as
+  their only owner, and any of a view's owners can see, edit and delete it as its owner could before, except guild
+  views, which nobody edits and whose owners leave them instead of deleting them (below).
+- **Joining a guild view**: `POST /api/views` of a guild that already has a view no longer answers `409`
+  `GUILD_ALREADY_TRACKED`: it adds the user as one more owner of that view and answers the same `Operation` as a
+  creation, with `resourceId` the id of the existing view. Joining counts towards the user's maximum number of views
+  (`400 TOO_MANY_VIEWS`), and someone who already owns that view gets `409 ALREADY_VIEW_OWNER` with its id in
+  `detail`.
+- **Leaving a guild view**: `DELETE /api/views/{id}` of a guild view by one of its owners removes them from the owners;
+  the view is deleted when its last owner leaves. Someone who deletes it without being an owner (`deleteAnyView`) still
+  deletes it for every owner.
+- **Guild views can't be edited**: `PUT /api/views/{id}` of a guild view, and `PATCH /api/views/{id}` of a guild view
+  with `name` or `entities`, answer `400 GUILD_VIEW_NOT_EDITABLE`, whoever sends them (also with `editAnyView`). The
+  roster comes from the guild and the name stays the one the view was created with. `PATCH` can still change
+  `featured`.
+- **Operations viewer**: `viewToBeDeleted` and `viewDeleted` events carry `owners` (the owners of the view when it was
+  deleted) instead of `owner`; events stored before show no `owners`. New event types `viewOwnerToBeJoined`,
+  `viewOwnerJoined`, `viewOwnerToBeLeft` and `viewOwnerLeft`; an operation completes on `viewOwnerJoined` or
+  `viewOwnerLeft`.
+
+### Migration
+
+- `V1797000000__View_owners`: moves `views.owner` into a new `view_owners` table and drops the column. It can't be
+  undone by redeploying the previous version: deploy the frontends right after the backend.
+
 ## [8.6.0] - 10-12-2026
 
 ### Added
 
 - **WoW Classic guild existence**: `POST /api/entities/exists/guild` accepts an optional `mode` (`ANNIVERSARY`, `ERA` or
   `ERA_HARDCORE`) and checks `WOW_CLASSIC` guilds, which need `realm` and that `mode`; without it they still answer
-  `400`. `WOW` and `WOW_FOREVER` guilds answer `400` if `mode` is sent. A WoW Classic `guild` in the response carries its
+  `400`. `WOW` and `WOW_FOREVER` guilds answer `400` if `mode` is sent. A WoW Classic `guild` in the response carries
+  its
   `mode`.
 - **`POST /api/entities/groups/exists`**: checks whether a group (today, a WoW guild) exists and which view tracks it.
   It takes the same body as `/api/entities/exists/guild` with `game` required, and answers
@@ -90,10 +121,10 @@
 - **Character appearance in view data**: each WoW Classic (era, hardcore and anniversary) and WoW Forever character in
   `data` of `GET /api/views/{id}/data` and `GET /api/views/{id}/cached-data` has `appearance`, what a 3D model viewer
   needs to render it, or `null`/absent when it isn't known yet:
-  - `raceId`: Blizzard's playable race id. The gender is the existing `gender`.
-  - `customizations`: list of `{ optionId, choiceId }` (skin color, face, hair...).
-  - `items`: list of `{ itemId, slot }` for every equipped item that shows on the model, with Blizzard's `slot`
-    (`HEAD`, `SHOULDER`, `MAIN_HAND`...). Neck, rings and trinkets are left out.
+    - `raceId`: Blizzard's playable race id. The gender is the existing `gender`.
+    - `customizations`: list of `{ optionId, choiceId }` (skin color, face, hair...).
+    - `items`: list of `{ itemId, slot }` for every equipped item that shows on the model, with Blizzard's `slot`
+      (`HEAD`, `SHOULDER`, `MAIN_HAND`...). Neck, rings and trinkets are left out.
 
   When the appearance can't be fetched the last known one is kept.
 
@@ -126,11 +157,11 @@
 ### Added
 
 - **Retry and skip failed subscriptions**: with the new `manage event subscriptions` activity (admin only):
-  - `POST /api/subscriptions/{name}/retry` makes a failed subscription retry its failed event now.
-  - `POST /api/subscriptions/{name}/skip` with `{ "version": <nextEvent version> }` fails that event's operation with
-    `Skipped manually by <user>: <lastError>` and moves the subscription past it.
-  - Both answer `204`; `404` for an unknown subscription, `409 SUBSCRIPTION_NOT_FAILED` when it isn't `FAILED`, and
-    skip answers `409 SUBSCRIPTION_EVENT_MISMATCH` when it isn't stopped at that version and `400` without a version.
+    - `POST /api/subscriptions/{name}/retry` makes a failed subscription retry its failed event now.
+    - `POST /api/subscriptions/{name}/skip` with `{ "version": <nextEvent version> }` fails that event's operation with
+      `Skipped manually by <user>: <lastError>` and moves the subscription past it.
+    - Both answer `204`; `404` for an unknown subscription, `409 SUBSCRIPTION_NOT_FAILED` when it isn't `FAILED`, and
+      skip answers `409 SUBSCRIPTION_EVENT_MISMATCH` when it isn't stopped at that version and `400` without a version.
 
 ## [8.1.0] - 01-12-2026
 
@@ -155,7 +186,8 @@
 
 ### Changed (breaking — requires frontend update)
 
-- **`GET /api/tasks` is paged and filters by status**: the response is now `{ "metadata": { "totalCount" }, "records": [...] }`
+- **`GET /api/tasks` is paged and filters by status**: the response is now
+  `{ "metadata": { "totalCount" }, "records": [...] }`
   instead of a bare array, newest first (`inserted` descending, then `id`). New query params: `status`, a
   comma-separated list of `pending`, `successful`, `error` and `warning` (tasks matching any of them; an unknown or
   empty value answers `400 INVALID_QUERY_PARAMETER`), `page`/`limit` and `include=metadata` for `totalCount`, like
@@ -182,11 +214,11 @@
 ### Added
 
 - **Operations viewer**: with the new `get operations` activity (admin only):
-  - `GET /api/operations` lists operations newest first with their `owner`, `aggregateRoot`, `type` (first event),
-    `status`, `startedAt`, `lastEventAt` and `eventCount`. Filters: `owner`, `aggregateRoot` (prefix, e.g. `/views/`)
-    and `operationId`; paged with `page`/`limit` and `include=metadata` for `totalCount`, like `GET /api/views`.
-  - `GET /api/operations/{id}/events` returns the operation's events in version order with their `timestamp`,
-    `causedBy` and `data` (as a JSON object); `404` when the operation has no events.
+    - `GET /api/operations` lists operations newest first with their `owner`, `aggregateRoot`, `type` (first event),
+      `status`, `startedAt`, `lastEventAt` and `eventCount`. Filters: `owner`, `aggregateRoot` (prefix, e.g. `/views/`)
+      and `operationId`; paged with `page`/`limit` and `include=metadata` for `totalCount`, like `GET /api/views`.
+    - `GET /api/operations/{id}/events` returns the operation's events in version order with their `timestamp`,
+      `causedBy` and `data` (as a JSON object); `404` when the operation has no events.
 - **`causedBy` on events**: an event emitted by a subscription, or an `operationFailed` saved for a failed or
   unreadable event, records the version of the event that caused it. Events created by user requests have none.
 
@@ -214,11 +246,12 @@
 
 - **`WARNING` task status**: a task that ran but couldn't do all of its work is now `WARNING` instead of `ERROR`,
   with the same `error` (`arguments`, `detail`) shown to callers with `get task errors`:
-  - a `cacheGameViewDataTask` skipped because the view was synced recently (keeps its `retryAfter`),
-  - a cache or update task where some entities or guilds failed to sync,
-  - a task still running when the instance shut down.
+    - a `cacheGameViewDataTask` skipped because the view was synced recently (keeps its `retryAfter`),
+    - a cache or update task where some entities or guilds failed to sync,
+    - a task still running when the instance shut down.
 
   `ERROR` is left for tasks that crashed or got invalid arguments (missing `viewId`, unknown view).
+
 ## [7.10.0] - 30-11-2026
 
 ### Added
@@ -226,18 +259,18 @@
 - **WoW Classic game modes**: `WowClassicMode` is one of `PROGRESSION` (MoP Classic today), `ANNIVERSARY` (TBC),
   `ERA` (Classic Era, including Seasonal realms) or `ERA_HARDCORE`. Blizzard doesn't tell which mode a character is
   in (realm slugs repeat across modes and Hardcore realms are no longer marked), so the user picks it per view:
-  - A `WOW_CLASSIC` view requires `extraArguments: { "type": "wow_classic", "mode": "ERA", "isGuild": false }`
-    (`isGuild` defaults to `false`); without it, or with the `wow` type, creating the view answers
-    `400 CLASSIC_MODE_REQUIRED`. Guild views keep the one-entity and no-surname rules. The mode can't be changed
-    afterwards, and `GET /api/views` / `GET /api/views/{id}` return it in `extraArguments`. `WOW` and `WOW_FOREVER`
-    views keep `{ "type": "wow", "isGuild": ... }`.
-  - A WoW Classic entity belongs to a mode: the same name, realm and region in another mode is a different entity.
-    WoW Classic entities have a `mode` in JSON (absent for retail WoW and WoW Forever, which are `DEFAULT`; `DEFAULT`
-    is never a valid WoW Classic mode). The characters of a view are resolved and stored in the view's mode, whatever
-    mode is sent with them. Stored WoW, WoW Classic and WoW Forever entities always have a `blizzardId`.
-  - `GET /api/entities?game=wow_classic` requires a `mode` query parameter; without a valid one it answers
-    `400 BAD_REQUEST`. `POST /api/entities/exists` with game `WOW_CLASSIC` requires each entity's own `mode`
-    (`{"type": "wow", ..., "mode": "ERA"}`); an entity without a WoW Classic mode answers `400 MISSING_MODE`.
+    - A `WOW_CLASSIC` view requires `extraArguments: { "type": "wow_classic", "mode": "ERA", "isGuild": false }`
+      (`isGuild` defaults to `false`); without it, or with the `wow` type, creating the view answers
+      `400 CLASSIC_MODE_REQUIRED`. Guild views keep the one-entity and no-surname rules. The mode can't be changed
+      afterwards, and `GET /api/views` / `GET /api/views/{id}` return it in `extraArguments`. `WOW` and `WOW_FOREVER`
+      views keep `{ "type": "wow", "isGuild": ... }`.
+    - A WoW Classic entity belongs to a mode: the same name, realm and region in another mode is a different entity.
+      WoW Classic entities have a `mode` in JSON (absent for retail WoW and WoW Forever, which are `DEFAULT`; `DEFAULT`
+      is never a valid WoW Classic mode). The characters of a view are resolved and stored in the view's mode, whatever
+      mode is sent with them. Stored WoW, WoW Classic and WoW Forever entities always have a `blizzardId`.
+    - `GET /api/entities?game=wow_classic` requires a `mode` query parameter; without a valid one it answers
+      `400 BAD_REQUEST`. `POST /api/entities/exists` with game `WOW_CLASSIC` requires each entity's own `mode`
+      (`{"type": "wow", ..., "mode": "ERA"}`); an entity without a WoW Classic mode answers `400 MISSING_MODE`.
 
 ### Changed
 
@@ -318,7 +351,8 @@
 - **Event cleanup only waits for the subscriptions the application runs**: a row left behind by a removed
   subscription no longer keeps every event forever.
 - **Event and task timestamps are stored as `timestamptz`** instead of text compared as strings.
-- **Events record who started their operation in a new, required `owner` column**, instead of encoding it in `aggregate_root` as
+- **Events record who started their operation in a new, required `owner` column**, instead of encoding it in
+  `aggregate_root` as
   `/credentials/{owner}`. `aggregate_root` is now what the event is about: `/views/{id}` for view operations and
   `/entity/{id}` for entity syncs. `GET /api/operations/{id}` finds the caller's own operations by `owner`, so the
   syncs started by `GET /api/entities` (owned by the caller) can now be followed by their owner, not only by callers
@@ -426,7 +460,8 @@
 ### Added
 
 - **WoW Forever cached data has professions**: new field `professions` with `primaries` and `secondaries`, each a list
-  of `{ id, name, skillPoints, maxSkillPoints, icon }`, from Blizzard's `/profile/wow/character/{name}-{surname}/professions`.
+  of `{ id, name, skillPoints, maxSkillPoints, icon }`, from Blizzard's
+  `/profile/wow/character/{name}-{surname}/professions`.
   Known recipes are not stored.
 - Professions follow the rules of the other details: fetched only when the character logged out since the last sync,
   kept from the previous cached data if the call fails, and `null` for characters cached before this version until
@@ -538,7 +573,8 @@
 - **Retry policy is the same for every client**: server errors (5xx), 429, network errors and request timeouts are
   retried (3 retries, 1.2s apart); other 4xx are not. RaiderIO `cutoff` is never retried. Each retry logs one INFO line
   with the URL (`access_key` masked) and the cause.
-- **Blizzard token is refreshed on 401**: it is requested once and renewed when Blizzard answers 401, then the request is
+- **Blizzard token is refreshed on 401**: it is requested once and renewed when Blizzard answers 401, then the request
+  is
   repeated. Before, expiry was never detected under continuous traffic, and concurrent requests could each refresh it.
   If the token can't be obtained the call fails as a 401 and logs a warning.
 - Rate limiters count every attempt, including retries, and are named after their provider (`blizzardRateLimiter`,
@@ -557,10 +593,12 @@
   `{ "members": [{ name, realm, class, spec: { id, name, role }, race, itemLevel }] }`, built from Blizzard's
   `mythic-keystone-profile/season/{id}`. `realm` is the slug, `spec.name` is Blizzard's (e.g. "Holy", "Brewmaster", the
   same style as RaiderIO and `run.spec`, so `class` + `spec.name` identifies the icon), `class` and `spec.role` come
-  from our spec table by Blizzard's spec id, and `itemLevel` is the item level the member had in that run. The RaiderIO roster (`roster`, member `region`,
+  from our spec table by Blizzard's spec id, and `itemLevel` is the item level the member had in that run. The RaiderIO
+  roster (`roster`, member `region`,
   `ranks.score`) and `loggedDetails` (deaths) are gone.
 - Each best run has a new `dungeonId` (RaiderIO's `map_challenge_mode_id`, the same id as Blizzard's dungeon). Runs are
-  matched to Blizzard's best runs by `dungeonId` + `keyLevel` + timed (Blizzard keeps a best timed and a best untimed run
+  matched to Blizzard's best runs by `dungeonId` + `keyLevel` + timed (Blizzard keeps a best timed and a best untimed
+  run
   per dungeon; a RaiderIO run is timed when `upgrades > 0`). A run with no match is stored with `details: null`.
 - One Blizzard call per character fetches the members of all its best runs, instead of one RaiderIO `run-details` call
   per run. The call is skipped when every best run already has details from the previous sync (details are kept by
@@ -587,7 +625,8 @@
 
 ### Changed
 
-- **Guild members are filtered by Blizzard's mythic rating**: resolving a WOW guild (view creation and `UPDATE_WOW_GUILDS`)
+- **Guild members are filtered by Blizzard's mythic rating**: resolving a WOW guild (view creation and
+  `UPDATE_WOW_GUILDS`)
   checks each member's rating with Blizzard's `mythic-keystone-profile/season/{id}` instead of RaiderIO's profile, which
   timed out often and made big guilds take minutes. The season id is the current season in `wow_seasons`. A character
   Blizzard doesn't find, or with no rating that season, counts as 0. The 1000 cutoff doesn't change.
@@ -595,7 +634,8 @@
 - **Run details are no longer retried**: `getRunDetails` makes a single attempt. RaiderIO fails
   often lately and the retries blocked the whole WOW sync. A run whose details fail is stored without them and fetched
   again on the next sync.
-- **HTTP requests to third parties time out after 5s** instead of 15s (`HttpTimeout` on the shared client). With retries,
+- **HTTP requests to third parties time out after 5s** instead of 15s (`HttpTimeout` on the shared client). With
+  retries,
   a call that keeps timing out now gives up after ~24s instead of ~64s.
 - **Sync logs say what actually happened**: WOW logs one line per entity with run details reused/fetched/failed. WOW,
   WOW_HC and LOL end with a summary of entities cached/failed (WOW_HC also skipped dead characters) and the duration in
@@ -624,11 +664,11 @@
 
 - **No backend class names in the API**: every polymorphic `type` is now a short game id.
 
-  | Type | Before | Now | Where |
-  | --- | --- | --- | --- |
-  | `EntityRequest` | `com.kos.entities.domain.WowEntityRequest` / `LolEntityRequest` | `wow` / `lol` | requests of `POST /api/views`, `PUT`/`PATCH /api/views/{id}`, `POST /api/entities/exists` |
-  | `ViewExtraArguments` | `com.kos.views.WowExtraArguments` / `WowHardcoreExtraArguments` | `wow` (both games) | view requests, and `records[]` of `GET /api/views` |
-  | `Entity` | `com.kos.entities.domain.WowEntity` / `LolEntity` | `wow` / `lol` | `entities[]` of `GET /api/views/{id}` |
+  | Type                 | Before                                                          | Now                | Where                                                                                     |
+  |----------------------|-----------------------------------------------------------------|--------------------|-------------------------------------------------------------------------------------------|
+  | `EntityRequest`      | `com.kos.entities.domain.WowEntityRequest` / `LolEntityRequest` | `wow` / `lol`      | requests of `POST /api/views`, `PUT`/`PATCH /api/views/{id}`, `POST /api/entities/exists` |
+  | `ViewExtraArguments` | `com.kos.views.WowExtraArguments` / `WowHardcoreExtraArguments` | `wow` (both games) | view requests, and `records[]` of `GET /api/views`                                        |
+  | `Entity`             | `com.kos.entities.domain.WowEntity` / `LolEntity`               | `wow` / `lol`      | `entities[]` of `GET /api/views/{id}`                                                     |
 
   `wow` entity requests and entities are shared by `WOW` and `WOW_HC` views; the view's `game` tells them apart.
 - **One WoW extra arguments shape for `WOW` and `WOW_HC`**: `{"type": "wow", "isGuild": true | false}`.
@@ -640,7 +680,8 @@
 ### Changed
 
 - **Guild resolution split from entity resolution**: new `WowGuildResolver` and `WowHardcoreGuildResolver` are
-  `EntityResolver`s that own roster reading, member filtering and the guild payload. `EntityResolverProvider.resolverFor(game, extra)`
+  `EntityResolver`s that own roster reading, member filtering and the guild payload.
+  `EntityResolverProvider.resolverFor(game, extra)`
   picks the guild resolver when `isGuild` is true, so `WowEntityResolver` / `WowHardcoreEntityResolver` only resolve
   characters and `EntityResolver.resolve` no longer takes extra arguments. `EntityResolver.game` removed (unused).
   `WowHardcoreGuildResolver` delegates member validation to `WowHardcoreEntityResolver`.

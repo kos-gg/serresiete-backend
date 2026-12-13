@@ -17,6 +17,8 @@ class ViewsEventProcessor(
             is ViewToBeEditedEvent -> Processed(viewsEventService.editView(eventData))
             is ViewToBePatchedEvent -> Processed(viewsEventService.patchView(eventData))
             is ViewToBeDeletedEvent -> Processed(viewsEventService.deleteView(eventData))
+            is ViewOwnerToBeJoinedEvent -> Processed(viewsEventService.joinView(eventData))
+            is ViewOwnerToBeLeftEvent -> Processed(viewsEventService.leaveView(eventData))
             else -> Skipped
         }
 }

@@ -1,20 +1,12 @@
 package com.kos.views
 
+import arrow.core.Either
 import com.kos.activities.Activities
 import com.kos.assertTrue
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.raiderio.RaiderIoClient
 import com.kos.clients.riot.RiotClient
-import arrow.core.Either
-import com.kos.common.error.CantFeatureView
-import com.kos.common.error.GuildViewMustBePublished
-import com.kos.common.error.Problem
-import com.kos.common.error.toProblem
-import com.kos.entities.domain.WowEntityRequest
-import io.ktor.http.HttpStatusCode
-import com.kos.common.error.NotEnoughPermissions
-import com.kos.common.error.NotFound
-import com.kos.common.error.TooMuchViews
+import com.kos.common.error.*
 import com.kos.common.getLeftOrNull
 import com.kos.credentials.CredentialsService
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
@@ -39,7 +31,12 @@ import com.kos.entities.EntitiesTestHelper.basicWowRequest2
 import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
 import com.kos.entities.EntitiesTestHelper.lolEntityRequest
 import com.kos.entities.EntityResolverProvider
+import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.withAlias
+import com.kos.entities.groups.GroupsService
+import com.kos.entities.groups.WowGuild
+import com.kos.entities.groups.repository.GroupsState
+import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.EventType
@@ -54,11 +51,8 @@ import com.kos.views.ViewsTestHelper.basicSimpleLolView
 import com.kos.views.ViewsTestHelper.basicSimpleWowView
 import com.kos.views.ViewsTestHelper.owner
 import com.kos.views.repository.ViewsInMemoryRepository
-import com.kos.entities.groups.GroupsService
-import com.kos.entities.groups.WowGuild
-import com.kos.entities.groups.repository.GroupsState
-import com.kos.entities.groups.repository.WowGuildsInMemoryRepository
 import com.kos.views.repository.ViewsState
+import io.ktor.http.*
 import io.mockk.InternalPlatformDsl.toStr
 import kotlinx.coroutines.runBlocking
 import org.mockito.Mockito.mock
@@ -232,7 +226,7 @@ class ViewsControllerTest {
         runBlocking {
             val controller = createController(
                 emptyCredentialsState,
-                ViewsState(listOf(basicSimpleWowView, basicSimpleWowView.copy(owner = "not-owner")), listOf()),
+                ViewsState(listOf(basicSimpleWowView, basicSimpleWowView.copy(owners = listOf("not-owner"))), listOf()),
                 emptyEntitiesState,
                 listOf()
             )
@@ -272,7 +266,7 @@ class ViewsControllerTest {
     @Test
     fun `i can get views returns all views if perms are given`() {
         runBlocking {
-            val notOwnerView = basicSimpleWowView.copy(owner = "not-owner")
+            val notOwnerView = basicSimpleWowView.copy(owners = listOf("not-owner"))
             val controller = createController(
                 emptyCredentialsState,
                 ViewsState(listOf(basicSimpleWowView, notOwnerView), listOf()),
@@ -293,7 +287,7 @@ class ViewsControllerTest {
     @Test
     fun `i can get view returns view only if i own it`() {
         runBlocking {
-            val notOwnerView = basicSimpleWowView.copy(owner = "not-owner", id = "2")
+            val notOwnerView = basicSimpleWowView.copy(owners = listOf("not-owner"), id = "2")
             val controller = createController(
                 emptyCredentialsState,
                 ViewsState(listOf(basicSimpleWowView, notOwnerView), listOf()),
@@ -422,7 +416,11 @@ class ViewsControllerTest {
 
             controller.getViewData("owner", basicSimpleWowView.id, setOf(Activities.getViewData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleWowView.name, raiderIoData.map { data -> data.withAlias("alias") }), it)
+                    assertEquals(
+                        ViewData(
+                            basicSimpleWowView.name,
+                            raiderIoData.map { data -> data.withAlias("alias") }), it
+                    )
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -637,14 +635,54 @@ class ViewsControllerTest {
     )
 
     @Test
-    fun `creating a guild view of a tracked guild responds with the tracking view in the problem detail`() {
+    fun `creating a guild view of a tracked guild joins the tracking view`() {
         runBlocking {
             val controller = createController(
                 ownerWithUserRole,
-                ViewsState(listOf(), listOf()),
+                ViewsState(
+                    listOf(guildView.copy(id = "another-users-view", owners = listOf("another-user"))),
+                    listOf()
+                ),
                 emptyEntitiesState,
                 listOf(),
-                GroupsState(listOf(Triple(WowGuild("method", "twisting-nether", "eu", 999), "another-users-view", Game.WOW)))
+                GroupsState(
+                    listOf(
+                        Triple(
+                            WowGuild("method", "twisting-nether", "eu", 999),
+                            "another-users-view",
+                            Game.WOW
+                        )
+                    )
+                )
+            )
+
+            val result = controller.createView(
+                "owner",
+                ViewRequest(
+                    "method",
+                    true,
+                    listOf(WowEntityRequest("method", "eu", "twisting-nether")),
+                    Game.WOW,
+                    false,
+                    WowExtraArguments(isGuild = true)
+                ),
+                setOf(Activities.createViews)
+            )
+
+            assertEquals("another-users-view", result.getOrNull()?.resourceId)
+            assertEquals(EventType.VIEW_OWNER_TO_BE_JOINED, result.getOrNull()?.type)
+        }
+    }
+
+    @Test
+    fun `creating a guild view whose view the user already owns responds with that view in the problem detail`() {
+        runBlocking {
+            val controller = createController(
+                ownerWithUserRole,
+                ViewsState(listOf(guildView.copy(id = "owned-view", owners = listOf("owner"))), listOf()),
+                emptyEntitiesState,
+                listOf(),
+                GroupsState(listOf(Triple(WowGuild("method", "twisting-nether", "eu", 999), "owned-view", Game.WOW)))
             )
 
             val result = controller.createView(
@@ -661,50 +699,77 @@ class ViewsControllerTest {
             )
 
             assertEquals(
-                Problem(HttpStatusCode.Conflict, "GUILD_ALREADY_TRACKED", "Guild already tracked by a view", "another-users-view"),
+                Problem(
+                    HttpStatusCode.Conflict,
+                    "ALREADY_VIEW_OWNER",
+                    "Already an owner of the guild's view",
+                    "owned-view"
+                ),
                 result.leftOrNull()?.toProblem()
             )
         }
     }
 
+    private val guildViewNotEditable =
+        Problem(
+            HttpStatusCode.BadRequest,
+            "GUILD_VIEW_NOT_EDITABLE",
+            "Guild views can't be renamed or have their entities changed"
+        )
+
     @Test
-    fun `editing a guild view to unpublish it is rejected`() {
+    fun `editing a guild view is rejected for its owners`() {
         runBlocking {
-            val controller = createController(ownerWithUserRole, ViewsState(listOf(guildView), listOf()), emptyEntitiesState, listOf())
+            val controller = createController(
+                ownerWithUserRole,
+                ViewsState(listOf(guildView), listOf()),
+                emptyEntitiesState,
+                listOf()
+            )
 
             val result = controller.editView(
                 "owner",
-                ViewRequest("new-name", false, listOf(), Game.WOW, false),
+                ViewRequest("new-name", true, listOf(), Game.WOW, false),
                 guildView.id,
                 setOf(Activities.editOwnView)
             )
 
-            assertEquals(
-                Problem(HttpStatusCode.BadRequest, "GUILD_VIEW_MUST_BE_PUBLISHED", "Guild views must be published"),
-                result.leftOrNull()?.toProblem()
-            )
+            assertEquals(guildViewNotEditable, result.leftOrNull()?.toProblem())
             assertEquals(0, eventStore.getEvents(null).toList().size)
         }
     }
 
     @Test
-    fun `editing a published guild view keeping it published stores an event`() {
+    fun `editing a guild view is rejected even for someone who can edit any view`() {
         runBlocking {
-            val controller = createController(ownerWithUserRole, ViewsState(listOf(guildView), listOf()), emptyEntitiesState, listOf())
+            val controller = createController(
+                ownerWithUserRole,
+                ViewsState(listOf(guildView), listOf()),
+                emptyEntitiesState,
+                listOf()
+            )
 
-            controller.editView(
-                "owner",
-                ViewRequest("new-name", true, listOf(), Game.WOW, false),
+            val result = controller.editView(
+                "admin",
+                ViewRequest(guildView.name, true, listOf(), Game.WOW, false),
                 guildView.id,
-                setOf(Activities.editOwnView)
-            ).onLeft { fail(it.toStr()) }
+                setOf(Activities.editAnyView)
+            )
+
+            assertEquals(guildViewNotEditable, result.leftOrNull()?.toProblem())
+            assertEquals(0, eventStore.getEvents(null).toList().size)
         }
     }
 
     @Test
     fun `patching a guild view to unpublish it is rejected`() {
         runBlocking {
-            val controller = createController(ownerWithUserRole, ViewsState(listOf(guildView), listOf()), emptyEntitiesState, listOf())
+            val controller = createController(
+                ownerWithUserRole,
+                ViewsState(listOf(guildView), listOf()),
+                emptyEntitiesState,
+                listOf()
+            )
 
             val result = controller.patchView(
                 "owner",
@@ -718,16 +783,99 @@ class ViewsControllerTest {
     }
 
     @Test
-    fun `patching a guild view without published stores an event`() {
+    fun `patching the name of a guild view is rejected`() {
         runBlocking {
-            val controller = createController(ownerWithUserRole, ViewsState(listOf(guildView), listOf()), emptyEntitiesState, listOf())
+            val controller = createController(
+                ownerWithUserRole,
+                ViewsState(listOf(guildView), listOf()),
+                emptyEntitiesState,
+                listOf()
+            )
+
+            val result = controller.patchView(
+                "admin",
+                ViewPatchRequest(name = "new-name", game = Game.WOW),
+                guildView.id,
+                setOf(Activities.editAnyView)
+            )
+
+            assertEquals(guildViewNotEditable, result.leftOrNull()?.toProblem())
+            assertEquals(0, eventStore.getEvents(null).toList().size)
+        }
+    }
+
+    @Test
+    fun `patching the entities of a guild view is rejected`() {
+        runBlocking {
+            val controller = createController(
+                ownerWithUserRole,
+                ViewsState(listOf(guildView), listOf()),
+                emptyEntitiesState,
+                listOf()
+            )
+
+            val result = controller.patchView(
+                "owner",
+                ViewPatchRequest(entities = listOf(WowEntityRequest("sanxei", "eu", "zuljin")), game = Game.WOW),
+                guildView.id,
+                setOf(Activities.editOwnView)
+            )
+
+            assertEquals(guildViewNotEditable, result.leftOrNull()?.toProblem())
+            assertEquals(0, eventStore.getEvents(null).toList().size)
+        }
+    }
+
+    @Test
+    fun `featuring a guild view stores an event`() {
+        runBlocking {
+            val controller = createController(
+                ownerWithUserRole,
+                ViewsState(listOf(guildView), listOf()),
+                emptyEntitiesState,
+                listOf()
+            )
 
             controller.patchView(
                 "owner",
-                ViewPatchRequest(name = "new-name", game = Game.WOW),
+                ViewPatchRequest(featured = true, game = Game.WOW),
                 guildView.id,
-                setOf(Activities.editOwnView)
+                setOf(Activities.editOwnView, Activities.featureView)
             ).onLeft { fail(it.toStr()) }
+        }
+    }
+
+    @Test
+    fun `an owner deleting a guild view leaves it`() {
+        runBlocking {
+            val sharedGuildView = guildView.copy(owners = listOf("owner", "sanxei"))
+            val controller = createController(
+                ownerWithUserRole,
+                ViewsState(listOf(sharedGuildView), listOf()),
+                emptyEntitiesState,
+                listOf()
+            )
+
+            val result = controller.deleteView("owner", sharedGuildView.id, setOf(Activities.deleteOwnView))
+
+            assertEquals(EventType.VIEW_OWNER_TO_BE_LEFT, result.getOrNull()?.type)
+        }
+    }
+
+    @Test
+    fun `someone who can delete any view deletes a guild view they don't own for every owner`() {
+        runBlocking {
+            val sharedGuildView = guildView.copy(owners = listOf("owner", "sanxei"))
+            val controller = createController(
+                ownerWithUserRole,
+                ViewsState(listOf(sharedGuildView), listOf()),
+                emptyEntitiesState,
+                listOf()
+            )
+
+            val result = controller.deleteView("admin", sharedGuildView.id, setOf(Activities.deleteAnyView))
+
+            assertEquals(EventType.VIEW_TO_BE_DELETED, result.getOrNull()?.type)
         }
     }
 
