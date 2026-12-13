@@ -43,6 +43,7 @@ data object GuildSurnameNotAllowed : CreateViewError
 data object ClassicModeRequired : CreateViewError
 data object GuildViewMustBePublished : CreateViewError, EditViewError
 data class AlreadyViewOwner(val viewId: String) : CreateViewError
+data object GuildViewNotEditable : EditViewError
 data object TooMuchEntities : ViewEntitiesError
 data object UserWithoutRoles : ViewEntitiesError
 data object EntitiesDoNotMatchGame : ViewEntitiesError
@@ -78,6 +79,13 @@ fun ControllerError.toProblem(): Problem =
 
         is GuildViewMustBePublished ->
             Problem(HttpStatusCode.BadRequest, "GUILD_VIEW_MUST_BE_PUBLISHED", "Guild views must be published")
+
+        is GuildViewNotEditable ->
+            Problem(
+                HttpStatusCode.BadRequest,
+                "GUILD_VIEW_NOT_EDITABLE",
+                "Guild views can't be renamed or have their entities changed"
+            )
 
         is AlreadyViewOwner ->
             Problem(HttpStatusCode.Conflict, "ALREADY_VIEW_OWNER", "Already an owner of the guild's view", viewId)

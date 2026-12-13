@@ -15,6 +15,10 @@
 - **Leaving a guild view**: `DELETE /api/views/{id}` of a guild view by one of its owners removes them from the owners;
   the view is deleted when its last owner leaves. Someone who deletes it without being an owner (`deleteAnyView`) still
   deletes it for every owner.
+- **Guild views can't be edited**: `PUT /api/views/{id}` of a guild view, and `PATCH /api/views/{id}` of a guild view
+  with `name` or `entities`, answer `400 GUILD_VIEW_NOT_EDITABLE`, whoever sends them (also with `editAnyView`). The
+  roster comes from the guild and the name stays the one the view was created with. `PATCH` can still change
+  `featured`.
 - **Operations viewer**: `viewToBeDeleted` and `viewDeleted` events carry `owners` (the owners of the view when it was
   deleted) instead of `owner`; events stored before show no `owners`. New event types `viewOwnerToBeJoined`,
   `viewOwnerJoined`, `viewOwnerToBeLeft` and `viewOwnerLeft`; an operation completes on `viewOwnerJoined` or

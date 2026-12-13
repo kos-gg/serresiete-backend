@@ -696,37 +696,40 @@ class ViewsControllerTest {
         }
     }
 
+    private val guildViewNotEditable =
+        Problem(HttpStatusCode.BadRequest, "GUILD_VIEW_NOT_EDITABLE", "Guild views can't be renamed or have their entities changed")
+
     @Test
-    fun `editing a guild view to unpublish it is rejected`() {
+    fun `editing a guild view is rejected for its owners`() {
         runBlocking {
             val controller = createController(ownerWithUserRole, ViewsState(listOf(guildView), listOf()), emptyEntitiesState, listOf())
 
             val result = controller.editView(
                 "owner",
-                ViewRequest("new-name", false, listOf(), Game.WOW, false),
+                ViewRequest("new-name", true, listOf(), Game.WOW, false),
                 guildView.id,
                 setOf(Activities.editOwnView)
             )
 
-            assertEquals(
-                Problem(HttpStatusCode.BadRequest, "GUILD_VIEW_MUST_BE_PUBLISHED", "Guild views must be published"),
-                result.leftOrNull()?.toProblem()
-            )
+            assertEquals(guildViewNotEditable, result.leftOrNull()?.toProblem())
             assertEquals(0, eventStore.getEvents(null).toList().size)
         }
     }
 
     @Test
-    fun `editing a published guild view keeping it published stores an event`() {
+    fun `editing a guild view is rejected even for someone who can edit any view`() {
         runBlocking {
             val controller = createController(ownerWithUserRole, ViewsState(listOf(guildView), listOf()), emptyEntitiesState, listOf())
 
-            controller.editView(
-                "owner",
-                ViewRequest("new-name", true, listOf(), Game.WOW, false),
+            val result = controller.editView(
+                "admin",
+                ViewRequest(guildView.name, true, listOf(), Game.WOW, false),
                 guildView.id,
-                setOf(Activities.editOwnView)
-            ).onLeft { fail(it.toStr()) }
+                setOf(Activities.editAnyView)
+            )
+
+            assertEquals(guildViewNotEditable, result.leftOrNull()?.toProblem())
+            assertEquals(0, eventStore.getEvents(null).toList().size)
         }
     }
 
@@ -747,16 +750,74 @@ class ViewsControllerTest {
     }
 
     @Test
-    fun `patching a guild view without published stores an event`() {
+    fun `patching the name of a guild view is rejected`() {
+        runBlocking {
+            val controller = createController(ownerWithUserRole, ViewsState(listOf(guildView), listOf()), emptyEntitiesState, listOf())
+
+            val result = controller.patchView(
+                "admin",
+                ViewPatchRequest(name = "new-name", game = Game.WOW),
+                guildView.id,
+                setOf(Activities.editAnyView)
+            )
+
+            assertEquals(guildViewNotEditable, result.leftOrNull()?.toProblem())
+            assertEquals(0, eventStore.getEvents(null).toList().size)
+        }
+    }
+
+    @Test
+    fun `patching the entities of a guild view is rejected`() {
+        runBlocking {
+            val controller = createController(ownerWithUserRole, ViewsState(listOf(guildView), listOf()), emptyEntitiesState, listOf())
+
+            val result = controller.patchView(
+                "owner",
+                ViewPatchRequest(entities = listOf(WowEntityRequest("sanxei", "eu", "zuljin")), game = Game.WOW),
+                guildView.id,
+                setOf(Activities.editOwnView)
+            )
+
+            assertEquals(guildViewNotEditable, result.leftOrNull()?.toProblem())
+            assertEquals(0, eventStore.getEvents(null).toList().size)
+        }
+    }
+
+    @Test
+    fun `featuring a guild view stores an event`() {
         runBlocking {
             val controller = createController(ownerWithUserRole, ViewsState(listOf(guildView), listOf()), emptyEntitiesState, listOf())
 
             controller.patchView(
                 "owner",
-                ViewPatchRequest(name = "new-name", game = Game.WOW),
+                ViewPatchRequest(featured = true, game = Game.WOW),
                 guildView.id,
-                setOf(Activities.editOwnView)
+                setOf(Activities.editOwnView, Activities.featureView)
             ).onLeft { fail(it.toStr()) }
+        }
+    }
+
+    @Test
+    fun `an owner deleting a guild view leaves it`() {
+        runBlocking {
+            val sharedGuildView = guildView.copy(owners = listOf("owner", "sanxei"))
+            val controller = createController(ownerWithUserRole, ViewsState(listOf(sharedGuildView), listOf()), emptyEntitiesState, listOf())
+
+            val result = controller.deleteView("owner", sharedGuildView.id, setOf(Activities.deleteOwnView))
+
+            assertEquals(EventType.VIEW_OWNER_TO_BE_LEFT, result.getOrNull()?.type)
+        }
+    }
+
+    @Test
+    fun `someone who can delete any view deletes a guild view they don't own for every owner`() {
+        runBlocking {
+            val sharedGuildView = guildView.copy(owners = listOf("owner", "sanxei"))
+            val controller = createController(ownerWithUserRole, ViewsState(listOf(sharedGuildView), listOf()), emptyEntitiesState, listOf())
+
+            val result = controller.deleteView("admin", sharedGuildView.id, setOf(Activities.deleteAnyView))
+
+            assertEquals(EventType.VIEW_TO_BE_DELETED, result.getOrNull()?.type)
         }
     }
 

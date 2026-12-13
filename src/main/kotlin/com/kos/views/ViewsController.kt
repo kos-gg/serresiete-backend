@@ -119,10 +119,10 @@ class ViewsController(
                 null -> Either.Left(NotFound(id))
                 else -> {
                     if (canEditView(maybeView, client, activities)) {
-                        if (maybeView.featured != request.featured && !activities.contains(Activities.featureView))
+                        if (maybeView.isGuild)
+                            Either.Left(GuildViewNotEditable)
+                        else if (maybeView.featured != request.featured && !activities.contains(Activities.featureView))
                             Either.Left(CantFeatureView)
-                        else if (maybeView.isGuild && !request.published)
-                            Either.Left(GuildViewMustBePublished)
                         else viewsService.edit(client, maybeView.id, request)
                     } else
                         Either.Left(NotEnoughPermissions(client))
@@ -144,7 +144,9 @@ class ViewsController(
                 null -> Either.Left(NotFound(id))
                 else -> {
                     if (canEditView(maybeView, client, activities)) {
-                        if (request.featured != null && !activities.contains(Activities.featureView))
+                        if (maybeView.isGuild && (request.name != null || request.entities != null))
+                            Either.Left(GuildViewNotEditable)
+                        else if (request.featured != null && !activities.contains(Activities.featureView))
                             Either.Left(CantFeatureView)
                         else if (maybeView.isGuild && request.published == false)
                             Either.Left(GuildViewMustBePublished)
