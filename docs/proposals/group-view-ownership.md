@@ -121,15 +121,15 @@ Al implementar esa rama:
 
 ### Frontends (todos usan `owner` hoy)
 
-- **alcaland-ranks** (retail, Forever, LoL): usar `owners`. En el formulario de view de grupo:
-  - Si `/entities/groups/exists` devuelve `viewId`, ofrecer "Unirme" en vez de "Crear".
+- **alcaland-ranks** (retail, Classic, Forever, LoL; o7gg se fusionó en él): usar `owners`. En el formulario de view
+  de grupo:
+  - Si `/entities/groups/exists` devuelve `viewId`, ofrecer "Unirme" en vez de "Crear". En Classic, enviar el `mode`
+    de la view: cada modo tiene su propia view.
   - Ocultar el campo nombre al unirse.
   - En una view de grupo, el botón de borrar pasa a ser "Salir", y no hay botón de editar.
   - `409 ALREADY_VIEW_OWNER`: llevar a la view de `detail`.
 - **osborno-gestiones** (backoffice): usar `owners` (lista o contador). El borrado de admin sigue borrando la view
-  entera.
-- **o7gg** (Classic): usa `owner` en `Home.tsx`; adaptarlo a `owners`. Para "Unirme", llamar a
-  `/entities/groups/exists` con el `mode` de la view: cada modo tiene su propia view.
+  entera. Para destacar una view de grupo, `PATCH` solo con `featured`: un `PUT` falla.
 
 ### Plan de entrega
 
@@ -138,7 +138,7 @@ Seguir el proceso habitual de features (backend + apimock en una PR, frontends e
 1. Cerrar el contrato con esta tabla y confirmar la decisión 4.
 2. Backend: migración `view_owners`, permisos por `owners`, unirse y salir con sus eventos, views de grupo no editables
    y respuestas con `owners`. Apimock: el mismo contrato y `npm run sync-roles` si cambian actividades.
-3. Frontends: los tres, porque el cambio de `owner` a `owners` rompe a todos.
+3. Frontends: los dos, porque el cambio de `owner` a `owners` rompe a ambos.
 4. Desplegar la rama del backend en Fly y probar en el preview de Netlify antes de mergear. **La migración borra
    `views.owner`, así que no se puede deshacer redesplegando:** mergear y desplegar los frontends justo después del
    backend.
