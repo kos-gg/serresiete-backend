@@ -523,7 +523,9 @@ class EventStoreDatabaseTest : EventStoreTest() {
         runBlocking {
             val ownerEvents = listOf(
                 ViewOwnerToBeJoinedEvent("view-id", "sanxei"),
+                ViewOwnerToBeJoinedEvent("view-id", "sanxei", invitedBy = "eric"),
                 ViewOwnerJoinedEvent("view-id", "sanxei"),
+                ViewOwnerJoinedEvent("view-id", "sanxei", invitedBy = "eric"),
                 ViewOwnerToBeLeftEvent("view-id", "sanxei"),
                 ViewOwnerLeftEvent("view-id", "sanxei")
             )

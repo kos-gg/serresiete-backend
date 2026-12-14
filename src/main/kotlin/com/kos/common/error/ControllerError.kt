@@ -34,6 +34,8 @@ class NotPublished(val id: String) : ControllerError
 data object GuildViewNotFollowable : ControllerError
 data object TooMuchFollowedViews : ControllerError
 data class ViewNotFollowed(val viewId: String) : ControllerError
+data object GuildViewNotInvitable : ControllerError
+data object InvitationNotValid : ControllerError
 
 sealed interface CreateViewError : ControllerError
 sealed interface EditViewError : ControllerError
@@ -69,6 +71,12 @@ fun ControllerError.toProblem(): Problem =
             Problem(HttpStatusCode.BadRequest, "TOO_MANY_FOLLOWED_VIEWS", "Too many followed views")
 
         is ViewNotFollowed -> Problem(HttpStatusCode.NotFound, "VIEW_NOT_FOLLOWED", "View not followed", viewId)
+        is GuildViewNotInvitable ->
+            Problem(HttpStatusCode.BadRequest, "GUILD_VIEW_NOT_INVITABLE", "Guild views are joined without invitation")
+
+        is InvitationNotValid ->
+            Problem(HttpStatusCode.NotFound, "INVITATION_NOT_VALID", "Invitation expired, already used or unknown")
+
         is ExtraArgumentsWrongType ->
             Problem(HttpStatusCode.BadRequest, "EXTRA_ARGUMENTS_WRONG_TYPE", "Wrong extra arguments type")
 

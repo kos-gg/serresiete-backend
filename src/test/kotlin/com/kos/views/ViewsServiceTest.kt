@@ -1654,6 +1654,196 @@ class ViewsServiceTest {
     }
 
     @Nested
+    inner class BehaviorOfInvitations {
+        private val guest = "sanxei"
+        private val guildView = basicSimpleWowView.copy(extraArguments = WowExtraArguments(isGuild = true))
+
+        private suspend fun serviceWith(
+            vararg views: SimpleView,
+            decorateViews: (ViewsRepository) -> ViewsRepository = { it }
+        ): Pair<EventStore, ViewsService> =
+            createService(
+                ViewsState(views.toList(), listOf()),
+                emptyEntitiesState,
+                listOf(),
+                CredentialsRepositoryState(
+                    listOf(Credentials(guest, password)),
+                    mapOf(guest to listOf(Role.USER))
+                ),
+                decorateViews = decorateViews
+            )
+
+        private suspend fun ViewsService.tokenFor(viewId: String): String =
+            invite(owner, viewId).getOrNull()!!.token
+
+        @Test
+        fun `an invited user joins the view as one more owner`() {
+            runBlocking {
+                val (eventStore, service) = serviceWith(basicSimpleWowView)
+
+                val operation = service.acceptInvitation(guest, id, service.tokenFor(id)).getOrNull()!!
+
+                assertEquals(id, operation.resourceId)
+                assertOperation(operation, EventType.VIEW_OWNER_TO_BE_JOINED)
+                val event = eventStore.getEvents(null).toList().single().event
+                assertEquals("/views/$id", event.aggregateRoot)
+                assertEquals(guest, event.owner)
+                assertEquals(ViewOwnerToBeJoinedEvent(id, guest, invitedBy = owner), event.eventData)
+            }
+        }
+
+        @Test
+        fun `an invitation expires after an hour`() {
+            runBlocking {
+                val (_, service) = serviceWith(basicSimpleWowView)
+
+                val before = OffsetDateTime.now()
+                val expiresAt = service.invite(owner, id).getOrNull()!!.expiresAt
+                val after = OffsetDateTime.now()
+
+                assertTrue(expiresAt in before.plusHours(1)..after.plusHours(1))
+            }
+        }
+
+        @Test
+        fun `every invitation has its own token and only its hash is stored`() {
+            runBlocking {
+                val stored = mutableListOf<ViewInvitation>()
+                val (_, service) = serviceWith(basicSimpleWowView) { views ->
+                    object : ViewsRepository by views {
+                        override suspend fun addInvitation(invitation: ViewInvitation, now: OffsetDateTime): Boolean {
+                            stored.add(invitation)
+                            return views.addInvitation(invitation, now)
+                        }
+                    }
+                }
+
+                val tokens = listOf(service.tokenFor(id), service.tokenFor(id))
+
+                assertEquals(2, tokens.toSet().size)
+                assertTrue(tokens.all { it.matches(Regex("[A-Za-z0-9_-]{43}")) })
+                assertEquals(2, stored.map { it.tokenHash }.toSet().size)
+                assertTrue(stored.none { it.tokenHash in tokens })
+            }
+        }
+
+        @Test
+        fun `only the owners of a view can invite`() {
+            runBlocking {
+                val (_, service) = serviceWith(basicSimpleWowView)
+
+                assertEquals(Either.Left(NotEnoughPermissions(guest)), service.invite(guest, id))
+                assertEquals(Either.Left(NotFound("other")), service.invite(owner, "other"))
+            }
+        }
+
+        @Test
+        fun `an owner who leaves while inviting can't invite`() {
+            runBlocking {
+                val sharedView = basicSimpleWowView.copy(owners = listOf(owner, "eric"))
+                val (_, service) = serviceWith(sharedView) { views ->
+                    object : ViewsRepository by views {
+                        override suspend fun addInvitation(invitation: ViewInvitation, now: OffsetDateTime): Boolean {
+                            views.removeOwner(id, owner)
+                            return views.addInvitation(invitation, now)
+                        }
+                    }
+                }
+
+                assertEquals(Either.Left(NotEnoughPermissions(owner)), service.invite(owner, id))
+            }
+        }
+
+        @Test
+        fun `nobody is invited to a guild view`() {
+            runBlocking {
+                val (_, service) = serviceWith(guildView)
+
+                assertEquals(Either.Left(GuildViewNotInvitable), service.invite(owner, id))
+            }
+        }
+
+        @Test
+        fun `nobody is invited to an unpublished view`() {
+            runBlocking {
+                val (_, service) = serviceWith(basicSimpleWowView.copy(published = false))
+
+                assertEquals("VIEW_NOT_PUBLISHED", service.invite(owner, id).leftOrNull()?.toProblem()?.code)
+            }
+        }
+
+        @Test
+        fun `an invitation that is unknown, used or of another view is not valid`() {
+            runBlocking {
+                val (eventStore, service) = serviceWith(basicSimpleWowView, basicSimpleLolView.copy(id = "other"))
+                val token = service.tokenFor(id)
+
+                assertEquals(Either.Left(InvitationNotValid), service.acceptInvitation(guest, id, "unknown"))
+                assertEquals(Either.Left(InvitationNotValid), service.acceptInvitation(guest, "other", token))
+                assertNoEventsStored(eventStore)
+
+                assertTrue(service.acceptInvitation(guest, id, token).isRight())
+                assertEquals(Either.Left(InvitationNotValid), service.acceptInvitation(guest, id, token))
+            }
+        }
+
+        @Test
+        fun `an invitation used by someone else meanwhile is not valid`() {
+            runBlocking {
+                val (eventStore, service) = serviceWith(basicSimpleWowView) { views ->
+                    object : ViewsRepository by views {
+                        override suspend fun useInvitation(
+                            viewId: String,
+                            tokenHash: String,
+                            now: OffsetDateTime
+                        ): String? {
+                            views.useInvitation(viewId, tokenHash, now)
+                            return views.useInvitation(viewId, tokenHash, now)
+                        }
+                    }
+                }
+
+                val result = service.acceptInvitation(guest, id, service.tokenFor(id))
+
+                assertEquals(Either.Left(InvitationNotValid), result)
+                assertNoEventsStored(eventStore)
+            }
+        }
+
+        @Test
+        fun `an owner opening an invitation does not use it`() {
+            runBlocking {
+                val (_, service) = serviceWith(basicSimpleWowView)
+                val token = service.tokenFor(id)
+
+                assertEquals(Either.Left(AlreadyViewOwner(id)), service.acceptInvitation(owner, id, token))
+
+                assertTrue(service.acceptInvitation(guest, id, token).isRight())
+            }
+        }
+
+        @Test
+        fun `someone at the maximum number of views can accept the invitation once they have room`() {
+            runBlocking {
+                val repositories = mutableListOf<ViewsRepository>()
+                val guestViews = listOf("guest-1", "guest-2").map {
+                    basicSimpleWowView.copy(id = it, owners = listOf(guest))
+                }
+                val (eventStore, service) = serviceWith(basicSimpleWowView, *guestViews.toTypedArray()) { views ->
+                    views.also { repositories.add(it) }
+                }
+                val token = service.tokenFor(id)
+
+                assertEquals(Either.Left(TooMuchViews), service.acceptInvitation(guest, id, token))
+                assertNoEventsStored(eventStore)
+
+                repositories.single().delete("guest-1")
+                assertTrue(service.acceptInvitation(guest, id, token).isRight())
+            }
+        }
+    }
+
+    @Nested
     inner class BehaviorOfFollowView {
         private val follower = "sanxei"
         private val allViews = GetViewsQuery(null, false, null, null, false)
