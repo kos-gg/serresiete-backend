@@ -1,5 +1,16 @@
 # Changelog
 
+## [9.2.0] - 14-12-2026
+
+### Changed
+
+- **Deleting a view is leaving it**: `DELETE /api/views/{id}` by one of its owners now removes them from the owners for
+  every view, as it already did for guild views; the view is deleted when its last owner leaves. For a view with a
+  single owner the result is the same as before, but the `type` of the operation is `VIEW_OWNER_TO_BE_LEFT` instead of
+  `VIEW_TO_BE_DELETED`. Someone who deletes it without being an owner (`deleteAnyView`) still deletes it for every
+  owner.
+- **Becoming an owner stops following**: a user who follows a view and becomes one of its owners no longer follows it.
+
 ## [9.1.0] - 14-12-2026
 
 ### Added

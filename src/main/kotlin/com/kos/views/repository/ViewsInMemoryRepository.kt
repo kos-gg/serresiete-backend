@@ -103,6 +103,7 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         if (index != -1 && owner !in views[index].owners) {
             views[index] = views[index].copy(owners = views[index].owners + owner)
         }
+        viewFollowers.remove(viewId to owner)
     }
 
     override suspend fun removeOwner(viewId: String, owner: String): List<String> {

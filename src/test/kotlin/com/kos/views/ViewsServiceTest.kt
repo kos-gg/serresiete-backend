@@ -1246,31 +1246,40 @@ class ViewsServiceTest {
 
     @Nested
     inner class BehaviorOfDelete {
-        @Test
-        fun `i can delete a view`() {
-            runBlocking {
+        private val sharedView = basicSimpleWowView.copy(owners = listOf(owner, "sanxei"))
 
+        @Test
+        fun `an owner deleting a view leaves it`() {
+            runBlocking {
                 val (eventStore, viewsService) = createService(
-                    ViewsState(
-                        listOf(basicSimpleWowView),
-                        basicSimpleWowView.entitiesIds.map { ViewEntity(it, basicSimpleWowView.id, "alias") }),
+                    ViewsState(listOf(sharedView), listOf()),
                     emptyEntitiesState,
                     listOf(),
                     emptyCredentialsInitialState
                 )
 
-                assertOperation(viewsService.delete(owner, basicSimpleWowView), EventType.VIEW_TO_BE_DELETED)
-                assertEventStoredCorrectly(
-                    eventStore,
+                assertOperation(viewsService.delete(owner, sharedView), EventType.VIEW_OWNER_TO_BE_LEFT)
+                assertEventStoredCorrectly(eventStore, ViewOwnerToBeLeftEvent(sharedView.id, owner))
+            }
+        }
+
+        @Test
+        fun `someone who is not an owner deleting a view deletes it for every owner`() {
+            runBlocking {
+                val (eventStore, viewsService) = createService(
+                    ViewsState(listOf(sharedView), listOf()),
+                    emptyEntitiesState,
+                    listOf(),
+                    emptyCredentialsInitialState
+                )
+
+                assertOperation(viewsService.delete("admin", sharedView), EventType.VIEW_TO_BE_DELETED)
+                assertEquals(
                     ViewToBeDeletedEvent(
-                        basicSimpleWowView.id,
-                        basicSimpleWowView.name,
-                        basicSimpleWowView.owners,
-                        basicSimpleWowView.entitiesIds,
-                        basicSimpleWowView.published,
-                        basicSimpleWowView.game,
-                        basicSimpleWowView.featured
-                    )
+                        sharedView.id, sharedView.name, sharedView.owners, sharedView.entitiesIds,
+                        sharedView.published, sharedView.game, sharedView.featured
+                    ),
+                    eventStore.getEvents(null).toList().single().event.eventData
                 )
             }
         }

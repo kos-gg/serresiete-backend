@@ -245,6 +245,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
                 it[ViewOwners.viewId] = viewId
                 it[ViewOwners.owner] = owner
             }
+            ViewFollowers.deleteWhere { (ViewFollowers.viewId eq viewId) and (follower eq owner) }
         }
     }
 

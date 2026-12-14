@@ -183,7 +183,7 @@ class ViewsService(
     }
 
     suspend fun delete(owner: String, viewToDelete: SimpleView): Operation =
-        if (viewToDelete.isGuild && owner in viewToDelete.owners) saveLeaveView(owner, viewToDelete.id)
+        if (owner in viewToDelete.owners) saveLeaveView(owner, viewToDelete.id)
         else saveViewDeletion(owner, viewToDelete)
 
     private suspend fun saveLeaveView(owner: String, viewId: String): Operation =

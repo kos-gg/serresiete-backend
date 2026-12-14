@@ -401,6 +401,25 @@ abstract class ViewsRepositoryTest {
     }
 
     @Test
+    fun `a follower who becomes an owner stops following the view`() {
+        runBlocking {
+            givenUsers("sanxei", "eric")
+            val otherView = basicSimpleWowView.copy(id = "2")
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView, otherView), listOf()))
+            repositoryWithState.addFollower(id, "sanxei")
+            repositoryWithState.addFollower(id, "eric")
+            repositoryWithState.addFollower(otherView.id, "sanxei")
+
+            repositoryWithState.addOwner(id, "sanxei")
+
+            assertEquals(listOf(otherView), repositoryWithState.getFollowedViews("sanxei", allViews).second)
+            assertEquals(
+                listOf(id), repositoryWithState.getFollowedViews("eric", allViews).second.map { it.id }
+            )
+        }
+    }
+
+    @Test
     fun `an unpublished view is not among the followed views until it is published again`() {
         runBlocking {
             givenUsers("sanxei")
