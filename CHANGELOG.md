@@ -14,6 +14,10 @@
   views. A view isn't listed while it's unpublished, and its followers lose it when it's deleted.
 - **`follow views` activity**: needed by the three of them and granted to the `admin` and `user` roles. Access tokens
   issued before the deploy don't have it: they get `403` until they are refreshed.
+- **`group` in the data of a view**: `GET /api/views/{id}/data` and `GET /api/views/{id}/cached-data` answer in
+  `group` the guild the view tracks, with the same fields as in `POST /api/entities/groups/exists`, or `null` when it
+  isn't a guild view. Someone with the link of a guild view can join it by sending that guild to `POST /api/views`, as
+  before.
 
 ### Changed
 

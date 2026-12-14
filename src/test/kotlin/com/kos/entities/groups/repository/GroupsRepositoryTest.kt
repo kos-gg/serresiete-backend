@@ -55,6 +55,23 @@ abstract class GroupsRepositoryTest {
     }
 
     @Test
+    fun `getGroup returns the guild a view tracks`() {
+        runBlocking {
+            val classicView = createView("sanxei", Game.WOW_CLASSIC)
+            val foreverView = createView("sanxei", Game.WOW_FOREVER)
+            val viewWithoutGuild = createView("sanxei", Game.WOW)
+            val classicGuild = WowGuild("method", "nightslayer", "eu", 1L, WowClassicMode.ERA)
+            val foreverGuild = WowForeverGuild("tsalab", "eu", 2L)
+            repository.insert(classicGuild, classicView, Game.WOW_CLASSIC)
+            repository.insert(foreverGuild, foreverView, Game.WOW_FOREVER)
+
+            assertEquals(classicGuild, repository.getGroup(classicView))
+            assertEquals(foreverGuild, repository.getGroup(foreverView))
+            assertNull(repository.getGroup(viewWithoutGuild))
+        }
+    }
+
+    @Test
     fun `findTracked returns null when no guild matches`() {
         runBlocking {
             assertNull(repository.findTracked(WowEntityRequest("guild", "region", "realm"), Game.WOW))

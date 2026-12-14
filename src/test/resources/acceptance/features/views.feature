@@ -44,6 +44,19 @@ Feature: Views
     Then a completed event is saved for the operation
     And the guild view is owned by "sanxei, eric"
 
+  Scenario: A user can join a guild view with the group of its data
+    Given a WOW guild view for "Method" owned by "sanxei"
+    And "service" exists in the database with role "service"
+    And "eric" exists in the database with role "user"
+    And "service" has a valid token with activities "get view data"
+    And they read the group of the guild view from its data
+    And "eric" has a valid token with activities "create a view"
+    When they create a WOW guild view with that group
+    Then the response status is 200
+    And the operation is on the first guild view
+    When the views subscription processes pending events
+    Then the guild view is owned by "sanxei, eric"
+
   Scenario: An owner leaving a guild view keeps it for the other owners
     Given a WOW guild view for "Method" owned by "sanxei, eric"
     When they DELETE the created view

@@ -6,7 +6,7 @@ const { requireAccessToken, can, ensure } = require('../auth');
 const { Problems } = require('../problems');
 const { receive } = require('../schema');
 const { startOperation, failIfRequested } = require('../operations');
-const { guildRoster } = require('../generators');
+const { guildRoster, groupJson } = require('../generators');
 const {
   GAMES, GAME_NAMES, gameFromParam, ROLE_LIMITS, schemas, normalize, withMode, belongsTo, hasValidRegion,
   missesSurname, hasSurname, entityJson, isWowClassicMode,
@@ -178,6 +178,11 @@ module.exports = (store) => {
     res.json(viewJson(view));
   });
 
+  // The guild a view tracks as the backend stores it, in lowercase, or null.
+  const groupOf = ({ game, guild }) => guild && groupJson(game, {
+    name: guild.name.toLowerCase(), region: guild.region.toLowerCase(), realm: guild.realm?.toLowerCase(), mode: guild.mode,
+  });
+
   const dataRoute = (activity, pickSnapshot) => (req, res) => {
     const view = getView(req.params.id);
     if (can(req, activity) && view.published) {
@@ -185,7 +190,7 @@ module.exports = (store) => {
         .map(({ id, alias }) => ({ snapshot: pickSnapshot(view.game, id), alias }))
         .filter(({ snapshot }) => snapshot)
         .map(({ snapshot, alias }) => ({ ...snapshot.data, alias }));
-      return res.json({ viewName: view.name, data });
+      return res.json({ viewName: view.name, group: groupOf(view), data });
     }
     if (!view.published) throw Problems.notPublished();
     throw Problems.forbidden();

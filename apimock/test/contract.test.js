@@ -341,6 +341,25 @@ test('creating the view of a tracked guild joins it as one more owner', async ()
   assert.equal(tsalab.body.resourceId, TSALAB_VIEW);
 });
 
+test('the data of a view has the group needed to join it, or null', async () => {
+  const service = await login('service');
+  const eric = await login('eric');
+  const classic = await call('POST', '/views', {
+    token: eric,
+    body: guildView({ game: 'WOW_CLASSIC', extraArguments: { type: 'wow_classic', mode: 'ERA', isGuild: true } }),
+  });
+  await settle(eric, classic.body.id);
+  for (const path of ['data', 'cached-data']) {
+    const groupOf = async (id) => (await call('GET', `/views/${id}/${path}`, { token: service })).body.group;
+    assert.equal(await groupOf('lol-view'), null);
+    const { blizzardId: foreverId, ...forever } = await groupOf(TSALAB_VIEW);
+    assert.deepEqual(forever, { type: 'wow_forever', name: 'tsalab', region: 'eu' });
+    const { blizzardId: classicId, ...guild } = await groupOf(classic.body.resourceId);
+    assert.deepEqual(guild, { type: 'wow', name: 'method', realm: 'twisting-nether', region: 'eu', mode: 'ERA' });
+    assert.ok(Number.isInteger(foreverId) && Number.isInteger(classicId));
+  }
+});
+
 test('joining a guild view counts towards the maximum number of views, after checking the user is not an owner', async () => {
   const eric = await login('eric'); // already owns one WOW view
   const weewee = await login('weewee');

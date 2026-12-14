@@ -254,7 +254,7 @@ fun Application.module() {
             eventStore
         )
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService)
-    val viewsController = ViewsController(viewsService)
+    val viewsController = ViewsController(viewsService, groupsService)
 
     val operationsService = OperationsService(eventStore)
     val operationsController = OperationsController(operationsService)

@@ -7,10 +7,12 @@ import arrow.core.raise.ensureNotNull
 import com.kos.activities.Activities
 import com.kos.activities.Activity
 import com.kos.common.error.*
+import com.kos.entities.groups.GroupsService
 import com.kos.eventsourcing.events.Operation
 
 class ViewsController(
     private val viewsService: ViewsService,
+    private val groupsService: GroupsService
 ) {
 
     suspend fun getViews(
@@ -64,7 +66,7 @@ class ViewsController(
                     null -> Either.Left(NotFound(id))
                     else -> {
                         if (activities.contains(Activities.getViewData) && maybeView.published) {
-                            Either.Right(ViewData(maybeView.name, viewsService.getData(maybeView)))
+                            Either.Right(ViewData(maybeView.name, groupsService.getGroup(id), viewsService.getData(maybeView)))
                         } else if (!maybeView.published) Either.Left(NotPublished(id))
                         else Either.Left(NotEnoughPermissions(client))
                     }
@@ -85,7 +87,7 @@ class ViewsController(
                     null -> Either.Left(NotFound(id))
                     else -> {
                         if (activities.contains(Activities.getViewCachedData) && maybeView.published)
-                            Either.Right(ViewData(maybeView.name, viewsService.getCachedData(maybeView)))
+                            Either.Right(ViewData(maybeView.name, groupsService.getGroup(id), viewsService.getCachedData(maybeView)))
                         else if (!maybeView.published) Either.Left(NotPublished(id))
                         else Either.Left(NotEnoughPermissions(client))
                     }

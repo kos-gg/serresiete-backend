@@ -113,7 +113,7 @@ class ViewsControllerTest {
             eventStore
         )
 
-        return ViewsController(viewsService)
+        return ViewsController(viewsService, groupsService)
     }
 
     @BeforeTest
@@ -419,6 +419,7 @@ class ViewsControllerTest {
                     assertEquals(
                         ViewData(
                             basicSimpleWowView.name,
+                            null,
                             raiderIoData.map { data -> data.withAlias("alias") }), it
                     )
                 }
@@ -441,7 +442,7 @@ class ViewsControllerTest {
 
             controller.getViewData("owner", basicSimpleLolView.id, setOf(Activities.getViewData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleLolView.name, listOf(riotData.withAlias("alias"))), it)
+                    assertEquals(ViewData(basicSimpleLolView.name, null, listOf(riotData.withAlias("alias"))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -460,9 +461,30 @@ class ViewsControllerTest {
 
             controller.getViewCachedData("owner", basicSimpleWowView.id, setOf(Activities.getViewCachedData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleWowView.name, listOf(raiderioCachedData.withAlias(null))), it)
+                    assertEquals(ViewData(basicSimpleWowView.name, null, listOf(raiderioCachedData.withAlias(null))), it)
                 }
                 .onLeft { fail(it.toStr()) }
+        }
+    }
+
+    @Test
+    fun `the data and the cached data of a guild view say which guild it is of`() {
+        runBlocking {
+            val guild = WowGuild("method", "twisting-nether", "eu", 999)
+            val controller = createController(
+                emptyCredentialsState,
+                ViewsState(listOf(guildView), listOf()),
+                EntitiesState(listOf(), listOf(), listOf()),
+                listOf(),
+                GroupsState(listOf(Triple(guild, guildView.id, Game.WOW)))
+            )
+            val expected = Either.Right(ViewData(guildView.name, guild, listOf()))
+
+            assertEquals(expected, controller.getViewData("someone", guildView.id, setOf(Activities.getViewData)))
+            assertEquals(
+                expected,
+                controller.getViewCachedData("someone", guildView.id, setOf(Activities.getViewCachedData))
+            )
         }
     }
 
@@ -483,7 +505,7 @@ class ViewsControllerTest {
 
             controller.getViewCachedData("owner", basicSimpleLolView.id, setOf(Activities.getViewCachedData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleLolView.name, listOf(riotData.withAlias(null))), it)
+                    assertEquals(ViewData(basicSimpleLolView.name, null, listOf(riotData.withAlias(null))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -502,7 +524,7 @@ class ViewsControllerTest {
 
             controller.getViewCachedData("owner", basicSimpleLolView.id, setOf(Activities.getViewCachedData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleLolView.name, listOf(riotData.withAlias("kako"))), it)
+                    assertEquals(ViewData(basicSimpleLolView.name, null, listOf(riotData.withAlias("kako"))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }

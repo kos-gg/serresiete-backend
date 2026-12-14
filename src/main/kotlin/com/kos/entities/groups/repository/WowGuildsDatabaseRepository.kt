@@ -79,6 +79,11 @@ class WowGuildsDatabaseRepository(private val db: Database) : GroupsRepository {
                 .singleOrNull()
         }
 
+    override suspend fun getGroup(viewId: String): Group? =
+        ioTransaction(db) {
+            WowGuilds.selectAll().where { WowGuilds.viewId.eq(viewId) }.map { rowToGuild(it).first }.firstOrNull()
+        }
+
     private suspend fun findTrackedGuild(key: TrackedGuildKey, game: Game): Pair<Group, String>? {
         return ioTransaction(db) {
             WowGuilds.selectAll()

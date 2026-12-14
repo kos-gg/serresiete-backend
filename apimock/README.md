@@ -98,6 +98,8 @@ WoW Classic has several modes: `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
   (`400 TOO_MANY_VIEWS`); an owner trying again gets `409 ALREADY_VIEW_OWNER` with the view id in `detail`, checked
   before the maximum. Guilds match case-insensitively by name, realm and region (WoW Forever: name and region; WoW
   Classic: also by mode).
+- `GET /views/{id}/data` and `/cached-data` answer `group`: the guild the view tracks, as in
+  `/entities/groups/exists`, or `null`. It has what `POST /views` needs to join the view from its link.
 - `DELETE` of a guild view by one of its owners leaves it (`VIEW_OWNER_TO_BE_LEFT`); the last owner to leave deletes
   it and frees the guild. Someone with `delete any view` who isn't an owner deletes it for everyone.
 - Guild views can't be edited, not even by admins: `PUT`, and `PATCH` with `name` or `entities`, answer
