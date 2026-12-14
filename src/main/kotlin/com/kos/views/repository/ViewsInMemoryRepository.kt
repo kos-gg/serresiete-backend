@@ -9,9 +9,16 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
 
     private val views: MutableList<SimpleView> = mutableListOf()
     private val viewEntities: MutableList<ViewEntity> = mutableListOf()
+    private val viewFollowers: MutableSet<Pair<String, String>> = mutableSetOf()
 
     override suspend fun getOwnViews(owner: String, query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
         paginate(views.filter { owner in it.owners }, query)
+
+    override suspend fun getFollowedViews(
+        follower: String,
+        query: GetViewsQuery
+    ): Pair<ViewMetadata, List<SimpleView>> =
+        paginate(views.filter { it.published && (it.id to follower) in viewFollowers }, query)
 
     override suspend fun get(id: String): SimpleView? = views.find { it.id == id }
 
@@ -88,6 +95,7 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         val index = views.indexOfFirst { it.id == id }
         views.removeAt(index)
         viewEntities.removeIf { it.viewId == id }
+        viewFollowers.removeIf { (viewId, _) -> viewId == id }
     }
 
     override suspend fun addOwner(viewId: String, owner: String) {
@@ -105,6 +113,15 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         else views[index] = views[index].copy(owners = remainingOwners)
         return remainingOwners
     }
+
+    override suspend fun addFollower(viewId: String, follower: String): Boolean {
+        val exists = views.any { it.id == viewId }
+        if (exists) viewFollowers.add(viewId to follower)
+        return exists
+    }
+
+    override suspend fun removeFollower(viewId: String, follower: String): Boolean =
+        viewFollowers.remove(viewId to follower)
 
     override suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
         paginate(views.toList(), query)
@@ -180,5 +197,6 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
     override fun clear() {
         views.clear()
         viewEntities.clear()
+        viewFollowers.clear()
     }
 }
