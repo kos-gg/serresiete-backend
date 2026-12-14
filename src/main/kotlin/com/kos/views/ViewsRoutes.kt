@@ -7,6 +7,7 @@ import com.kos.common.error.InvalidQueryParameter
 import com.kos.common.error.respondWithHandledError
 import com.kos.common.recoverToEither
 import com.kos.plugins.UserWithActivities
+import io.ktor.http.HttpStatusCode.Companion.NoContent
 import io.ktor.http.HttpStatusCode.Companion.OK
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
@@ -41,11 +42,14 @@ fun Route.viewsRouting(
                     val limit = parsePositiveIntQueryParam("limit", call.request.queryParameters["limit"]).bind()
                     val includeMetadata = call.request.queryParameters["include"] == "metadata"
 
-                    viewsController.getViews(
-                        userWithActivities?.name,
-                        userWithActivities?.activities.orEmpty(),
-                        GetViewsQuery(game, featured, page, limit, includeMetadata)
-                    ).bind()
+                    val followed = call.request.queryParameters["followed"]?.toBoolean() ?: false
+
+                    val user = userWithActivities?.name
+                    val activities = userWithActivities?.activities.orEmpty()
+                    val query = GetViewsQuery(game, featured, page, limit, includeMetadata)
+
+                    if (followed) viewsController.getFollowedViews(user, activities, query).bind()
+                    else viewsController.getViews(user, activities, query).bind()
                 }.fold({
                     call.respondWithHandledError(it)
                 }, {
@@ -137,6 +141,30 @@ fun Route.viewsRouting(
                     call.respondWithHandledError(it)
                 }, {
                     call.respond(OK, it)
+                })
+            }
+            put("/{id}/follow") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                viewsController.followView(
+                    userWithActivities?.name,
+                    call.parameters["id"].orEmpty(),
+                    userWithActivities?.activities.orEmpty()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(NoContent)
+                })
+            }
+            delete("/{id}/follow") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                viewsController.unfollowView(
+                    userWithActivities?.name,
+                    call.parameters["id"].orEmpty(),
+                    userWithActivities?.activities.orEmpty()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(NoContent)
                 })
             }
         }

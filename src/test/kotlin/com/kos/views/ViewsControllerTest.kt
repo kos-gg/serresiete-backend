@@ -931,4 +931,78 @@ class ViewsControllerTest {
                 .onLeft { fail(it.toStr()) }
         }
     }
+
+    private suspend fun controllerWithFollower(vararg views: SimpleView) = createController(
+        CredentialsRepositoryState(
+            listOf(basicCredentials.copy(userName = "sanxei")),
+            mapOf("sanxei" to listOf(Role.USER))
+        ),
+        ViewsState(views.toList(), listOf()),
+        emptyEntitiesState,
+        listOf()
+    )
+
+    private val followViews = setOf(Activities.followViews)
+    private val allViews = GetViewsQuery(null, false, null, null, false)
+
+    @Test
+    fun `i can follow a view, get it among my followed views and unfollow it`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView, basicSimpleLolView.copy(id = "2"))
+            val id = basicSimpleWowView.id
+
+            assertEquals(Either.Right(Unit), controller.followView("sanxei", id, followViews))
+            assertEquals(
+                Either.Right(null to listOf(basicSimpleWowView)),
+                controller.getFollowedViews("sanxei", followViews, allViews)
+            )
+
+            assertEquals(Either.Right(Unit), controller.unfollowView("sanxei", id, followViews))
+            assertEquals(
+                Either.Right(null to listOf()),
+                controller.getFollowedViews("sanxei", followViews, allViews)
+            )
+        }
+    }
+
+    @Test
+    fun `followed views are only the followed ones even for someone who can get any view`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView)
+
+            assertEquals(
+                Either.Right(ViewMetadata(0) to listOf()),
+                controller.getFollowedViews(
+                    "sanxei",
+                    followViews + Activities.getAnyViews,
+                    allViews.copy(includeMetadata = true)
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `following, unfollowing and getting the followed views need the follow views activity`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView)
+            val forbidden = Either.Left(NotEnoughPermissions("sanxei"))
+            val otherActivities = setOf(Activities.getAnyViews, Activities.getOwnViews, Activities.editAnyView)
+
+            assertEquals(forbidden, controller.followView("sanxei", basicSimpleWowView.id, otherActivities))
+            assertEquals(forbidden, controller.unfollowView("sanxei", basicSimpleWowView.id, otherActivities))
+            assertEquals(forbidden, controller.getFollowedViews("sanxei", otherActivities, allViews))
+        }
+    }
+
+    @Test
+    fun `following, unfollowing and getting the followed views need a user`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView)
+            val unauthorized = Either.Left(NotAuthorized)
+
+            assertEquals(unauthorized, controller.followView(null, basicSimpleWowView.id, followViews))
+            assertEquals(unauthorized, controller.unfollowView(null, basicSimpleWowView.id, followViews))
+            assertEquals(unauthorized, controller.getFollowedViews(null, followViews, allViews))
+        }
+    }
 }

@@ -30,6 +30,16 @@ class ViewsController(
         }
     }
 
+    suspend fun getFollowedViews(
+        client: String?,
+        activities: Set<Activity>,
+        query: GetViewsQuery
+    ): Either<ControllerError, Pair<ViewMetadata?, List<SimpleView>>> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.followViews in activities) { NotEnoughPermissions(client) }
+        viewsService.getFollowedViews(client, query).withMetadataIfRequested(query.includeMetadata)
+    }
+
     suspend fun getView(
         client: String?,
         id: String,
@@ -159,6 +169,26 @@ class ViewsController(
                 }
             }
         }
+    }
+
+    suspend fun followView(
+        client: String?,
+        id: String,
+        activities: Set<Activity>
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.followViews in activities) { NotEnoughPermissions(client) }
+        viewsService.follow(client, id).bind()
+    }
+
+    suspend fun unfollowView(
+        client: String?,
+        id: String,
+        activities: Set<Activity>
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.followViews in activities) { NotEnoughPermissions(client) }
+        viewsService.unfollow(client, id).bind()
     }
 
     private fun canDeleteView(

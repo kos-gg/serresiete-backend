@@ -4,6 +4,8 @@ import arrow.core.Either
 import com.kos.activities.Activities
 import com.kos.auth.TokenMode
 import com.kos.common.error.NotFound
+import com.kos.common.error.TooMuchFollowedViews
+import com.kos.common.error.ViewNotFollowed
 import com.kos.common.getLeftOrNull
 import com.kos.entities.domain.LolEntityRequest
 import com.kos.eventsourcing.events.EventType
@@ -216,5 +218,79 @@ class ViewsRoutesTest {
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
+    }
+
+    @Test
+    fun `get followed views passes the query params to the controller`() = withViewsRoutes {
+        val expectedQuery = GetViewsQuery(Game.WOW, featured = false, page = 1, limit = 5, includeMetadata = true)
+        coEvery { viewsController.getFollowedViews("user", activities, expectedQuery) } returns
+                Either.Right(ViewMetadata(1) to listOf(basicSimpleWowView))
+
+        val response = client.get("/api/views?followed=true&game=wow&page=1&limit=5&include=metadata") {
+            bearerAuth(token)
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(
+            """{"metadata":{"totalCount":1},"records":[{"id":"1","name":"name","owners":["owner"],"published":true,"entitiesIds":[],"game":"WOW","featured":false}]}""",
+            response.bodyAsText()
+        )
+        coVerify(exactly = 0) { viewsController.getViews(any(), any(), any()) }
+    }
+
+    @Test
+    fun `get views with followed false answers the same as without it`() = withViewsRoutes {
+        coEvery { viewsController.getViews("user", activities, any()) } returns Either.Right(null to listOf())
+
+        val response = client.get("/api/views?followed=false") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        coVerify(exactly = 0) { viewsController.getFollowedViews(any(), any(), any()) }
+    }
+
+    @Test
+    fun `follow view answers no content`() = withViewsRoutes {
+        coEvery { viewsController.followView("user", "42", activities) } returns Either.Right(Unit)
+
+        val response = client.put("/api/views/42/follow") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.NoContent, response.status)
+        assertEquals("", response.bodyAsText())
+    }
+
+    @Test
+    fun `follow view answers the controller error as a problem`() = withViewsRoutes {
+        coEvery { viewsController.followView("user", "42", activities) } returns Either.Left(TooMuchFollowedViews)
+
+        val response = client.put("/api/views/42/follow") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertTrue(response.bodyAsText().contains("TOO_MANY_FOLLOWED_VIEWS"))
+    }
+
+    @Test
+    fun `unfollow view answers no content`() = withViewsRoutes {
+        coEvery { viewsController.unfollowView("user", "42", activities) } returns Either.Right(Unit)
+
+        val response = client.delete("/api/views/42/follow") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.NoContent, response.status)
+        coVerify(exactly = 0) { viewsController.deleteView(any(), any(), any()) }
+    }
+
+    @Test
+    fun `unfollow a view that is not followed is not found`() = withViewsRoutes {
+        coEvery { viewsController.unfollowView("user", "42", activities) } returns Either.Left(ViewNotFollowed("42"))
+
+        val response = client.delete("/api/views/42/follow") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        assertTrue(response.bodyAsText().contains("VIEW_NOT_FOLLOWED"))
+    }
+
+    @Test
+    fun `following and unfollowing without token are unauthorized`() = withViewsRoutes {
+        assertEquals(HttpStatusCode.Unauthorized, client.put("/api/views/42/follow").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.delete("/api/views/42/follow").status)
     }
 }
