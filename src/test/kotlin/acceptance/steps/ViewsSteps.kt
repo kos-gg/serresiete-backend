@@ -340,6 +340,24 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
+    @When("they follow the created view")
+    fun followCreatedView() {
+        scenarioVariables.response = runBlocking {
+            client.put("/api/views/${scenarioVariables.viewId}/follow") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+            }
+        }
+    }
+
+    @When("they unfollow the created view")
+    fun unfollowCreatedView() {
+        scenarioVariables.response = runBlocking {
+            client.delete("/api/views/${scenarioVariables.viewId}/follow") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+            }
+        }
+    }
+
     @When("they request DELETE {string}")
     fun requestDelete(path: String) {
         scenarioVariables.response = runBlocking {

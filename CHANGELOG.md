@@ -1,5 +1,24 @@
 # Changelog
 
+## [9.1.0] - 14-12-2026
+
+### Added
+
+- **Follow views**: `PUT /api/views/{id}/follow` and `DELETE /api/views/{id}/follow` follow and unfollow a view, and
+  `GET /api/views?followed=true` lists the views the user follows, with the same response, filters and pagination as
+  `GET /api/views`. Both writes answer `204` and take effect right away, with no operation to poll. Following a view
+  again also answers `204`; unfollowing one that isn't followed answers `404 VIEW_NOT_FOLLOWED`.
+- **What can be followed**: published views of other users that aren't of a guild, up to 10 per game for the `user`
+  role. Otherwise following answers `404 NOT_FOUND`, `400 GUILD_VIEW_NOT_FOLLOWABLE`, `400 VIEW_NOT_PUBLISHED`,
+  `409 ALREADY_VIEW_OWNER` or `400 TOO_MANY_FOLLOWED_VIEWS`. Followed views don't count towards the maximum number of
+  views. A view isn't listed while it's unpublished, and its followers lose it when it's deleted.
+- **`follow views` activity**: needed by the three of them and granted to the `admin` and `user` roles. Access tokens
+  issued before the deploy don't have it: they get `403` until they are refreshed.
+
+### Changed
+
+- **`ALREADY_VIEW_OWNER` title**: now "Already an owner of the view", since it isn't only about guild views anymore.
+
 ## [9.0.0] - 13-12-2026
 
 ### Changed (breaking — requires frontend update)

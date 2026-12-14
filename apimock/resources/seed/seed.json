@@ -41,6 +41,7 @@
       "id": "4aec2617-403e-46dd-9456-ee2350ca5df9",
       "name": "12p",
       "owner": "kakoshi",
+      "followers": ["eric"],
       "published": true,
       "featured": false,
       "game": "LOL",

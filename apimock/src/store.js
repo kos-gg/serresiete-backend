@@ -78,6 +78,7 @@ class Store {
       id: v.id,
       name: v.name,
       owners: v.owners ?? [v.owner],
+      followers: v.followers ?? [],
       published: v.published,
       featured: v.featured,
       game: v.game,

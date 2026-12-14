@@ -154,13 +154,17 @@ module.exports = (store) => {
     const limit = positiveInt('limit', q.limit);
     const includeMetadata = q.include === 'metadata';
 
-    let owner = null;
-    if (!can(req, A.getAnyViews)) {
+    const followed = typeof q.followed === 'string' && q.followed.toLowerCase() === 'true';
+    let visible = () => true;
+    if (followed) {
+      ensure(req, A.followViews);
+      visible = (v) => v.published && v.followers.includes(req.user.name);
+    } else if (!can(req, A.getAnyViews)) {
       ensure(req, A.getOwnViews);
-      owner = req.user.name;
+      visible = (v) => isOwner(req, v);
     }
     const all = [...store.views.values()].filter(
-      (v) => (!featured || v.featured) && (!game || v.game === game) && (!owner || v.owners.includes(owner))
+      (v) => (!featured || v.featured) && (!game || v.game === game) && visible(v)
     );
     const records = limit ? all.slice(((page ?? 1) - 1) * limit, (page ?? 1) * limit) : all;
     const body = { records: records.map(simpleViewJson) };
@@ -240,6 +244,7 @@ module.exports = (store) => {
           id: viewId,
           name: request.name,
           owners: [owner],
+          followers: [],
           published: request.published,
           featured: request.featured,
           game: request.game,
@@ -359,6 +364,31 @@ module.exports = (store) => {
         return ['viewDeleted', deletedViewData(view)];
       },
     }));
+  });
+
+  // Unlike the other writes these aren't operations: they are done when they answer.
+  router.put('/views/:id/follow', (req, res) => {
+    ensure(req, A.followViews);
+    const follower = req.user.name;
+    const view = getView(req.params.id);
+    if (isGuildView(view)) throw Problems.guildViewNotFollowable();
+    if (!view.published) throw Problems.notPublished();
+    if (isOwner(req, view)) throw Problems.alreadyViewOwner(view.id);
+    if (!view.followers.includes(follower)) {
+      const followed = [...store.views.values()]
+        .filter((v) => v.published && v.game === view.game && v.followers.includes(follower)).length;
+      if (followed >= maxFor(follower, 'maxFollowedViews')) throw Problems.tooManyFollowedViews();
+      view.followers = [...view.followers, follower];
+    }
+    res.status(204).end();
+  });
+
+  router.delete('/views/:id/follow', (req, res) => {
+    ensure(req, A.followViews);
+    const view = store.views.get(req.params.id);
+    if (!view?.followers.includes(req.user.name)) throw Problems.viewNotFollowed(req.params.id);
+    view.followers = view.followers.filter((f) => f !== req.user.name);
+    res.status(204).end();
   });
 
   return router;
