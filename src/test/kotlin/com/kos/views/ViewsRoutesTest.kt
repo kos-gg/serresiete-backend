@@ -221,9 +221,10 @@ class ViewsRoutesTest {
     }
 
     @Test
-    fun `get followed views passes the query params to the controller`() = withViewsRoutes {
-        val expectedQuery = GetViewsQuery(Game.WOW, featured = false, page = 1, limit = 5, includeMetadata = true)
-        coEvery { viewsController.getFollowedViews("user", activities, expectedQuery) } returns
+    fun `get views passes the followed param to the controller`() = withViewsRoutes {
+        val expectedQuery =
+            GetViewsQuery(Game.WOW, featured = false, page = 1, limit = 5, includeMetadata = true, followed = true)
+        coEvery { viewsController.getViews("user", activities, expectedQuery) } returns
                 Either.Right(ViewMetadata(1) to listOf(basicSimpleWowView))
 
         val response = client.get("/api/views?followed=true&game=wow&page=1&limit=5&include=metadata") {
@@ -235,17 +236,16 @@ class ViewsRoutesTest {
             """{"metadata":{"totalCount":1},"records":[{"id":"1","name":"name","owners":["owner"],"published":true,"entitiesIds":[],"game":"WOW","featured":false}]}""",
             response.bodyAsText()
         )
-        coVerify(exactly = 0) { viewsController.getViews(any(), any(), any()) }
     }
 
     @Test
     fun `get views with followed false answers the same as without it`() = withViewsRoutes {
-        coEvery { viewsController.getViews("user", activities, any()) } returns Either.Right(null to listOf())
+        val expectedQuery = GetViewsQuery(null, featured = false, page = null, limit = null, includeMetadata = false)
+        coEvery { viewsController.getViews("user", activities, expectedQuery) } returns Either.Right(null to listOf())
 
         val response = client.get("/api/views?followed=false") { bearerAuth(token) }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        coVerify(exactly = 0) { viewsController.getFollowedViews(any(), any(), any()) }
     }
 
     @Test

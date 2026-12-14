@@ -9,7 +9,6 @@ import com.kos.common.recoverToEither
 import com.kos.plugins.UserWithActivities
 import io.ktor.http.HttpStatusCode.Companion.NoContent
 import io.ktor.http.HttpStatusCode.Companion.OK
-import io.ktor.server.application.*
 import io.ktor.server.auth.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
@@ -44,12 +43,11 @@ fun Route.viewsRouting(
 
                     val followed = call.request.queryParameters["followed"]?.toBoolean() ?: false
 
-                    val user = userWithActivities?.name
-                    val activities = userWithActivities?.activities.orEmpty()
-                    val query = GetViewsQuery(game, featured, page, limit, includeMetadata)
-
-                    if (followed) viewsController.getFollowedViews(user, activities, query).bind()
-                    else viewsController.getViews(user, activities, query).bind()
+                    viewsController.getViews(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        GetViewsQuery(game, featured, page, limit, includeMetadata, followed)
+                    ).bind()
                 }.fold({
                     call.respondWithHandledError(it)
                 }, {
@@ -173,8 +171,8 @@ fun Route.viewsRouting(
 
 internal fun parsePositiveIntQueryParam(param: String, value: String?): Either<InvalidQueryParameter, Int?> =
     either {
-        value?.let { it ->
-            ensureNotNull(it.toIntOrNull()?.takeIf { it >= 1 }) {
+        value?.let { v ->
+            ensureNotNull(v.toIntOrNull()?.takeIf { it >= 1 }) {
                 InvalidQueryParameter(param, value, listOf("a positive integer"))
             }
         }

@@ -943,7 +943,7 @@ class ViewsControllerTest {
     )
 
     private val followViews = setOf(Activities.followViews)
-    private val allViews = GetViewsQuery(null, false, null, null, false)
+    private val followedViews = GetViewsQuery(null, false, null, null, false, followed = true)
 
     @Test
     fun `i can follow a view, get it among my followed views and unfollow it`() {
@@ -954,13 +954,13 @@ class ViewsControllerTest {
             assertEquals(Either.Right(Unit), controller.followView("sanxei", id, followViews))
             assertEquals(
                 Either.Right(null to listOf(basicSimpleWowView)),
-                controller.getFollowedViews("sanxei", followViews, allViews)
+                controller.getViews("sanxei", followViews, followedViews)
             )
 
             assertEquals(Either.Right(Unit), controller.unfollowView("sanxei", id, followViews))
             assertEquals(
                 Either.Right(null to listOf()),
-                controller.getFollowedViews("sanxei", followViews, allViews)
+                controller.getViews("sanxei", followViews, followedViews)
             )
         }
     }
@@ -972,10 +972,10 @@ class ViewsControllerTest {
 
             assertEquals(
                 Either.Right(ViewMetadata(0) to listOf()),
-                controller.getFollowedViews(
+                controller.getViews(
                     "sanxei",
                     followViews + Activities.getAnyViews,
-                    allViews.copy(includeMetadata = true)
+                    followedViews.copy(includeMetadata = true)
                 )
             )
         }
@@ -990,7 +990,7 @@ class ViewsControllerTest {
 
             assertEquals(forbidden, controller.followView("sanxei", basicSimpleWowView.id, otherActivities))
             assertEquals(forbidden, controller.unfollowView("sanxei", basicSimpleWowView.id, otherActivities))
-            assertEquals(forbidden, controller.getFollowedViews("sanxei", otherActivities, allViews))
+            assertEquals(forbidden, controller.getViews("sanxei", otherActivities, followedViews))
         }
     }
 
@@ -1002,7 +1002,7 @@ class ViewsControllerTest {
 
             assertEquals(unauthorized, controller.followView(null, basicSimpleWowView.id, followViews))
             assertEquals(unauthorized, controller.unfollowView(null, basicSimpleWowView.id, followViews))
-            assertEquals(unauthorized, controller.getFollowedViews(null, followViews, allViews))
+            assertEquals(unauthorized, controller.getViews(null, followViews, followedViews))
         }
     }
 }

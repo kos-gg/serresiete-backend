@@ -17,27 +17,18 @@ class ViewsController(
         client: String?,
         activities: Set<Activity>,
         query: GetViewsQuery
-    ): Either<ControllerError, Pair<ViewMetadata?, List<SimpleView>>> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (activities.contains(Activities.getAnyViews)) {
-                    Either.Right(viewsService.getViews(query).withMetadataIfRequested(query.includeMetadata))
-                } else if (activities.contains(Activities.getOwnViews)) {
-                    Either.Right(viewsService.getOwnViews(client, query).withMetadataIfRequested(query.includeMetadata))
-                } else Either.Left(NotEnoughPermissions(client))
-            }
-        }
-    }
-
-    suspend fun getFollowedViews(
-        client: String?,
-        activities: Set<Activity>,
-        query: GetViewsQuery
     ): Either<ControllerError, Pair<ViewMetadata?, List<SimpleView>>> = either {
         ensureNotNull(client) { NotAuthorized }
-        ensure(Activities.followViews in activities) { NotEnoughPermissions(client) }
-        viewsService.getFollowedViews(client, query).withMetadataIfRequested(query.includeMetadata)
+        when {
+            query.followed -> {
+                ensure(Activities.followViews in activities) { NotEnoughPermissions(client) }
+                viewsService.getFollowedViews(client, query)
+            }
+
+            Activities.getAnyViews in activities -> viewsService.getViews(query)
+            Activities.getOwnViews in activities -> viewsService.getOwnViews(client, query)
+            else -> raise(NotEnoughPermissions(client))
+        }.withMetadataIfRequested(query.includeMetadata)
     }
 
     suspend fun getView(

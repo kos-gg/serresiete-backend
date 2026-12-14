@@ -78,7 +78,8 @@ data class GetViewsQuery(
     val featured: Boolean,
     val page: Int?,
     val limit: Int?,
-    val includeMetadata: Boolean
+    val includeMetadata: Boolean,
+    val followed: Boolean = false
 )
 
 @Serializable
