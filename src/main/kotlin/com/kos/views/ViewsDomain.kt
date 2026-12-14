@@ -111,6 +111,13 @@ data class View(
     val lastSyncedAt: OffsetDateTime? = null
 )
 
+data class ViewInvitation(
+    val viewId: String,
+    val tokenHash: String,
+    val createdBy: String,
+    val expiresAt: OffsetDateTime
+)
+
 //TODO: We need to decode/encode the entity request based on Game.
 //TODO: Right now we are using the type discriminator and that's cringe as fuck.
 @Serializable

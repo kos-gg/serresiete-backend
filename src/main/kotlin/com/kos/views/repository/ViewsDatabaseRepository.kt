@@ -14,6 +14,7 @@ import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import org.jetbrains.exposed.v1.javatime.CurrentTimestampWithTimeZone
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.*
+import java.sql.Connection
 import java.time.OffsetDateTime
 
 class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
@@ -80,6 +81,15 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         val followedAt = timestampWithTimeZone("followed_at").defaultExpression(CurrentTimestampWithTimeZone)
 
         override val primaryKey = PrimaryKey(viewId, follower)
+    }
+
+    object ViewInvitations : Table("view_invitations") {
+        val tokenHash = varchar("token_hash", 64)
+        val viewId = varchar("view_id", 48)
+        val createdBy = varchar("created_by", 48)
+        val expiresAt = timestampWithTimeZone("expires_at")
+
+        override val primaryKey = PrimaryKey(tokenHash)
     }
 
     private fun resultRowToSimpleView(row: ResultRow, entityIds: List<Long>, owners: List<String>): SimpleView {
@@ -275,6 +285,42 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
                 (ViewFollowers.viewId eq viewId) and (ViewFollowers.follower eq follower)
             } > 0
         }
+
+    override suspend fun addInvitation(invitation: ViewInvitation, now: OffsetDateTime): Boolean =
+        ioTransaction(db, Connection.TRANSACTION_READ_COMMITTED) {
+            ViewInvitations.deleteWhere { expiresAt lessEq now }
+            val isOwner = ViewOwners.selectAll()
+                .where { (ViewOwners.viewId eq invitation.viewId) and (ViewOwners.owner eq invitation.createdBy) }
+                .forUpdate(ForUpdateOption.PostgreSQL.ForKeyShare())
+                .toList()
+                .isNotEmpty()
+            if (isOwner) ViewInvitations.insert {
+                it[tokenHash] = invitation.tokenHash
+                it[viewId] = invitation.viewId
+                it[createdBy] = invitation.createdBy
+                it[expiresAt] = invitation.expiresAt
+            }
+            isOwner
+        }
+
+    override suspend fun hasInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): Boolean =
+        ioTransaction(db) {
+            !ViewInvitations.selectAll().where { usableInvitation(viewId, tokenHash, now) }.empty()
+        }
+
+    // Under the pool's REPEATABLE READ, losing a race for the invitation fails to serialize instead of finding it gone.
+    override suspend fun useInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): String? =
+        ioTransaction(db, Connection.TRANSACTION_READ_COMMITTED) {
+            ViewInvitations
+                .deleteReturning(listOf(ViewInvitations.createdBy)) { usableInvitation(viewId, tokenHash, now) }
+                .singleOrNull()
+                ?.get(ViewInvitations.createdBy)
+        }
+
+    private fun usableInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): Op<Boolean> =
+        (ViewInvitations.viewId eq viewId) and
+                (ViewInvitations.tokenHash eq tokenHash) and
+                (ViewInvitations.expiresAt greater now)
 
     override suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
         queryViews(null, query)
