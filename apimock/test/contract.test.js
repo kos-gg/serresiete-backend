@@ -322,7 +322,7 @@ test('creating the view of a tracked guild joins it as one more owner', async ()
   assert.deepEqual((await call('GET', `/views/${viewId}`, { token: kakoshi })).body.owners, ['eric', 'kakoshi']);
 
   const again = await call('POST', '/views', { token: kakoshi, body: guildView() });
-  assert.deepEqual(again.body, { status: 409, code: 'ALREADY_VIEW_OWNER', title: "Already an owner of the guild's view", detail: viewId });
+  assert.deepEqual(again.body, { status: 409, code: 'ALREADY_VIEW_OWNER', title: "Already an owner of the view", detail: viewId });
   problem(await call('POST', '/views', { token: kakoshi, body: guildView({ published: false }) }), 400, 'GUILD_VIEW_MUST_BE_PUBLISHED');
 
   const otherRealm = await call('POST', '/views', {

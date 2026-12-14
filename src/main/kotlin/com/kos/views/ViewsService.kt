@@ -30,6 +30,9 @@ class ViewsService(
     suspend fun getOwnViews(owner: String, query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
         viewsRepository.getOwnViews(owner, query)
 
+    suspend fun getFollowedViews(follower: String, query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
+        viewsRepository.getFollowedViews(follower, query)
+
     suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
         viewsRepository.getViews(query)
 
@@ -213,6 +216,24 @@ class ViewsService(
         return eventStore.save(event)
     }
 
+    suspend fun follow(follower: String, viewId: String): Either<ControllerError, Unit> = either {
+        val view = ensureNotNull(viewsRepository.get(viewId)) { NotFound(viewId) }
+        ensure(!view.isGuild) { GuildViewNotFollowable }
+        ensure(view.published) { NotPublished(viewId) }
+        ensure(follower !in view.owners) { AlreadyViewOwner(viewId) }
+
+        val followedViews =
+            viewsRepository.getFollowedViews(follower, GetViewsQuery(view.game, false, null, null, false)).second
+        if (followedViews.none { it.id == viewId }) {
+            ensure(followedViews.size < getMaxNumberOfFollowedViewsByRole(follower).bind()) { TooMuchFollowedViews }
+            ensure(viewsRepository.addFollower(viewId, follower)) { NotFound(viewId) }
+        }
+    }
+
+    suspend fun unfollow(follower: String, viewId: String): Either<ControllerError, Unit> = either {
+        ensure(viewsRepository.removeFollower(viewId, follower)) { ViewNotFollowed(viewId) }
+    }
+
     suspend fun getData(view: View): List<WithAlias<Data>> =
         dataCacheService.getData(view.entities.map { it.value.id.withAlias(it.alias) }, oldFirst = false)
 
@@ -223,6 +244,11 @@ class ViewsService(
 
     private suspend fun getMaxNumberOfViewsByRole(owner: String): Either<UserWithoutRoles, Int> = either {
         ensureNotNull(credentialsService.getUserRoles(owner).maxOfOrNull { it.maxNumberOfViews }) { UserWithoutRoles }
+    }
+
+    private suspend fun getMaxNumberOfFollowedViewsByRole(follower: String): Either<UserWithoutRoles, Int> = either {
+        ensureNotNull(
+            credentialsService.getUserRoles(follower).maxOfOrNull { it.maxNumberOfFollowedViews }) { UserWithoutRoles }
     }
 
     private suspend fun getMaxNumberOfEntitiesByRole(owner: String): Either<UserWithoutRoles, Int> = either {

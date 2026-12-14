@@ -22,7 +22,7 @@ const Problems = {
   badRequest: (detail) => new ProblemError(400, 'BAD_REQUEST', 'Bad request', detail),
   guildViewMoreThanOneEntity: p(400, 'GUILD_VIEW_MORE_THAN_ONE_ENTITY', 'Guild views must have only 1 entity'),
   guildViewMustBePublished: p(400, 'GUILD_VIEW_MUST_BE_PUBLISHED', 'Guild views must be published'),
-  alreadyViewOwner: (viewId) => new ProblemError(409, 'ALREADY_VIEW_OWNER', "Already an owner of the guild's view", viewId),
+  alreadyViewOwner: (viewId) => new ProblemError(409, 'ALREADY_VIEW_OWNER', "Already an owner of the view", viewId),
   guildViewNotEditable: p(400, 'GUILD_VIEW_NOT_EDITABLE', "Guild views can't be renamed or have their entities changed"),
   guildSurnameNotAllowed: p(400, 'GUILD_SURNAME_NOT_ALLOWED', 'Guilds are identified by name only, surname is not allowed'),
   entitiesDoNotMatchGame: p(400, 'ENTITIES_DO_NOT_MATCH_GAME', "Entities don't match the view's game"),

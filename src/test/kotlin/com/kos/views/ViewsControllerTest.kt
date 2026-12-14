@@ -702,7 +702,7 @@ class ViewsControllerTest {
                 Problem(
                     HttpStatusCode.Conflict,
                     "ALREADY_VIEW_OWNER",
-                    "Already an owner of the guild's view",
+                    "Already an owner of the view",
                     "owned-view"
                 ),
                 result.leftOrNull()?.toProblem()
