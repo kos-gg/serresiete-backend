@@ -548,7 +548,7 @@ test('edit, patch and delete go through operations', async () => {
   assert.equal((await call('GET', `/views/${id}`, { token })).body.published, false);
 
   const del = await call('DELETE', `/views/${id}`, { token });
-  assert.equal(del.body.type, 'VIEW_TO_BE_DELETED');
+  assert.equal(del.body.type, 'VIEW_OWNER_TO_BE_LEFT');
   await settle(token, del.body.id);
   assert.equal((await call('GET', `/views/${id}`, { token })).status, 404);
 });
@@ -742,7 +742,7 @@ test('operations started through the API record their events as they progress', 
 
   const deleted = (await call('DELETE', `/views/${created.resourceId}`, { token: eric })).body;
   await settle(eric, deleted.id);
-  assert.deepEqual((await eventsOf(deleted.id)).map((e) => e.eventType), ['viewToBeDeleted', 'viewDeleted']);
+  assert.deepEqual((await eventsOf(deleted.id)).map((e) => e.eventType), ['viewOwnerToBeLeft', 'viewDeleted']);
 });
 
 // --- Entities --------------------------------------------------------------------------------
@@ -1381,4 +1381,68 @@ test('unknown routes answer 404 with no body', async () => {
   const res = await call('GET', '/nope', { token: await login('weewee') });
   assert.equal(res.status, 404);
   assert.equal(res.body, undefined);
+});
+
+// --- Invitations -----------------------------------------------------------------------------
+
+const invite = (token, viewId) => call('POST', `/views/${viewId}/invitations`, { token });
+const accept = (token, viewId, invitationToken) =>
+  call('POST', `/views/${viewId}/invitations/accept`, { token, body: { token: invitationToken } });
+
+test('an invited user becomes one more owner, stops following the view and the join keeps who invited them', async () => {
+  const kakoshi = await login('kakoshi');
+  const eric = await login('eric');
+  const invitation = await invite(kakoshi, FOLLOWED_VIEW);
+  assert.equal(invitation.status, 200);
+  assert.match(invitation.body.token, /^[\w-]{43}$/);
+  const expiresIn = new Date(invitation.body.expiresAt) - Date.now();
+  assert.ok(expiresIn > 59 * 60 * 1000 && expiresIn <= 60 * 60 * 1000, invitation.body.expiresAt);
+
+  const joined = await accept(eric, FOLLOWED_VIEW, invitation.body.token);
+  assert.deepEqual([joined.body.type, joined.body.resourceId], ['VIEW_OWNER_TO_BE_JOINED', FOLLOWED_VIEW]);
+  await settle(eric, joined.body.id);
+  assert.deepEqual((await call('GET', `/views/${FOLLOWED_VIEW}`, { token: eric })).body.owners, ['kakoshi', 'eric']);
+  assert.deepEqual(await followedIds(eric), []);
+  const events = (await call('GET', `/operations/${joined.body.id}/events`, { token: await login('weewee') })).body;
+  assert.deepEqual(events.map((e) => [e.eventType, e.data.invitedBy]),
+    [['viewOwnerToBeJoined', 'kakoshi'], ['viewOwnerJoined', 'kakoshi']]);
+
+  problem(await accept(await login('weewee'), FOLLOWED_VIEW, invitation.body.token), 404, 'INVITATION_NOT_VALID');
+});
+
+test('only owners invite, and only to published views that are not of a guild', async () => {
+  const eric = await login('eric');
+  const weewee = await login('weewee');
+  problem(await invite(eric, 'unknown'), 404, 'NOT_FOUND');
+  problem(await invite(eric, 'lol-view'), 403, 'FORBIDDEN');
+  problem(await invite(weewee, TSALAB_VIEW), 400, 'GUILD_VIEW_NOT_INVITABLE');
+  problem(await invite(eric, UNPUBLISHED_VIEW), 400, 'VIEW_NOT_PUBLISHED');
+  problem(await invite(await login('service'), 'lol-view'), 403, 'FORBIDDEN');
+});
+
+test('an invitation is not wasted by an owner opening it nor by a request without token', async () => {
+  const weewee = await login('weewee');
+  const eric = await login('eric');
+  const { token } = (await invite(weewee, 'lol-view')).body;
+
+  problem(await accept(weewee, 'lol-view', token), 409, 'ALREADY_VIEW_OWNER');
+  problem(await call('POST', '/views/lol-view/invitations/accept', { token: eric, body: {} }), 400, 'BAD_REQUEST');
+  problem(await accept(eric, 'wow-classic-view', token), 404, 'INVITATION_NOT_VALID');
+  problem(await accept(eric, 'lol-view', 'unknown'), 404, 'INVITATION_NOT_VALID');
+
+  assert.equal((await accept(eric, 'lol-view', token)).status, 200);
+});
+
+test('an owner leaving a view keeps it for the others and takes their invitations with them', async () => {
+  const weewee = await login('weewee');
+  const eric = await login('eric');
+  await settle(eric, (await accept(eric, 'lol-view', (await invite(weewee, 'lol-view')).body.token)).body.id);
+  const pending = (await invite(weewee, 'lol-view')).body.token;
+
+  const left = await call('DELETE', '/views/lol-view', { token: weewee });
+  assert.equal(left.body.type, 'VIEW_OWNER_TO_BE_LEFT');
+  await settle(weewee, left.body.id);
+
+  assert.deepEqual((await call('GET', '/views/lol-view', { token: eric })).body.owners, ['eric']);
+  problem(await accept(await login('kakoshi'), 'lol-view', pending), 404, 'INVITATION_NOT_VALID');
 });

@@ -10,6 +10,7 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
     private val views: MutableList<SimpleView> = mutableListOf()
     private val viewEntities: MutableList<ViewEntity> = mutableListOf()
     private val viewFollowers: MutableSet<Pair<String, String>> = mutableSetOf()
+    private val viewInvitations: MutableList<ViewInvitation> = mutableListOf()
 
     override suspend fun getOwnViews(owner: String, query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
         paginate(views.filter { owner in it.owners }, query)
@@ -96,6 +97,7 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         views.removeAt(index)
         viewEntities.removeIf { it.viewId == id }
         viewFollowers.removeIf { (viewId, _) -> viewId == id }
+        viewInvitations.removeIf { it.viewId == id }
     }
 
     override suspend fun addOwner(viewId: String, owner: String) {
@@ -103,12 +105,14 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         if (index != -1 && owner !in views[index].owners) {
             views[index] = views[index].copy(owners = views[index].owners + owner)
         }
+        viewFollowers.remove(viewId to owner)
     }
 
     override suspend fun removeOwner(viewId: String, owner: String): List<String> {
         val index = views.indexOfFirst { it.id == viewId }
         if (index == -1) return emptyList()
         val remainingOwners = views[index].owners - owner
+        viewInvitations.removeIf { it.viewId == viewId && it.createdBy == owner }
         if (remainingOwners.isEmpty()) delete(viewId)
         else views[index] = views[index].copy(owners = remainingOwners)
         return remainingOwners
@@ -122,6 +126,23 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
 
     override suspend fun removeFollower(viewId: String, follower: String): Boolean =
         viewFollowers.remove(viewId to follower)
+
+    override suspend fun addInvitationIfOwner(invitation: ViewInvitation, now: OffsetDateTime): Boolean {
+        viewInvitations.removeIf { !it.expiresAt.isAfter(now) }
+        val isOwner = views.any { it.id == invitation.viewId && invitation.createdBy in it.owners }
+        if (isOwner) viewInvitations.add(invitation)
+        return isOwner
+    }
+
+    override suspend fun hasInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): Boolean =
+        viewInvitations.any { it.isUsable(viewId, tokenHash, now) }
+
+    override suspend fun useInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): ViewInvitation? =
+        viewInvitations.firstOrNull { it.isUsable(viewId, tokenHash, now) }
+            ?.also { viewInvitations.remove(it) }
+
+    private fun ViewInvitation.isUsable(viewId: String, tokenHash: String, now: OffsetDateTime): Boolean =
+        this.viewId == viewId && this.tokenHash == tokenHash && expiresAt.isAfter(now)
 
     override suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
         paginate(views.toList(), query)
@@ -198,5 +219,6 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         views.clear()
         viewEntities.clear()
         viewFollowers.clear()
+        viewInvitations.clear()
     }
 }

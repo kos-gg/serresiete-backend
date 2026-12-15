@@ -42,7 +42,7 @@ Feature: Views
     And the operation is on the first guild view
     When the views subscription processes pending events
     Then a completed event is saved for the operation
-    And the guild view is owned by "sanxei, eric"
+    And the view is owned by "sanxei, eric"
 
   Scenario: A user can join a guild view with the group of its data
     Given a WOW guild view for "Method" owned by "sanxei"
@@ -55,14 +55,14 @@ Feature: Views
     Then the response status is 200
     And the operation is on the first guild view
     When the views subscription processes pending events
-    Then the guild view is owned by "sanxei, eric"
+    Then the view is owned by "sanxei, eric"
 
   Scenario: An owner leaving a guild view keeps it for the other owners
     Given a WOW guild view for "Method" owned by "sanxei, eric"
     When they DELETE the created view
     And the views subscription processes pending events
     Then a completed event is saved for the operation
-    And the guild view is owned by "eric"
+    And the view is owned by "eric"
 
   Scenario: The guild view is deleted once all its owners have left
     Given a WOW guild view for "Method" owned by "sanxei, eric"
@@ -174,6 +174,49 @@ Feature: Views
     And the views subscription processes pending events
     And "eric" has a valid token with activities "follow views"
     Then GET "/api/views?followed=true" returns 0 views
+
+  Scenario: A user invited to a view becomes one more of its owners
+    Given they have an existing "LOL" view
+    When they invite someone to the created view
+    Then the response status is 200
+    Given "eric" exists in the database with role "user"
+    And "eric" has a valid token with activities "create a view, get own views"
+    When they accept the invitation
+    Then the response status is 200
+    When the views subscription processes pending events
+    Then a completed event is saved for the operation
+    And GET "/api/views" returns 1 view
+    And the view is owned by "sanxei, eric"
+
+  Scenario: An invitation works only once
+    Given they have an existing "LOL" view
+    And they invite someone to the created view
+    And "eric" exists in the database with role "user"
+    And "eric" has a valid token with activities "create a view"
+    And they accept the invitation
+    And "kakoshi" exists in the database with role "user"
+    And "kakoshi" has a valid token with activities "create a view"
+    When they accept the invitation
+    Then the response status is 404
+    And the response error code is "INVITATION_NOT_VALID"
+
+  Scenario: An owner leaving a view keeps it for the other owners
+    Given they have an existing "LOL" view
+    And they invite someone to the created view
+    And "eric" exists in the database with role "user"
+    And "eric" has a valid token with activities "create a view, delete own view"
+    And they accept the invitation
+    And the views subscription processes pending events
+    When they DELETE the created view
+    And the views subscription processes pending events
+    Then a completed event is saved for the operation
+    And the view is owned by "sanxei"
+
+  Scenario: A guild view can't be shared with an invitation
+    Given a WOW guild view for "Method" owned by "sanxei"
+    When they invite someone to the created view
+    Then the response status is 400
+    And the response error code is "GUILD_VIEW_NOT_INVITABLE"
 
   Scenario: Deleting a non-existent view returns 404
     When they request DELETE "/api/views/non-existent-id"

@@ -48,6 +48,9 @@ interface ViewsRepository : WithState<ViewsState, ViewsRepository> {
     suspend fun removeOwner(viewId: String, owner: String): List<String>
     suspend fun addFollower(viewId: String, follower: String): Boolean
     suspend fun removeFollower(viewId: String, follower: String): Boolean
+    suspend fun addInvitationIfOwner(invitation: ViewInvitation, now: OffsetDateTime): Boolean
+    suspend fun hasInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): Boolean
+    suspend fun useInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): ViewInvitation?
     suspend fun associateEntitiesIdsToView(entities: List<Pair<Long, String?>>, id: String)
     suspend fun disassociateEntitiesFromView(entities: Set<Long>, id: String)
     suspend fun updateLastSyncedAt(viewId: String, at: OffsetDateTime)

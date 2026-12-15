@@ -1027,4 +1027,64 @@ class ViewsControllerTest {
             assertEquals(unauthorized, controller.getViews(null, followViews, followedViews))
         }
     }
+
+    private val inviteActivities = setOf(Activities.editOwnView)
+    private val acceptActivities = setOf(Activities.createViews)
+
+    @Test
+    fun `i can invite someone to my view and they join it`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView)
+            val id = basicSimpleWowView.id
+
+            val token = controller.inviteToView("owner", id, inviteActivities).getOrNull()!!.token
+            val operation = controller.acceptInvitation("sanxei", id, token, acceptActivities).getOrNull()
+
+            assertEquals(EventType.VIEW_OWNER_TO_BE_JOINED, operation?.type)
+            assertEquals(id, operation?.resourceId)
+        }
+    }
+
+    @Test
+    fun `inviting needs the edit own view activity and accepting the create a view one`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView)
+            val id = basicSimpleWowView.id
+            val token = controller.inviteToView("owner", id, inviteActivities).getOrNull()!!.token
+
+            assertEquals(
+                Either.Left(NotEnoughPermissions("owner")),
+                controller.inviteToView("owner", id, acceptActivities)
+            )
+            assertEquals(
+                Either.Left(NotEnoughPermissions("sanxei")),
+                controller.acceptInvitation("sanxei", id, token, inviteActivities)
+            )
+        }
+    }
+
+    @Test
+    fun `someone who can edit any view can't invite to a view they don't own`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView)
+
+            assertEquals(
+                Either.Left(NotEnoughPermissions("sanxei")),
+                controller.inviteToView(
+                    "sanxei", basicSimpleWowView.id, inviteActivities + Activities.editAnyView
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `inviting and accepting need a user`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView)
+            val id = basicSimpleWowView.id
+
+            assertEquals(Either.Left(NotAuthorized), controller.inviteToView(null, id, inviteActivities))
+            assertEquals(Either.Left(NotAuthorized), controller.acceptInvitation(null, id, "token", acceptActivities))
+        }
+    }
 }

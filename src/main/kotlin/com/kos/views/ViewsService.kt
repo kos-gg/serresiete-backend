@@ -15,6 +15,7 @@ import com.kos.entities.groups.GroupsService
 import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.views.repository.ViewsRepository
+import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.*
 
@@ -81,8 +82,7 @@ class ViewsService(
                 }
 
                 else -> {
-                    ensure(owner !in trackedView.owners) { AlreadyViewOwner(trackedView.id) }
-                    ensureMaxNumberOfViews(owner, request.game).bind()
+                    ensureCanJoin(owner, trackedView).bind()
                     saveJoinView(owner, trackedView.id)
                 }
             }
@@ -95,13 +95,13 @@ class ViewsService(
                 ?.let { (_, viewId) -> viewsRepository.get(viewId) }
         else null
 
-    private suspend fun saveJoinView(owner: String, viewId: String): Operation =
+    private suspend fun saveJoinView(owner: String, viewId: String, invitedBy: String? = null): Operation =
         eventStore.save(
             Event(
                 "/views/$viewId",
                 UUID.randomUUID().toString(),
                 owner = owner,
-                eventData = ViewOwnerToBeJoinedEvent(viewId, owner)
+                eventData = ViewOwnerToBeJoinedEvent(viewId, owner, invitedBy)
             )
         ).copy(resourceId = viewId)
 
@@ -183,7 +183,7 @@ class ViewsService(
     }
 
     suspend fun delete(owner: String, viewToDelete: SimpleView): Operation =
-        if (viewToDelete.isGuild && owner in viewToDelete.owners) saveLeaveView(owner, viewToDelete.id)
+        if (owner in viewToDelete.owners) saveLeaveView(owner, viewToDelete.id)
         else saveViewDeletion(owner, viewToDelete)
 
     private suspend fun saveLeaveView(owner: String, viewId: String): Operation =
@@ -226,12 +226,46 @@ class ViewsService(
             viewsRepository.getFollowedViews(follower, GetViewsQuery(view.game, false, null, null, false)).second
         if (followedViews.none { it.id == viewId }) {
             ensure(followedViews.size < getMaxNumberOfFollowedViewsByRole(follower).bind()) { TooMuchFollowedViews }
-            ensure(viewsRepository.addFollower(viewId, follower)) { NotFound(viewId) }
+            val stillExists = viewsRepository.addFollower(viewId, follower)
+            ensure(stillExists) { NotFound(viewId) }
         }
     }
 
     suspend fun unfollow(follower: String, viewId: String): Either<ControllerError, Unit> = either {
-        ensure(viewsRepository.removeFollower(viewId, follower)) { ViewNotFollowed(viewId) }
+        val unfollowed = viewsRepository.removeFollower(viewId, follower)
+        ensure(unfollowed) { ViewNotFollowed(viewId) }
+    }
+
+    suspend fun invite(owner: String, viewId: String): Either<ControllerError, ViewInvitationResponse> = either {
+        val view = ensureNotNull(viewsRepository.get(viewId)) { NotFound(viewId) }
+        ensure(owner in view.owners) { NotEnoughPermissions(owner) }
+        ensure(!view.isGuild) { GuildViewNotInvitable }
+        ensure(view.published) { NotPublished(viewId) }
+
+        val token = newInvitationToken()
+        val now = OffsetDateTime.now()
+        val invitation = ViewInvitation(viewId, hashInvitationToken(token), owner, now.plus(INVITATION_LIFETIME))
+        val stillOwner = viewsRepository.addInvitationIfOwner(invitation, now)
+        ensure(stillOwner) { NotEnoughPermissions(owner) }
+        ViewInvitationResponse(token, invitation.expiresAt)
+    }
+
+    suspend fun acceptInvitation(guest: String, viewId: String, token: String): Either<ControllerError, Operation> =
+        either {
+            val tokenHash = hashInvitationToken(token)
+            val now = OffsetDateTime.now()
+            ensure(viewsRepository.hasInvitation(viewId, tokenHash, now)) { InvitationNotValid }
+            val view = ensureNotNull(viewsRepository.get(viewId)) { InvitationNotValid }
+            ensureCanJoin(guest, view).bind()
+
+            val invitation = viewsRepository.useInvitation(viewId, tokenHash, now)
+            ensureNotNull(invitation) { InvitationNotValid }
+            saveJoinView(guest, viewId, invitation.createdBy)
+        }
+
+    private suspend fun ensureCanJoin(user: String, view: SimpleView): Either<CreateViewError, Unit> = either {
+        ensure(user !in view.owners) { AlreadyViewOwner(view.id) }
+        ensureMaxNumberOfViews(user, view.game).bind()
     }
 
     suspend fun getData(view: View): List<WithAlias<Data>> =
@@ -313,5 +347,9 @@ class ViewsService(
             ensure(request.entities.none { it.hasSurname() }) { GuildSurnameNotAllowed }
             ensure(request.published) { GuildViewMustBePublished }
         } else ensureSurnames(request.entities).bind()
+    }
+
+    private companion object {
+        val INVITATION_LIFETIME: Duration = Duration.ofHours(1)
     }
 }

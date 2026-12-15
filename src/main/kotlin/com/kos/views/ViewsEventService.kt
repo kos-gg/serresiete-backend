@@ -122,7 +122,7 @@ class ViewsEventService(
     suspend fun joinView(event: ViewOwnerToBeJoinedEvent): ViewOwnerJoinedEvent {
         existingView(event.id)
         viewsRepository.addOwner(event.id, event.owner)
-        return ViewOwnerJoinedEvent(event.id, event.owner)
+        return ViewOwnerJoinedEvent(event.id, event.owner, event.invitedBy)
     }
 
     suspend fun leaveView(event: ViewOwnerToBeLeftEvent): EventData {

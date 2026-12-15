@@ -3,6 +3,8 @@ package com.kos.views
 import arrow.core.Either
 import com.kos.activities.Activities
 import com.kos.auth.TokenMode
+import com.kos.common.error.GuildViewNotInvitable
+import com.kos.common.error.InvitationNotValid
 import com.kos.common.error.NotFound
 import com.kos.common.error.TooMuchFollowedViews
 import com.kos.common.error.ViewNotFollowed
@@ -20,6 +22,7 @@ import io.ktor.server.testing.*
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -293,5 +296,73 @@ class ViewsRoutesTest {
     fun `following and unfollowing without token are unauthorized`() = withViewsRoutes {
         assertEquals(HttpStatusCode.Unauthorized, client.put("/api/views/42/follow").status)
         assertEquals(HttpStatusCode.Unauthorized, client.delete("/api/views/42/follow").status)
+    }
+
+    @Test
+    fun `inviting to a view answers the token and when it expires`() = withViewsRoutes {
+        coEvery { viewsController.inviteToView("user", "42", activities) } returns
+                Either.Right(ViewInvitationResponse("the-token", OffsetDateTime.parse("2026-12-14T11:00:30Z")))
+
+        val response = client.post("/api/views/42/invitations") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("""{"token":"the-token","expiresAt":"2026-12-14T11:00:30Z"}""", response.bodyAsText())
+    }
+
+    @Test
+    fun `inviting to a view answers the controller error as a problem`() = withViewsRoutes {
+        coEvery { viewsController.inviteToView("user", "42", activities) } returns Either.Left(GuildViewNotInvitable)
+
+        val response = client.post("/api/views/42/invitations") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertTrue(response.bodyAsText().contains("GUILD_VIEW_NOT_INVITABLE"))
+    }
+
+    @Test
+    fun `accepting an invitation answers the operation`() = withViewsRoutes {
+        coEvery { viewsController.acceptInvitation("user", "42", "the-token", activities) } returns
+                Either.Right(Operation("operation-id", EventType.VIEW_OWNER_TO_BE_JOINED, "42"))
+
+        val response = client.post("/api/views/42/invitations/accept") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"token":"the-token"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertTrue(response.bodyAsText().contains("VIEW_OWNER_TO_BE_JOINED"))
+    }
+
+    @Test
+    fun `accepting an invitation that is not valid is not found`() = withViewsRoutes {
+        coEvery { viewsController.acceptInvitation("user", "42", "the-token", activities) } returns
+                Either.Left(InvitationNotValid)
+
+        val response = client.post("/api/views/42/invitations/accept") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"token":"the-token"}""")
+        }
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        assertTrue(response.bodyAsText().contains("INVITATION_NOT_VALID"))
+    }
+
+    @Test
+    fun `accepting an invitation without its token is a bad request`() = withViewsRoutes {
+        val response = client.post("/api/views/42/invitations/accept") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("{}")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+    }
+
+    @Test
+    fun `inviting and accepting without token are unauthorized`() = withViewsRoutes {
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/views/42/invitations").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/views/42/invitations/accept").status)
     }
 }

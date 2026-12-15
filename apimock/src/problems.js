@@ -19,6 +19,8 @@ const Problems = {
   tooManyViews: p(400, 'TOO_MANY_VIEWS', 'Too many views'),
   guildViewNotFollowable: p(400, 'GUILD_VIEW_NOT_FOLLOWABLE', "Guild views can't be followed"),
   tooManyFollowedViews: p(400, 'TOO_MANY_FOLLOWED_VIEWS', 'Too many followed views'),
+  guildViewNotInvitable: p(400, 'GUILD_VIEW_NOT_INVITABLE', 'Guild views are joined without invitation'),
+  invitationNotValid: p(404, 'INVITATION_NOT_VALID', 'Invitation expired, already used or unknown'),
   viewNotFollowed: (viewId) => new ProblemError(404, 'VIEW_NOT_FOLLOWED', 'View not followed', viewId),
   extraArgumentsWrongType: p(400, 'EXTRA_ARGUMENTS_WRONG_TYPE', 'Wrong extra arguments type'),
   tooManyEntities: p(400, 'TOO_MANY_ENTITIES', 'Too many entities in a view'),

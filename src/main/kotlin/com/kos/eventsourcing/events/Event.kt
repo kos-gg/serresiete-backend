@@ -245,7 +245,8 @@ data class ViewDeletedEvent(
 @Serializable
 data class ViewOwnerToBeJoinedEvent(
     val id: String,
-    val owner: String
+    val owner: String,
+    val invitedBy: String? = null
 ) : EventData {
     override val eventType: EventType = EventType.VIEW_OWNER_TO_BE_JOINED
 }
@@ -253,7 +254,8 @@ data class ViewOwnerToBeJoinedEvent(
 @Serializable
 data class ViewOwnerJoinedEvent(
     val id: String,
-    val owner: String
+    val owner: String,
+    val invitedBy: String? = null
 ) : EventData {
     override val eventType: EventType = EventType.VIEW_OWNER_JOINED
 }

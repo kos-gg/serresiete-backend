@@ -645,6 +645,17 @@ class ViewsEventServiceTest {
         }
 
         @Test
+        fun `joining a view by invitation keeps who invited the user`() {
+            runBlocking {
+                val viewsEventService = createService(ViewsState(listOf(basicSimpleWowView), listOf()), emptyEntitiesState)
+
+                val joined = viewsEventService.joinView(ViewOwnerToBeJoinedEvent(id, "sanxei", invitedBy = owner))
+
+                assertEquals(ViewOwnerJoinedEvent(id, "sanxei", invitedBy = owner), joined)
+            }
+        }
+
+        @Test
         fun `joining a view that no longer exists fails`() {
             runBlocking {
                 val viewsRepository = ViewsInMemoryRepository()

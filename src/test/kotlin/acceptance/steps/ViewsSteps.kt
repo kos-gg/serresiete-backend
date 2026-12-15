@@ -238,8 +238,8 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
         assertEquals(firstGuildViewId, scenarioVariables.viewId)
     }
 
-    @Then("the guild view is owned by {string}")
-    fun guildViewIsOwnedBy(owners: String) {
+    @Then("the view is owned by {string}")
+    fun viewIsOwnedBy(owners: String) {
         val view = runBlocking { ViewsDatabaseRepository(db).get(scenarioVariables.viewId!!) }
         assertEquals(owners.split(",").map { it.trim() }, view?.owners)
     }
@@ -376,6 +376,35 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
             client.delete("/api/views/${scenarioVariables.viewId}/follow") {
                 scenarioVariables.token?.let { bearerAuth(it) }
             }
+        }
+    }
+
+    @When("they invite someone to the created view")
+    fun inviteToCreatedView() {
+        scenarioVariables.response = runBlocking {
+            client.post("/api/views/${scenarioVariables.viewId}/invitations") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+            }
+        }
+        if (scenarioVariables.response.status == HttpStatusCode.OK) {
+            val body = runBlocking { scenarioVariables.response.bodyAsText() }
+            scenarioVariables.invitationToken =
+                Json.parseToJsonElement(body).jsonObject["token"]!!.jsonPrimitive.content
+        }
+    }
+
+    @When("they accept the invitation")
+    fun acceptInvitation() {
+        scenarioVariables.response = runBlocking {
+            client.post("/api/views/${scenarioVariables.viewId}/invitations/accept") {
+                contentType(ContentType.Application.Json)
+                scenarioVariables.token?.let { bearerAuth(it) }
+                setBody(AcceptInvitationRequest(scenarioVariables.invitationToken!!))
+            }
+        }
+        if (scenarioVariables.response.status == HttpStatusCode.OK) {
+            val body = runBlocking { scenarioVariables.response.bodyAsText() }
+            scenarioVariables.operationId = Json.parseToJsonElement(body).jsonObject["id"]!!.jsonPrimitive.content
         }
     }
 

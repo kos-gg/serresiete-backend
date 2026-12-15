@@ -27,12 +27,16 @@ import com.kos.views.repository.ViewsInMemoryRepository
 import com.kos.views.repository.ViewsRepository
 import com.kos.views.repository.ViewsState
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
+import java.time.OffsetDateTime
 import java.util.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -401,6 +405,25 @@ abstract class ViewsRepositoryTest {
     }
 
     @Test
+    fun `a follower who becomes an owner stops following the view`() {
+        runBlocking {
+            givenUsers("sanxei", "eric")
+            val otherView = basicSimpleWowView.copy(id = "2")
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView, otherView), listOf()))
+            repositoryWithState.addFollower(id, "sanxei")
+            repositoryWithState.addFollower(id, "eric")
+            repositoryWithState.addFollower(otherView.id, "sanxei")
+
+            repositoryWithState.addOwner(id, "sanxei")
+
+            assertEquals(listOf(otherView), repositoryWithState.getFollowedViews("sanxei", allViews).second)
+            assertEquals(
+                listOf(id), repositoryWithState.getFollowedViews("eric", allViews).second.map { it.id }
+            )
+        }
+    }
+
+    @Test
     fun `an unpublished view is not among the followed views until it is published again`() {
         runBlocking {
             givenUsers("sanxei")
@@ -412,6 +435,109 @@ abstract class ViewsRepositoryTest {
 
             repositoryWithState.patch(id, null, true, null, null)
             assertEquals(listOf(basicSimpleWowView), repositoryWithState.getFollowedViews("sanxei", allViews).second)
+        }
+    }
+
+    private val now = OffsetDateTime.parse("2026-12-14T10:00:00Z")
+    private val invitation = ViewInvitation(id, "token-hash", owner, now.plusHours(1))
+
+    @Test
+    fun `an invitation can be used until it expires`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+
+            assertEquals(true, repositoryWithState.addInvitationIfOwner(invitation, now))
+
+            assertEquals(true, repositoryWithState.hasInvitation(id, "token-hash", now.plusMinutes(59)))
+            assertEquals(false, repositoryWithState.hasInvitation(id, "token-hash", now.plusHours(1)))
+            assertEquals(null, repositoryWithState.useInvitation(id, "token-hash", now.plusHours(1)))
+            assertEquals(invitation, repositoryWithState.useInvitation(id, "token-hash", now.plusMinutes(59)))
+        }
+    }
+
+    @Test
+    fun `an invitation is used only once and is given back when used`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+            repositoryWithState.addInvitationIfOwner(invitation, now)
+            repositoryWithState.addInvitationIfOwner(invitation.copy(tokenHash = "other-hash"), now)
+
+            assertEquals(invitation, repositoryWithState.useInvitation(id, "token-hash", now))
+
+            assertEquals(null, repositoryWithState.useInvitation(id, "token-hash", now))
+            assertEquals(false, repositoryWithState.hasInvitation(id, "token-hash", now))
+            assertEquals(true, repositoryWithState.hasInvitation(id, "other-hash", now))
+        }
+    }
+
+    @Test
+    fun `an invitation is only for its view`() {
+        runBlocking {
+            val otherView = basicSimpleWowView.copy(id = "2")
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView, otherView), listOf()))
+            repositoryWithState.addInvitationIfOwner(invitation, now)
+
+            assertEquals(false, repositoryWithState.hasInvitation(otherView.id, "token-hash", now))
+            assertEquals(null, repositoryWithState.useInvitation(otherView.id, "token-hash", now))
+            assertEquals(true, repositoryWithState.hasInvitation(id, "token-hash", now))
+        }
+    }
+
+    @Test
+    fun `only an owner of the view can invite`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+
+            assertEquals(false, repositoryWithState.addInvitationIfOwner(invitation.copy(createdBy = "sanxei"), now))
+            assertEquals(false, repositoryWithState.addInvitationIfOwner(invitation.copy(viewId = "2"), now))
+
+            assertEquals(false, repositoryWithState.hasInvitation(id, "token-hash", now))
+        }
+    }
+
+    @Test
+    fun `an owner leaving a view takes their invitations with them`() {
+        runBlocking {
+            val sharedView = basicSimpleWowView.copy(owners = listOf(owner, "sanxei"))
+            val repositoryWithState = repository.withState(ViewsState(listOf(sharedView), listOf()))
+            repositoryWithState.addInvitationIfOwner(invitation, now)
+            repositoryWithState.addInvitationIfOwner(invitation.copy(tokenHash = "other-hash", createdBy = "sanxei"), now)
+
+            repositoryWithState.removeOwner(id, owner)
+
+            assertEquals(false, repositoryWithState.hasInvitation(id, "token-hash", now))
+            assertEquals(true, repositoryWithState.hasInvitation(id, "other-hash", now))
+        }
+    }
+
+    @Test
+    fun `deleting a view removes its invitations`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+            repositoryWithState.addInvitationIfOwner(invitation, now)
+
+            repositoryWithState.delete(id)
+
+            assertEquals(false, repositoryWithState.hasInvitation(id, "token-hash", now))
+        }
+    }
+
+    @Test
+    fun `adding an invitation removes the expired ones`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+            val expiringFirst = invitation
+            val expiringLater = invitation.copy(tokenHash = "later", expiresAt = now.plusHours(2))
+            val added = invitation.copy(tokenHash = "added", expiresAt = now.plusHours(3))
+            repositoryWithState.addInvitationIfOwner(expiringFirst, now)
+            repositoryWithState.addInvitationIfOwner(expiringLater, now)
+
+            repositoryWithState.addInvitationIfOwner(added, expiringFirst.expiresAt)
+
+            val whenAllWereValid = now
+            assertEquals(false, repositoryWithState.hasInvitation(id, expiringFirst.tokenHash, whenAllWereValid))
+            assertEquals(true, repositoryWithState.hasInvitation(id, expiringLater.tokenHash, whenAllWereValid))
+            assertEquals(true, repositoryWithState.hasInvitation(id, added.tokenHash, whenAllWereValid))
         }
     }
 
@@ -782,6 +908,22 @@ class ViewsDatabaseRepositoryTest : ViewsRepositoryTest() {
         credentialsRepository.withState(
             CredentialsRepositoryState(userNames.map { Credentials(it, "password") }, mapOf())
         )
+    }
+
+    @Test
+    fun `only one of the simultaneous uses of an invitation succeeds`() {
+        runBlocking {
+            val now = OffsetDateTime.now()
+            repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+
+            repeat(20) { attempt ->
+                repository.addInvitationIfOwner(ViewInvitation(id, "hash-$attempt", owner, now.plusHours(1)), now)
+
+                val uses = List(5) { async(Dispatchers.IO) { repository.useInvitation(id, "hash-$attempt", now) } }
+
+                assertEquals(listOf(owner), uses.awaitAll().mapNotNull { it?.createdBy })
+            }
+        }
     }
 
     @Test

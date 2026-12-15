@@ -81,6 +81,8 @@ const viewPatchRequest = {
   },
 };
 
+const acceptInvitationRequest = { object: { token: required('string') } };
+
 const entitiesExistRequest = {
   object: { entities: required({ array: entityRequest }), game: required(game) },
 };
@@ -168,7 +170,9 @@ module.exports = {
   isBlizzardRegion,
   ROLE_LIMITS,
   ROLE_NAMES,
-  schemas: { entityRequest, viewRequest, viewPatchRequest, entitiesExistRequest, guildExistsRequest, groupExistsRequest },
+  schemas: {
+    entityRequest, viewRequest, viewPatchRequest, acceptInvitationRequest, entitiesExistRequest, guildExistsRequest, groupExistsRequest,
+  },
   normalize,
   withMode,
   belongsTo,

@@ -184,6 +184,27 @@ class ViewsController(
         viewsService.unfollow(client, id).bind()
     }
 
+    suspend fun inviteToView(
+        client: String?,
+        id: String,
+        activities: Set<Activity>
+    ): Either<ControllerError, ViewInvitationResponse> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.editOwnView in activities) { NotEnoughPermissions(client) }
+        viewsService.invite(client, id).bind()
+    }
+
+    suspend fun acceptInvitation(
+        client: String?,
+        id: String,
+        token: String,
+        activities: Set<Activity>
+    ): Either<ControllerError, Operation> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.createViews in activities) { NotEnoughPermissions(client) }
+        viewsService.acceptInvitation(client, id, token).bind()
+    }
+
     private fun canDeleteView(
         maybeView: SimpleView,
         client: String?,
