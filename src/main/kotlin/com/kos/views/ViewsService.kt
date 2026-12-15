@@ -15,6 +15,7 @@ import com.kos.entities.groups.GroupsService
 import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.views.repository.ViewsRepository
+import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.*
 
@@ -81,8 +82,7 @@ class ViewsService(
                 }
 
                 else -> {
-                    ensure(owner !in trackedView.owners) { AlreadyViewOwner(trackedView.id) }
-                    ensureMaxNumberOfViews(owner, request.game).bind()
+                    ensureCanJoin(owner, trackedView).bind()
                     saveJoinView(owner, trackedView.id)
                 }
             }
@@ -226,12 +226,14 @@ class ViewsService(
             viewsRepository.getFollowedViews(follower, GetViewsQuery(view.game, false, null, null, false)).second
         if (followedViews.none { it.id == viewId }) {
             ensure(followedViews.size < getMaxNumberOfFollowedViewsByRole(follower).bind()) { TooMuchFollowedViews }
-            ensure(viewsRepository.addFollower(viewId, follower)) { NotFound(viewId) }
+            val stillExists = viewsRepository.addFollower(viewId, follower)
+            ensure(stillExists) { NotFound(viewId) }
         }
     }
 
     suspend fun unfollow(follower: String, viewId: String): Either<ControllerError, Unit> = either {
-        ensure(viewsRepository.removeFollower(viewId, follower)) { ViewNotFollowed(viewId) }
+        val unfollowed = viewsRepository.removeFollower(viewId, follower)
+        ensure(unfollowed) { ViewNotFollowed(viewId) }
     }
 
     suspend fun invite(owner: String, viewId: String): Either<ControllerError, ViewInvitationResponse> = either {
@@ -242,24 +244,29 @@ class ViewsService(
 
         val token = newInvitationToken()
         val now = OffsetDateTime.now()
-        val invitation = ViewInvitation(viewId, hashInvitationToken(token), owner, now.plusHours(INVITATION_HOURS))
-        ensure(viewsRepository.addInvitation(invitation, now)) { NotEnoughPermissions(owner) }
+        val invitation = ViewInvitation(viewId, hashInvitationToken(token), owner, now.plus(INVITATION_LIFETIME))
+        val stillOwner = viewsRepository.addInvitationIfOwner(invitation, now)
+        ensure(stillOwner) { NotEnoughPermissions(owner) }
         ViewInvitationResponse(token, invitation.expiresAt)
     }
 
     suspend fun acceptInvitation(guest: String, viewId: String, token: String): Either<ControllerError, Operation> =
         either {
             val tokenHash = hashInvitationToken(token)
-            ensure(viewsRepository.hasInvitation(viewId, tokenHash, OffsetDateTime.now())) { InvitationNotValid }
+            val now = OffsetDateTime.now()
+            ensure(viewsRepository.hasInvitation(viewId, tokenHash, now)) { InvitationNotValid }
             val view = ensureNotNull(viewsRepository.get(viewId)) { InvitationNotValid }
-            ensure(guest !in view.owners) { AlreadyViewOwner(viewId) }
-            ensureMaxNumberOfViews(guest, view.game).bind()
+            ensureCanJoin(guest, view).bind()
 
-            val invitedBy = ensureNotNull(viewsRepository.useInvitation(viewId, tokenHash, OffsetDateTime.now())) {
-                InvitationNotValid
-            }
-            saveJoinView(guest, viewId, invitedBy)
+            val invitation = viewsRepository.useInvitation(viewId, tokenHash, now)
+            ensureNotNull(invitation) { InvitationNotValid }
+            saveJoinView(guest, viewId, invitation.createdBy)
         }
+
+    private suspend fun ensureCanJoin(user: String, view: SimpleView): Either<CreateViewError, Unit> = either {
+        ensure(user !in view.owners) { AlreadyViewOwner(view.id) }
+        ensureMaxNumberOfViews(user, view.game).bind()
+    }
 
     suspend fun getData(view: View): List<WithAlias<Data>> =
         dataCacheService.getData(view.entities.map { it.value.id.withAlias(it.alias) }, oldFirst = false)
@@ -343,6 +350,6 @@ class ViewsService(
     }
 
     private companion object {
-        const val INVITATION_HOURS = 1L
+        val INVITATION_LIFETIME: Duration = Duration.ofHours(1)
     }
 }

@@ -127,7 +127,7 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
     override suspend fun removeFollower(viewId: String, follower: String): Boolean =
         viewFollowers.remove(viewId to follower)
 
-    override suspend fun addInvitation(invitation: ViewInvitation, now: OffsetDateTime): Boolean {
+    override suspend fun addInvitationIfOwner(invitation: ViewInvitation, now: OffsetDateTime): Boolean {
         viewInvitations.removeIf { !it.expiresAt.isAfter(now) }
         val isOwner = views.any { it.id == invitation.viewId && invitation.createdBy in it.owners }
         if (isOwner) viewInvitations.add(invitation)
@@ -137,10 +137,9 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
     override suspend fun hasInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): Boolean =
         viewInvitations.any { it.isUsable(viewId, tokenHash, now) }
 
-    override suspend fun useInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): String? =
+    override suspend fun useInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): ViewInvitation? =
         viewInvitations.firstOrNull { it.isUsable(viewId, tokenHash, now) }
             ?.also { viewInvitations.remove(it) }
-            ?.createdBy
 
     private fun ViewInvitation.isUsable(viewId: String, tokenHash: String, now: OffsetDateTime): Boolean =
         this.viewId == viewId && this.tokenHash == tokenHash && expiresAt.isAfter(now)

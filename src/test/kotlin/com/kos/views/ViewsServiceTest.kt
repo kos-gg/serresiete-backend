@@ -1656,6 +1656,7 @@ class ViewsServiceTest {
     @Nested
     inner class BehaviorOfInvitations {
         private val guest = "sanxei"
+        private val otherGuest = "eric"
         private val guildView = basicSimpleWowView.copy(extraArguments = WowExtraArguments(isGuild = true))
 
         private suspend fun serviceWith(
@@ -1667,8 +1668,8 @@ class ViewsServiceTest {
                 emptyEntitiesState,
                 listOf(),
                 CredentialsRepositoryState(
-                    listOf(Credentials(guest, password)),
-                    mapOf(guest to listOf(Role.USER))
+                    listOf(Credentials(guest, password), Credentials(otherGuest, password)),
+                    mapOf(guest to listOf(Role.USER), otherGuest to listOf(Role.USER))
                 ),
                 decorateViews = decorateViews
             )
@@ -1711,9 +1712,9 @@ class ViewsServiceTest {
                 val stored = mutableListOf<ViewInvitation>()
                 val (_, service) = serviceWith(basicSimpleWowView) { views ->
                     object : ViewsRepository by views {
-                        override suspend fun addInvitation(invitation: ViewInvitation, now: OffsetDateTime): Boolean {
+                        override suspend fun addInvitationIfOwner(invitation: ViewInvitation, now: OffsetDateTime): Boolean {
                             stored.add(invitation)
-                            return views.addInvitation(invitation, now)
+                            return views.addInvitationIfOwner(invitation, now)
                         }
                     }
                 }
@@ -1743,9 +1744,9 @@ class ViewsServiceTest {
                 val sharedView = basicSimpleWowView.copy(owners = listOf(owner, "eric"))
                 val (_, service) = serviceWith(sharedView) { views ->
                     object : ViewsRepository by views {
-                        override suspend fun addInvitation(invitation: ViewInvitation, now: OffsetDateTime): Boolean {
+                        override suspend fun addInvitationIfOwner(invitation: ViewInvitation, now: OffsetDateTime): Boolean {
                             views.removeOwner(id, owner)
-                            return views.addInvitation(invitation, now)
+                            return views.addInvitationIfOwner(invitation, now)
                         }
                     }
                 }
@@ -1796,7 +1797,7 @@ class ViewsServiceTest {
                             viewId: String,
                             tokenHash: String,
                             now: OffsetDateTime
-                        ): String? {
+                        ): ViewInvitation? {
                             views.useInvitation(viewId, tokenHash, now)
                             return views.useInvitation(viewId, tokenHash, now)
                         }
@@ -1823,22 +1824,18 @@ class ViewsServiceTest {
         }
 
         @Test
-        fun `someone at the maximum number of views can accept the invitation once they have room`() {
+        fun `someone at the maximum number of views does not use the invitation`() {
             runBlocking {
-                val repositories = mutableListOf<ViewsRepository>()
                 val guestViews = listOf("guest-1", "guest-2").map {
                     basicSimpleWowView.copy(id = it, owners = listOf(guest))
                 }
-                val (eventStore, service) = serviceWith(basicSimpleWowView, *guestViews.toTypedArray()) { views ->
-                    views.also { repositories.add(it) }
-                }
+                val (eventStore, service) = serviceWith(basicSimpleWowView, *guestViews.toTypedArray())
                 val token = service.tokenFor(id)
 
                 assertEquals(Either.Left(TooMuchViews), service.acceptInvitation(guest, id, token))
                 assertNoEventsStored(eventStore)
 
-                repositories.single().delete("guest-1")
-                assertTrue(service.acceptInvitation(guest, id, token).isRight())
+                assertTrue(service.acceptInvitation(otherGuest, id, token).isRight())
             }
         }
     }

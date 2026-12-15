@@ -268,10 +268,9 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
 
     override suspend fun addFollower(viewId: String, follower: String): Boolean =
         ioTransaction(db) {
-            val exists = Views.selectAll().where { Views.id eq viewId }
+            val exists = !Views.selectAll().where { Views.id eq viewId }
                 .forUpdate(ForUpdateOption.PostgreSQL.ForKeyShare())
-                .toList()
-                .isNotEmpty()
+                .empty()
             if (exists) ViewFollowers.insertIgnore {
                 it[ViewFollowers.viewId] = viewId
                 it[ViewFollowers.follower] = follower
@@ -286,14 +285,13 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
             } > 0
         }
 
-    override suspend fun addInvitation(invitation: ViewInvitation, now: OffsetDateTime): Boolean =
+    override suspend fun addInvitationIfOwner(invitation: ViewInvitation, now: OffsetDateTime): Boolean =
         ioTransaction(db, Connection.TRANSACTION_READ_COMMITTED) {
             ViewInvitations.deleteWhere { expiresAt lessEq now }
-            val isOwner = ViewOwners.selectAll()
+            val isOwner = !ViewOwners.selectAll()
                 .where { (ViewOwners.viewId eq invitation.viewId) and (ViewOwners.owner eq invitation.createdBy) }
                 .forUpdate(ForUpdateOption.PostgreSQL.ForKeyShare())
-                .toList()
-                .isNotEmpty()
+                .empty()
             if (isOwner) ViewInvitations.insert {
                 it[tokenHash] = invitation.tokenHash
                 it[viewId] = invitation.viewId
@@ -309,13 +307,21 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         }
 
     // Under the pool's REPEATABLE READ, losing a race for the invitation fails to serialize instead of finding it gone.
-    override suspend fun useInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): String? =
+    override suspend fun useInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): ViewInvitation? =
         ioTransaction(db, Connection.TRANSACTION_READ_COMMITTED) {
             ViewInvitations
-                .deleteReturning(listOf(ViewInvitations.createdBy)) { usableInvitation(viewId, tokenHash, now) }
+                .deleteReturning { usableInvitation(viewId, tokenHash, now) }
                 .singleOrNull()
-                ?.get(ViewInvitations.createdBy)
+                ?.let(::resultRowToViewInvitation)
         }
+
+    private fun resultRowToViewInvitation(row: ResultRow): ViewInvitation =
+        ViewInvitation(
+            row[ViewInvitations.viewId],
+            row[ViewInvitations.tokenHash],
+            row[ViewInvitations.createdBy],
+            row[ViewInvitations.expiresAt]
+        )
 
     private fun usableInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): Op<Boolean> =
         (ViewInvitations.viewId eq viewId) and
