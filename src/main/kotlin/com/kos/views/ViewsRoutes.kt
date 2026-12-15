@@ -141,6 +141,31 @@ fun Route.viewsRouting(
                     call.respond(OK, it)
                 })
             }
+            post("/{id}/invitations") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                viewsController.inviteToView(
+                    userWithActivities?.name,
+                    call.parameters["id"].orEmpty(),
+                    userWithActivities?.activities.orEmpty()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(OK, it)
+                })
+            }
+            post("/{id}/owners") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                viewsController.acceptInvitation(
+                    userWithActivities?.name,
+                    call.parameters["id"].orEmpty(),
+                    call.receive<AcceptInvitationRequest>().token,
+                    userWithActivities?.activities.orEmpty()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(OK, it)
+                })
+            }
             put("/{id}/follow") {
                 val userWithActivities = call.principal<UserWithActivities>()
                 viewsController.followView(

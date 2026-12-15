@@ -125,6 +125,9 @@ data class ViewInvitationResponse(
     val expiresAt: OffsetDateTime
 )
 
+@Serializable
+data class AcceptInvitationRequest(val token: String)
+
 //TODO: We need to decode/encode the entity request based on Game.
 //TODO: Right now we are using the type discriminator and that's cringe as fuck.
 @Serializable
