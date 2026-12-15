@@ -322,7 +322,7 @@ test('creating the view of a tracked guild joins it as one more owner', async ()
   assert.deepEqual((await call('GET', `/views/${viewId}`, { token: kakoshi })).body.owners, ['eric', 'kakoshi']);
 
   const again = await call('POST', '/views', { token: kakoshi, body: guildView() });
-  assert.deepEqual(again.body, { status: 409, code: 'ALREADY_VIEW_OWNER', title: "Already an owner of the guild's view", detail: viewId });
+  assert.deepEqual(again.body, { status: 409, code: 'ALREADY_VIEW_OWNER', title: "Already an owner of the view", detail: viewId });
   problem(await call('POST', '/views', { token: kakoshi, body: guildView({ published: false }) }), 400, 'GUILD_VIEW_MUST_BE_PUBLISHED');
 
   const otherRealm = await call('POST', '/views', {
@@ -339,6 +339,25 @@ test('creating the view of a tracked guild joins it as one more owner', async ()
     token: eric, body: wowView({ game: 'WOW_FOREVER', entities: [{ type: 'wow_forever', name: 'Tsalab', region: 'eu' }], extraArguments: { type: 'wow', isGuild: true } }),
   });
   assert.equal(tsalab.body.resourceId, TSALAB_VIEW);
+});
+
+test('the data of a view has the group needed to join it, or null', async () => {
+  const service = await login('service');
+  const eric = await login('eric');
+  const classic = await call('POST', '/views', {
+    token: eric,
+    body: guildView({ game: 'WOW_CLASSIC', extraArguments: { type: 'wow_classic', mode: 'ERA', isGuild: true } }),
+  });
+  await settle(eric, classic.body.id);
+  for (const path of ['data', 'cached-data']) {
+    const groupOf = async (id) => (await call('GET', `/views/${id}/${path}`, { token: service })).body.group;
+    assert.equal(await groupOf('lol-view'), null);
+    const { blizzardId: foreverId, ...forever } = await groupOf(TSALAB_VIEW);
+    assert.deepEqual(forever, { type: 'wow_forever', name: 'tsalab', region: 'eu' });
+    const { blizzardId: classicId, ...guild } = await groupOf(classic.body.resourceId);
+    assert.deepEqual(guild, { type: 'wow', name: 'method', realm: 'twisting-nether', region: 'eu', mode: 'ERA' });
+    assert.ok(Number.isInteger(foreverId) && Number.isInteger(classicId));
+  }
 });
 
 test('joining a guild view counts towards the maximum number of views, after checking the user is not an owner', async () => {
@@ -1281,6 +1300,81 @@ test('the operation of a skipped event is FAILED with no error', async () => {
     { id: viewEvent.operationId, status: 'FAILED' });
   assert.deepEqual((await call('GET', `/operations/${entityEvent.operationId}`, { token: await login('weewee') })).body,
     { id: entityEvent.operationId, status: 'FAILED' });
+});
+
+const FOLLOWED_VIEW = '4aec2617-403e-46dd-9456-ee2350ca5df9'; // kakoshi's, followed by eric in the seed
+const UNPUBLISHED_VIEW = '3d2c1b0a-9f8e-4d7c-6b5a-4f3e2d1c0b9a'; // eric's
+const followedIds = async (token, query = '') =>
+  (await call('GET', `/views?followed=true${query}`, { token })).body.records.map((v) => v.id);
+
+test('following a view lists it among the followed ones until it is unfollowed', async () => {
+  const eric = await login('eric');
+  assert.deepEqual(await followedIds(eric), [FOLLOWED_VIEW]);
+
+  for (let i = 0; i < 2; i++) {
+    const res = await call('PUT', '/views/lol-view/follow', { token: eric });
+    assert.equal(res.status, 204);
+    assert.equal(res.body, undefined);
+  }
+  assert.deepEqual((await followedIds(eric)).sort(), [FOLLOWED_VIEW, 'lol-view']);
+  assert.deepEqual(await followedIds(eric, '&game=wow'), []);
+  const page = (await call('GET', '/views?followed=true&limit=1&page=2&include=metadata', { token: eric })).body;
+  assert.equal(page.metadata.totalCount, 2);
+  assert.equal(page.records.length, 1);
+  assert.equal(page.records[0].followers, undefined);
+  const own = (await call('GET', '/views', { token: eric })).body.records;
+  assert.ok(own.every((v) => v.owners.includes('eric')));
+
+  assert.equal((await call('DELETE', '/views/lol-view/follow', { token: eric })).status, 204);
+  problem(await call('DELETE', '/views/lol-view/follow', { token: eric }), 404, 'VIEW_NOT_FOLLOWED');
+  problem(await call('DELETE', '/views/unknown/follow', { token: eric }), 404, 'VIEW_NOT_FOLLOWED');
+  assert.deepEqual(await followedIds(eric), [FOLLOWED_VIEW]);
+  assert.deepEqual(await followedIds(await login('weewee')), []);
+});
+
+test('only published views of someone else that are not of a guild can be followed', async () => {
+  const eric = await login('eric');
+  const kakoshi = await login('kakoshi');
+  problem(await call('PUT', '/views/unknown/follow', { token: eric }), 404, 'NOT_FOUND');
+  problem(await call('PUT', `/views/${TSALAB_VIEW}/follow`, { token: eric }), 400, 'GUILD_VIEW_NOT_FOLLOWABLE');
+  problem(await call('PUT', `/views/${UNPUBLISHED_VIEW}/follow`, { token: kakoshi }), 400, 'VIEW_NOT_PUBLISHED');
+  problem(await call('PUT', '/views/wow-classic-view/follow', { token: eric }), 409, 'ALREADY_VIEW_OWNER');
+  const service = await login('service');
+  problem(await call('PUT', '/views/lol-view/follow', { token: service }), 403, 'FORBIDDEN');
+  problem(await call('DELETE', '/views/lol-view/follow', { token: service }), 403, 'FORBIDDEN');
+  problem(await call('GET', '/views?followed=true', { token: service }), 403, 'FORBIDDEN');
+});
+
+test('a user follows 10 views of a game at most', async () => {
+  const eric = await login('eric'); // already follows one LOL view
+  const weewee = await login('weewee');
+  const lolView = { name: 'Followed', published: true, featured: false, game: 'LOL', entities: [] };
+  const ids = [];
+  for (let i = 0; i < 10; i++) {
+    const { body } = await call('POST', '/views', { token: weewee, body: lolView });
+    await settle(weewee, body.id);
+    ids.push(body.resourceId);
+  }
+  for (const id of ids.slice(0, 9)) assert.equal((await call('PUT', `/views/${id}/follow`, { token: eric })).status, 204);
+  problem(await call('PUT', `/views/${ids[9]}/follow`, { token: eric }), 400, 'TOO_MANY_FOLLOWED_VIEWS');
+  assert.equal((await call('PUT', `/views/${ids[0]}/follow`, { token: eric })).status, 204);
+});
+
+test('followers lose a view while it is unpublished and when it is deleted', async () => {
+  const eric = await login('eric');
+  const kakoshi = await login('kakoshi');
+  const publish = async (published) => {
+    const { body } = await call('PATCH', `/views/${FOLLOWED_VIEW}`, { token: kakoshi, body: { game: 'LOL', published } });
+    await settle(kakoshi, body.id);
+  };
+  await publish(false);
+  assert.deepEqual(await followedIds(eric), []);
+  await publish(true);
+  assert.deepEqual(await followedIds(eric), [FOLLOWED_VIEW]);
+
+  await settle(kakoshi, (await call('DELETE', `/views/${FOLLOWED_VIEW}`, { token: kakoshi })).body.id);
+  assert.deepEqual(await followedIds(eric), []);
+  problem(await call('DELETE', `/views/${FOLLOWED_VIEW}/follow`, { token: eric }), 404, 'VIEW_NOT_FOLLOWED');
 });
 
 test('unknown routes answer 404 with no body', async () => {

@@ -17,6 +17,7 @@ module.exports = {
   editAnyView: 'edit any view',
   deleteOwnView: 'delete own view',
   deleteAnyView: 'delete any view',
+  followViews: 'follow views',
   createCredentials: 'create credentials',
   editCredentials: 'edit credentials',
   getAnyCredentialsRoles: 'get any credentials roles',

@@ -1,5 +1,8 @@
 package com.kos.views
 
+import com.kos.credentials.Credentials
+import com.kos.credentials.repository.CredentialsDatabaseRepository
+import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
 import com.kos.entities.EntitiesTestHelper.basicLolEntity2
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
@@ -37,6 +40,8 @@ import kotlin.test.assertEquals
 abstract class ViewsRepositoryTest {
     abstract val repository: ViewsRepository
     abstract val entitiesRepository: EntitiesRepository
+
+    abstract suspend fun givenUsers(vararg userNames: String)
 
     @Test
     fun `given a repository with views i can retrieve the views of a game`() {
@@ -306,6 +311,126 @@ abstract class ViewsRepositoryTest {
     }
 
     private val allViews = GetViewsQuery(null, false, null, null, false)
+
+    @Test
+    fun `a followed view is among the followed views of its follower only`() {
+        runBlocking {
+            givenUsers("sanxei", "eric")
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+
+            assertEquals(true, repositoryWithState.addFollower(id, "sanxei"))
+
+            assertEquals(listOf(basicSimpleWowView), repositoryWithState.getFollowedViews("sanxei", allViews).second)
+            assertEquals(listOf(), repositoryWithState.getFollowedViews("eric", allViews).second)
+            assertEquals(listOf(), repositoryWithState.getOwnViews("sanxei", allViews).second)
+        }
+    }
+
+    @Test
+    fun `following a view twice changes nothing`() {
+        runBlocking {
+            givenUsers("sanxei")
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+
+            assertEquals(true, repositoryWithState.addFollower(id, "sanxei"))
+            assertEquals(true, repositoryWithState.addFollower(id, "sanxei"))
+
+            assertEquals(listOf(basicSimpleWowView), repositoryWithState.getFollowedViews("sanxei", allViews).second)
+            assertEquals(true, repositoryWithState.removeFollower(id, "sanxei"))
+            assertEquals(listOf(), repositoryWithState.getFollowedViews("sanxei", allViews).second)
+        }
+    }
+
+    @Test
+    fun `a view that does not exist can't be followed`() {
+        runBlocking {
+            givenUsers("sanxei")
+
+            assertEquals(false, repository.addFollower(id, "sanxei"))
+        }
+    }
+
+    @Test
+    fun `removing a follower keeps the other followers of the view`() {
+        runBlocking {
+            givenUsers("sanxei", "eric")
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+            repositoryWithState.addFollower(id, "sanxei")
+            repositoryWithState.addFollower(id, "eric")
+
+            assertEquals(true, repositoryWithState.removeFollower(id, "sanxei"))
+
+            assertEquals(listOf(), repositoryWithState.getFollowedViews("sanxei", allViews).second)
+            assertEquals(listOf(basicSimpleWowView), repositoryWithState.getFollowedViews("eric", allViews).second)
+        }
+    }
+
+    @Test
+    fun `removing someone who does not follow the view removes nothing`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+
+            assertEquals(false, repositoryWithState.removeFollower(id, "sanxei"))
+        }
+    }
+
+    @Test
+    fun `deleting a view removes its followers`() {
+        runBlocking {
+            givenUsers("sanxei")
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+            repositoryWithState.addFollower(id, "sanxei")
+
+            repositoryWithState.delete(id)
+
+            assertEquals(false, repositoryWithState.removeFollower(id, "sanxei"))
+        }
+    }
+
+    @Test
+    fun `the last owner leaving a view removes its followers`() {
+        runBlocking {
+            givenUsers("sanxei")
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+            repositoryWithState.addFollower(id, "sanxei")
+
+            repositoryWithState.removeOwner(id, owner)
+
+            assertEquals(false, repositoryWithState.removeFollower(id, "sanxei"))
+        }
+    }
+
+    @Test
+    fun `an unpublished view is not among the followed views until it is published again`() {
+        runBlocking {
+            givenUsers("sanxei")
+            val repositoryWithState = repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+            repositoryWithState.addFollower(id, "sanxei")
+
+            repositoryWithState.patch(id, null, false, null, null)
+            assertEquals(listOf(), repositoryWithState.getFollowedViews("sanxei", allViews).second)
+
+            repositoryWithState.patch(id, null, true, null, null)
+            assertEquals(listOf(basicSimpleWowView), repositoryWithState.getFollowedViews("sanxei", allViews).second)
+        }
+    }
+
+    @Test
+    fun `getFollowedViews filters by game and paginates, and totalCount counts every page`() {
+        runBlocking {
+            givenUsers("sanxei")
+            val lolViews = (1..3).map { basicSimpleLolView.copy(id = "lol-$it") }
+            val wowView = basicSimpleWowView.copy(id = "wow-1")
+            val repositoryWithState = repository.withState(ViewsState(lolViews + wowView, listOf()))
+            (lolViews + wowView).forEach { repositoryWithState.addFollower(it.id, "sanxei") }
+
+            val (metadata, views) =
+                repositoryWithState.getFollowedViews("sanxei", GetViewsQuery(Game.LOL, false, 2, 1, true))
+
+            assertEquals(listOf(lolViews[1]), views)
+            assertEquals(3, metadata.totalCount)
+        }
+    }
 
 
     @Test
@@ -628,6 +753,8 @@ class ViewsInMemoryRepositoryTest : ViewsRepositoryTest() {
     override val repository = ViewsInMemoryRepository()
     override val entitiesRepository: EntitiesRepository = EntitiesInMemoryRepository()
 
+    override suspend fun givenUsers(vararg userNames: String) = Unit
+
     @BeforeEach
     fun beforeEach() {
         repository.clear()
@@ -648,6 +775,29 @@ class ViewsDatabaseRepositoryTest : ViewsRepositoryTest() {
     override val repository = ViewsDatabaseRepository(Database.connect(embeddedPostgres.postgresDatabase))
     override val entitiesRepository: EntitiesRepository =
         EntitiesDatabaseRepository(Database.connect(embeddedPostgres.postgresDatabase))
+    private val credentialsRepository =
+        CredentialsDatabaseRepository(Database.connect(embeddedPostgres.postgresDatabase))
+
+    override suspend fun givenUsers(vararg userNames: String) {
+        credentialsRepository.withState(
+            CredentialsRepositoryState(userNames.map { Credentials(it, "password") }, mapOf())
+        )
+    }
+
+    @Test
+    fun `deleting a user removes them from the followers of the views`() {
+        runBlocking {
+            givenUsers("sanxei", "eric")
+            repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+            repository.addFollower(id, "sanxei")
+            repository.addFollower(id, "eric")
+
+            credentialsRepository.deleteCredentials("sanxei")
+
+            assertEquals(false, repository.removeFollower(id, "sanxei"))
+            assertEquals(true, repository.removeFollower(id, "eric"))
+        }
+    }
 
     @BeforeEach
     fun beforeEach() {

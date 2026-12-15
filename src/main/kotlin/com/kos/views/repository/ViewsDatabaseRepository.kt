@@ -3,12 +3,14 @@ package com.kos.views.repository
 import com.kos.common.fold
 import com.kos.common.getOrThrow
 import com.kos.common.ioTransaction
+import com.kos.credentials.repository.CredentialsDatabaseRepository.Users
 import com.kos.entities.repository.EntitiesDatabaseRepository.Entities
 import com.kos.views.*
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import org.jetbrains.exposed.v1.javatime.CurrentTimestampWithTimeZone
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.*
@@ -70,6 +72,14 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         val joinedAt = timestampWithTimeZone("joined_at").defaultExpression(CurrentTimestampWithTimeZone)
 
         override val primaryKey = PrimaryKey(viewId, owner)
+    }
+
+    object ViewFollowers : Table("view_followers") {
+        val viewId = varchar("view_id", 48).references(Views.id, onDelete = ReferenceOption.CASCADE)
+        val follower = varchar("follower", 48).references(Users.userName, onDelete = ReferenceOption.CASCADE)
+        val followedAt = timestampWithTimeZone("followed_at").defaultExpression(CurrentTimestampWithTimeZone)
+
+        override val primaryKey = PrimaryKey(viewId, follower)
     }
 
     private fun resultRowToSimpleView(row: ResultRow, entityIds: List<Long>, owners: List<String>): SimpleView {
@@ -245,27 +255,61 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
                 .also { remainingOwners -> if (remainingOwners.isEmpty()) Views.deleteWhere { id eq viewId } }
         }
 
+    override suspend fun addFollower(viewId: String, follower: String): Boolean =
+        ioTransaction(db) {
+            val exists = Views.selectAll().where { Views.id eq viewId }
+                .forUpdate(ForUpdateOption.PostgreSQL.ForKeyShare())
+                .toList()
+                .isNotEmpty()
+            if (exists) ViewFollowers.insertIgnore {
+                it[ViewFollowers.viewId] = viewId
+                it[ViewFollowers.follower] = follower
+            }
+            exists
+        }
+
+    override suspend fun removeFollower(viewId: String, follower: String): Boolean =
+        ioTransaction(db) {
+            ViewFollowers.deleteWhere {
+                (ViewFollowers.viewId eq viewId) and (ViewFollowers.follower eq follower)
+            } > 0
+        }
+
     override suspend fun getViews(query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
-        queryViews(owner = null, query)
+        queryViews(null, query)
 
     override suspend fun getOwnViews(owner: String, query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
-        queryViews(owner = owner, query)
+        queryViews(
+            Views.id inSubQuery ViewOwners.select(ViewOwners.viewId).where { ViewOwners.owner eq owner },
+            query
+        )
 
-    private suspend fun queryViews(owner: String?, query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> {
+    override suspend fun getFollowedViews(
+        follower: String,
+        query: GetViewsQuery
+    ): Pair<ViewMetadata, List<SimpleView>> =
+        queryViews(
+            (Views.published eq true) and
+                    (Views.id inSubQuery ViewFollowers.select(ViewFollowers.viewId)
+                        .where { ViewFollowers.follower eq follower }),
+            query
+        )
+
+    private suspend fun queryViews(
+        userCondition: Op<Boolean>?,
+        query: GetViewsQuery
+    ): Pair<ViewMetadata, List<SimpleView>> {
         val (game, featured, page, limit, includeMetadata) = query
         return ioTransaction(db) {
             val featuredCondition = if (featured) Views.featured eq true else null
             val gameCondition = game?.let { Views.game eq it.toString() }
-            val ownerCondition = owner?.let {
-                Views.id inSubQuery ViewOwners.select(ViewOwners.viewId).where { ViewOwners.owner eq it }
-            }
 
             val queryWithWhere =
                 Views.selectAll().adjustWhere {
                     Op.TRUE
                         .andIfNotNull(featuredCondition)
                         .andIfNotNull(gameCondition)
-                        .andIfNotNull(ownerCondition)
+                        .andIfNotNull(userCondition)
                 }
 
             val totalRows = if (includeMetadata) queryWithWhere.count().toInt() else null

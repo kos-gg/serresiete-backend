@@ -120,6 +120,27 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
         postCreateGuildView(game.toGame(), guildRequestJson(game.toGame(), guildName))
     }
 
+    private var groupOfViewData: JsonObject? = null
+
+    @Given("they read the group of the guild view from its data")
+    fun readGroupFromViewData() {
+        val viewData = runBlocking {
+            client.get("/api/views/${scenarioVariables.viewId}/data") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+            }.bodyAsText()
+        }
+        groupOfViewData = Json.parseToJsonElement(viewData).jsonObject["group"]!!.jsonObject
+    }
+
+    @When("they create a WOW guild view with that group")
+    fun createGuildViewWithGroupOfViewData() {
+        firstGuildViewId = scenarioVariables.viewId
+        postCreateGuildView(
+            Game.WOW,
+            JsonObject(groupOfViewData!!.filterKeys { it in setOf("type", "name", "region", "realm") })
+        )
+    }
+
     @When("they create a WOW_FOREVER guild view for {string} with surname {string}")
     fun createWowForeverGuildViewWithSurname(guildName: String, surname: String) {
         postCreateGuildView(
@@ -337,6 +358,24 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
         if (scenarioVariables.response.status == HttpStatusCode.OK) {
             val body = runBlocking { scenarioVariables.response.bodyAsText() }
             scenarioVariables.operationId = Json.parseToJsonElement(body).jsonObject["id"]!!.jsonPrimitive.content
+        }
+    }
+
+    @When("they follow the created view")
+    fun followCreatedView() {
+        scenarioVariables.response = runBlocking {
+            client.put("/api/views/${scenarioVariables.viewId}/follow") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+            }
+        }
+    }
+
+    @When("they unfollow the created view")
+    fun unfollowCreatedView() {
+        scenarioVariables.response = runBlocking {
+            client.delete("/api/views/${scenarioVariables.viewId}/follow") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+            }
         }
     }
 

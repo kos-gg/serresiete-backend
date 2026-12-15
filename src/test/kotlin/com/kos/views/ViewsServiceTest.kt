@@ -49,6 +49,7 @@ import com.kos.views.ViewsTestHelper.name
 import com.kos.views.ViewsTestHelper.owner
 import com.kos.views.ViewsTestHelper.published
 import com.kos.views.repository.ViewsInMemoryRepository
+import com.kos.views.repository.ViewsRepository
 import com.kos.views.repository.ViewsState
 import io.mockk.InternalPlatformDsl.toStr
 import kotlinx.coroutines.runBlocking
@@ -1643,15 +1644,203 @@ class ViewsServiceTest {
         }
     }
 
+    @Nested
+    inner class BehaviorOfFollowView {
+        private val follower = "sanxei"
+        private val allViews = GetViewsQuery(null, false, null, null, false)
+
+        private suspend fun serviceWith(
+            vararg views: SimpleView,
+            role: Role = Role.USER,
+            decorateViews: (ViewsRepository) -> ViewsRepository = { it }
+        ): ViewsService =
+            createService(
+                ViewsState(views.toList(), listOf()),
+                emptyEntitiesState,
+                listOf(),
+                CredentialsRepositoryState(
+                    listOf(Credentials(follower, password)),
+                    mapOf(follower to listOf(role))
+                ),
+                decorateViews = decorateViews
+            ).second
+
+        private suspend fun ViewsService.followedViews() = getFollowedViews(follower, allViews).second
+
+        private fun lolViews(amount: Int) =
+            (1..amount).map { basicSimpleLolView.copy(id = "lol-$it") }.toTypedArray()
+
+        @Test
+        fun `following a view adds it to the followed views`() {
+            runBlocking {
+                val service = serviceWith(basicSimpleWowView)
+
+                assertEquals(Either.Right(Unit), service.follow(follower, id))
+
+                assertEquals(listOf(basicSimpleWowView), service.followedViews())
+            }
+        }
+
+        @Test
+        fun `a view that does not exist can't be followed`() {
+            runBlocking {
+                assertEquals(Either.Left(NotFound(id)), serviceWith().follow(follower, id))
+            }
+        }
+
+        @Test
+        fun `a view deleted while it is being followed is not found`() {
+            runBlocking {
+                val service = serviceWith(basicSimpleWowView) { views ->
+                    object : ViewsRepository by views {
+                        override suspend fun addFollower(viewId: String, follower: String): Boolean {
+                            views.delete(viewId)
+                            return views.addFollower(viewId, follower)
+                        }
+                    }
+                }
+
+                assertEquals(Either.Left(NotFound(id)), service.follow(follower, id))
+            }
+        }
+
+        @Test
+        fun `a guild view can't be followed`() {
+            runBlocking {
+                val service = serviceWith(basicSimpleWowView.copy(extraArguments = WowExtraArguments(isGuild = true)))
+
+                assertEquals(Either.Left(GuildViewNotFollowable), service.follow(follower, id))
+                assertEquals(listOf(), service.followedViews())
+            }
+        }
+
+        @Test
+        fun `an unpublished view can't be followed`() {
+            runBlocking {
+                val service = serviceWith(basicSimpleWowView.copy(published = false))
+
+                assertEquals("VIEW_NOT_PUBLISHED", service.follow(follower, id).leftOrNull()?.toProblem()?.code)
+            }
+        }
+
+        @Test
+        fun `an owner can't follow their own view`() {
+            runBlocking {
+                val service = serviceWith(basicSimpleWowView.copy(owners = listOf(follower)))
+
+                assertEquals(Either.Left(AlreadyViewOwner(id)), service.follow(follower, id))
+                assertEquals(listOf(), service.followedViews())
+            }
+        }
+
+        @Test
+        fun `a user can follow 10 views of a game and no more`() {
+            runBlocking {
+                val service = serviceWith(*lolViews(11))
+
+                (1..10).forEach { assertEquals(Either.Right(Unit), service.follow(follower, "lol-$it")) }
+
+                assertEquals(Either.Left(TooMuchFollowedViews), service.follow(follower, "lol-11"))
+                assertEquals(10, service.followedViews().size)
+            }
+        }
+
+        @Test
+        fun `following again a view works at the maximum number of followed views`() {
+            runBlocking {
+                val service = serviceWith(*lolViews(10))
+                (1..10).forEach { service.follow(follower, "lol-$it") }
+
+                assertEquals(Either.Right(Unit), service.follow(follower, "lol-1"))
+                assertEquals(10, service.followedViews().size)
+            }
+        }
+
+        @Test
+        fun `reaching the maximum number of followed views of a game still allows following another game's`() {
+            runBlocking {
+                val service = serviceWith(*lolViews(10), basicSimpleWowView)
+                (1..10).forEach { service.follow(follower, "lol-$it") }
+
+                assertEquals(Either.Right(Unit), service.follow(follower, id))
+            }
+        }
+
+        @Test
+        fun `followed views do not count towards the maximum number of own views`() {
+            runBlocking {
+                val service = serviceWith(*lolViews(2))
+                (1..2).forEach { service.follow(follower, "lol-$it") }
+
+                val result = service.create(follower, ViewRequest(name, published, listOf(), Game.LOL, false))
+
+                assertTrue(result.isRight())
+            }
+        }
+
+        @Test
+        fun `admins have no maximum number of followed views`() {
+            runBlocking {
+                val service = serviceWith(*lolViews(11), role = Role.ADMIN)
+
+                (1..11).forEach { assertEquals(Either.Right(Unit), service.follow(follower, "lol-$it")) }
+            }
+        }
+
+        @Test
+        fun `service accounts can't follow views`() {
+            runBlocking {
+                val service = serviceWith(basicSimpleWowView, role = Role.SERVICE)
+
+                assertEquals(Either.Left(TooMuchFollowedViews), service.follow(follower, id))
+            }
+        }
+
+        @Test
+        fun `unfollowing a view removes it from the followed views`() {
+            runBlocking {
+                val service = serviceWith(basicSimpleWowView)
+                service.follow(follower, id)
+
+                assertEquals(Either.Right(Unit), service.unfollow(follower, id))
+
+                assertEquals(listOf(), service.followedViews())
+            }
+        }
+
+        @Test
+        fun `an unpublished view can be unfollowed`() {
+            runBlocking {
+                val unpublishing = ViewsInMemoryRepository()
+                val service = serviceWith { unpublishing }
+                unpublishing.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+                service.follow(follower, id)
+                unpublishing.patch(id, null, false, null, null)
+
+                assertEquals(Either.Right(Unit), service.unfollow(follower, id))
+            }
+        }
+
+        @Test
+        fun `unfollowing a view that is not followed or does not exist fails`() {
+            runBlocking {
+                val service = serviceWith(basicSimpleWowView)
+
+                assertEquals(Either.Left(ViewNotFollowed(id)), service.unfollow(follower, id))
+                assertEquals(Either.Left(ViewNotFollowed("unknown")), service.unfollow(follower, "unknown"))
+            }
+        }
+    }
+
     private suspend fun createService(
         viewsState: ViewsState,
         entitiesState: EntitiesState,
         dataCacheState: List<DataCache>,
         credentialState: CredentialsRepositoryState,
         groupsState: GroupsState = GroupsState(listOf()),
+        decorateViews: (ViewsRepository) -> ViewsRepository = { it },
     ): Pair<EventStore, ViewsService> {
-        val viewsRepository = ViewsInMemoryRepository()
-            .withState(viewsState)
+        val viewsRepository = decorateViews(ViewsInMemoryRepository().withState(viewsState))
         val entitiesRepository = EntitiesInMemoryRepository()
             .withState(entitiesState)
         val dataCacheRepository = DataCacheInMemoryRepository()

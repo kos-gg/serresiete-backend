@@ -299,4 +299,12 @@ const guildRoster = (game, guild) => {
   });
 };
 
-module.exports = { generateData, lolSummoner, blizzardId, guildRoster, season };
+// Group JSON of a guild, field order as in the Kotlin data classes.
+const groupJson = (game, { name, region, realm = null, mode = null }) => {
+  const id = blizzardId(`guild-${game}-${name}-${region}-${realm}${mode ? `-${mode}` : ''}`);
+  return game === 'WOW_FOREVER'
+    ? { type: 'wow_forever', name, region, blizzardId: id }
+    : { type: 'wow', name, realm, region, blizzardId: id, ...(mode && { mode }) };
+};
+
+module.exports = { generateData, lolSummoner, blizzardId, guildRoster, groupJson, season };

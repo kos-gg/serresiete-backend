@@ -31,6 +31,9 @@ class InvalidTaskType(val type: String) : IllegalArgumentException("Invalid task
 class InvalidGameType(val type: String) : IllegalArgumentException("Invalid game type: $type")
 
 class NotPublished(val id: String) : ControllerError
+data object GuildViewNotFollowable : ControllerError
+data object TooMuchFollowedViews : ControllerError
+data class ViewNotFollowed(val viewId: String) : ControllerError
 
 sealed interface CreateViewError : ControllerError
 sealed interface EditViewError : ControllerError
@@ -59,6 +62,13 @@ fun ControllerError.toProblem(): Problem =
         is NotEnoughPermissions -> Problem(HttpStatusCode.Forbidden, "FORBIDDEN", "Not enough permissions")
         is NotPublished -> Problem(HttpStatusCode.BadRequest, "VIEW_NOT_PUBLISHED", "View not published")
         is TooMuchViews -> Problem(HttpStatusCode.BadRequest, "TOO_MANY_VIEWS", "Too many views")
+        is GuildViewNotFollowable ->
+            Problem(HttpStatusCode.BadRequest, "GUILD_VIEW_NOT_FOLLOWABLE", "Guild views can't be followed")
+
+        is TooMuchFollowedViews ->
+            Problem(HttpStatusCode.BadRequest, "TOO_MANY_FOLLOWED_VIEWS", "Too many followed views")
+
+        is ViewNotFollowed -> Problem(HttpStatusCode.NotFound, "VIEW_NOT_FOLLOWED", "View not followed", viewId)
         is ExtraArgumentsWrongType ->
             Problem(HttpStatusCode.BadRequest, "EXTRA_ARGUMENTS_WRONG_TYPE", "Wrong extra arguments type")
 
@@ -92,7 +102,7 @@ fun ControllerError.toProblem(): Problem =
             )
 
         is AlreadyViewOwner ->
-            Problem(HttpStatusCode.Conflict, "ALREADY_VIEW_OWNER", "Already an owner of the guild's view", viewId)
+            Problem(HttpStatusCode.Conflict, "ALREADY_VIEW_OWNER", "Already an owner of the view", viewId)
 
         is EntitiesDoNotMatchGame ->
             Problem(HttpStatusCode.BadRequest, "ENTITIES_DO_NOT_MATCH_GAME", "Entities don't match the view's game")

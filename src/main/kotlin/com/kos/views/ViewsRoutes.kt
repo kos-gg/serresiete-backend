@@ -7,8 +7,8 @@ import com.kos.common.error.InvalidQueryParameter
 import com.kos.common.error.respondWithHandledError
 import com.kos.common.recoverToEither
 import com.kos.plugins.UserWithActivities
+import io.ktor.http.HttpStatusCode.Companion.NoContent
 import io.ktor.http.HttpStatusCode.Companion.OK
-import io.ktor.server.application.*
 import io.ktor.server.auth.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
@@ -41,10 +41,12 @@ fun Route.viewsRouting(
                     val limit = parsePositiveIntQueryParam("limit", call.request.queryParameters["limit"]).bind()
                     val includeMetadata = call.request.queryParameters["include"] == "metadata"
 
+                    val followed = call.request.queryParameters["followed"]?.toBoolean() ?: false
+
                     viewsController.getViews(
                         userWithActivities?.name,
                         userWithActivities?.activities.orEmpty(),
-                        GetViewsQuery(game, featured, page, limit, includeMetadata)
+                        GetViewsQuery(game, featured, page, limit, includeMetadata, followed)
                     ).bind()
                 }.fold({
                     call.respondWithHandledError(it)
@@ -139,14 +141,38 @@ fun Route.viewsRouting(
                     call.respond(OK, it)
                 })
             }
+            put("/{id}/follow") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                viewsController.followView(
+                    userWithActivities?.name,
+                    call.parameters["id"].orEmpty(),
+                    userWithActivities?.activities.orEmpty()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(NoContent)
+                })
+            }
+            delete("/{id}/follow") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                viewsController.unfollowView(
+                    userWithActivities?.name,
+                    call.parameters["id"].orEmpty(),
+                    userWithActivities?.activities.orEmpty()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(NoContent)
+                })
+            }
         }
     }
 }
 
 internal fun parsePositiveIntQueryParam(param: String, value: String?): Either<InvalidQueryParameter, Int?> =
     either {
-        value?.let { it ->
-            ensureNotNull(it.toIntOrNull()?.takeIf { it >= 1 }) {
+        value?.let { v ->
+            ensureNotNull(v.toIntOrNull()?.takeIf { it >= 1 }) {
                 InvalidQueryParameter(param, value, listOf("a positive integer"))
             }
         }

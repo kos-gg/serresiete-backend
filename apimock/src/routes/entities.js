@@ -7,7 +7,7 @@ const { Problems } = require('../problems');
 const { receive } = require('../schema');
 const { startOperation, failIfRequested } = require('../operations');
 const { isNotFound } = require('../store');
-const { blizzardId } = require('../generators');
+const { groupJson } = require('../generators');
 const {
   GAMES, GAME_NAMES, gameFromParam, isBlizzardRegion, schemas, normalize, withMode, belongsTo, hasValidRegion, missesSurname,
   toEntityResponse, entityJson, isWowClassicMode,
@@ -171,11 +171,7 @@ module.exports = (store) => {
     const viewId = store.guildViewId(game, { name, region: body.region, realm, ...(mode && { mode }) });
     if (!viewId && name.includes('unavailable')) throw Problems.thirdPartyUnavailable();
     if (!viewId && isNotFound(name)) return { group: null, viewId: null };
-    const id = blizzardId(`guild-${game}-${name}-${body.region}-${realm}${mode ? `-${mode}` : ''}`);
-    const group = game === 'WOW_FOREVER'
-      ? { type: 'wow_forever', name, region: body.region, blizzardId: id }
-      : { type: 'wow', name, realm, region: body.region, blizzardId: id, ...(mode && { mode }) };
-    return { group, viewId };
+    return { group: groupJson(game, { name, region: body.region, realm, mode }), viewId };
   };
 
   router.post('/entities/exists/guild', (req, res) => {

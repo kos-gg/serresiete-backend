@@ -46,6 +46,9 @@ class WowGuildsInMemoryRepository() :
                     it.first.asBlizzardGuild().mode() == group.asBlizzardGuild().mode()
         }?.second
 
+    override suspend fun getGroup(viewId: String): Group? =
+        guilds.firstOrNull { it.second == viewId }?.first
+
     override suspend fun state(): GroupsState {
         return GroupsState(guilds)
     }

@@ -90,6 +90,7 @@ module.exports = (store) => {
     ensure(req, A.deleteCredentials);
     if (req.user.name === req.params.user) throw Problems.cantDeleteYourself();
     store.users.delete(req.params.user);
+    for (const view of store.views.values()) view.followers = view.followers.filter((f) => f !== req.params.user);
     res.status(204).end();
   });
 

@@ -7,27 +7,30 @@ import arrow.core.raise.ensureNotNull
 import com.kos.activities.Activities
 import com.kos.activities.Activity
 import com.kos.common.error.*
+import com.kos.entities.groups.GroupsService
 import com.kos.eventsourcing.events.Operation
 
 class ViewsController(
     private val viewsService: ViewsService,
+    private val groupsService: GroupsService
 ) {
 
     suspend fun getViews(
         client: String?,
         activities: Set<Activity>,
         query: GetViewsQuery
-    ): Either<ControllerError, Pair<ViewMetadata?, List<SimpleView>>> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (activities.contains(Activities.getAnyViews)) {
-                    Either.Right(viewsService.getViews(query).withMetadataIfRequested(query.includeMetadata))
-                } else if (activities.contains(Activities.getOwnViews)) {
-                    Either.Right(viewsService.getOwnViews(client, query).withMetadataIfRequested(query.includeMetadata))
-                } else Either.Left(NotEnoughPermissions(client))
+    ): Either<ControllerError, Pair<ViewMetadata?, List<SimpleView>>> = either {
+        ensureNotNull(client) { NotAuthorized }
+        when {
+            query.followed -> {
+                ensure(Activities.followViews in activities) { NotEnoughPermissions(client) }
+                viewsService.getFollowedViews(client, query)
             }
-        }
+
+            Activities.getAnyViews in activities -> viewsService.getViews(query)
+            Activities.getOwnViews in activities -> viewsService.getOwnViews(client, query)
+            else -> raise(NotEnoughPermissions(client))
+        }.withMetadataIfRequested(query.includeMetadata)
     }
 
     suspend fun getView(
@@ -63,7 +66,7 @@ class ViewsController(
                     null -> Either.Left(NotFound(id))
                     else -> {
                         if (activities.contains(Activities.getViewData) && maybeView.published) {
-                            Either.Right(ViewData(maybeView.name, viewsService.getData(maybeView)))
+                            Either.Right(ViewData(maybeView.name, groupsService.getGroup(id), viewsService.getData(maybeView)))
                         } else if (!maybeView.published) Either.Left(NotPublished(id))
                         else Either.Left(NotEnoughPermissions(client))
                     }
@@ -84,7 +87,7 @@ class ViewsController(
                     null -> Either.Left(NotFound(id))
                     else -> {
                         if (activities.contains(Activities.getViewCachedData) && maybeView.published)
-                            Either.Right(ViewData(maybeView.name, viewsService.getCachedData(maybeView)))
+                            Either.Right(ViewData(maybeView.name, groupsService.getGroup(id), viewsService.getCachedData(maybeView)))
                         else if (!maybeView.published) Either.Left(NotPublished(id))
                         else Either.Left(NotEnoughPermissions(client))
                     }
@@ -159,6 +162,26 @@ class ViewsController(
                 }
             }
         }
+    }
+
+    suspend fun followView(
+        client: String?,
+        id: String,
+        activities: Set<Activity>
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.followViews in activities) { NotEnoughPermissions(client) }
+        viewsService.follow(client, id).bind()
+    }
+
+    suspend fun unfollowView(
+        client: String?,
+        id: String,
+        activities: Set<Activity>
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.followViews in activities) { NotEnoughPermissions(client) }
+        viewsService.unfollow(client, id).bind()
     }
 
     private fun canDeleteView(

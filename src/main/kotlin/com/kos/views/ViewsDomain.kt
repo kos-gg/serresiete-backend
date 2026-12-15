@@ -5,6 +5,7 @@ import com.kos.common.OffsetDateTimeSerializer
 import com.kos.common.error.InvalidGameType
 import com.kos.datacache.domain.Data
 import com.kos.entities.domain.*
+import com.kos.entities.groups.Group
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
@@ -78,7 +79,8 @@ data class GetViewsQuery(
     val featured: Boolean,
     val page: Int?,
     val limit: Int?,
-    val includeMetadata: Boolean
+    val includeMetadata: Boolean,
+    val followed: Boolean = false
 )
 
 @Serializable
@@ -173,7 +175,7 @@ data class ViewPatched(
 }
 
 @Serializable
-data class ViewData(val viewName: String, val data: List<WithAlias<Data>>)
+data class ViewData(val viewName: String, val group: Group?, val data: List<WithAlias<Data>>)
 
 @Serializable
 data class ViewEntity(val entityId: Long, val viewId: String, val alias: String?)

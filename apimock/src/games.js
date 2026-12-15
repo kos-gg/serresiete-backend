@@ -19,9 +19,9 @@ const BLIZZARD_REGIONS = ['eu', 'us', 'kr', 'tw'];
 const isBlizzardRegion = (region) => BLIZZARD_REGIONS.includes(region.toLowerCase());
 
 const ROLE_LIMITS = {
-  ADMIN: { maxViews: Infinity, maxEntities: Infinity },
-  USER: { maxViews: 2, maxEntities: 10 },
-  SERVICE: { maxViews: 0, maxEntities: 0 },
+  ADMIN: { maxViews: Infinity, maxFollowedViews: Infinity, maxEntities: Infinity },
+  USER: { maxViews: 2, maxFollowedViews: 10, maxEntities: 10 },
+  SERVICE: { maxViews: 0, maxFollowedViews: 0, maxEntities: 0 },
 };
 const ROLE_NAMES = Object.keys(ROLE_LIMITS);
 

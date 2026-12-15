@@ -113,7 +113,7 @@ class ViewsControllerTest {
             eventStore
         )
 
-        return ViewsController(viewsService)
+        return ViewsController(viewsService, groupsService)
     }
 
     @BeforeTest
@@ -419,6 +419,7 @@ class ViewsControllerTest {
                     assertEquals(
                         ViewData(
                             basicSimpleWowView.name,
+                            null,
                             raiderIoData.map { data -> data.withAlias("alias") }), it
                     )
                 }
@@ -441,7 +442,7 @@ class ViewsControllerTest {
 
             controller.getViewData("owner", basicSimpleLolView.id, setOf(Activities.getViewData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleLolView.name, listOf(riotData.withAlias("alias"))), it)
+                    assertEquals(ViewData(basicSimpleLolView.name, null, listOf(riotData.withAlias("alias"))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -460,9 +461,30 @@ class ViewsControllerTest {
 
             controller.getViewCachedData("owner", basicSimpleWowView.id, setOf(Activities.getViewCachedData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleWowView.name, listOf(raiderioCachedData.withAlias(null))), it)
+                    assertEquals(ViewData(basicSimpleWowView.name, null, listOf(raiderioCachedData.withAlias(null))), it)
                 }
                 .onLeft { fail(it.toStr()) }
+        }
+    }
+
+    @Test
+    fun `the data and the cached data of a guild view say which guild it is of`() {
+        runBlocking {
+            val guild = WowGuild("method", "twisting-nether", "eu", 999)
+            val controller = createController(
+                emptyCredentialsState,
+                ViewsState(listOf(guildView), listOf()),
+                EntitiesState(listOf(), listOf(), listOf()),
+                listOf(),
+                GroupsState(listOf(Triple(guild, guildView.id, Game.WOW)))
+            )
+            val expected = Either.Right(ViewData(guildView.name, guild, listOf()))
+
+            assertEquals(expected, controller.getViewData("someone", guildView.id, setOf(Activities.getViewData)))
+            assertEquals(
+                expected,
+                controller.getViewCachedData("someone", guildView.id, setOf(Activities.getViewCachedData))
+            )
         }
     }
 
@@ -483,7 +505,7 @@ class ViewsControllerTest {
 
             controller.getViewCachedData("owner", basicSimpleLolView.id, setOf(Activities.getViewCachedData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleLolView.name, listOf(riotData.withAlias(null))), it)
+                    assertEquals(ViewData(basicSimpleLolView.name, null, listOf(riotData.withAlias(null))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -502,7 +524,7 @@ class ViewsControllerTest {
 
             controller.getViewCachedData("owner", basicSimpleLolView.id, setOf(Activities.getViewCachedData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleLolView.name, listOf(riotData.withAlias("kako"))), it)
+                    assertEquals(ViewData(basicSimpleLolView.name, null, listOf(riotData.withAlias("kako"))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -702,7 +724,7 @@ class ViewsControllerTest {
                 Problem(
                     HttpStatusCode.Conflict,
                     "ALREADY_VIEW_OWNER",
-                    "Already an owner of the guild's view",
+                    "Already an owner of the view",
                     "owned-view"
                 ),
                 result.leftOrNull()?.toProblem()
@@ -929,6 +951,80 @@ class ViewsControllerTest {
                     assertEquals(EventType.VIEW_TO_BE_PATCHED, it.type)
                 }
                 .onLeft { fail(it.toStr()) }
+        }
+    }
+
+    private suspend fun controllerWithFollower(vararg views: SimpleView) = createController(
+        CredentialsRepositoryState(
+            listOf(basicCredentials.copy(userName = "sanxei")),
+            mapOf("sanxei" to listOf(Role.USER))
+        ),
+        ViewsState(views.toList(), listOf()),
+        emptyEntitiesState,
+        listOf()
+    )
+
+    private val followViews = setOf(Activities.followViews)
+    private val followedViews = GetViewsQuery(null, false, null, null, false, followed = true)
+
+    @Test
+    fun `i can follow a view, get it among my followed views and unfollow it`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView, basicSimpleLolView.copy(id = "2"))
+            val id = basicSimpleWowView.id
+
+            assertEquals(Either.Right(Unit), controller.followView("sanxei", id, followViews))
+            assertEquals(
+                Either.Right(null to listOf(basicSimpleWowView)),
+                controller.getViews("sanxei", followViews, followedViews)
+            )
+
+            assertEquals(Either.Right(Unit), controller.unfollowView("sanxei", id, followViews))
+            assertEquals(
+                Either.Right(null to listOf()),
+                controller.getViews("sanxei", followViews, followedViews)
+            )
+        }
+    }
+
+    @Test
+    fun `followed views are only the followed ones even for someone who can get any view`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView)
+
+            assertEquals(
+                Either.Right(ViewMetadata(0) to listOf()),
+                controller.getViews(
+                    "sanxei",
+                    followViews + Activities.getAnyViews,
+                    followedViews.copy(includeMetadata = true)
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `following, unfollowing and getting the followed views need the follow views activity`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView)
+            val forbidden = Either.Left(NotEnoughPermissions("sanxei"))
+            val otherActivities = setOf(Activities.getAnyViews, Activities.getOwnViews, Activities.editAnyView)
+
+            assertEquals(forbidden, controller.followView("sanxei", basicSimpleWowView.id, otherActivities))
+            assertEquals(forbidden, controller.unfollowView("sanxei", basicSimpleWowView.id, otherActivities))
+            assertEquals(forbidden, controller.getViews("sanxei", otherActivities, followedViews))
+        }
+    }
+
+    @Test
+    fun `following, unfollowing and getting the followed views need a user`() {
+        runBlocking {
+            val controller = controllerWithFollower(basicSimpleWowView)
+            val unauthorized = Either.Left(NotAuthorized)
+
+            assertEquals(unauthorized, controller.followView(null, basicSimpleWowView.id, followViews))
+            assertEquals(unauthorized, controller.unfollowView(null, basicSimpleWowView.id, followViews))
+            assertEquals(unauthorized, controller.getViews(null, followViews, followedViews))
         }
     }
 }

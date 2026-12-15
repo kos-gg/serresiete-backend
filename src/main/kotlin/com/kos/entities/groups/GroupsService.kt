@@ -54,5 +54,7 @@ class GroupsService(
 
     suspend fun trackingViewId(group: Group, game: Game): String? = groupsRepository.trackingViewId(group, game)
 
+    suspend fun getGroup(viewId: String): Group? = groupsRepository.getGroup(viewId)
+
     private fun groupSource(game: Game): GroupSource = checkNotNull(sources[game]) { "$game has no groups" }
 }

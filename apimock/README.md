@@ -53,8 +53,8 @@ Two fixed tokens skip the login: `mock-access-token` (as `weewee`) and `mock-ser
 Each role's activities come from the backend's prod migrations (`resources/seed/roles.json`). After adding a
 migration that changes activities, roles or subscriptions, regenerate the file with `npm run sync-roles`.
 
-The role limits are the backend's: a `USER` can have 2 views per game with 10 entities each, an `ADMIN` has no
-limits and a `SERVICE` can't create views.
+The role limits are the backend's: a `USER` can have 2 views per game with 10 entities each and follow 10 views per
+game, an `ADMIN` has no limits and a `SERVICE` can't create or follow views.
 
 ## Seed data
 
@@ -98,6 +98,8 @@ WoW Classic has several modes: `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
   (`400 TOO_MANY_VIEWS`); an owner trying again gets `409 ALREADY_VIEW_OWNER` with the view id in `detail`, checked
   before the maximum. Guilds match case-insensitively by name, realm and region (WoW Forever: name and region; WoW
   Classic: also by mode).
+- `GET /views/{id}/data` and `/cached-data` answer `group`: the guild the view tracks, as in
+  `/entities/groups/exists`, or `null`. It has what `POST /views` needs to join the view from its link.
 - `DELETE` of a guild view by one of its owners leaves it (`VIEW_OWNER_TO_BE_LEFT`); the last owner to leave deletes
   it and frees the guild. Someone with `delete any view` who isn't an owner deletes it for everyone.
 - Guild views can't be edited, not even by admins: `PUT`, and `PATCH` with `name` or `entities`, answer
@@ -106,6 +108,17 @@ WoW Classic has several modes: `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
   `realm` and a classic `mode` (`ANNIVERSARY`, `ERA` or `ERA_HARDCORE`); WoW and WoW Forever guilds take no `mode`.
 - `POST /entities/groups/exists` is the same check with `game` required, answering `{ "group": ..., "viewId": ... }`. It
   replaces `/entities/exists/guild`, which is **deprecated** and stays until the frontend moves.
+
+## Followed views
+
+- `PUT /views/{id}/follow` and `DELETE /views/{id}/follow` answer `204` with no body, and are done when they answer:
+  there's no operation to poll. Following a view again also answers `204`; unfollowing one that isn't followed, or no
+  longer exists, answers `404 VIEW_NOT_FOLLOWED`.
+- Following answers `404 NOT_FOUND`, `400 GUILD_VIEW_NOT_FOLLOWABLE`, `400 VIEW_NOT_PUBLISHED`,
+  `409 ALREADY_VIEW_OWNER` or `400 TOO_MANY_FOLLOWED_VIEWS`, checked in that order.
+- `GET /views?followed=true` lists the views the user follows, also for an `ADMIN`. A view isn't listed while it's
+  unpublished, and its followers lose it when it's deleted.
+- In the seed, `eric` follows `4aec2617-…`.
 
 ## Simulating failures
 
@@ -133,6 +146,8 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | GET | `/views/{id}/data`, `/views/{id}/cached-data` | `get view data`, `get view cached data` |
 | POST | `/views` | `create a view` (+ `feature view` to create it featured) |
 | PUT, PATCH | `/views/{id}` | `edit any view` or `edit own view` (+ `feature view` to change `featured`) |
+| GET | `/views?followed=true&...` | `follow views` |
+| PUT, DELETE | `/views/{id}/follow` | `follow views` |
 | DELETE | `/views/{id}` | `delete any view` or `delete own view` |
 | GET | `/operations/{id}` | `get any operation status`, or `get operation status` for your own |
 | GET | `/operations?owner=&aggregateRoot=&operationId=&page=&limit=&include=metadata` | `get operations` |
