@@ -100,14 +100,27 @@ WoW Classic has several modes: `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
   Classic: also by mode).
 - `GET /views/{id}/data` and `/cached-data` answer `group`: the guild the view tracks, as in
   `/entities/groups/exists`, or `null`. It has what `POST /views` needs to join the view from its link.
-- `DELETE` of a guild view by one of its owners leaves it (`VIEW_OWNER_TO_BE_LEFT`); the last owner to leave deletes
-  it and frees the guild. Someone with `delete any view` who isn't an owner deletes it for everyone.
+- `DELETE` of a guild view by one of its owners leaves it, as for any view (see Invitations); the last owner to leave
+  also frees the guild.
 - Guild views can't be edited, not even by admins: `PUT`, and `PATCH` with `name` or `entities`, answer
   `400 GUILD_VIEW_NOT_EDITABLE`. `PATCH` can still change `published` (to `true`) and `featured`.
 - `/entities/exists/guild` answers `viewId`: the id of the view tracking the guild, or `null`. WoW Classic guilds need
   `realm` and a classic `mode` (`ANNIVERSARY`, `ERA` or `ERA_HARDCORE`); WoW and WoW Forever guilds take no `mode`.
 - `POST /entities/groups/exists` is the same check with `game` required, answering `{ "group": ..., "viewId": ... }`. It
   replaces `/entities/exists/guild`, which is **deprecated** and stays until the frontend moves.
+
+## Invitations
+
+- `POST /views/{id}/invitations` (no body) by an owner answers `{ "token": "...", "expiresAt": "..." }`. The token
+  lasts an hour and works once. It answers `404 NOT_FOUND`, `403 FORBIDDEN` (not an owner, also for admins),
+  `400 GUILD_VIEW_NOT_INVITABLE` or `400 VIEW_NOT_PUBLISHED`, checked in that order.
+- `POST /views/{id}/owners` with `{ "token": "..." }` answers the same `Operation` as joining a guild view
+  (`VIEW_OWNER_TO_BE_JOINED`, `resourceId` the view). It answers `404 INVITATION_NOT_VALID` (expired, used, unknown or
+  of another view), `409 ALREADY_VIEW_OWNER` or `400 TOO_MANY_VIEWS`, checked in that order; the last two don't use up
+  the invitation. The join events carry `invitedBy`, and the user stops following the view.
+- `DELETE` of a view by one of its owners leaves it (`VIEW_OWNER_TO_BE_LEFT`), and their pending invitations stop
+  working; the last owner to leave deletes it. Someone with `delete any view` who isn't an owner deletes it for
+  everyone (`VIEW_TO_BE_DELETED`).
 
 ## Followed views
 
@@ -146,6 +159,8 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | GET | `/views/{id}/data`, `/views/{id}/cached-data` | `get view data`, `get view cached data` |
 | POST | `/views` | `create a view` (+ `feature view` to create it featured) |
 | PUT, PATCH | `/views/{id}` | `edit any view` or `edit own view` (+ `feature view` to change `featured`) |
+| POST | `/views/{id}/invitations` | `edit own view`, being an owner |
+| POST | `/views/{id}/owners` | `create a view` |
 | GET | `/views?followed=true&...` | `follow views` |
 | PUT, DELETE | `/views/{id}/follow` | `follow views` |
 | DELETE | `/views/{id}` | `delete any view` or `delete own view` |

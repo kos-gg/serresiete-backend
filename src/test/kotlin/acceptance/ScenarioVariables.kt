@@ -8,6 +8,7 @@ class ScenarioVariables {
     var refreshToken: String? = null
     var operationId: String? = null
     var viewId: String? = null
+    var invitationToken: String? = null
     var game: Game? = null
     lateinit var response: HttpResponse
 }

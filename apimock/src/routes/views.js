@@ -127,6 +127,24 @@ module.exports = (store) => {
   // ViewToBeDeletedEvent / ViewDeletedEvent: the view's owners when it was deleted.
   const deletedViewData = (v) => ({ id: v.id, name: v.name, owners: v.owners, ...viewEventData(v) });
 
+  // ViewOwnerToBeJoinedEvent: who invited the user is left out when they joined a guild view.
+  const joinView = (viewId, owner, invitedBy) => {
+    const data = invitedBy ? { id: viewId, owner, invitedBy } : { id: viewId, owner };
+    return startOperation(store, {
+      type: 'viewOwnerToBeJoined',
+      data,
+      aggregateRoot: `/views/${viewId}`,
+      owner,
+      resourceId: viewId,
+      apply: () => {
+        const view = existingView(viewId);
+        if (!view.owners.includes(owner)) view.owners = [...view.owners, owner];
+        view.followers = view.followers.filter((f) => f !== owner);
+        return ['viewOwnerJoined', data];
+      },
+    });
+  };
+
   const syncView = (viewId) => {
     const view = store.views.get(viewId);
     if (view) {
@@ -216,20 +234,7 @@ module.exports = (store) => {
     ensureMaxViews(owner, request.game);
 
     // Joining a guild's view: the user becomes one more of its owners.
-    if (trackingView) {
-      return res.json(startOperation(store, {
-        type: 'viewOwnerToBeJoined',
-        data: { id: trackingView.id, owner },
-        aggregateRoot: `/views/${trackingView.id}`,
-        owner,
-        resourceId: trackingView.id,
-        apply: () => {
-          const view = existingView(trackingView.id);
-          if (!view.owners.includes(owner)) view.owners = [...view.owners, owner];
-          return ['viewOwnerJoined', { id: view.id, owner }];
-        },
-      }));
-    }
+    if (trackingView) return res.json(joinView(trackingView.id, owner));
 
     const viewId = crypto.randomUUID();
     const extraArguments = request.game === 'WOW_CLASSIC'
@@ -250,6 +255,7 @@ module.exports = (store) => {
           name: request.name,
           owners: [owner],
           followers: [],
+          invitations: [],
           published: request.published,
           featured: request.featured,
           game: request.game,
@@ -339,8 +345,8 @@ module.exports = (store) => {
     const allowed = (isOwner(req, view) && can(req, A.deleteOwnView)) || can(req, A.deleteAnyView);
     if (!allowed) throw Problems.forbidden();
     const owner = req.user.name;
-    // An owner deleting a guild view leaves it; the view is deleted when its last owner leaves.
-    if (isGuildView(view) && isOwner(req, view)) {
+    // An owner deleting a view leaves it; the view is deleted when its last owner leaves.
+    if (isOwner(req, view)) {
       return res.json(startOperation(store, {
         type: 'viewOwnerToBeLeft',
         data: { id: view.id, owner },
@@ -351,6 +357,7 @@ module.exports = (store) => {
           const remainingOwners = current.owners.filter((o) => o !== owner);
           if (remainingOwners.length > 0) {
             current.owners = remainingOwners;
+            current.invitations = current.invitations.filter((i) => i.createdBy !== owner);
             return ['viewOwnerLeft', { id: current.id, owner }];
           }
           store.views.delete(current.id);
@@ -369,6 +376,43 @@ module.exports = (store) => {
         return ['viewDeleted', deletedViewData(view)];
       },
     }));
+  });
+
+  // --- Invitations (ViewsService.invite / acceptInvitation) ----------------------------------------
+
+  const INVITATION_MS = 60 * 60 * 1000;
+  const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+  const usableInvitation = (view, hash) =>
+    view?.invitations.find((i) => i.hash === hash && i.expiresAt > new Date());
+
+  router.post('/views/:id/invitations', (req, res) => {
+    ensure(req, A.editOwnView);
+    const view = getView(req.params.id);
+    if (!isOwner(req, view)) throw Problems.forbidden();
+    if (isGuildView(view)) throw Problems.guildViewNotInvitable();
+    if (!view.published) throw Problems.notPublished();
+    const now = new Date();
+    const token = crypto.randomBytes(32).toString('base64url');
+    const expiresAt = new Date(now.getTime() + INVITATION_MS);
+    view.invitations = [
+      ...view.invitations.filter((i) => i.expiresAt > now),
+      { hash: hashToken(token), createdBy: req.user.name, expiresAt },
+    ];
+    res.json({ token, expiresAt: expiresAt.toISOString() });
+  });
+
+  // The invitation is used only once the other checks pass, so a rejected attempt doesn't waste it.
+  router.post('/views/:id/owners', (req, res) => {
+    const { token } = receive(req, schemas.acceptInvitationRequest);
+    ensure(req, A.createViews);
+    const guest = req.user.name;
+    const view = store.views.get(req.params.id);
+    const invitation = usableInvitation(view, hashToken(token));
+    if (!invitation) throw Problems.invitationNotValid();
+    if (isOwner(req, view)) throw Problems.alreadyViewOwner(view.id);
+    ensureMaxViews(guest, view.game);
+    view.invitations = view.invitations.filter((i) => i !== invitation);
+    res.json(joinView(view.id, guest, invitation.createdBy));
   });
 
   // Unlike the other writes these aren't operations: they are done when they answer.
