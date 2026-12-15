@@ -1387,7 +1387,7 @@ test('unknown routes answer 404 with no body', async () => {
 
 const invite = (token, viewId) => call('POST', `/views/${viewId}/invitations`, { token });
 const accept = (token, viewId, invitationToken) =>
-  call('POST', `/views/${viewId}/owners`, { token, body: { token: invitationToken } });
+  call('POST', `/views/${viewId}/invitations/accept`, { token, body: { token: invitationToken } });
 
 test('an invited user becomes one more owner, stops following the view and the join keeps who invited them', async () => {
   const kakoshi = await login('kakoshi');
@@ -1426,7 +1426,7 @@ test('an invitation is not wasted by an owner opening it nor by a request withou
   const { token } = (await invite(weewee, 'lol-view')).body;
 
   problem(await accept(weewee, 'lol-view', token), 409, 'ALREADY_VIEW_OWNER');
-  problem(await call('POST', '/views/lol-view/owners', { token: eric, body: {} }), 400, 'BAD_REQUEST');
+  problem(await call('POST', '/views/lol-view/invitations/accept', { token: eric, body: {} }), 400, 'BAD_REQUEST');
   problem(await accept(eric, 'wow-classic-view', token), 404, 'INVITATION_NOT_VALID');
   problem(await accept(eric, 'lol-view', 'unknown'), 404, 'INVITATION_NOT_VALID');
 

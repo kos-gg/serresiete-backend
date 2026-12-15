@@ -8,10 +8,10 @@
   The token lasts an hour and works once. Only published views that aren't of a guild can be shared this way;
   otherwise it answers `400 VIEW_NOT_PUBLISHED` or `400 GUILD_VIEW_NOT_INVITABLE`. The pending invitations of an owner
   stop working when they leave the view.
-- **Accept an invitation**: `POST /api/views/{id}/owners` with `{ "token": "..." }` adds the user as one more owner of
-  the view and answers the same `Operation` as joining a guild view. The view counts towards the user's maximum number
-  of views. It answers `404 INVITATION_NOT_VALID` (expired, already used or unknown), `409 ALREADY_VIEW_OWNER` or
-  `400 TOO_MANY_VIEWS`; the last two don't use up the invitation.
+- **Accept an invitation**: `POST /api/views/{id}/invitations/accept` with `{ "token": "..." }` adds the user as one
+  more owner of the view and answers the same `Operation` as joining a guild view. The view counts towards the user's
+  maximum number of views. It answers `404 INVITATION_NOT_VALID` (expired, already used or unknown),
+  `409 ALREADY_VIEW_OWNER` or `400 TOO_MANY_VIEWS`; the last two don't use up the invitation.
 - **`invitedBy` in the join events**: `viewOwnerToBeJoined` and `viewOwnerJoined` carry who invited the user. It's
   left out when they joined a guild view.
 

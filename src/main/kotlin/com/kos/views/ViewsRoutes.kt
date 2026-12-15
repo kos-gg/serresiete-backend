@@ -153,7 +153,7 @@ fun Route.viewsRouting(
                     call.respond(OK, it)
                 })
             }
-            post("/{id}/owners") {
+            post("/{id}/invitations/accept") {
                 val userWithActivities = call.principal<UserWithActivities>()
                 viewsController.acceptInvitation(
                     userWithActivities?.name,

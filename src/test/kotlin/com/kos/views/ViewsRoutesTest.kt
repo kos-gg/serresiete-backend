@@ -324,7 +324,7 @@ class ViewsRoutesTest {
         coEvery { viewsController.acceptInvitation("user", "42", "the-token", activities) } returns
                 Either.Right(Operation("operation-id", EventType.VIEW_OWNER_TO_BE_JOINED, "42"))
 
-        val response = client.post("/api/views/42/owners") {
+        val response = client.post("/api/views/42/invitations/accept") {
             bearerAuth(token)
             contentType(ContentType.Application.Json)
             setBody("""{"token":"the-token"}""")
@@ -339,7 +339,7 @@ class ViewsRoutesTest {
         coEvery { viewsController.acceptInvitation("user", "42", "the-token", activities) } returns
                 Either.Left(InvitationNotValid)
 
-        val response = client.post("/api/views/42/owners") {
+        val response = client.post("/api/views/42/invitations/accept") {
             bearerAuth(token)
             contentType(ContentType.Application.Json)
             setBody("""{"token":"the-token"}""")
@@ -351,7 +351,7 @@ class ViewsRoutesTest {
 
     @Test
     fun `accepting an invitation without its token is a bad request`() = withViewsRoutes {
-        val response = client.post("/api/views/42/owners") {
+        val response = client.post("/api/views/42/invitations/accept") {
             bearerAuth(token)
             contentType(ContentType.Application.Json)
             setBody("{}")
@@ -363,6 +363,6 @@ class ViewsRoutesTest {
     @Test
     fun `inviting and accepting without token are unauthorized`() = withViewsRoutes {
         assertEquals(HttpStatusCode.Unauthorized, client.post("/api/views/42/invitations").status)
-        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/views/42/owners").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/views/42/invitations/accept").status)
     }
 }

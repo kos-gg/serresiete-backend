@@ -114,7 +114,7 @@ WoW Classic has several modes: `ANNIVERSARY`, `ERA` and `ERA_HARDCORE`.
 - `POST /views/{id}/invitations` (no body) by an owner answers `{ "token": "...", "expiresAt": "..." }`. The token
   lasts an hour and works once. It answers `404 NOT_FOUND`, `403 FORBIDDEN` (not an owner, also for admins),
   `400 GUILD_VIEW_NOT_INVITABLE` or `400 VIEW_NOT_PUBLISHED`, checked in that order.
-- `POST /views/{id}/owners` with `{ "token": "..." }` answers the same `Operation` as joining a guild view
+- `POST /views/{id}/invitations/accept` with `{ "token": "..." }` answers the same `Operation` as joining a guild view
   (`VIEW_OWNER_TO_BE_JOINED`, `resourceId` the view). It answers `404 INVITATION_NOT_VALID` (expired, used, unknown or
   of another view), `409 ALREADY_VIEW_OWNER` or `400 TOO_MANY_VIEWS`, checked in that order; the last two don't use up
   the invitation. The join events carry `invitedBy`, and the user stops following the view.
@@ -160,7 +160,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | POST | `/views` | `create a view` (+ `feature view` to create it featured) |
 | PUT, PATCH | `/views/{id}` | `edit any view` or `edit own view` (+ `feature view` to change `featured`) |
 | POST | `/views/{id}/invitations` | `edit own view`, being an owner |
-| POST | `/views/{id}/owners` | `create a view` |
+| POST | `/views/{id}/invitations/accept` | `create a view` |
 | GET | `/views?followed=true&...` | `follow views` |
 | PUT, DELETE | `/views/{id}/follow` | `follow views` |
 | DELETE | `/views/{id}` | `delete any view` or `delete own view` |

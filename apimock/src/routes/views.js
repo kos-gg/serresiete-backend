@@ -402,7 +402,7 @@ module.exports = (store) => {
   });
 
   // The invitation is used only once the other checks pass, so a rejected attempt doesn't waste it.
-  router.post('/views/:id/owners', (req, res) => {
+  router.post('/views/:id/invitations/accept', (req, res) => {
     const { token } = receive(req, schemas.acceptInvitationRequest);
     ensure(req, A.createViews);
     const guest = req.user.name;

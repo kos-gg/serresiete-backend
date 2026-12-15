@@ -396,7 +396,7 @@ class ViewsSteps(private val scenarioVariables: ScenarioVariables) {
     @When("they accept the invitation")
     fun acceptInvitation() {
         scenarioVariables.response = runBlocking {
-            client.post("/api/views/${scenarioVariables.viewId}/owners") {
+            client.post("/api/views/${scenarioVariables.viewId}/invitations/accept") {
                 contentType(ContentType.Application.Json)
                 scenarioVariables.token?.let { bearerAuth(it) }
                 setBody(AcceptInvitationRequest(scenarioVariables.invitationToken!!))
