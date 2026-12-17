@@ -31,6 +31,7 @@ import com.kos.entities.EntitiesTestHelper.basicWowRequest2
 import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
 import com.kos.entities.EntitiesTestHelper.lolEntityRequest
 import com.kos.entities.EntityResolverProvider
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.withAlias
 import com.kos.entities.groups.GroupsService
@@ -48,6 +49,7 @@ import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wowclassic.WowClassicEntityResolver
 import com.kos.views.ViewsTestHelper.basicSimpleGameViews
 import com.kos.views.ViewsTestHelper.basicSimpleLolView
+import com.kos.views.ViewsTestHelper.basicSimpleWowClassicView
 import com.kos.views.ViewsTestHelper.basicSimpleWowView
 import com.kos.views.ViewsTestHelper.owner
 import com.kos.views.repository.ViewsInMemoryRepository
@@ -478,12 +480,36 @@ class ViewsControllerTest {
                 listOf(),
                 GroupsState(listOf(Triple(guild, guildView.id, Game.WOW)))
             )
-            val expected = Either.Right(ViewData(guildView.name, guild, listOf()))
+            val expected = Either.Right(ViewData(guildView.name, guild, listOf(), guildView.extraArguments))
 
             assertEquals(expected, controller.getViewData("someone", guildView.id, setOf(Activities.getViewData)))
             assertEquals(
                 expected,
                 controller.getViewCachedData("someone", guildView.id, setOf(Activities.getViewCachedData))
+            )
+        }
+    }
+
+    @Test
+    fun `the data and the cached data of a wow classic view say which mode it is of`() {
+        runBlocking {
+            val hardcoreView = basicSimpleWowClassicView.copy(
+                extraArguments = WowClassicExtraArguments(WowClassicMode.ERA_HARDCORE)
+            )
+            val controller = createController(
+                emptyCredentialsState,
+                ViewsState(listOf(hardcoreView), listOf()),
+                EntitiesState(listOf(), listOf(), listOf()),
+                listOf()
+            )
+            val expected = Either.Right(
+                ViewData(hardcoreView.name, null, listOf(), WowClassicExtraArguments(WowClassicMode.ERA_HARDCORE))
+            )
+
+            assertEquals(expected, controller.getViewData("someone", hardcoreView.id, setOf(Activities.getViewData)))
+            assertEquals(
+                expected,
+                controller.getViewCachedData("someone", hardcoreView.id, setOf(Activities.getViewCachedData))
             )
         }
     }

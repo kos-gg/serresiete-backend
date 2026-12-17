@@ -1,5 +1,13 @@
 # Changelog
 
+## [10.1.0] - 18-12-2026
+
+### Added
+
+- **The mode of a view in its data**: `GET /api/views/{id}/data` and `GET /api/views/{id}/cached-data` carry the
+  view's `extraArguments`, as `GET /api/views` does, so whoever can see a WoW Classic view knows whether it is of Era
+  or Hardcore without being one of its owners. It's left out for views that have none.
+
 ## [10.0.0] - 17-12-2026
 
 ### Changed (breaking — requires frontend update)

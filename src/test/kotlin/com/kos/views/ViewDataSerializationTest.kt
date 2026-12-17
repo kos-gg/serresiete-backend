@@ -51,4 +51,12 @@ class ViewDataSerializationTest {
             json.encodeToString(ViewData("view", WowForeverGuild("tsalab", "eu", 1), listOf()))
         )
     }
+
+    @Test
+    fun `view data of a wow classic view says which mode it is of`() {
+        assertEquals(
+            """{"viewName":"view","group":null,"data":[],"extraArguments":{"type":"wow_classic","mode":"ERA_HARDCORE"}}""",
+            json.encodeToString(ViewData("view", null, listOf(), WowClassicExtraArguments(WowClassicMode.ERA_HARDCORE)))
+        )
+    }
 }
