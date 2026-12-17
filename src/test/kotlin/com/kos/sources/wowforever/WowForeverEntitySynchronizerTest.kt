@@ -12,6 +12,7 @@ import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesTestHelper.basicWowForeverEntity
 import com.kos.entities.ThirdPartyCallFailed
 import com.kos.entities.domain.WowForeverEntity
+import com.kos.sources.wowforever.WowForeverTestHelper.activeGroup
 import com.kos.sources.wowforever.WowForeverTestHelper.arms
 import com.kos.sources.wowforever.WowForeverTestHelper.belt
 import com.kos.sources.wowforever.WowForeverTestHelper.boots
@@ -23,6 +24,7 @@ import com.kos.sources.wowforever.WowForeverTestHelper.foreverPvp
 import com.kos.sources.wowforever.WowForeverTestHelper.foreverStats
 import com.kos.sources.wowforever.WowForeverTestHelper.heroicStrike
 import com.kos.sources.wowforever.WowForeverTestHelper.heroicStrikeIcon
+import com.kos.sources.wowforever.WowForeverTestHelper.inactiveGroup
 import com.kos.sources.wowforever.WowForeverTestHelper.noProfessions
 import com.kos.sources.wowforever.WowForeverTestHelper.rend
 import com.kos.sources.wowforever.itemlevels.WowForeverItemLevel
@@ -114,7 +116,7 @@ class WowForeverEntitySynchronizerTest {
     }
 
     private suspend fun givenSpecializations(
-        result: Either<TimeoutError, List<WowForeverSpecialization>>,
+        result: Either<TimeoutError, List<WowForeverTalentGroup>>,
         entity: WowForeverEntity = basicWowForeverEntity
     ) {
         `when`(blizzardClient.getForeverSpecializations(entity.region, entity.name, entity.surname)).thenReturn(result)
@@ -266,7 +268,7 @@ class WowForeverEntitySynchronizerTest {
     @Test
     fun `a character without item levels that has not logged out since the last sync keeps its cached item levels`() {
         runBlocking {
-            givenPreviousData(foreverData.copy(averageItemLevel = 25, equippedItemLevel = 22))
+            givenPreviousData(foreverData.copy(averageItemLevel = 25, equippedItemLevel = 22, talentGroups = listOf()))
             givenProfile()
             `when`(blizzardClient.getForeverProfile("eu", basicWowForeverEntity.name, basicWowForeverEntity.surname))
                 .thenReturn(Either.Right(characterWithoutItemLevel))
@@ -293,7 +295,7 @@ class WowForeverEntitySynchronizerTest {
             assertEquals(
                 foreverData.copy(
                     items = listOf(boots.toWowItem(bootsIcon), belt.toWowItem(beltIcon)),
-                    talents = listOf()
+                    talentGroups = listOf()
                 ),
                 cachedData()
             )
@@ -361,7 +363,7 @@ class WowForeverEntitySynchronizerTest {
             val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
 
             assertEquals(listOf(), errors)
-            assertEquals(foreverData.copy(talents = listOf()), cachedData())
+            assertEquals(foreverData.copy(talentGroups = listOf()), cachedData())
         }
     }
 
@@ -371,15 +373,15 @@ class WowForeverEntitySynchronizerTest {
             val storedHeroicStrike = WowForeverMedia(SPELL, heroicStrike.spellId, heroicStrikeIcon)
             mediaRepository.withState(listOf(storedHeroicStrike))
             givenProfile()
-            givenSpecializations(Either.Right(listOf(arms(heroicStrike, rend))))
+            givenSpecializations(Either.Right(listOf(activeGroup(arms(heroicStrike, rend)))))
             `when`(blizzardClient.getForeverSpellMedia("eu", rend.spellId)).thenReturn(Either.Right(rendIcon))
 
             val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
 
             assertEquals(listOf(), errors)
             assertEquals(
-                listOf(arms(heroicStrike.copy(icon = heroicStrikeIcon), rend.copy(icon = rendIcon))),
-                cachedData().talents
+                listOf(activeGroup(arms(heroicStrike.copy(icon = heroicStrikeIcon), rend.copy(icon = rendIcon)))),
+                cachedData().talentGroups
             )
             verify(blizzardClient, never()).getForeverSpellMedia("eu", heroicStrike.spellId)
             assertEquals(
@@ -390,19 +392,56 @@ class WowForeverEntitySynchronizerTest {
     }
 
     @Test
+    fun `caches every talent group and fills the icons of the inactive one too`() {
+        runBlocking {
+            givenProfile()
+            givenSpecializations(
+                Either.Right(listOf(activeGroup(arms(heroicStrike)), inactiveGroup(arms(rend))))
+            )
+            `when`(blizzardClient.getForeverSpellMedia("eu", heroicStrike.spellId))
+                .thenReturn(Either.Right(heroicStrikeIcon))
+            `when`(blizzardClient.getForeverSpellMedia("eu", rend.spellId)).thenReturn(Either.Right(rendIcon))
+
+            synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            assertEquals(
+                listOf(
+                    activeGroup(arms(heroicStrike.copy(icon = heroicStrikeIcon))),
+                    inactiveGroup(arms(rend.copy(icon = rendIcon)))
+                ),
+                cachedData().talentGroups
+            )
+        }
+    }
+
+    @Test
+    fun `a character that has not logged out but whose cache has no talent groups fetches its details`() {
+        runBlocking {
+            givenPreviousData(foreverData.copy(talentGroups = null))
+            givenProfile()
+            givenSpecializations(Either.Right(listOf(activeGroup(arms(rend)))))
+            `when`(blizzardClient.getForeverSpellMedia("eu", rend.spellId)).thenReturn(Either.Right(rendIcon))
+
+            synchronizer.synchronize(listOf(basicWowForeverEntity))
+
+            assertEquals(listOf(activeGroup(arms(rend.copy(icon = rendIcon)))), cachedData().talentGroups)
+        }
+    }
+
+    @Test
     fun `a talent shared by several characters of the same sync is fetched only once`() {
         runBlocking {
             givenProfile()
             givenProfile(otherEntity)
-            givenSpecializations(Either.Right(listOf(arms(rend))))
-            givenSpecializations(Either.Right(listOf(arms(rend))), otherEntity)
+            givenSpecializations(Either.Right(listOf(activeGroup(arms(rend)))))
+            givenSpecializations(Either.Right(listOf(activeGroup(arms(rend)))), otherEntity)
             `when`(blizzardClient.getForeverSpellMedia("eu", rend.spellId)).thenReturn(Either.Right(rendIcon))
 
             synchronizer.synchronize(listOf(basicWowForeverEntity, otherEntity))
 
             verify(blizzardClient, times(1)).getForeverSpellMedia("eu", rend.spellId)
-            assertEquals(listOf(arms(rend.copy(icon = rendIcon))), cachedData().talents)
-            assertEquals(listOf(arms(rend.copy(icon = rendIcon))), cachedData(otherEntity.id).talents)
+            assertEquals(listOf(activeGroup(arms(rend.copy(icon = rendIcon)))), cachedData().talentGroups)
+            assertEquals(listOf(activeGroup(arms(rend.copy(icon = rendIcon)))), cachedData(otherEntity.id).talentGroups)
         }
     }
 
@@ -412,21 +451,21 @@ class WowForeverEntitySynchronizerTest {
             val sameIdSpell = rend.copy(spellId = belt.details.id)
             givenProfile()
             givenEquipment(Either.Right(listOf(belt)))
-            givenSpecializations(Either.Right(listOf(arms(sameIdSpell))))
+            givenSpecializations(Either.Right(listOf(activeGroup(arms(sameIdSpell)))))
             `when`(blizzardClient.getForeverItemMedia("eu", belt.details.id)).thenReturn(Either.Right(beltIcon))
             `when`(blizzardClient.getForeverSpellMedia("eu", belt.details.id)).thenReturn(Either.Right(rendIcon))
 
             synchronizer.synchronize(listOf(basicWowForeverEntity))
 
             assertEquals(listOf(belt.toWowItem(beltIcon)), cachedData().items)
-            assertEquals(listOf(arms(sameIdSpell.copy(icon = rendIcon))), cachedData().talents)
+            assertEquals(listOf(activeGroup(arms(sameIdSpell.copy(icon = rendIcon)))), cachedData().talentGroups)
         }
     }
 
     @Test
     fun `when the specializations could not be fetched the previous talents are kept and their missing icons filled`() {
         runBlocking {
-            givenPreviousData(previousData.copy(talents = listOf(arms(rend))))
+            givenPreviousData(previousData.copy(talentGroups = listOf(activeGroup(arms(rend)))))
             givenProfile()
             givenSpecializations(Either.Left(TimeoutError("timeout")))
             `when`(blizzardClient.getForeverSpellMedia("eu", rend.spellId)).thenReturn(Either.Right(rendIcon))
@@ -434,7 +473,7 @@ class WowForeverEntitySynchronizerTest {
             val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
 
             assertEquals(listOf(), errors)
-            assertEquals(listOf(arms(rend.copy(icon = rendIcon))), cachedData().talents)
+            assertEquals(listOf(activeGroup(arms(rend.copy(icon = rendIcon)))), cachedData().talentGroups)
         }
     }
 
@@ -447,7 +486,7 @@ class WowForeverEntitySynchronizerTest {
             val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
 
             assertEquals(listOf(), errors)
-            assertEquals(null, cachedData().talents)
+            assertEquals(null, cachedData().talentGroups)
         }
     }
 
@@ -591,14 +630,14 @@ class WowForeverEntitySynchronizerTest {
         runBlocking {
             val cachedItems = listOf(boots.toWowItem(bootsIcon))
             mediaRepository.withState(listOf(storedBoots))
-            givenPreviousData(foreverData.copy(items = cachedItems, talents = listOf(), avatar = null))
+            givenPreviousData(foreverData.copy(items = cachedItems, talentGroups = listOf(), avatar = null))
             givenProfile()
 
             val errors = synchronizer.synchronize(listOf(basicWowForeverEntity))
 
             assertEquals(listOf(), errors)
             assertEquals(2, dataCacheRepository.get(basicWowForeverEntity.id).size)
-            assertEquals(foreverData.copy(items = cachedItems, talents = listOf(), avatar = null), cachedData())
+            assertEquals(foreverData.copy(items = cachedItems, talentGroups = listOf(), avatar = null), cachedData())
             verify(blizzardClient, never()).getForeverEquipment(
                 basicWowForeverEntity.region,
                 basicWowForeverEntity.name,
@@ -642,7 +681,7 @@ class WowForeverEntitySynchronizerTest {
 
             synchronizer.synchronize(listOf(basicWowForeverEntity))
 
-            assertEquals(foreverData.copy(items = listOf(belt.toWowItem(beltIcon)), talents = listOf()), cachedData())
+            assertEquals(foreverData.copy(items = listOf(belt.toWowItem(beltIcon)), talentGroups = listOf()), cachedData())
         }
     }
 
@@ -659,7 +698,7 @@ class WowForeverEntitySynchronizerTest {
             givenStatistics(Either.Right(foreverStats))
             synchronizer.synchronize(listOf(basicWowForeverEntity))
 
-            assertEquals(foreverData.copy(items = listOf(), talents = listOf()), cachedData())
+            assertEquals(foreverData.copy(items = listOf(), talentGroups = listOf()), cachedData())
         }
     }
 
@@ -672,7 +711,7 @@ class WowForeverEntitySynchronizerTest {
 
             synchronizer.synchronize(listOf(basicWowForeverEntity))
 
-            assertEquals(foreverData.copy(items = listOf(), talents = listOf(), avatar = null), cachedData())
+            assertEquals(foreverData.copy(items = listOf(), talentGroups = listOf(), avatar = null), cachedData())
         }
     }
 
@@ -727,7 +766,7 @@ class WowForeverEntitySynchronizerTest {
     @Test
     fun `a character that has not logged out since the last sync keeps its cached appearance without fetching it`() {
         runBlocking {
-            givenPreviousData(foreverData.copy(appearance = cachedAppearance))
+            givenPreviousData(foreverData.copy(appearance = cachedAppearance, talentGroups = listOf()))
             givenProfile()
 
             synchronizer.synchronize(listOf(basicWowForeverEntity))

@@ -10,7 +10,7 @@ import com.kos.common.WithLogger
 import com.kos.datacache.domain.WowAppearance
 import com.kos.datacache.domain.WowForeverProfessions
 import com.kos.datacache.domain.WowForeverPvp
-import com.kos.datacache.domain.WowForeverSpecialization
+import com.kos.datacache.domain.WowForeverTalentGroup
 import com.kos.datacache.domain.WowSpecialization
 import com.kos.datacache.domain.WowStats
 import com.kos.entities.domain.*
@@ -146,7 +146,7 @@ class BlizzardHttpClient(
         region: String,
         name: String,
         surname: String
-    ): Either<ClientError, List<WowForeverSpecialization>> {
+    ): Either<ClientError, List<WowForeverTalentGroup>> {
         logger.debug("getForeverSpecializations for $region $name $surname")
         return fetchFromApi<GetWowForeverSpecializationsResponse> {
             client.get(
@@ -157,7 +157,7 @@ class BlizzardHttpClient(
             ) {
                 header(BATTLENET_NAMESPACE, foreverProfileNamespace(region))
             }
-        }.map { it.toActiveForeverSpecializations() }
+        }.map { it.toForeverTalentGroups() }
     }
 
     override suspend fun getForeverSpellMedia(region: String, id: Long): Either<ClientError, String?> {

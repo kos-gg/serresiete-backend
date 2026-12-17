@@ -1,5 +1,14 @@
 # Changelog
 
+## [10.0.0] - 17-12-2026
+
+### Changed (breaking — requires frontend update)
+
+- **Both talent specs of WoW Forever characters**: WoW Forever data answers `talentGroups` instead of `talents`, one
+  `{ "active": true|false, "specializations": [...] }` per spec the character has (Blizzard returns both in the same
+  call, so the sync makes no extra requests). `specializations` has the same shape `talents` had. Characters cached
+  before this version fetch their details again on their next sync, even if they haven't logged in.
+
 ## [9.2.0] - 14-12-2026
 
 ### Added

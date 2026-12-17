@@ -214,15 +214,18 @@ const wowForever = (entity) => {
     ruleset: pick(r, ['PvP', 'PvE']),
     lastLogin: new Date(Date.now() - int(r, 1, 96) * 3600000).toISOString(),
     items: clone(template.items),
-    talents: FOREVER_TREES[characterClass].map((tree) => ({
-      name: tree,
-      points: int(r, 0, Math.max(0, level - 9)),
-      talents: Array.from({ length: int(r, 1, 4) }, (_, i) => ({
-        name: `${tree} Talent ${i + 1}`,
-        spellId: int(r, 10000, 30000),
-        rank: int(r, 1, 5),
-        description: `Improves your ${tree.toLowerCase()} abilities by ${int(r, 1, 10)}%.`,
-        icon: ICON('inv_misc_questionmark'),
+    talentGroups: [true, false].map((active) => ({
+      active,
+      specializations: FOREVER_TREES[characterClass].map((tree) => ({
+        name: tree,
+        points: int(r, 0, Math.max(0, level - 9)),
+        talents: Array.from({ length: int(r, 1, 4) }, (_, i) => ({
+          name: `${tree} Talent ${i + 1}`,
+          spellId: int(r, 10000, 30000),
+          rank: int(r, 1, 5),
+          description: `Improves your ${tree.toLowerCase()} abilities by ${int(r, 1, 10)}%.`,
+          icon: ICON('inv_misc_questionmark'),
+        })),
       })),
     })),
     stats: clone(template.stats),

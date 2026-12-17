@@ -55,7 +55,7 @@ interface BlizzardClient {
         region: String,
         name: String,
         surname: String
-    ): Either<ClientError, List<WowForeverSpecialization>>
+    ): Either<ClientError, List<WowForeverTalentGroup>>
 
     suspend fun getForeverSpellMedia(region: String, id: Long): Either<ClientError, String?>
 

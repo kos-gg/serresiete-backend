@@ -117,14 +117,14 @@ class WowForeverEntitySynchronizer(
         val cachedData = getCachedData(entity.id)
 
         val dataCache = cachedData
-            ?.takeIf { profile.lastLogin.isEqual(it.lastLogin) }
+            ?.takeIf { profile.lastLogin.isEqual(it.lastLogin) && it.talentGroups != null }
             ?.let {
                 profile.toWowForeverData(
                     entity.region,
                     profile.averageItemLevel ?: it.averageItemLevel,
                     profile.equippedItemLevel ?: it.equippedItemLevel,
                     it.items,
-                    it.talents,
+                    it.talentGroups,
                     it.stats,
                     it.avatar,
                     it.pvp,
@@ -139,7 +139,7 @@ class WowForeverEntitySynchronizer(
             json.encodeToString<Data>(
                 dataCache.copy(
                     items = withItemEquipment(entity.region, dataCache.items, iconCache),
-                    talents = withTalents(entity.region, dataCache.talents, iconCache),
+                    talentGroups = withTalents(entity.region, dataCache.talentGroups, iconCache),
                     professions = withProfessions(entity.region, dataCache.professions, iconCache)
                 )
             ),
@@ -165,23 +165,28 @@ class WowForeverEntitySynchronizer(
 
     private suspend fun withTalents(
         region: String,
-        specializations: List<WowForeverSpecialization>?,
+        talentGroups: List<WowForeverTalentGroup>?,
         iconCache: DynamicCache<Either<ClientError, String?>>
-    ): List<WowForeverSpecialization>? =
-        specializations?.let {
+    ): List<WowForeverTalentGroup>? =
+        talentGroups?.let {
             val icons = resolveIcons(
                 WowForeverMediaKind.SPELL,
                 region,
-                it.flatMap { specialization -> specialization.talents }
+                it.flatMap { group -> group.specializations }
+                    .flatMap { specialization -> specialization.talents }
                     .map { talent -> talent.spellId }
                     .toSet(),
                 iconCache
             )
-            it.map { specialization ->
-                specialization.copy(
-                    talents = specialization.talents.map { talent ->
-                        talent.copy(
-                            icon = talent.icon ?: icons[talent.spellId]
+            it.map { group ->
+                group.copy(
+                    specializations = group.specializations.map { specialization ->
+                        specialization.copy(
+                            talents = specialization.talents.map { talent ->
+                                talent.copy(
+                                    icon = talent.icon ?: icons[talent.spellId]
+                                )
+                            }
                         )
                     }
                 )
@@ -255,7 +260,7 @@ class WowForeverEntitySynchronizer(
         itemLevelCache: DynamicCache<Either<ClientError, Int>>
     ): WowForeverData {
         val equipment = getEquipment(entity).map { withItemLevels(it, itemLevelCache) }
-        val specializations = getSpecializations(entity)
+        val talentGroups = getTalentGroups(entity)
         val statistics = getStats(entity)
         val avatar = getAvatar(entity)
         val pvp = getPvp(entity)
@@ -272,7 +277,7 @@ class WowForeverEntitySynchronizer(
             averageIlvl = profile.averageItemLevel ?: equippedItemLevel,
             equippedIlvl = equippedItemLevel,
             items = equipment.getOrNull()?.map { it.toWowItem(null) },
-            talents = specializations.getOrNull(),
+            talentGroups = talentGroups.getOrNull(),
             stats = statistics.getOrNull(),
             avatar = avatar.getOrNull(),
             pvp = pvp.getOrNull(),
@@ -281,7 +286,7 @@ class WowForeverEntitySynchronizer(
         ).orElse(cachedData)
 
         val everyDetailFetched =
-            listOf(equipment, specializations, statistics, avatar, pvp, professions, appearance).all { it.isRight() }
+            listOf(equipment, talentGroups, statistics, avatar, pvp, professions, appearance).all { it.isRight() }
         return if (everyDetailFetched) foreverData
         else foreverData.copy(lastLogin = cachedData?.lastLogin ?: foreverData.lastLogin)
     }
@@ -325,7 +330,7 @@ class WowForeverEntitySynchronizer(
         averageIlvl: Int,
         equippedIlvl: Int,
         items: List<WowItem>?,
-        talents: List<WowForeverSpecialization>?,
+        talentGroups: List<WowForeverTalentGroup>?,
         stats: WowStats?,
         avatar: String?,
         pvp: WowForeverPvp?,
@@ -348,7 +353,7 @@ class WowForeverEntitySynchronizer(
         ruleset = ruleset,
         lastLogin = lastLogin,
         items = items,
-        talents = talents,
+        talentGroups = talentGroups,
         stats = stats,
         avatar = avatar,
         pvp = pvp,
@@ -361,7 +366,7 @@ class WowForeverEntitySynchronizer(
             .missingWhenNotFound()
             .onLeft { logger.warn("Couldn't fetch equipment of wow forever entity ${entity.id}: $it") }
 
-    private suspend fun getSpecializations(entity: WowForeverEntity): Either<ClientError, List<WowForeverSpecialization>?> =
+    private suspend fun getTalentGroups(entity: WowForeverEntity): Either<ClientError, List<WowForeverTalentGroup>?> =
         blizzardClient.getForeverSpecializations(entity.region, entity.name, entity.surname)
             .missingWhenNotFound()
             .onLeft { logger.warn("Couldn't fetch specializations of wow forever entity ${entity.id}: $it") }

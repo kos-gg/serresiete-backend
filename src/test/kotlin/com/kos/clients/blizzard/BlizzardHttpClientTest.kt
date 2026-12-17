@@ -19,6 +19,7 @@ import com.kos.datacache.domain.WowForeverProfession
 import com.kos.datacache.domain.WowForeverProfessions
 import com.kos.datacache.domain.WowForeverPvp
 import com.kos.datacache.domain.WowForeverSpecialization
+import com.kos.datacache.domain.WowForeverTalentGroup
 import com.kos.datacache.domain.WowForeverTalent
 import com.kos.datacache.domain.WowPrice
 import com.kos.datacache.domain.WowResistances
@@ -493,27 +494,50 @@ class BlizzardHttpClientTest {
     }
 
     @Test
-    fun `getForeverSpecializations maps the talents of the active specialization group`() = runBlocking {
+    fun `getForeverSpecializations maps the talents of every specialization group`() = runBlocking {
         givenAValidToken()
 
         val expected = listOf(
-            WowForeverSpecialization(
-                name = "Arms",
-                points = 5,
-                talents = listOf(
-                    WowForeverTalent(
-                        name = "Improved Heroic Strike",
-                        spellId = 12282,
-                        rank = 2,
-                        description = "Reduces the cost of your Heroic Strike ability by 2 Rage.",
-                        icon = null
-                    ),
-                    WowForeverTalent(
-                        name = "Improved Rend",
-                        spellId = 12286,
-                        rank = 3,
-                        description = "Increases the Bleed damage done by your Rend ability by 35%.",
-                        icon = null
+            WowForeverTalentGroup(
+                active = true,
+                specializations = listOf(
+                    WowForeverSpecialization(
+                        name = "Arms",
+                        points = 5,
+                        talents = listOf(
+                            WowForeverTalent(
+                                name = "Improved Heroic Strike",
+                                spellId = 12282,
+                                rank = 2,
+                                description = "Reduces the cost of your Heroic Strike ability by 2 Rage.",
+                                icon = null
+                            ),
+                            WowForeverTalent(
+                                name = "Improved Rend",
+                                spellId = 12286,
+                                rank = 3,
+                                description = "Increases the Bleed damage done by your Rend ability by 35%.",
+                                icon = null
+                            )
+                        )
+                    )
+                )
+            ),
+            WowForeverTalentGroup(
+                active = false,
+                specializations = listOf(
+                    WowForeverSpecialization(
+                        name = "Fury",
+                        points = 1,
+                        talents = listOf(
+                            WowForeverTalent(
+                                name = "Cruelty",
+                                spellId = 12320,
+                                rank = 1,
+                                description = "Increases your chance to get a critical strike with melee weapons by 1%.",
+                                icon = null
+                            )
+                        )
                     )
                 )
             )
