@@ -634,6 +634,17 @@ test('classic and forever characters carry an appearance matching their race, or
   assert.equal(classic.find((c) => c.name === 'Marielle').appearance.raceId, 3);
 });
 
+test('forever characters carry an active and an inactive talent group', async () => {
+  const service = await login('service');
+  const characters = (await call('GET', '/views/9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d/data', { token: service })).body.data;
+  assert.ok(characters.length > 0);
+  for (const { talentGroups, talents } of characters) {
+    assert.equal(talents, undefined);
+    assert.deepEqual(talentGroups.map((g) => g.active), [true, false]);
+    assert.ok(talentGroups.every((g) => Object.keys(g).join() === 'active,specializations' && g.specializations.length > 0));
+  }
+});
+
 // --- Operations ------------------------------------------------------------------------------
 
 test('operations are visible to their owner and to whoever can see any', async () => {

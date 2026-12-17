@@ -33,6 +33,28 @@
           "spent_points": 5
         }
       ]
+    },
+    {
+      "is_active": false,
+      "specializations": [
+        {
+          "specialization": {"key": {"href": "https://eu.api.blizzard.com/data/wow/playable-specialization/27?namespace=static-1.60.1_70399-forever-eu"}, "name": "Fury", "id": 27},
+          "talents": [
+            {
+              "talent": {"name": "Cruelty", "id": 135490},
+              "spell_tooltip": {
+                "spell": {"name": "Cruelty", "id": 12320},
+                "description": "Increases your chance to get a critical strike with melee weapons by 1%.",
+                "cast_time": "Passive",
+                "power_cost": {}
+              },
+              "talent_rank": 1
+            }
+          ],
+          "specialization_name": "Fury",
+          "spent_points": 1
+        }
+      ]
     }
   ]
 }

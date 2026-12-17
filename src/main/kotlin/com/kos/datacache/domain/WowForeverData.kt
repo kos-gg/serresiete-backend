@@ -22,6 +22,12 @@ data class WowForeverSpecialization(
 )
 
 @Serializable
+data class WowForeverTalentGroup(
+    val active: Boolean,
+    val specializations: List<WowForeverSpecialization>
+)
+
+@Serializable
 data class WowForeverPvp(
     val honorableKills: Int,
     val rank: Int
@@ -62,7 +68,7 @@ data class WowForeverData(
     @Serializable(with = OffsetDateTimeSerializer::class)
     val lastLogin: OffsetDateTime,
     val items: List<WowItem>? = null,
-    val talents: List<WowForeverSpecialization>? = null,
+    val talentGroups: List<WowForeverTalentGroup>? = null,
     val stats: WowStats? = null,
     val avatar: String? = null,
     val pvp: WowForeverPvp? = null,
@@ -71,7 +77,7 @@ data class WowForeverData(
 ) : Data {
     fun orElse(cached: WowForeverData?): WowForeverData = copy(
         items = items ?: cached?.items,
-        talents = talents ?: cached?.talents,
+        talentGroups = talentGroups ?: cached?.talentGroups,
         stats = stats ?: cached?.stats,
         avatar = avatar ?: cached?.avatar,
         pvp = pvp ?: cached?.pvp,

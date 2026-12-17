@@ -4,6 +4,7 @@ import com.kos.datacache.domain.WowForeverData
 import com.kos.datacache.domain.WowForeverProfessions
 import com.kos.datacache.domain.WowForeverPvp
 import com.kos.datacache.domain.WowForeverSpecialization
+import com.kos.datacache.domain.WowForeverTalentGroup
 import com.kos.datacache.domain.WowForeverTalent
 import com.kos.datacache.domain.WowPrice
 import com.kos.datacache.domain.WowResistances
@@ -132,6 +133,8 @@ object WowForeverTestHelper {
     )
 
     fun arms(vararg talents: WowForeverTalent) = WowForeverSpecialization("Arms", talents.sumOf { it.rank }, talents.toList())
+    fun activeGroup(vararg specializations: WowForeverSpecialization) = WowForeverTalentGroup(true, specializations.toList())
+    fun inactiveGroup(vararg specializations: WowForeverSpecialization) = WowForeverTalentGroup(false, specializations.toList())
 
     const val heroicStrikeIcon = "https://render.worldofwarcraft.com/forever-eu/icons/56/132282.jpg"
 }

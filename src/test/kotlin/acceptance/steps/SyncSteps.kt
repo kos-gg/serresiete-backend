@@ -95,7 +95,7 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
     @Then("the WOW_FOREVER data cache for {string} {string} {string} has items and talents with icons")
     fun wowForeverCacheHasItemsAndTalentsWithIcons(name: String, surname: String, region: String) {
         val data = newestWowForeverData(name, surname, region)
-        val talents = data.talents.orEmpty().flatMap { it.talents }
+        val talents = data.talentGroups.orEmpty().flatMap { it.specializations }.flatMap { it.talents }
         assertTrue(data.items.orEmpty().isNotEmpty(), "Expected items in data cache of $name")
         assertTrue(talents.isNotEmpty(), "Expected talents in data cache of $name")
         assertTrue(data.items.orEmpty().all { it.icon != null }, "Expected every item to have an icon: ${data.items}")
@@ -131,7 +131,7 @@ class SyncSteps(private val scenarioVariables: acceptance.ScenarioVariables) {
     fun wowForeverMediaStoresIcons(name: String, surname: String, region: String) {
         val data = newestWowForeverData(name, surname, region)
         val items = data.items.orEmpty()
-        val talents = data.talents.orEmpty().flatMap { it.talents }
+        val talents = data.talentGroups.orEmpty().flatMap { it.specializations }.flatMap { it.talents }
         val professions = data.professions?.let { it.primaries + it.secondaries }.orEmpty()
         runBlocking {
             assertEquals(
