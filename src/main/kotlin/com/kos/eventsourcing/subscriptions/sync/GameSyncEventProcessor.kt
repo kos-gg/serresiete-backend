@@ -30,9 +30,8 @@ class GameSyncEventProcessor(
                     game -> {
                         logger.debug("processing event v${eventWithVersion.version}")
                         val resolved = entitiesService.resolveEntities(listOf(payload.request), payload.game)
-                        val inserted = entitiesService.insert(resolved.entities.map { it.first }, payload.game)
-                        val entities = inserted.zip(resolved.entities.map { it.second }) + resolved.existing
-                        val errors = synchronizer.synchronize(entities.map { it.first })
+                        val inserted = entitiesService.insert(resolved.entities.map { it.value }, payload.game)
+                        val errors = synchronizer.synchronize(inserted + resolved.existing.map { it.value })
                         if (errors.isNotEmpty()) {
                             logger.warn("sync completed with non-fatal errors: ${errors.joinToString("; ") { it.error() }}")
                         }

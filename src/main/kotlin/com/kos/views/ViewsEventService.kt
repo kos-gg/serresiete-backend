@@ -3,7 +3,8 @@ package com.kos.views
 import com.kos.common.WithLogger
 import com.kos.entities.EntitiesService
 import com.kos.entities.domain.EntityRequest
-import com.kos.entities.domain.ResolvedEntities
+import com.kos.entities.domain.Resolved
+import com.kos.entities.domain.WithAlias
 import com.kos.entities.groups.Group
 import com.kos.entities.groups.GroupsService
 import com.kos.eventsourcing.events.*
@@ -16,25 +17,23 @@ class ViewsEventService(
     private val groupsService: GroupsService
 ) : WithLogger("ViewsEventService") {
 
+    private data class ViewMembers(
+        val entities: List<entityIdWithAlias>,
+        val unchecked: List<EntityRequest> = emptyList()
+    )
+
     suspend fun createView(viewToBeCreatedEvent: ViewToBeCreatedEvent): ViewCreatedEvent {
         val requested = viewToBeCreatedEvent.entities.inModeOf(viewToBeCreatedEvent.extraArguments)
-        val (resolved, guild) = when (val guildRequest =
-            guildRequestOf(requested, viewToBeCreatedEvent.extraArguments)) {
-            null -> entitiesService.resolveEntities(requested, viewToBeCreatedEvent.game) to null
+        val (members, guild) = when (val guildRequest = guildRequestOf(requested, viewToBeCreatedEvent.extraArguments)) {
+            null -> resolveAndInsert(requested, viewToBeCreatedEvent.game) to null
             else -> resolveGuildMembers(guildRequest, viewToBeCreatedEvent.game)
         }
-
-        val inserted = entitiesService
-            .insert(resolved.entities.map { it.first }, viewToBeCreatedEvent.game)
-
-        val entities = inserted.zip(resolved.entities.map { it.second }) +
-                resolved.existing
 
         val view = viewsRepository.create(
             viewToBeCreatedEvent.id,
             viewToBeCreatedEvent.name,
             viewToBeCreatedEvent.owner,
-            entities.map { it.first.id to it.second },
+            members.entities,
             viewToBeCreatedEvent.game,
             viewToBeCreatedEvent.featured,
             viewToBeCreatedEvent.extraArguments
@@ -44,43 +43,52 @@ class ViewsEventService(
             groupsService.insert(it, view.id, viewToBeCreatedEvent.game)
         }
 
-        return ViewCreatedEvent.fromSimpleView(view, resolved.unchecked)
+        return ViewCreatedEvent.fromSimpleView(view, members.unchecked)
     }
 
-    private fun guildRequestOf(requested: List<EntityRequest>, extraArguments: ViewExtraArguments?): EntityRequest? =
-        requested.firstOrNull()?.takeIf { extraArguments.isGuild }
+    private fun guildRequestOf(
+        requested: List<WithAlias<EntityRequest>>,
+        extraArguments: ViewExtraArguments?
+    ): EntityRequest? =
+        requested.firstOrNull()?.value?.takeIf { extraArguments.isGuild }
 
-    private suspend fun List<EntityRequest>.inModeOfView(viewId: String): List<EntityRequest> =
+    private suspend fun List<WithAlias<EntityRequest>>.inModeOfView(viewId: String): List<WithAlias<EntityRequest>> =
         inModeOf(viewsRepository.get(viewId)?.extraArguments)
 
-    private suspend fun resolveGuildMembers(guildRequest: EntityRequest, game: Game): Pair<ResolvedEntities, Group> {
+    private suspend fun resolveAndInsert(requested: List<WithAlias<EntityRequest>>, game: Game): ViewMembers {
+        val aliases = requested.distinctBy { it.value }.associate { it.value to it.alias }
+        val resolved = entitiesService.resolveEntities(aliases.keys.toList(), game)
+        val inserted = entitiesService.insert(resolved.entities.map { it.value }, game)
+            .zip(resolved.entities) { entity, new -> Resolved(new.request, entity) }
+
+        return ViewMembers(
+            entities = (inserted + resolved.existing).map { it.value.id to aliases[it.request] },
+            unchecked = resolved.unchecked
+        )
+    }
+
+    private suspend fun resolveGuildMembers(guildRequest: EntityRequest, game: Game): Pair<ViewMembers, Group> {
         val resolvedGuild = groupsService.resolve(guildRequest, game)
         groupsService.trackingViewId(resolvedGuild.group, game)?.let { viewId ->
             throw ExpectedFailure("Guild ${resolvedGuild.group.description()} is already tracked by view $viewId")
         }
-        return ResolvedEntities(
-            entities = resolvedGuild.newMembers.map { it to null },
-            existing = resolvedGuild.existing.map { (_, entity) -> entity to null }
-        ) to resolvedGuild.group
+        val members = entitiesService.insert(resolvedGuild.newMembers, game) +
+                resolvedGuild.existing.map { (_, entity) -> entity }
+
+        return ViewMembers(members.map { it.id to null }) to resolvedGuild.group
     }
 
     suspend fun editView(viewToBeEditedEvent: ViewToBeEditedEvent): ViewEditedEvent {
-        val resolved =
-            entitiesService.resolveEntities(
-                viewToBeEditedEvent.entities.inModeOfView(viewToBeEditedEvent.id),
-                viewToBeEditedEvent.game
-            )
+        val members = resolveAndInsert(
+            viewToBeEditedEvent.entities.inModeOfView(viewToBeEditedEvent.id),
+            viewToBeEditedEvent.game
+        )
 
-        val inserted = entitiesService
-            .insert(resolved.entities.map { it.first }, viewToBeEditedEvent.game)
-
-        val entities = inserted.zip(resolved.entities.map { it.second }) +
-                resolved.existing
         val viewModified = viewsRepository.edit(
             viewToBeEditedEvent.id,
             viewToBeEditedEvent.name,
             viewToBeEditedEvent.published,
-            entities.map { it.first.id to it.second },
+            members.entities,
             viewToBeEditedEvent.featured
         )
 
@@ -88,26 +96,19 @@ class ViewsEventService(
             viewToBeEditedEvent.id,
             viewToBeEditedEvent.game,
             viewModified,
-            resolved.unchecked
+            members.unchecked
         )
     }
 
     suspend fun patchView(viewToBePatchedEvent: ViewToBePatchedEvent): ViewPatchedEvent {
-        val resolved = viewToBePatchedEvent.entities?.let {
-            entitiesService.resolveEntities(it.inModeOfView(viewToBePatchedEvent.id), viewToBePatchedEvent.game)
-        }
-        val entitiesToInsert = resolved?.let { resolvedEntities ->
-            val inserted = entitiesService
-                .insert(resolvedEntities.entities.map { it.first }, viewToBePatchedEvent.game)
-
-            inserted.zip(resolvedEntities.entities.map { it.second }) +
-                    resolvedEntities.existing
+        val members = viewToBePatchedEvent.entities?.let {
+            resolveAndInsert(it.inModeOfView(viewToBePatchedEvent.id), viewToBePatchedEvent.game)
         }
         val patchedView = viewsRepository.patch(
             viewToBePatchedEvent.id,
             viewToBePatchedEvent.name,
             viewToBePatchedEvent.published,
-            entitiesToInsert?.map { it.first.id to it.second },
+            members?.entities,
             viewToBePatchedEvent.featured
         )
 
@@ -115,7 +116,7 @@ class ViewsEventService(
             viewToBePatchedEvent.id,
             viewToBePatchedEvent.game,
             patchedView,
-            resolved?.unchecked.orEmpty()
+            members?.unchecked.orEmpty()
         )
     }
 

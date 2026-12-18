@@ -151,6 +151,21 @@ class EntitiesRoutesTest {
     }
 
     @Test
+    fun `exists accepts entities sent with an alias and ignores it`() = withEntitiesRoutes {
+        coEvery {
+            entitiesController.exists("user", activities, listOf(LolEntityRequest("Kako", "EUW")), Game.LOL)
+        } returns Either.Right(EntitiesExistResponse(emptyList(), emptyList(), emptyList()))
+
+        val response = client.post("/api/entities/exists") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"entities":[{"type":"lol","name":"Kako","tag":"EUW","alias":"Kakito"}],"game":"LOL"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+    }
+
+    @Test
     fun `guild exists passes the normalized guild name to the controller`() = withEntitiesRoutes {
         coEvery {
             entitiesController.groupExists("user", activities, "my guild", "eu", "zuljin", Game.WOW)

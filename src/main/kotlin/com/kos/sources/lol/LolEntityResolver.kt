@@ -13,6 +13,7 @@ import com.kos.entities.EntityResolver
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.LolEnrichedEntityRequest
 import com.kos.entities.domain.LolEntityRequest
+import com.kos.entities.domain.Resolved
 import com.kos.entities.domain.ResolvedEntities
 import com.kos.entities.repository.EntitiesRepository
 import com.kos.entities.repository.getCurrentAndNewEntities
@@ -38,29 +39,32 @@ class LolEntityResolver(
 
         val validated = checked
             .filterNotNull()
-            .filterNot { (insertReq, _) -> repo.get(insertReq, Game.LOL).isDefined() }
+            .filterNot { repo.get(it.value, Game.LOL).isDefined() }
 
         return ResolvedEntities(
             entities = validated,
-            existing = existing.map { it.value to it.alias },
+            existing = existing,
             unchecked = unchecked
         )
     }
 
     private suspend fun resolveCharacter(
         req: LolEntityRequest
-    ): Either<EntityRequest, Pair<LolEnrichedEntityRequest, String?>?> =
+    ): Either<EntityRequest, Resolved<LolEnrichedEntityRequest>?> =
         either {
             recover({
                 val puuid = riotClient.getPUUIDByRiotId(req.name, req.tag).bind()
                 val summoner = riotClient.getSummonerByPuuid(puuid).bind()
-                LolEnrichedEntityRequest(
-                    req.name,
-                    req.tag,
-                    summoner.puuid,
-                    summoner.profileIconId,
-                    summoner.summonerLevel
-                ) to req.alias
+                Resolved(
+                    req,
+                    LolEnrichedEntityRequest(
+                        req.name,
+                        req.tag,
+                        summoner.puuid,
+                        summoner.profileIconId,
+                        summoner.summonerLevel
+                    )
+                )
             }) { error ->
                 if (error is NotFound) null
                 else {

@@ -82,6 +82,54 @@ class ViewsEventServiceTest {
         }
 
         @Test
+        fun `creating a view stores the alias of each entity, new or already tracked`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val viewsEventService = createService(
+                    ViewsState(listOf(), listOf()),
+                    EntitiesState(listOf(), listOf(), listOf(basicLolEntity)),
+                    viewsRepository = viewsRepository
+                )
+                `when`(riotClient.getPUUIDByRiotId(basicLolEntity2.name, basicLolEntity2.tag))
+                    .thenReturn(Either.Right(basicLolEntity2.puuid))
+                `when`(riotClient.getSummonerByPuuid(basicLolEntity2.puuid))
+                    .thenReturn(Either.Right(LolSummoner(basicLolEntity2.puuid, 10, 200)))
+
+                val entities = listOf(
+                    LolEntityRequest(basicLolEntity.name, basicLolEntity.tag).withAlias("Kako"),
+                    LolEntityRequest(basicLolEntity2.name, basicLolEntity2.tag).withAlias("Sancho")
+                )
+                viewsEventService.createView(ViewToBeCreatedEvent(id, name, published, entities, Game.LOL, owner, false, null))
+
+                val viewEntities = viewsRepository.getViewEntities(id)
+                assertEquals("Kako", viewEntities.single { it.entityId == basicLolEntity.id }.alias)
+                assertEquals("Sancho", viewEntities.single { it.entityId != basicLolEntity.id }.alias)
+            }
+        }
+
+        @Test
+        fun `an entity requested twice in a view keeps the alias it was first requested with`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val viewsEventService = createService(
+                    ViewsState(listOf(), listOf()),
+                    EntitiesState(listOf(), listOf(), listOf(basicLolEntity)),
+                    viewsRepository = viewsRepository
+                )
+                val request = LolEntityRequest(basicLolEntity.name, basicLolEntity.tag)
+
+                viewsEventService.createView(
+                    ViewToBeCreatedEvent(
+                        id, name, published, listOf(request.withAlias("First"), request.withAlias("Second")),
+                        Game.LOL, owner, false, null
+                    )
+                )
+
+                assertEquals(listOf(ViewEntity(basicLolEntity.id, id, "First")), viewsRepository.getViewEntities(id))
+            }
+        }
+
+        @Test
         fun `creating a guild view of a guild already tracked by blizzard id fails without creating the view`() {
             runBlocking {
                 val guildExtraArguments = WowExtraArguments(isGuild = true)
@@ -102,7 +150,7 @@ class ViewsEventServiceTest {
                 val failure = assertFailsWith<ExpectedFailure> {
                     viewsEventService.createView(
                         ViewToBeCreatedEvent(
-                            id, name, published, listOf(WowForeverEntityRequest(name = "method", region = "eu")),
+                            id, name, published, listOf(WowForeverEntityRequest(name = "method", region = "eu")).withoutAliases(),
                             Game.WOW_FOREVER, owner, false, guildExtraArguments
                         )
                     )
@@ -138,7 +186,7 @@ class ViewsEventServiceTest {
                 val created = viewsEventService.createView(
                     ViewToBeCreatedEvent(
                         id, "TSALAB roster", published,
-                        listOf(WowForeverEntityRequest(name = "tsalab", region = "eu")),
+                        listOf(WowForeverEntityRequest(name = "tsalab", region = "eu")).withoutAliases(),
                         Game.WOW_FOREVER, owner, false, guildExtraArguments
                     )
                 )
@@ -169,27 +217,13 @@ class ViewsEventServiceTest {
 
                 viewsEventService.createView(
                     ViewToBeCreatedEvent(
-                        "first",
-                        "TSALAB roster",
-                        published,
-                        listOf(guildRequest),
-                        Game.WOW_FOREVER,
-                        owner,
-                        false,
-                        guildExtraArguments
+                        "first", "TSALAB roster", published, listOf(guildRequest).withoutAliases(), Game.WOW_FOREVER, owner, false, guildExtraArguments
                     )
                 )
                 assertFailsWith<ExpectedFailure> {
                     viewsEventService.createView(
                         ViewToBeCreatedEvent(
-                            "second",
-                            "TSALAB roster copy",
-                            published,
-                            listOf(guildRequest),
-                            Game.WOW_FOREVER,
-                            owner,
-                            false,
-                            guildExtraArguments
+                            "second", "TSALAB roster copy", published, listOf(guildRequest).withoutAliases(), Game.WOW_FOREVER, owner, false, guildExtraArguments
                         )
                     )
                 }
@@ -256,7 +290,7 @@ class ViewsEventServiceTest {
                             id,
                             name,
                             published,
-                            listOf(request1, request2, request3, request4),
+                            listOf(request1, request2, request3, request4).withoutAliases(),
                             Game.WOW,
                             false
                         )
@@ -297,7 +331,7 @@ class ViewsEventServiceTest {
                 assertEquals(
                     ViewEditedEvent(id, name, listOf(3, 4, 5, 6), published, Game.LOL, false),
                     viewsEventService.editView(
-                        ViewToBeEditedEvent(id, name, published, charactersRequest, Game.LOL, false)
+                        ViewToBeEditedEvent(id, name, published, charactersRequest.withoutAliases(), Game.LOL, false)
                     )
                 )
             }
@@ -334,7 +368,7 @@ class ViewsEventServiceTest {
                 assertEquals(
                     ViewPatchedEvent(id, null, listOf(1, 2, 3, 4), null, Game.LOL, false),
                     viewsEventService.patchView(
-                        ViewToBePatchedEvent(id, null, null, charactersRequest, Game.LOL, false)
+                        ViewToBePatchedEvent(id, null, null, charactersRequest.withoutAliases(), Game.LOL, false)
                     )
                 )
             }
@@ -370,7 +404,7 @@ class ViewsEventServiceTest {
                 assertEquals(
                     ViewPatchedEvent(id, null, listOf(1, 2, 3, 4), null, Game.WOW, false),
                     viewsEventService.patchView(
-                        ViewToBePatchedEvent(id, null, null, charactersRequest, Game.WOW, false)
+                        ViewToBePatchedEvent(id, null, null, charactersRequest.withoutAliases(), Game.WOW, false)
                     )
                 )
             }
@@ -398,16 +432,7 @@ class ViewsEventServiceTest {
                 assertEquals(
                     ViewCreatedEvent(id, name, owner, listOf(1), published, Game.WOW, false, null, listOf(unchecked)),
                     viewsEventService.createView(
-                        ViewToBeCreatedEvent(
-                            id,
-                            name,
-                            published,
-                            listOf(checked, unchecked),
-                            Game.WOW,
-                            owner,
-                            false,
-                            null
-                        )
+                        ViewToBeCreatedEvent(id, name, published, listOf(checked, unchecked).withoutAliases(), Game.WOW, owner, false, null)
                     )
                 )
             }
@@ -425,7 +450,7 @@ class ViewsEventServiceTest {
                 assertEquals(
                     ViewEditedEvent(id, name, listOf(1), published, Game.WOW, false, listOf(unchecked)),
                     viewsEventService.editView(
-                        ViewToBeEditedEvent(id, name, published, listOf(checked, unchecked), Game.WOW, false)
+                        ViewToBeEditedEvent(id, name, published, listOf(checked, unchecked).withoutAliases(), Game.WOW, false)
                     )
                 )
             }
@@ -443,7 +468,7 @@ class ViewsEventServiceTest {
                 assertEquals(
                     ViewPatchedEvent(id, null, listOf(1), null, Game.WOW, false, listOf(unchecked)),
                     viewsEventService.patchView(
-                        ViewToBePatchedEvent(id, null, null, listOf(checked, unchecked), Game.WOW, false)
+                        ViewToBePatchedEvent(id, null, null, listOf(checked, unchecked).withoutAliases(), Game.WOW, false)
                     )
                 )
             }
@@ -467,16 +492,7 @@ class ViewsEventServiceTest {
                 val extraArguments = WowClassicExtraArguments(WowClassicMode.ANNIVERSARY)
 
                 val created = viewsEventService.createView(
-                    ViewToBeCreatedEvent(
-                        id,
-                        name,
-                        published,
-                        listOf(request),
-                        Game.WOW_CLASSIC,
-                        owner,
-                        false,
-                        extraArguments
-                    )
+                    ViewToBeCreatedEvent(id, name, published, listOf(request).withoutAliases(), Game.WOW_CLASSIC, owner, false, extraArguments)
                 )
 
                 assertEquals(listOf(1L), created.entities)
@@ -498,7 +514,7 @@ class ViewsEventServiceTest {
 
                 val created = viewsEventService.createView(
                     ViewToBeCreatedEvent(
-                        id, name, published, listOf(request.copy(mode = WowClassicMode.ANNIVERSARY)), Game.WOW_CLASSIC,
+                        id, name, published, listOf(request.copy(mode = WowClassicMode.ANNIVERSARY)).withoutAliases(), Game.WOW_CLASSIC,
                         owner, false, WowClassicExtraArguments(WowClassicMode.ERA)
                     )
                 )
@@ -525,10 +541,10 @@ class ViewsEventServiceTest {
                 val viewsEventService = createService(ViewsState(listOf(classicView), listOf()), emptyEntitiesState)
 
                 val edited = viewsEventService.editView(
-                    ViewToBeEditedEvent(id, name, published, listOf(request), Game.WOW_CLASSIC, false)
+                    ViewToBeEditedEvent(id, name, published, listOf(request).withoutAliases(), Game.WOW_CLASSIC, false)
                 )
                 val patched = viewsEventService.patchView(
-                    ViewToBePatchedEvent(id, null, null, listOf(request), Game.WOW_CLASSIC, false)
+                    ViewToBePatchedEvent(id, null, null, listOf(request).withoutAliases(), Game.WOW_CLASSIC, false)
                 )
 
                 assertEquals(listOf(1L), edited.entities)
@@ -566,7 +582,7 @@ class ViewsEventServiceTest {
 
                 val created = viewsEventService.createView(
                     ViewToBeCreatedEvent(
-                        id, name, published, listOf(request), Game.WOW_CLASSIC, owner, false,
+                        id, name, published, listOf(request).withoutAliases(), Game.WOW_CLASSIC, owner, false,
                         WowClassicExtraArguments(mode)
                     )
                 )
@@ -593,7 +609,7 @@ class ViewsEventServiceTest {
 
                 val created = viewsEventService.createView(
                     ViewToBeCreatedEvent(
-                        id, name, published, listOf(WowEntityRequest("guild", "eu", "zuljin")), Game.WOW_CLASSIC,
+                        id, name, published, listOf(WowEntityRequest("guild", "eu", "zuljin")).withoutAliases(), Game.WOW_CLASSIC,
                         owner, false, WowClassicExtraArguments(mode, isGuild = true)
                     )
                 )

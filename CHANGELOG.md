@@ -1,5 +1,17 @@
 # Changelog
 
+## [10.1.1] - 18-12-2026
+
+### Changed
+
+- **A repeated entity keeps its first alias**: when `POST /api/views`, `PUT /api/views/{id}` or `PATCH /api/views/{id}`
+  lists the same entity more than once, the view stores it once, with the alias of its first appearance. Before, which
+  alias was kept was random.
+- `GET /api/views/{id}` reads the aliases of the view in one query instead of one per entity.
+- Internal: the alias belongs to the view, not to the entity. Entity requests no longer have an `alias`; view requests
+  and their events carry it next to each entity, with the same JSON as before. `POST /api/entities/exists` still
+  accepts an `alias` and ignores it.
+
 ## [10.1.0] - 18-12-2026
 
 ### Added

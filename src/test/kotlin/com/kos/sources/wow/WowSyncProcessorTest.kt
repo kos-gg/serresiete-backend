@@ -2,6 +2,7 @@ package com.kos.sources.wow
 
 import com.kos.datacache.RaiderIoMockHelper
 import com.kos.entities.EntitiesTestHelper
+import com.kos.entities.domain.withAlias
 import com.kos.eventsourcing.events.ViewCreatedEvent
 import com.kos.eventsourcing.events.ViewEditedEvent
 import com.kos.eventsourcing.events.ViewPatchedEvent
@@ -135,7 +136,7 @@ class WowSyncProcessorTest : SyncGameCharactersTestCommon() {
                     ViewsTestHelper.id,
                     ViewsTestHelper.name,
                     false,
-                    listOf(EntitiesTestHelper.basicWowRequest),
+                    listOf(EntitiesTestHelper.basicWowRequest.withAlias(null)),
                     Game.WOW,
                     owner,
                     ViewsTestHelper.featured,

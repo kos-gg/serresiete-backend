@@ -65,8 +65,8 @@ val ViewExtraArguments?.classicMode: WowClassicMode?
 val ViewExtraArguments?.hasClassicMode: Boolean
     get() = this is WowClassicExtraArguments && mode.isClassic
 
-fun List<EntityRequest>.inModeOf(extraArguments: ViewExtraArguments?): List<EntityRequest> =
-    extraArguments.classicMode?.let { inClassicMode(it) } ?: this
+fun List<WithAlias<EntityRequest>>.inModeOf(extraArguments: ViewExtraArguments?): List<WithAlias<EntityRequest>> =
+    extraArguments.classicMode?.let { mode -> map { it.value.inClassicMode(mode).withAlias(it.alias) } } ?: this
 
 @Serializable
 data class GetViewsResponse(val metadata: ViewMetadata? = null, val records: List<SimpleView>)
@@ -134,7 +134,7 @@ data class AcceptInvitationRequest(val token: String)
 data class ViewRequest(
     val name: String,
     val published: Boolean,
-    val entities: List<EntityRequest>,
+    val entities: List<WithAlias<EntityRequest>>,
     val game: Game,
     val featured: Boolean,
     val extraArguments: ViewExtraArguments? = null
@@ -144,7 +144,7 @@ data class ViewRequest(
 data class ViewPatchRequest(
     val name: String? = null,
     val published: Boolean? = null,
-    val entities: List<EntityRequest>? = null,
+    val entities: List<WithAlias<EntityRequest>>? = null,
     val game: Game,
     val featured: Boolean? = null
 )
@@ -157,6 +157,13 @@ val View.isGuild: Boolean
 
 val SimpleView.isGuild: Boolean
     get() = game != Game.LOL && extraArguments.isGuild
+
+const val MAX_ALIAS_LENGTH = 48
+
+fun WithAlias<*>.hasValidAlias(): Boolean = (alias?.length ?: 0) <= MAX_ALIAS_LENGTH
+
+private fun WithAlias<EntityRequest>.normalized(): WithAlias<EntityRequest> =
+    value.normalized().withAlias(alias?.trim()?.ifBlank { null })
 
 fun ViewRequest.normalized(): ViewRequest = copy(entities = entities.map { it.normalized() })
 

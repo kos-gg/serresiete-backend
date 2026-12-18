@@ -31,7 +31,7 @@ class WowClassicGuildResolver(
     }
 
     override suspend fun resolveRoster(newMembers: List<WowEntityRequest>): List<InsertEntityRequest> =
-        wowClassicEntityResolver.resolve(newMembers).entities.map { (request, _) -> request }
+        wowClassicEntityResolver.resolve(newMembers).entities.map { it.value }
 
     override fun hasMemberChanged(member: WowEntityRequest, tracked: Entity): Boolean =
         (tracked as WowEntity).let { member.name != it.name || member.realm != it.realm }

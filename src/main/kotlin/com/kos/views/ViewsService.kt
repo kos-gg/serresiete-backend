@@ -46,12 +46,8 @@ class ViewsService(
                     simpleView.name,
                     simpleView.owners,
                     simpleView.published,
-                    simpleView.entitiesIds.mapNotNull {
-                        entitiesService.get(it, simpleView.game)
-                    }.mapNotNull { entity ->
-                        viewsRepository.getViewEntity(simpleView.id, entity.id)?.let {
-                            EntityWithAlias(entity, it.alias)
-                        }
+                    viewsRepository.getViewEntities(simpleView.id).mapNotNull { viewEntity ->
+                        entitiesService.get(viewEntity.entityId, simpleView.game)?.withAlias(viewEntity.alias)
                     },
                     simpleView.game,
                     simpleView.featured,
@@ -91,7 +87,7 @@ class ViewsService(
 
     private suspend fun trackingViewOf(request: ViewRequest): SimpleView? =
         if (request.isGuild)
-            groupsService.findTracked(request.entities.inModeOf(request.extraArguments).single(), request.game)
+            groupsService.findTracked(request.entities.inModeOf(request.extraArguments).single().value, request.game)
                 ?.let { (_, viewId) -> viewsRepository.get(viewId) }
         else null
 
@@ -301,7 +297,7 @@ class ViewsService(
 
     private suspend fun ensureMaxNumberOfEntities(
         owner: String,
-        entities: List<EntityRequest>?
+        entities: List<WithAlias<EntityRequest>>?
     ): Either<ViewEntitiesError, Unit> {
         return either {
             val ownerMaxNumberOfEntities = getMaxNumberOfEntitiesByRole(owner).bind()
@@ -312,22 +308,22 @@ class ViewsService(
     }
 
     private fun ensureEntitiesMatchGame(
-        entities: List<EntityRequest>?,
+        entities: List<WithAlias<EntityRequest>>?,
         game: Game
     ): Either<EntitiesDoNotMatchGame, Unit> = either {
-        ensure(entities.orEmpty().all { it.belongsTo(game) }) { EntitiesDoNotMatchGame }
+        ensure(entities.orEmpty().all { it.value.belongsTo(game) }) { EntitiesDoNotMatchGame }
     }
 
-    private fun ensureValidRegions(entities: List<EntityRequest>?): Either<InvalidRegion, Unit> = either {
-        ensure(entities.orEmpty().all { it.hasValidRegion() }) { InvalidRegion }
+    private fun ensureValidRegions(entities: List<WithAlias<EntityRequest>>?): Either<InvalidRegion, Unit> = either {
+        ensure(entities.orEmpty().all { it.value.hasValidRegion() }) { InvalidRegion }
     }
 
-    private fun ensureAliases(entities: List<EntityRequest>?): Either<AliasTooLong, Unit> = either {
+    private fun ensureAliases(entities: List<WithAlias<EntityRequest>>?): Either<AliasTooLong, Unit> = either {
         ensure(entities.orEmpty().all { it.hasValidAlias() }) { AliasTooLong }
     }
 
-    private fun ensureSurnames(entities: List<EntityRequest>?): Either<MissingSurname, Unit> = either {
-        ensure(entities.orEmpty().none { it.missesSurname() }) { MissingSurname }
+    private fun ensureSurnames(entities: List<WithAlias<EntityRequest>>?): Either<MissingSurname, Unit> = either {
+        ensure(entities.orEmpty().none { it.value.missesSurname() }) { MissingSurname }
     }
 
     private fun ensureRequest(
@@ -344,7 +340,7 @@ class ViewsService(
 
         if (request.isGuild) {
             ensure(request.entities.size == 1) { GuildViewMoreThanOneEntity }
-            ensure(request.entities.none { it.hasSurname() }) { GuildSurnameNotAllowed }
+            ensure(request.entities.none { it.value.hasSurname() }) { GuildSurnameNotAllowed }
             ensure(request.published) { GuildViewMustBePublished }
         } else ensureSurnames(request.entities).bind()
     }

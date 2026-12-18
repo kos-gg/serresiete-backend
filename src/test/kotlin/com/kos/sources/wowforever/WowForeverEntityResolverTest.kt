@@ -9,7 +9,7 @@ import com.kos.entities.EntitiesTestHelper.basicWowForeverEntity
 import com.kos.entities.EntitiesTestHelper.basicWowForeverRequest
 import com.kos.entities.EntitiesTestHelper.basicWowForeverRequestWithBlizzardId
 import com.kos.entities.domain.EntityRequest
-import com.kos.entities.domain.InsertEntityRequest
+import com.kos.entities.domain.Resolved
 import com.kos.entities.domain.WowForeverCharacter
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
@@ -39,7 +39,7 @@ class WowForeverEntityResolverTest {
 
             val resolved = WowForeverEntityResolver(emptyRepo, blizzardClient).resolve(listOf(basicWowForeverRequest))
 
-            assertEquals(listOf<Pair<InsertEntityRequest, String?>>(basicWowForeverRequestWithBlizzardId to null), resolved.entities)
+            assertEquals(listOf(Resolved(basicWowForeverRequest, basicWowForeverRequestWithBlizzardId)), resolved.entities)
             assertEquals(listOf(), resolved.unchecked)
         }
     }
@@ -76,7 +76,7 @@ class WowForeverEntityResolverTest {
 
             val resolved = WowForeverEntityResolver(repo, blizzardClient).resolve(listOf(basicWowForeverRequest))
 
-            assertEquals(listOf(basicWowForeverEntity to null), resolved.existing)
+            assertEquals(listOf(Resolved(basicWowForeverRequest, basicWowForeverEntity)), resolved.existing)
             assertEquals(listOf(), resolved.entities)
             verifyNoInteractions(blizzardClient)
         }

@@ -10,6 +10,7 @@ import com.kos.common.error.TooMuchFollowedViews
 import com.kos.common.error.ViewNotFollowed
 import com.kos.common.getLeftOrNull
 import com.kos.entities.domain.LolEntityRequest
+import com.kos.entities.domain.withAlias
 import com.kos.eventsourcing.events.EventType
 import com.kos.eventsourcing.events.Operation
 import com.kos.plugins.accessToken
@@ -195,8 +196,7 @@ class ViewsRoutesTest {
 
     @Test
     fun `edit view passes the id and the normalized body to the controller`() = withViewsRoutes {
-        val request =
-            ViewRequest("name", true, listOf(LolEntityRequest("Faker", "kr1", alias = "mid")), Game.LOL, false)
+        val request = ViewRequest("name", true, listOf(LolEntityRequest("Faker", "kr1").withAlias("mid")), Game.LOL, false)
         coEvery { viewsController.editView("user", request, "42", activities) } returns
                 Either.Right(Operation("op-1", EventType.VIEW_TO_BE_EDITED, "42"))
 

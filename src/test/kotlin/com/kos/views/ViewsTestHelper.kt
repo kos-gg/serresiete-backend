@@ -1,5 +1,11 @@
 package com.kos.views
 
+import com.kos.entities.domain.EntityRequest
+import com.kos.entities.domain.WithAlias
+import com.kos.entities.domain.withAlias
+
+fun List<EntityRequest>.withoutAliases(): List<WithAlias<EntityRequest>> = map { it.withAlias(null) }
+
 object ViewsTestHelper {
 
     val id = "1"

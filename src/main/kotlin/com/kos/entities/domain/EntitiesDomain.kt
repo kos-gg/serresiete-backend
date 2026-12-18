@@ -17,7 +17,7 @@ import kotlinx.serialization.modules.polymorphic
 import java.time.OffsetDateTime
 
 @Serializable(with = WithAliasSerializer::class)
-data class WithAlias<T>(
+data class WithAlias<out T>(
     val value: T,
     val alias: String?
 )
@@ -33,7 +33,6 @@ sealed interface Entity {
 @Serializable
 sealed interface EntityRequest {
     val name: String
-    val alias: String?
     fun same(other: Entity): Boolean
     fun toResponse(): EntityResponse
 }
@@ -69,18 +68,10 @@ fun EntityRequest.missesMode(game: Game): Boolean =
 
 fun EntityRequest.hasSurname(): Boolean = this is WowForeverEntityRequest && surname.isNotBlank()
 
-const val MAX_ALIAS_LENGTH = 48
-
-fun EntityRequest.hasValidAlias(): Boolean = (alias?.length ?: 0) <= MAX_ALIAS_LENGTH
-
-private fun String?.trimmedOrNull(): String? = this?.trim()?.ifBlank { null }
-
 fun EntityRequest.normalized(): EntityRequest = when (this) {
-    is WowEntityRequest -> copy(name = name.lowercase(), alias = alias.trimmedOrNull())
-    is WowForeverEntityRequest ->
-        copy(name = name.lowercase(), surname = surname.lowercase(), alias = alias.trimmedOrNull())
-
-    is LolEntityRequest -> copy(alias = alias.trimmedOrNull())
+    is WowEntityRequest -> copy(name = name.lowercase())
+    is WowForeverEntityRequest -> copy(name = name.lowercase(), surname = surname.lowercase())
+    is LolEntityRequest -> this
 }
 
 @Serializable(with = EntityResponseSerializer::class)
@@ -104,11 +95,11 @@ data class EntityDataResponse(val data: Data?, val operation: Operation?)
 
 @Serializable
 data class EntitiesExistRequest(
-    val entities: List<EntityRequest>,
+    val entities: List<WithAlias<EntityRequest>>,
     val game: Game
 )
 
-fun EntitiesExistRequest.normalized(): EntitiesExistRequest = copy(entities = entities.map { it.normalized() })
+fun EntitiesExistRequest.normalized(): EntitiesExistRequest = copy(entities = entities.map { it.value.normalized().withAlias(null) })
 
 @Serializable
 data class EntitiesExistResponse(
@@ -192,9 +183,11 @@ data class GetTrackedEntitiesResponse(
     val records: List<TrackedEntity>
 )
 
+data class Resolved<out T>(val request: EntityRequest, val value: T)
+
 data class ResolvedEntities(
-    val entities: List<Pair<InsertEntityRequest, String?>>,
-    val existing: List<Pair<Entity, String?>>,
+    val entities: List<Resolved<InsertEntityRequest>>,
+    val existing: List<Resolved<Entity>>,
     val unchecked: List<EntityRequest> = emptyList(),
 )
 

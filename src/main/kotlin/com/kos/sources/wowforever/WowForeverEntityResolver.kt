@@ -10,6 +10,7 @@ import com.kos.common.WithLogger
 import com.kos.common.split
 import com.kos.entities.EntityResolver
 import com.kos.entities.domain.EntityRequest
+import com.kos.entities.domain.Resolved
 import com.kos.entities.domain.ResolvedEntities
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.repository.EntitiesRepository
@@ -36,18 +37,18 @@ class WowForeverEntityResolver(
 
         return ResolvedEntities(
             entities = checked.filterNotNull(),
-            existing = existing.map { it.value to it.alias },
+            existing = existing,
             unchecked = unchecked
         )
     }
 
     private suspend fun resolveCharacter(
         req: WowForeverEntityRequest
-    ): Either<EntityRequest, Pair<WowForeverEntityRequest, String?>?> =
+    ): Either<EntityRequest, Resolved<WowForeverEntityRequest>?> =
         either {
             recover({
                 val profile = blizzardClient.getForeverProfile(req.region, req.name, req.surname).bind()
-                req.copy(blizzardId = profile.id) to req.alias
+                Resolved(req, req.copy(blizzardId = profile.id))
             }) { error ->
                 if (error is NotFound) null
                 else {

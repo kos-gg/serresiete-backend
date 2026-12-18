@@ -83,7 +83,7 @@ fun Route.entitiesRouting(
                 entitiesController.exists(
                     userWithActivities?.name,
                     userWithActivities?.activities.orEmpty(),
-                    request.entities,
+                    request.entities.map { it.value },
                     request.game
                 ).fold({
                     call.respondWithHandledError(it)

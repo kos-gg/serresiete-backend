@@ -12,6 +12,7 @@ import com.kos.common.split
 import com.kos.entities.EntityResolver
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.InsertEntityRequest
+import com.kos.entities.domain.Resolved
 import com.kos.entities.domain.ResolvedEntities
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.repository.EntitiesRepository
@@ -33,14 +34,14 @@ class WowEntityResolver(
         val (entities, unchecked) = resolveCharacters(newRequests)
         return ResolvedEntities(
             entities = entities,
-            existing = existing.map { it.value to it.alias },
+            existing = existing,
             unchecked = unchecked
         )
     }
 
     private suspend fun resolveCharacters(
         newRequests: List<EntityRequest>
-    ): Pair<List<Pair<InsertEntityRequest, String?>>, List<EntityRequest>> {
+    ): Pair<List<Resolved<InsertEntityRequest>>, List<EntityRequest>> {
         val (unchecked, checked) = newRequests.asFlow()
             .parMapUnordered(10) { req -> resolveCharacter(req as WowEntityRequest) }
             .toList()
@@ -48,7 +49,7 @@ class WowEntityResolver(
 
         val entities = checked.collect(
             filter = { it.second != null },
-            map = { it.first.copy(blizzardId = it.second) to it.first.alias }
+            map = { Resolved(it.first, it.first.copy(blizzardId = it.second)) }
         )
 
         return entities to unchecked

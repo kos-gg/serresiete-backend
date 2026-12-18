@@ -26,8 +26,8 @@ class WowClassicEntityResolver(
 ) : EntityResolver, WithLogger("WowClassicResolver") {
 
     private sealed interface Resolution {
-        data class New(val request: InsertEntityRequest, val alias: String?) : Resolution
-        data class Tracked(val entity: Entity, val alias: String?) : Resolution
+        data class New(val resolved: Resolved<InsertEntityRequest>) : Resolution
+        data class Tracked(val resolved: Resolved<Entity>) : Resolution
     }
 
     override suspend fun resolve(requested: List<EntityRequest>): ResolvedEntities {
@@ -42,27 +42,26 @@ class WowClassicEntityResolver(
             .split()
 
         return ResolvedEntities(
-            entities = resolutions.filterIsInstance<Resolution.New>().map { it.request to it.alias },
-            existing = existing.map { it.value to it.alias } +
-                    resolutions.filterIsInstance<Resolution.Tracked>().map { it.entity to it.alias },
+            entities = resolutions.filterIsInstance<Resolution.New>().map { it.resolved },
+            existing = existing + resolutions.filterIsInstance<Resolution.Tracked>().map { it.resolved },
             unchecked = unchecked
         )
     }
 
     private suspend fun resolveNewCharacter(req: WowEntityRequest): Either<EntityRequest, Resolution?> =
         either {
-            lookUpProfile(req)?.let { profile -> Resolution.New(req.identifiedBy(profile), req.alias) }
+            lookUpProfile(req)?.let { profile -> Resolution.New(Resolved(req, req.identifiedBy(profile))) }
         }
 
     private suspend fun resolveHardcoreCharacter(req: WowEntityRequest): Either<EntityRequest, Resolution?> =
         either {
-            trackedById(req)?.let { return@either Resolution.Tracked(it, req.alias) }
+            trackedById(req)?.let { return@either Resolution.Tracked(Resolved(req, it)) }
 
             lookUpProfile(req)?.let { profile ->
                 val identified = req.identifiedBy(profile)
                 trackedById(identified)
-                    ?.let { Resolution.Tracked(followRename(it, identified), req.alias) }
-                    ?: Resolution.New(identified, req.alias)
+                    ?.let { Resolution.Tracked(Resolved(req, followRename(it, identified))) }
+                    ?: Resolution.New(Resolved(req, identified))
             }
         }
 

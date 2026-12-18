@@ -49,7 +49,7 @@ data class EntitiesService(
         game: Game
     ): EntitiesExistResponse {
         val resolved = resolveEntities(requestedEntities, game)
-        val exist = (resolved.entities.map { it.first.toRequest() } + resolved.existing.map { it.first.toRequest() })
+        val exist = (resolved.entities.map { it.value.toRequest() } + resolved.existing.map { it.value.toRequest() })
             .map { it.toResponse() }
         val unchecked = resolved.unchecked.map { it.toResponse() }
         val nonExisting = requestedEntities.map { it.toResponse() }.filterNot { it in exist || it in unchecked }
