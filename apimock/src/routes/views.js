@@ -13,6 +13,10 @@ const {
 } = require('../games');
 const { positiveInt } = require('../query');
 
+const VIEW_ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+const newViewId = () =>
+  Array.from({ length: 8 }, () => VIEW_ID_ALPHABET[crypto.randomInt(VIEW_ID_ALPHABET.length)]).join('');
+
 // SimpleView JSON (field order and omitted nulls as the backend).
 const simpleViewJson = (v) => {
   const json = {
@@ -236,7 +240,7 @@ module.exports = (store) => {
     // Joining a guild's view: the user becomes one more of its owners.
     if (trackingView) return res.json(joinView(trackingView.id, owner));
 
-    const viewId = crypto.randomUUID();
+    const viewId = newViewId();
     const extraArguments = request.game === 'WOW_CLASSIC'
       ? { type: 'wow_classic', mode: request.extraArguments.mode, isGuild }
       : request.extraArguments ?? null;
