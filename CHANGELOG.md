@@ -1,5 +1,13 @@
 # Changelog
 
+## [10.2.1] - 18-12-2026
+
+### Fixed
+
+- **HTTP requests stalled during big syncs**: the WoW, WoW Classic and LoL syncs read only the newest cached record of
+  each character instead of its whole history, so they hold the database connections for much less time and leave
+  room for the requests. The pool stats of Hikari are logged every 30 seconds to check it.
+
 ## [10.2.0] - 18-12-2026
 
 ### Changed
