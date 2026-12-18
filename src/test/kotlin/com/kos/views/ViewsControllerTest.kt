@@ -31,6 +31,7 @@ import com.kos.entities.EntitiesTestHelper.basicWowRequest2
 import com.kos.entities.EntitiesTestHelper.emptyEntitiesState
 import com.kos.entities.EntitiesTestHelper.lolEntityRequest
 import com.kos.entities.EntityResolverProvider
+import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.withAlias
 import com.kos.entities.groups.GroupsService
@@ -48,6 +49,7 @@ import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wowclassic.WowClassicEntityResolver
 import com.kos.views.ViewsTestHelper.basicSimpleGameViews
 import com.kos.views.ViewsTestHelper.basicSimpleLolView
+import com.kos.views.ViewsTestHelper.basicSimpleWowClassicView
 import com.kos.views.ViewsTestHelper.basicSimpleWowView
 import com.kos.views.ViewsTestHelper.owner
 import com.kos.views.repository.ViewsInMemoryRepository
@@ -322,6 +324,28 @@ class ViewsControllerTest {
     }
 
     @Test
+    fun `without permissions i am not told whether a view exists or is published`() {
+        runBlocking {
+            val unpublishedView = basicSimpleWowView.copy(published = false)
+            val controller = createController(
+                emptyCredentialsState,
+                ViewsState(listOf(unpublishedView), listOf()),
+                emptyEntitiesState,
+                listOf()
+            )
+            val missing = "does-not-exist"
+            val expected = NotEnoughPermissions("sanxei")
+
+            assertEquals(expected, controller.getView("sanxei", missing, setOf()).getLeftOrNull())
+            assertEquals(expected, controller.getViewData("sanxei", missing, setOf()).getLeftOrNull())
+            assertEquals(expected, controller.getViewData("sanxei", unpublishedView.id, setOf()).getLeftOrNull())
+            assertEquals(expected, controller.getViewCachedData("sanxei", missing, setOf()).getLeftOrNull())
+            assertEquals(expected, controller.getViewCachedData("sanxei", unpublishedView.id, setOf()).getLeftOrNull())
+            assertEquals(expected, controller.deleteView("sanxei", missing, setOf()).getLeftOrNull())
+        }
+    }
+
+    @Test
     fun `i can create views`() {
         runBlocking {
             val user = "owner"
@@ -478,12 +502,36 @@ class ViewsControllerTest {
                 listOf(),
                 GroupsState(listOf(Triple(guild, guildView.id, Game.WOW)))
             )
-            val expected = Either.Right(ViewData(guildView.name, guild, listOf()))
+            val expected = Either.Right(ViewData(guildView.name, guild, listOf(), guildView.extraArguments))
 
             assertEquals(expected, controller.getViewData("someone", guildView.id, setOf(Activities.getViewData)))
             assertEquals(
                 expected,
                 controller.getViewCachedData("someone", guildView.id, setOf(Activities.getViewCachedData))
+            )
+        }
+    }
+
+    @Test
+    fun `the data and the cached data of a wow classic view say which mode it is of`() {
+        runBlocking {
+            val hardcoreView = basicSimpleWowClassicView.copy(
+                extraArguments = WowClassicExtraArguments(WowClassicMode.ERA_HARDCORE)
+            )
+            val controller = createController(
+                emptyCredentialsState,
+                ViewsState(listOf(hardcoreView), listOf()),
+                EntitiesState(listOf(), listOf(), listOf()),
+                listOf()
+            )
+            val expected = Either.Right(
+                ViewData(hardcoreView.name, null, listOf(), WowClassicExtraArguments(WowClassicMode.ERA_HARDCORE))
+            )
+
+            assertEquals(expected, controller.getViewData("someone", hardcoreView.id, setOf(Activities.getViewData)))
+            assertEquals(
+                expected,
+                controller.getViewCachedData("someone", hardcoreView.id, setOf(Activities.getViewCachedData))
             )
         }
     }

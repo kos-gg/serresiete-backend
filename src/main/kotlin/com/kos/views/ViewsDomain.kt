@@ -192,7 +192,12 @@ data class ViewPatched(
 }
 
 @Serializable
-data class ViewData(val viewName: String, val group: Group?, val data: List<WithAlias<Data>>)
+data class ViewData(
+    val viewName: String,
+    val group: Group?,
+    val data: List<WithAlias<Data>>,
+    val extraArguments: ViewExtraArguments? = null
+)
 
 @Serializable
 data class ViewEntity(val entityId: Long, val viewId: String, val alias: String?)
