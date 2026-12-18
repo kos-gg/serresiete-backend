@@ -17,6 +17,9 @@ class ViewsEventService(
 ) : WithLogger("ViewsEventService") {
 
     suspend fun createView(viewToBeCreatedEvent: ViewToBeCreatedEvent): ViewCreatedEvent {
+        viewsRepository.get(viewToBeCreatedEvent.id)?.let {
+            throw ExpectedFailure("View id ${viewToBeCreatedEvent.id} is already taken")
+        }
         val requested = viewToBeCreatedEvent.entities.inModeOf(viewToBeCreatedEvent.extraArguments)
         val (resolved, guild) = when (val guildRequest =
             guildRequestOf(requested, viewToBeCreatedEvent.extraArguments)) {

@@ -82,6 +82,26 @@ class ViewsEventServiceTest {
         }
 
         @Test
+        fun `creating a view with an id already taken fails without touching the existing view`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val viewsEventService = createService(
+                    ViewsState(listOf(basicSimpleWowView), listOf()),
+                    emptyEntitiesState,
+                    viewsRepository = viewsRepository
+                )
+
+                assertFailsWith<ExpectedFailure> {
+                    viewsEventService.createView(
+                        ViewToBeCreatedEvent(id, "other", published, listOf(), Game.WOW, "other-owner", false, null)
+                    )
+                }
+
+                assertEquals(basicSimpleWowView, viewsRepository.get(id))
+            }
+        }
+
+        @Test
         fun `creating a guild view of a guild already tracked by blizzard id fails without creating the view`() {
             runBlocking {
                 val guildExtraArguments = WowExtraArguments(isGuild = true)
