@@ -16,7 +16,7 @@ class ShortViewIdsMigrationTest {
 
     private fun flyway(target: MigrationVersion) = Flyway
         .configure()
-        .locations("db/migration/prod")
+        .locations("db/migration/test")
         .dataSource(embeddedPostgres.postgresDatabase)
         .target(target)
         .load()
