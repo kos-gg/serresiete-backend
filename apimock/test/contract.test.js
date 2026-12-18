@@ -157,11 +157,11 @@ test('simple views omit null fields and use entitiesIds', async () => {
 
 test('view detail has typed entities with alias; others get 403, unknown 404', async () => {
   const kakoshi = await login('kakoshi');
-  const view = await call('GET', '/views/685567f7-e991-4674-baf4-086f26944bee', { token: kakoshi });
+  const view = await call('GET', '/views/Zt7mW2nR', { token: kakoshi });
   const jing = view.body.entities.find((e) => e.name === 'jing');
   assert.deepEqual(Object.keys(jing), ['type', 'id', 'name', 'region', 'realm', 'blizzardId', 'alias']);
   assert.equal(jing.alias, 'Jing (main)');
-  problem(await call('GET', '/views/685567f7-e991-4674-baf4-086f26944bee', { token: await login('eric') }), 403, 'FORBIDDEN');
+  problem(await call('GET', '/views/Zt7mW2nR', { token: await login('eric') }), 403, 'FORBIDDEN');
   const missing = await call('GET', '/views/nope', { token: kakoshi });
   problem(missing, 404, 'NOT_FOUND');
   assert.equal(missing.body.detail, 'nope');
@@ -172,7 +172,7 @@ test('creating a view is async: operation pending, then the view exists and is s
   const res = await call('POST', '/views', { token, body: wowView() });
   assert.equal(res.status, 200);
   assert.equal(res.body.type, 'VIEW_TO_BE_CREATED');
-  assert.ok(res.body.resourceId);
+  assert.match(res.body.resourceId, /^[a-zA-Z0-9]{8}$/);
   assert.equal((await call('GET', `/operations/${res.body.id}`, { token })).body.status, 'PENDING');
 
   assert.deepEqual(await settle(token, res.body.id), { id: res.body.id, status: 'COMPLETED' });
@@ -267,7 +267,7 @@ const guildView = (overrides = {}) => wowView({
   extraArguments: { type: 'wow', isGuild: true },
   ...overrides,
 });
-const TSALAB_VIEW = '0c8e7a6b-2f1d-4e3c-9b8a-7f6e5d4c3b2a';
+const TSALAB_VIEW = 'Rw2eY7bN';
 
 test('guild views must be published', async () => {
   const token = await login('eric');
@@ -524,13 +524,13 @@ test('the same character in two classic modes is two entities', async () => {
   const tracked = (await call('GET', '/entities/tracked?game=wow_classic&name=marielle', { token })).body.records;
   assert.deepEqual(tracked.map((r) => r.entity.mode).sort(), ['ERA', 'ERA_HARDCORE']);
 
-  const retail = (await call('GET', '/views/685567f7-e991-4674-baf4-086f26944bee', { token })).body.entities[0];
+  const retail = (await call('GET', '/views/Zt7mW2nR', { token })).body.entities[0];
   assert.equal('mode' in retail, false);
 });
 
 test('edit, patch and delete go through operations', async () => {
   const token = await login('kakoshi');
-  const id = '685567f7-e991-4674-baf4-086f26944bee';
+  const id = 'Zt7mW2nR';
   const edit = await call('PUT', `/views/${id}`, {
     token,
     body: wowView({ name: 'Renamed', featured: true, entities: [{ type: 'wow', name: 'jing', region: 'eu', realm: 'zuljin', alias: 'J' }] }),
@@ -555,7 +555,7 @@ test('edit, patch and delete go through operations', async () => {
 
 test('entity aliases are trimmed, blank ones dropped and long ones rejected', async () => {
   const token = await login('kakoshi');
-  const id = '685567f7-e991-4674-baf4-086f26944bee';
+  const id = 'Zt7mW2nR';
   const jing = (alias) => ({ type: 'wow', name: 'jing', region: 'eu', realm: 'zuljin', alias });
   const thrall = (alias) => ({ type: 'wow', name: 'thrall', region: 'eu', realm: 'zuljin', alias });
   const tooLong = jing(`  ${'a'.repeat(49)}  `);
@@ -575,7 +575,7 @@ test('entity aliases are trimmed, blank ones dropped and long ones rejected', as
 
 test('users cannot edit or delete views of others', async () => {
   const token = await login('eric');
-  const id = '685567f7-e991-4674-baf4-086f26944bee';
+  const id = 'Zt7mW2nR';
   problem(await call('PUT', `/views/${id}`, { token, body: wowView() }), 403, 'FORBIDDEN');
   problem(await call('DELETE', `/views/${id}`, { token }), 403, 'FORBIDDEN');
 });
@@ -585,8 +585,8 @@ test('view data: typed payload per game, unpublished views and missing activity'
   const games = {
     'wow-classic-view': 'wow_classic',
     'lol-view': 'lol',
-    '685567f7-e991-4674-baf4-086f26944bee': 'wow',
-    '9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d': 'wow_forever',
+    'Zt7mW2nR': 'wow',
+    'm9TjX5uK': 'wow_forever',
   };
   for (const [id, type] of Object.entries(games)) {
     const data = await call('GET', `/views/${id}/data`, { token: service });
@@ -596,14 +596,14 @@ test('view data: typed payload per game, unpublished views and missing activity'
     assert.equal((await call('GET', `/views/${id}/cached-data`, { token: service })).status, 200);
   }
   for (const path of ['data', 'cached-data']) {
-    const wow = (await call('GET', `/views/685567f7-e991-4674-baf4-086f26944bee/${path}`, { token: service })).body.data;
+    const wow = (await call('GET', `/views/Zt7mW2nR/${path}`, { token: service })).body.data;
     assert.ok(wow.every((d) => 'alias' in d));
     assert.equal(wow.find((d) => d.name.toLowerCase() === 'jing').alias, 'Jing (main)');
     assert.equal(wow.filter((d) => d.alias === null).length, wow.length - 1);
   }
   const lol = (await call('GET', '/views/lol-view/data', { token: service })).body.data[0];
   assert.ok(Object.keys(lol.leagues).every((k) => ['SOLO_Q', 'FLEX_Q'].includes(k)));
-  problem(await call('GET', '/views/3d2c1b0a-9f8e-4d7c-6b5a-4f3e2d1c0b9a/data', { token: service }), 400, 'VIEW_NOT_PUBLISHED');
+  problem(await call('GET', '/views/c8HvF3zA/data', { token: service }), 400, 'VIEW_NOT_PUBLISHED');
   problem(await call('GET', '/views/lol-view/data', { token: await login('eric') }), 403, 'FORBIDDEN');
 });
 
@@ -612,7 +612,7 @@ test('classic and forever characters carry an appearance matching their race, or
   const raceIds = { Human: 1, Orc: 2, Dwarf: 3, 'Night Elf': 4, Undead: 5, Tauren: 6, Gnome: 7, Troll: 8 };
   const slots = ['HEAD', 'SHOULDER', 'SHIRT', 'CHEST', 'WAIST', 'LEGS', 'FEET', 'WRIST', 'HANDS', 'BACK', 'MAIN_HAND',
     'OFF_HAND', 'RANGED', 'TABARD'];
-  const views = ['wow-classic-view', '7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d', '9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d'];
+  const views = ['wow-classic-view', 'Qp6sD1fG', 'm9TjX5uK'];
   for (const id of views) {
     for (const path of ['data', 'cached-data']) {
       const characters = (await call('GET', `/views/${id}/${path}`, { token: service })).body.data;
@@ -636,7 +636,7 @@ test('classic and forever characters carry an appearance matching their race, or
 
 test('forever characters carry an active and an inactive talent group', async () => {
   const service = await login('service');
-  const characters = (await call('GET', '/views/9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d/data', { token: service })).body.data;
+  const characters = (await call('GET', '/views/m9TjX5uK/data', { token: service })).body.data;
   assert.ok(characters.length > 0);
   for (const { talentGroups, talents } of characters) {
     assert.equal(talents, undefined);
@@ -707,7 +707,7 @@ test('operation events are ordered by version and point to the event that caused
   assert.deepEqual(created.map((e) => [e.version, e.eventType, e.causedBy]),
     [[1240, 'viewToBeCreated', null], [1241, 'viewCreated', 1240], [1242, 'viewSyncCompleted', 1241]]);
   assert.deepEqual(created[2].data,
-    { type: 'com.kos.eventsourcing.events.ViewSyncCompletedEvent', viewId: '7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d' });
+    { type: 'com.kos.eventsourcing.events.ViewSyncCompletedEvent', viewId: 'Qp6sD1fG' });
 
   const branched = (await call('GET', '/operations/f2a4c6e8-5b7d-4e9f-8a0c-1d2e3f4a5b6c/events', { token })).body;
   assert.deepEqual(branched.filter((e) => e.causedBy === 1255).map((e) => e.eventType), ['operationFailed', 'viewSyncCompleted']);
@@ -885,7 +885,7 @@ test('entities used by views cannot be deleted', async () => {
 
 test('deleting an unused entity removes it and its cached data', async () => {
   const token = await login('weewee');
-  const del = await call('DELETE', '/views/3d2c1b0a-9f8e-4d7c-6b5a-4f3e2d1c0b9a', { token });
+  const del = await call('DELETE', '/views/c8HvF3zA', { token });
   await settle(token, del.body.id);
   const tarjador = await trackedId(token, 'wow', 'tarjador');
   const res = await call('DELETE', `/entities/wow/${tarjador}`, { token });
@@ -1007,7 +1007,7 @@ test('cacheGameViewDataTask needs a viewId and warns during the cooldown', async
   const token = await login('weewee');
   const noArgs = await call('POST', '/tasks', { token, body: { type: 'CACHE_GAME_VIEW_DATA_TASK' } });
   const recent = await call('POST', '/tasks', {
-    token, body: { type: 'CACHE_GAME_VIEW_DATA_TASK', arguments: { viewId: '9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d' } },
+    token, body: { type: 'CACHE_GAME_VIEW_DATA_TASK', arguments: { viewId: 'm9TjX5uK' } },
   });
   await sleep(80);
   assert.equal((await call('GET', `/tasks/${noArgs.body.id}`, { token })).body.taskStatus.status, 'ERROR');
@@ -1313,8 +1313,8 @@ test('the operation of a skipped event is FAILED with no error', async () => {
     { id: entityEvent.operationId, status: 'FAILED' });
 });
 
-const FOLLOWED_VIEW = '4aec2617-403e-46dd-9456-ee2350ca5df9'; // kakoshi's, followed by eric in the seed
-const UNPUBLISHED_VIEW = '3d2c1b0a-9f8e-4d7c-6b5a-4f3e2d1c0b9a'; // eric's
+const FOLLOWED_VIEW = 'aB3xK9pQ'; // kakoshi's, followed by eric in the seed
+const UNPUBLISHED_VIEW = 'c8HvF3zA'; // eric's
 const followedIds = async (token, query = '') =>
   (await call('GET', `/views?followed=true${query}`, { token })).body.records.map((v) => v.id);
 

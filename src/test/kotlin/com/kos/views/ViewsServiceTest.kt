@@ -254,6 +254,7 @@ class ViewsServiceTest {
                     ViewRequest(name, published, listOf(), Game.WOW, false)
                 ).onRight {
                     assertOperation(it, EventType.VIEW_TO_BE_CREATED)
+                    assertTrue(it.resourceId.orEmpty().matches(Regex("[a-zA-Z0-9]{8}")), it.resourceId)
                 }.onLeft {
                     fail(it.toStr())
                 }

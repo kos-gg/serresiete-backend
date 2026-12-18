@@ -1,5 +1,21 @@
 # Changelog
 
+## [10.2.0] - 18-12-2026
+
+### Changed
+
+- **Short view ids**: new views get an id of 8 letters and digits (for example `aB3xK9pQ`) instead of a UUID, so their
+  links are short. `GET /api/views/{id}` and the rest of the endpoints work the same with the new ids.
+
+### Migration
+
+- `V1797300000__Short_view_ids`: gives every existing view a new short id, in every table that points to it
+  (`view_entities`, `wow_guilds`, `view_owners`, `view_followers` and `view_invitations`, whose foreign keys now
+  cascade on update), and empties `events` and `skipped_events`, which carried the old ids. Links with the old ids
+  stop working, the history of operations is lost and the operations in progress when it runs are not processed:
+  deploy with no pending events and with a backup of the database. It can't be undone by redeploying the previous
+  version.
+
 ## [10.1.0] - 18-12-2026
 
 ### Added

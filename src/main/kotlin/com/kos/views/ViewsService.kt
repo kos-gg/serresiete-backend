@@ -107,7 +107,7 @@ class ViewsService(
 
     private suspend fun saveViewCreation(owner: String, request: ViewRequest): Operation {
         val operationId = UUID.randomUUID().toString()
-        val viewId = UUID.randomUUID().toString()
+        val viewId = newViewId()
         val aggregateRoot = "/views/$viewId"
         val event = Event(
             aggregateRoot,

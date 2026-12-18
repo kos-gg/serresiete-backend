@@ -38,7 +38,7 @@
       "entitiesFromLolFixture": true
     },
     {
-      "id": "4aec2617-403e-46dd-9456-ee2350ca5df9",
+      "id": "aB3xK9pQ",
       "name": "12p",
       "owner": "kakoshi",
       "followers": ["eric"],
@@ -52,7 +52,7 @@
       ]
     },
     {
-      "id": "685567f7-e991-4674-baf4-086f26944bee",
+      "id": "Zt7mW2nR",
       "name": "Los Tryhards",
       "owner": "kakoshi",
       "published": true,
@@ -69,7 +69,7 @@
       ]
     },
     {
-      "id": "cf73f057-b784-4c65-88fa-7d9ec77a732a",
+      "id": "h4LcV8yE",
       "name": "omero test",
       "owner": "kakoshi",
       "published": true,
@@ -82,7 +82,7 @@
       ]
     },
     {
-      "id": "7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d",
+      "id": "Qp6sD1fG",
       "name": "Anniversary friends",
       "owner": "weewee",
       "published": true,
@@ -96,7 +96,7 @@
       ]
     },
     {
-      "id": "9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d",
+      "id": "m9TjX5uK",
       "name": "Forever friends",
       "owner": "eric",
       "published": true,
@@ -110,7 +110,7 @@
       ]
     },
     {
-      "id": "0c8e7a6b-2f1d-4e3c-9b8a-7f6e5d4c3b2a",
+      "id": "Rw2eY7bN",
       "name": "TSALAB",
       "owner": "weewee",
       "published": true,
@@ -120,7 +120,7 @@
       "guild": { "type": "wow_forever", "name": "tsalab", "region": "eu" }
     },
     {
-      "id": "3d2c1b0a-9f8e-4d7c-6b5a-4f3e2d1c0b9a",
+      "id": "c8HvF3zA",
       "name": "Draft",
       "owner": "eric",
       "published": false,
@@ -170,29 +170,29 @@
       ]
     },
     {
-      "id": "c7a2d4e6-1b3f-4c5a-9d8e-7f6a5b4c3d21", "aggregateRoot": "/views/685567f7-e991-4674-baf4-086f26944bee", "owner": "kakoshi",
+      "id": "c7a2d4e6-1b3f-4c5a-9d8e-7f6a5b4c3d21", "aggregateRoot": "/views/Zt7mW2nR", "owner": "kakoshi",
       "events": [
         { "version": 1238, "eventType": "viewToBeEdited", "causedBy": null, "minutesAgo": 45,
-          "data": { "type": "com.kos.eventsourcing.events.ViewToBeEditedEvent", "id": "685567f7-e991-4674-baf4-086f26944bee", "name": "Los Tryhards", "published": true, "entities": [{ "type": "wow", "name": "rauxiwr", "region": "eu", "realm": "sanguino" }, { "type": "wow", "name": "failfast", "region": "eu", "realm": "sanguino" }], "game": "WOW", "featured": true } },
+          "data": { "type": "com.kos.eventsourcing.events.ViewToBeEditedEvent", "id": "Zt7mW2nR", "name": "Los Tryhards", "published": true, "entities": [{ "type": "wow", "name": "rauxiwr", "region": "eu", "realm": "sanguino" }, { "type": "wow", "name": "failfast", "region": "eu", "realm": "sanguino" }], "game": "WOW", "featured": true } },
         { "version": 1239, "eventType": "operationFailed", "causedBy": 1238, "minutesAgo": 44.97,
           "data": { "type": "com.kos.eventsourcing.events.OperationFailedEvent", "operationId": "c7a2d4e6-1b3f-4c5a-9d8e-7f6a5b4c3d21",
             "error": {
               "eventType": "VIEW_TO_BE_EDITED", "version": 1238,
-              "payload": { "type": "com.kos.eventsourcing.events.ViewToBeEditedEvent", "id": "685567f7-e991-4674-baf4-086f26944bee", "name": "Los Tryhards", "published": true, "entities": [{ "type": "wow", "name": "rauxiwr", "region": "eu", "realm": "sanguino" }, { "type": "wow", "name": "failfast", "region": "eu", "realm": "sanguino" }], "game": "WOW", "featured": true },
+              "payload": { "type": "com.kos.eventsourcing.events.ViewToBeEditedEvent", "id": "Zt7mW2nR", "name": "Los Tryhards", "published": true, "entities": [{ "type": "wow", "name": "rauxiwr", "region": "eu", "realm": "sanguino" }, { "type": "wow", "name": "failfast", "region": "eu", "realm": "sanguino" }], "game": "WOW", "featured": true },
               "stackTrace": "java.lang.IllegalStateException: Blizzard API returned 503 for character failfast-sanguino\n\tat com.kos.entities.EntitiesService.resolveEntities(EntitiesService.kt:112)\n\tat com.kos.views.ViewsEventService.editView(ViewsEventService.kt:97)\n\tat com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor.process(ViewsEventProcessor.kt:17)\n\tat com.kos.eventsourcing.subscriptions.EventSubscription.processEvent(EventSubscription.kt:84)",
               "message": "Blizzard API returned 503 for character failfast-sanguino"
             } } }
       ]
     },
     {
-      "id": "d1f3b5a7-2c4e-4f6a-8b9c-0e1d2f3a4b5c", "aggregateRoot": "/views/7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d", "owner": "weewee",
+      "id": "d1f3b5a7-2c4e-4f6a-8b9c-0e1d2f3a4b5c", "aggregateRoot": "/views/Qp6sD1fG", "owner": "weewee",
       "events": [
         { "version": 1240, "eventType": "viewToBeCreated", "causedBy": null, "minutesAgo": 30.1,
-          "data": { "type": "com.kos.eventsourcing.events.ViewToBeCreatedEvent", "id": "7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d", "name": "Anniversary friends", "published": true, "entities": [{ "type": "wow", "name": "brumbeard", "region": "eu", "realm": "thunderstrike" }, { "type": "wow", "name": "lunavale", "region": "eu", "realm": "thunderstrike" }], "game": "WOW_CLASSIC", "owner": "weewee", "featured": false, "extraArguments": { "type": "wow_classic", "mode": "ANNIVERSARY" } } },
+          "data": { "type": "com.kos.eventsourcing.events.ViewToBeCreatedEvent", "id": "Qp6sD1fG", "name": "Anniversary friends", "published": true, "entities": [{ "type": "wow", "name": "brumbeard", "region": "eu", "realm": "thunderstrike" }, { "type": "wow", "name": "lunavale", "region": "eu", "realm": "thunderstrike" }], "game": "WOW_CLASSIC", "owner": "weewee", "featured": false, "extraArguments": { "type": "wow_classic", "mode": "ANNIVERSARY" } } },
         { "version": 1241, "eventType": "viewCreated", "causedBy": 1240, "minutesAgo": 30.05,
-          "data": { "type": "com.kos.eventsourcing.events.ViewCreatedEventEvent", "id": "7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d", "name": "Anniversary friends", "owner": "weewee", "entities": [43, 44], "published": true, "game": "WOW_CLASSIC", "featured": false, "extraArguments": { "type": "wow_classic", "mode": "ANNIVERSARY" } } },
+          "data": { "type": "com.kos.eventsourcing.events.ViewCreatedEventEvent", "id": "Qp6sD1fG", "name": "Anniversary friends", "owner": "weewee", "entities": [43, 44], "published": true, "game": "WOW_CLASSIC", "featured": false, "extraArguments": { "type": "wow_classic", "mode": "ANNIVERSARY" } } },
         { "version": 1242, "eventType": "viewSyncCompleted", "causedBy": 1241, "minutesAgo": 30,
-          "data": { "type": "com.kos.eventsourcing.events.ViewSyncCompletedEvent", "viewId": "7a1d5e3c-2b4f-4c6a-9e8d-3f5b7c9a1e2d" } }
+          "data": { "type": "com.kos.eventsourcing.events.ViewSyncCompletedEvent", "viewId": "Qp6sD1fG" } }
       ]
     },
     {
@@ -205,22 +205,22 @@
       ]
     },
     {
-      "id": "f2a4c6e8-5b7d-4e9f-8a0c-1d2e3f4a5b6c", "aggregateRoot": "/views/9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d", "owner": "eric",
+      "id": "f2a4c6e8-5b7d-4e9f-8a0c-1d2e3f4a5b6c", "aggregateRoot": "/views/m9TjX5uK", "owner": "eric",
       "events": [
         { "version": 1254, "eventType": "viewToBePatched", "causedBy": null, "minutesAgo": 2.1,
-          "data": { "type": "com.kos.eventsourcing.events.ViewToBePatchedEvent", "id": "9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d", "name": "Forever friends", "published": null, "entities": null, "game": "WOW_FOREVER", "featured": null } },
+          "data": { "type": "com.kos.eventsourcing.events.ViewToBePatchedEvent", "id": "m9TjX5uK", "name": "Forever friends", "published": null, "entities": null, "game": "WOW_FOREVER", "featured": null } },
         { "version": 1255, "eventType": "viewPatched", "causedBy": 1254, "minutesAgo": 2.08,
-          "data": { "type": "com.kos.eventsourcing.events.ViewPatchedEventEvent", "id": "9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d", "name": "Forever friends", "entities": null, "published": null, "game": "WOW_FOREVER", "featured": null } },
+          "data": { "type": "com.kos.eventsourcing.events.ViewPatchedEventEvent", "id": "m9TjX5uK", "name": "Forever friends", "entities": null, "published": null, "game": "WOW_FOREVER", "featured": null } },
         { "version": 1256, "eventType": "operationFailed", "causedBy": 1255, "minutesAgo": 2.05,
           "data": { "type": "com.kos.eventsourcing.events.OperationFailedEvent", "operationId": "f2a4c6e8-5b7d-4e9f-8a0c-1d2e3f4a5b6c",
             "error": {
               "eventType": "VIEW_PATCHED", "version": 1255,
-              "payload": { "type": "com.kos.eventsourcing.events.ViewPatchedEventEvent", "id": "9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d", "name": "Forever friends", "entities": null, "published": null, "game": "WOW_FOREVER", "featured": null },
+              "payload": { "type": "com.kos.eventsourcing.events.ViewPatchedEventEvent", "id": "m9TjX5uK", "name": "Forever friends", "entities": null, "published": null, "game": "WOW_FOREVER", "featured": null },
               "stackTrace": "java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms.\n\tat com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:696)\n\tat com.kos.eventsourcing.subscriptions.EventSubscription.processEvent(EventSubscription.kt:84)",
               "message": "HikariPool-1 - Connection is not available, request timed out after 30000ms."
             } } },
         { "version": 1257, "eventType": "viewSyncCompleted", "causedBy": 1255, "minutesAgo": 2,
-          "data": { "type": "com.kos.eventsourcing.events.ViewSyncCompletedEvent", "viewId": "9b1f3c2e-5d4a-4f6b-8c7d-1e2f3a4b5c6d" } }
+          "data": { "type": "com.kos.eventsourcing.events.ViewSyncCompletedEvent", "viewId": "m9TjX5uK" } }
       ]
     },
     {
