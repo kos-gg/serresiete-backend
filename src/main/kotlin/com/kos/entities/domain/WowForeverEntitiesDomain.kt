@@ -10,8 +10,7 @@ data class WowForeverEntityRequest(
     override val name: String,
     val surname: String = "",
     val region: String,
-    val blizzardId: Long? = null,
-    override val alias: String? = null
+    val blizzardId: Long? = null
 ) : EntityRequest, InsertEntityRequest {
     override fun toEntity(id: Long) =
         WowForeverEntity(id, name, surname, region, requireNotNull(blizzardId) { "$name was inserted before Blizzard resolved it" })

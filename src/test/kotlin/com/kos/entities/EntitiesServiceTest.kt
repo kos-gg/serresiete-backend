@@ -63,8 +63,8 @@ class EntitiesServiceTest {
             val entitiesService = createService(emptyEntitiesState)
 
             val request = listOf(request1, request2)
-            val expected = ResolvedEntities(
-                entities = listOf(request1 to null, request2 to null),
+            val expected = ExpectedResolution(
+                entities = listOf(request1, request2),
                 existing = listOf(),
             )
 
@@ -92,8 +92,8 @@ class EntitiesServiceTest {
 
             val request = listOf(request1, request2)
 
-            val expected = ResolvedEntities(
-                entities = listOf(request1 to null, request2 to null),
+            val expected = ExpectedResolution(
+                entities = listOf(request1, request2),
                 existing = listOf(),
             )
 
@@ -119,8 +119,8 @@ class EntitiesServiceTest {
             val entitiesService = createService(emptyEntitiesState)
 
             val request = listOf(request1, request2)
-            val expected = ResolvedEntities(
-                listOf(request1 to null),
+            val expected = ExpectedResolution(
+                listOf(request1),
                 listOf()
             )
 
@@ -155,9 +155,9 @@ class EntitiesServiceTest {
 
             val entitiesService = createService(initialState)
 
-            val expected = ResolvedEntities(
+            val expected = ExpectedResolution(
                 listOf(),
-                listOf(basicWowClassicEntity to null)
+                listOf(basicWowClassicEntity)
             )
             entitiesService.resolveEntities(listOf(request), Game.WOW_CLASSIC)
                 .let { res -> assertResolvedEntities(expected, res) }
@@ -183,7 +183,7 @@ class EntitiesServiceTest {
 
             val entitiesService = createService(state)
             val resolvedEntities = entitiesService.resolveEntities(gigaLolCharacterRequestList, Game.LOL)
-            val expected = ResolvedEntities(
+            val expected = ExpectedResolution(
                 entities = listOf(
                     LolEnrichedEntityRequest(
                         name = "sanxei7",
@@ -191,49 +191,49 @@ class EntitiesServiceTest {
                         puuid = "be5213a7-4546-4a94-86db-3f607cf0fa04",
                         summonerIconId = 10,
                         summonerLevel = 200
-                    ) to null,
+                    ),
                     LolEnrichedEntityRequest(
                         name = "sanxei8",
                         tag = "euw8",
                         puuid = "7cf45999-05ef-4473-b245-2028e4169111",
                         summonerIconId = 10,
                         summonerLevel = 200
-                    ) to null,
+                    ),
                     LolEnrichedEntityRequest(
                         name = "sanxei9",
                         tag = "euw9",
                         puuid = "262b2d4e-ba6c-4e3b-a13c-e168b278164f",
                         summonerIconId = 10,
                         summonerLevel = 200
-                    ) to null,
+                    ),
                     LolEnrichedEntityRequest(
                         name = "sanxei10",
                         tag = "euw10",
                         puuid = "2f06cb6f-d9ac-4962-84a5-ca77c5376711",
                         summonerIconId = 10,
                         summonerLevel = 200
-                    ) to null,
+                    ),
                     LolEnrichedEntityRequest(
                         name = "sanxei11",
                         tag = "euw11",
                         puuid = "e1d0d3d1-69b2-41b5-9951-161132b52912",
                         summonerIconId = 10,
                         summonerLevel = 200
-                    ) to null,
+                    ),
                     LolEnrichedEntityRequest(
                         name = "sanxei12",
                         tag = "euw12",
                         puuid = "45fc6752-d210-44fd-a02a-cb146fc9d8ec",
                         summonerIconId = 10,
                         summonerLevel = 200
-                    ) to null,
+                    ),
                     LolEnrichedEntityRequest(
                         name = "sanxei13",
                         tag = "euw13",
                         puuid = "68b7f23a-5c9d-4904-82b2-409322dd6713",
                         summonerIconId = 10,
                         summonerLevel = 200
-                    ) to null
+                    )
                 ),
                 existing = listOf(
                     LolEntity(
@@ -243,7 +243,7 @@ class EntitiesServiceTest {
                         puuid = "0",
                         summonerIcon = 0,
                         summonerLevel = 400
-                    ) to null,
+                    ),
                     LolEntity(
                         id = 1,
                         name = "sanxei1",
@@ -251,7 +251,7 @@ class EntitiesServiceTest {
                         puuid = "1",
                         summonerIcon = 1,
                         summonerLevel = 400
-                    ) to null,
+                    ),
                     LolEntity(
                         id = 2,
                         name = "sanxei2",
@@ -259,7 +259,7 @@ class EntitiesServiceTest {
                         puuid = "2",
                         summonerIcon = 2,
                         summonerLevel = 400
-                    ) to null,
+                    ),
                     LolEntity(
                         id = 3,
                         name = "sanxei3",
@@ -267,7 +267,7 @@ class EntitiesServiceTest {
                         puuid = "3",
                         summonerIcon = 3,
                         summonerLevel = 400
-                    ) to null,
+                    ),
                     LolEntity(
                         id = 4,
                         name = "sanxei4",
@@ -275,7 +275,7 @@ class EntitiesServiceTest {
                         puuid = "4",
                         summonerIcon = 4,
                         summonerLevel = 400
-                    ) to null,
+                    ),
                     LolEntity(
                         id = 5,
                         name = "sanxei5",
@@ -283,7 +283,7 @@ class EntitiesServiceTest {
                         puuid = "5",
                         summonerIcon = 5,
                         summonerLevel = 400
-                    ) to null,
+                    ),
                     LolEntity(
                         id = 6,
                         name = "sanxei6",
@@ -291,7 +291,7 @@ class EntitiesServiceTest {
                         puuid = "6",
                         summonerIcon = 6,
                         summonerLevel = 400
-                    ) to null
+                    )
                 )
             )
 
@@ -311,7 +311,7 @@ class EntitiesServiceTest {
             `when`(riotClient.getSummonerByPuuid("1")).thenReturn(Either.Right(basicLolSummoner))
 
             val entitiesService = createService(state)
-            val expected = ResolvedEntities(
+            val expected = ExpectedResolution(
                 listOf(),
                 listOf()
             )
@@ -372,10 +372,8 @@ class EntitiesServiceTest {
     }
 
     @Test
-    fun `given a request of create entity return a list of pairs with Ids and the alias propagated`() {
+    fun `resolving entities keeps the request each entity was resolved from`() {
         runBlocking {
-            val alias = "kako"
-            val alias2 = "sancho"
             val initialState = EntitiesState(
                 listOf(),
                 listOf(),
@@ -383,8 +381,8 @@ class EntitiesServiceTest {
             )
             val entitiesService = createService(initialState)
 
-            val request = LolEntityRequest(basicLolEntity.name, basicLolEntity.tag, alias)
-            val requestNotInState = LolEntityRequest(basicLolEntity2.name, basicLolEntity2.tag, alias2)
+            val request = LolEntityRequest(basicLolEntity.name, basicLolEntity.tag)
+            val requestNotInState = LolEntityRequest(basicLolEntity2.name, basicLolEntity2.tag)
 
             `when`(riotClient.getPUUIDByRiotId(basicLolEntity2.name, basicLolEntity2.tag)).thenReturn(
                 Either.Right(
@@ -407,17 +405,12 @@ class EntitiesServiceTest {
             )
 
             val expected = ResolvedEntities(
-                listOf(insertRequest to alias2),
-                listOf(basicLolEntity to alias),
+                listOf(Resolved(requestNotInState, insertRequest)),
+                listOf(Resolved(request, basicLolEntity)),
             )
             val result = entitiesService.resolveEntities(listOf(request, requestNotInState), Game.LOL)
 
-            result
-                .let { res ->
-                    assertResolvedEntities(expected, res)
-                    assertEquals(expected.entities.map { it.second }, res.entities.map { it.second })
-                    assertEquals(expected.existing.map { it.second }, res.existing.map { it.second })
-                }
+            assertEquals(expected, result)
 
         }
     }
@@ -438,19 +431,6 @@ class EntitiesServiceTest {
                 res.exist.toSet()
             )
             assertEquals(listOf(), res.nonExisting)
-        }
-    }
-
-    @Test
-    fun `exists recognises a stored wow character requested with an alias`() {
-        runBlocking {
-            val entitiesService = createService(EntitiesState(listOf(basicWowEntity), listOf(), listOf()))
-
-            val res = entitiesService.exists(listOf(basicWowRequest.copy(alias = "kaka")), Game.WOW)
-
-            assertEquals(listOf(basicWowRequest.toResponse()), res.exist)
-            assertEquals(listOf(), res.nonExisting)
-            verifyNoInteractions(blizzardClient)
         }
     }
 
@@ -576,8 +556,10 @@ class EntitiesServiceTest {
         return EntitiesService(entitiesRepository, entitiesResolverProvider, DataCacheService(DataCacheInMemoryRepository()), EventStoreInMemory())
     }
 
-    private fun assertResolvedEntities(expected: ResolvedEntities, actual: ResolvedEntities) {
+    private data class ExpectedResolution(val entities: List<InsertEntityRequest>, val existing: List<Entity>)
+
+    private fun assertResolvedEntities(expected: ExpectedResolution, actual: ResolvedEntities) {
         assertEquals(expected.entities.size, actual.entities.size)
-        assertEquals(expected.existing, actual.existing)
+        assertEquals(expected.existing, actual.existing.map { it.value })
     }
 }

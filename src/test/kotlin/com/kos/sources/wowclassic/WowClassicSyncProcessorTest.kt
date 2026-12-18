@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.kos.clients.NotFound
 import com.kos.datacache.BlizzardMockHelper
 import com.kos.entities.EntitiesTestHelper
+import com.kos.entities.domain.withAlias
 import com.kos.entities.domain.WowCharacterStatus
 import com.kos.eventsourcing.events.ViewCreatedEvent
 import com.kos.eventsourcing.events.ViewEditedEvent
@@ -142,7 +143,7 @@ class WowClassicSyncProcessorTest : SyncGameCharactersTestCommon() {
                     ViewsTestHelper.id,
                     ViewsTestHelper.name,
                     false,
-                    listOf(EntitiesTestHelper.basicWowClassicRequest),
+                    listOf(EntitiesTestHelper.basicWowClassicRequest.withAlias(null)),
                     Game.WOW_CLASSIC,
                     owner,
                     ViewsTestHelper.featured,

@@ -13,15 +13,14 @@ data class LolEntity(
     val summonerIcon: Int,
     val summonerLevel: Int
 ) : Entity {
-    override fun toRequest(): LolEntityRequest = LolEntityRequest(this.name, this.tag, null)
+    override fun toRequest(): LolEntityRequest = LolEntityRequest(this.name, this.tag)
 }
 
 @Serializable
 @SerialName("lol")
 data class LolEntityRequest(
     override val name: String,
-    val tag: String,
-    override val alias: String? = null
+    val tag: String
 ) : EntityRequest {
 
     override fun same(other: Entity): Boolean {
@@ -66,7 +65,7 @@ data class LolEnrichedEntityRequest(
         }
     }
 
-    override fun toRequest(): EntityRequest = LolEntityRequest(this.name, this.tag, null)
+    override fun toRequest(): EntityRequest = LolEntityRequest(this.name, this.tag)
 }
 
 data class LolSummoner(val puuid: String, val profileIconId: Int, val summonerLevel: Int)

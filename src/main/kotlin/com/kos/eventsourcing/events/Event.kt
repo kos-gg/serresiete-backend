@@ -2,6 +2,7 @@ package com.kos.eventsourcing.events
 
 import com.kos.common.OffsetDateTimeSerializer
 import com.kos.entities.domain.EntityRequest
+import com.kos.entities.domain.WithAlias
 import com.kos.views.*
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -99,7 +100,7 @@ data class ViewToBeCreatedEvent(
     val id: String,
     val name: String,
     val published: Boolean,
-    val entities: List<EntityRequest>,
+    val entities: List<WithAlias<EntityRequest>>,
     val game: Game,
     val owner: String,
     val featured: Boolean,
@@ -113,7 +114,7 @@ data class ViewToBeEditedEvent(
     val id: String,
     val name: String,
     val published: Boolean,
-    val entities: List<EntityRequest>,
+    val entities: List<WithAlias<EntityRequest>>,
     val game: Game,
     val featured: Boolean
 ) : EventData {
@@ -125,7 +126,7 @@ data class ViewToBePatchedEvent(
     val id: String,
     val name: String?,
     val published: Boolean?,
-    val entities: List<EntityRequest>?,
+    val entities: List<WithAlias<EntityRequest>>?,
     val game: Game,
     val featured: Boolean?
 ) : EventData {

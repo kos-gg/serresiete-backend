@@ -8,6 +8,7 @@ import com.kos.datacache.BlizzardMockHelper
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
 import com.kos.entities.EntitiesTestHelper.basicWowRequest2
+import com.kos.entities.domain.Resolved
 import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
@@ -34,12 +35,15 @@ class WowEntityResolverTest {
                 .let { res ->
                     assertEquals(
                         listOf(
-                            WowEntityRequest(
-                                basicWowRequest.name,
-                                basicWowRequest.region,
-                                basicWowRequest.realm,
-                                basicWowEntity.id
-                            ) to null
+                            Resolved(
+                                basicWowRequest,
+                                WowEntityRequest(
+                                    basicWowRequest.name,
+                                    basicWowRequest.region,
+                                    basicWowRequest.realm,
+                                    basicWowEntity.id
+                                )
+                            )
                         ),
                         res.entities
                     )
@@ -76,7 +80,7 @@ class WowEntityResolverTest {
 
             resolver.resolve(listOf(basicWowRequest))
                 .let { res ->
-                    assertEquals(listOf(basicWowEntity to null), res.existing)
+                    assertEquals(listOf(Resolved(basicWowRequest, basicWowEntity)), res.existing)
                     assertEquals(listOf(), res.entities)
                 }
 
@@ -101,12 +105,15 @@ class WowEntityResolverTest {
                 .let { res ->
                     assertEquals(
                         listOf(
-                            WowEntityRequest(
-                                basicWowRequest.name,
-                                basicWowRequest.region,
-                                basicWowRequest.realm,
-                                basicWowEntity.id
-                            ) to null
+                            Resolved(
+                                basicWowRequest,
+                                WowEntityRequest(
+                                    basicWowRequest.name,
+                                    basicWowRequest.region,
+                                    basicWowRequest.realm,
+                                    basicWowEntity.id
+                                )
+                            )
                         ),
                         res.entities
                     )
@@ -157,12 +164,15 @@ class WowEntityResolverTest {
                 .let { res ->
                     assertEquals(
                         listOf(
-                            WowEntityRequest(
-                                basicWowRequest.name,
-                                basicWowRequest.region,
-                                basicWowRequest.realm,
-                                basicWowEntity.id
-                            ) to null
+                            Resolved(
+                                basicWowRequest,
+                                WowEntityRequest(
+                                    basicWowRequest.name,
+                                    basicWowRequest.region,
+                                    basicWowRequest.realm,
+                                    basicWowEntity.id
+                                )
+                            )
                         ),
                         res.entities
                     )

@@ -9,6 +9,7 @@ import com.kos.entities.domain.WowEntityRequest
 import com.kos.entities.domain.WowForeverEntityRequest
 import com.kos.entities.domain.normalized
 import com.kos.entities.domain.GuildExistsRequest
+import com.kos.entities.domain.withAlias
 import com.kos.views.Game
 import com.kos.views.ViewPatchRequest
 import com.kos.views.normalized
@@ -194,10 +195,10 @@ class EntitiesDomainTest {
     ) = WowEntityRequest(name, region, realm, blizzardId)
 
     @Test
-    fun `a wow request is normalized to a lowercase name keeping its alias`() {
+    fun `a wow request is normalized to a lowercase name`() {
         assertEquals(
-            WowEntityRequest("sanxei", "eu", "zuljin", alias = "Sanxei"),
-            WowEntityRequest("Sanxei", "eu", "zuljin", alias = "Sanxei").normalized()
+            WowEntityRequest("sanxei", "eu", "zuljin"),
+            WowEntityRequest("Sanxei", "eu", "zuljin").normalized()
         )
     }
 
@@ -217,35 +218,41 @@ class EntitiesDomainTest {
     }
 
     @Test
-    fun `normalizing a request trims its alias`() {
-        assertEquals("Sanxei", WowEntityRequest("sanxei", "eu", "zuljin", alias = "  Sanxei ").normalized().alias)
-        assertEquals("Tarde", WowForeverEntityRequest("siempre", "tarde", "eu", alias = "\tTarde\n").normalized().alias)
-        assertEquals("Kako", LolEntityRequest("kako", "EUW", alias = " Kako ").normalized().alias)
-    }
-
-    @Test
-    fun `normalizing a request turns a blank alias into no alias`() {
-        assertEquals(null, WowEntityRequest("sanxei", "eu", "zuljin", alias = "   ").normalized().alias)
-        assertEquals(null, WowForeverEntityRequest("siempre", "tarde", "eu", alias = "").normalized().alias)
-        assertEquals(null, LolEntityRequest("kako", "EUW", alias = " \t ").normalized().alias)
-    }
-
-    @Test
-    fun `a view request normalizes the alias of every entity`() {
+    fun `a view request normalizes every entity and trims its alias`() {
         assertEquals(
-            listOf(LolEntityRequest("kako", "EUW", alias = "Kako"), LolEntityRequest("sanxei", "EUW")),
+            listOf(
+                WowForeverEntityRequest("siempre", "tarde", "eu").withAlias("Tarde"),
+                WowForeverEntityRequest("kako", "pronto", "eu").withAlias("Kako")
+            ),
             ViewPatchRequest(
-                entities = listOf(LolEntityRequest("kako", "EUW", alias = " Kako "), LolEntityRequest("sanxei", "EUW", alias = " ")),
+                entities = listOf(
+                    WowForeverEntityRequest("SIEMPRE", "tardE", "eu").withAlias("  Tarde "),
+                    WowForeverEntityRequest("kako", "pronto", "eu").withAlias("\tKako\n")
+                ),
+                game = Game.WOW_FOREVER
+            ).normalized().entities
+        )
+    }
+
+    @Test
+    fun `a view request turns a blank alias into no alias`() {
+        assertEquals(
+            listOf(LolEntityRequest("kako", "EUW").withAlias(null), LolEntityRequest("sanxei", "EUW").withAlias(null)),
+            ViewPatchRequest(
+                entities = listOf(LolEntityRequest("kako", "EUW").withAlias("   "), LolEntityRequest("sanxei", "EUW").withAlias("")),
                 game = Game.LOL
             ).normalized().entities
         )
     }
 
     @Test
-    fun `an exists request normalizes every entity`() {
+    fun `an exists request normalizes every entity and ignores its alias`() {
         assertEquals(
-            EntitiesExistRequest(listOf(WowForeverEntityRequest("siempre", "tarde", "eu")), Game.WOW_FOREVER),
-            EntitiesExistRequest(listOf(WowForeverEntityRequest("SIEMPRE", "tardE", "eu")), Game.WOW_FOREVER).normalized()
+            EntitiesExistRequest(listOf(WowForeverEntityRequest("siempre", "tarde", "eu").withAlias(null)), Game.WOW_FOREVER),
+            EntitiesExistRequest(
+                listOf(WowForeverEntityRequest("SIEMPRE", "tardE", "eu").withAlias("Tarde")),
+                Game.WOW_FOREVER
+            ).normalized()
         )
     }
 

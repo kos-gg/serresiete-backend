@@ -597,7 +597,7 @@ class ViewsControllerTest {
                 blizzardClient.getRetailProfile(basicWowRequest2.region, basicWowRequest2.realm, basicWowRequest2.name)
             ).thenReturn(BlizzardMockHelper.getCharacterProfile(basicWowRequest2))
 
-            val viewRequest = ViewRequest("new-name", false, entities = listOf(basicWowRequest2), Game.WOW, false)
+            val viewRequest = ViewRequest("new-name", false, entities = listOf(basicWowRequest2).withoutAliases(), Game.WOW, false)
 
             controller.editView("owner", viewRequest, basicSimpleWowView.id, setOf(Activities.editAnyView))
                 .onRight {
@@ -627,7 +627,7 @@ class ViewsControllerTest {
                 blizzardClient.getRetailProfile(basicWowRequest2.region, basicWowRequest2.realm, basicWowRequest2.name)
             ).thenReturn(BlizzardMockHelper.getCharacterProfile(basicWowRequest2))
 
-            val viewRequest = ViewRequest("new-name", false, entities = listOf(basicWowRequest2), Game.WOW, true)
+            val viewRequest = ViewRequest("new-name", false, entities = listOf(basicWowRequest2).withoutAliases(), Game.WOW, true)
 
             controller.editView("owner", viewRequest, basicSimpleWowView.id, setOf(Activities.editAnyView))
                 .onRight {
@@ -657,7 +657,7 @@ class ViewsControllerTest {
             )
 
             val viewPatchRequest =
-                ViewPatchRequest("new-name", false, entities = listOf(lolEntityRequest), Game.LOL, null)
+                ViewPatchRequest("new-name", false, entities = listOf(lolEntityRequest).withoutAliases(), Game.LOL, null)
 
             controller.patchView(user, viewPatchRequest, basicSimpleLolView.id, setOf(Activities.editOwnView))
                 .onRight {
@@ -686,7 +686,7 @@ class ViewsControllerTest {
             )
 
             val viewPatchRequest =
-                ViewPatchRequest("new-name", false, entities = listOf(lolEntityRequest), Game.LOL, true)
+                ViewPatchRequest("new-name", false, entities = listOf(lolEntityRequest).withoutAliases(), Game.LOL, true)
 
             controller.patchView(user, viewPatchRequest, basicSimpleLolView.id, setOf(Activities.editOwnView))
                 .onRight {
@@ -731,7 +731,7 @@ class ViewsControllerTest {
                 ViewRequest(
                     "method",
                     true,
-                    listOf(WowEntityRequest("method", "eu", "twisting-nether")),
+                    listOf(WowEntityRequest("method", "eu", "twisting-nether")).withoutAliases(),
                     Game.WOW,
                     false,
                     WowExtraArguments(isGuild = true)
@@ -760,7 +760,7 @@ class ViewsControllerTest {
                 ViewRequest(
                     "method",
                     true,
-                    listOf(WowEntityRequest("method", "eu", "twisting-nether")),
+                    listOf(WowEntityRequest("method", "eu", "twisting-nether")).withoutAliases(),
                     Game.WOW,
                     false,
                     WowExtraArguments(isGuild = true)
@@ -886,7 +886,7 @@ class ViewsControllerTest {
 
             val result = controller.patchView(
                 "owner",
-                ViewPatchRequest(entities = listOf(WowEntityRequest("sanxei", "eu", "zuljin")), game = Game.WOW),
+                ViewPatchRequest(entities = listOf(WowEntityRequest("sanxei", "eu", "zuljin")).withoutAliases(), game = Game.WOW),
                 guildView.id,
                 setOf(Activities.editOwnView)
             )
@@ -986,7 +986,7 @@ class ViewsControllerTest {
             )
 
             val viewPatchRequest =
-                ViewPatchRequest("new-name", false, entities = listOf(lolEntityRequest), Game.LOL, true)
+                ViewPatchRequest("new-name", false, entities = listOf(lolEntityRequest).withoutAliases(), Game.LOL, true)
 
             controller.patchView(
                 user,

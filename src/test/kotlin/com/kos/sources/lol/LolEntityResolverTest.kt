@@ -9,6 +9,7 @@ import com.kos.entities.EntitiesTestHelper.basicLolEntity
 import com.kos.entities.EntitiesTestHelper.lolEntityRequest
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.LolEntityRequest
+import com.kos.entities.domain.Resolved
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
 import kotlinx.coroutines.runBlocking
@@ -34,7 +35,7 @@ class LolEntityResolverTest {
             resolver.resolve(listOf(lolEntityRequest))
                 .let { res ->
                     assertEquals(1, res.entities.size)
-                    assertEquals(lolEntityRequest.name, res.entities.first().first.name)
+                    assertEquals(lolEntityRequest.name, res.entities.first().value.name)
                 }
         }
     }
@@ -83,7 +84,7 @@ class LolEntityResolverTest {
             val request = LolEntityRequest(basicLolEntity.name, basicLolEntity.tag)
 
             resolver.resolve(listOf(request))
-                .let { res -> assertEquals(listOf(basicLolEntity to null), res.existing) }
+                .let { res -> assertEquals(listOf(Resolved(request, basicLolEntity)), res.existing) }
 
             verifyNoInteractions(riotClient)
         }

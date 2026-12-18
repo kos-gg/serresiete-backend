@@ -312,7 +312,7 @@ class ViewsServiceTest {
 
                 viewsService.create(
                     owner,
-                    ViewRequest(name, published, charactersRequest, Game.LOL, false)
+                    ViewRequest(name, published, charactersRequest.withoutAliases(), Game.LOL, false)
                 ).onRight {
                     assertOperation(it, EventType.VIEW_TO_BE_CREATED)
                 }.onLeft {
@@ -323,7 +323,7 @@ class ViewsServiceTest {
                     eventStore,
                     name,
                     published,
-                    charactersRequest,
+                    charactersRequest.withoutAliases(),
                     Game.LOL, false
                 )
 
@@ -388,7 +388,7 @@ class ViewsServiceTest {
 
                 val charactersRequest = (1..11).map { LolEntityRequest(it.toString(), it.toString()) }
 
-                viewsService.create(owner, ViewRequest(name, published, charactersRequest, Game.WOW, false)).onRight {
+                viewsService.create(owner, ViewRequest(name, published, charactersRequest.withoutAliases(), Game.WOW, false)).onRight {
                     fail()
                 }.onLeft {
                     assertTrue(it is TooMuchEntities)
@@ -413,7 +413,7 @@ class ViewsServiceTest {
                     ViewRequest(
                         name,
                         published,
-                        listOf(WowForeverEntityRequest("sanxei", "tarde", "attacker.com#")),
+                        listOf(WowForeverEntityRequest("sanxei", "tarde", "attacker.com#")).withoutAliases(),
                         Game.WOW_FOREVER,
                         false
                     )
@@ -439,13 +439,7 @@ class ViewsServiceTest {
 
                 viewsService.create(
                     owner,
-                    ViewRequest(
-                        name,
-                        published,
-                        listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))),
-                        Game.LOL,
-                        false
-                    )
+                    ViewRequest(name, published, listOf(LolEntityRequest("kako", "EUW").withAlias("a".repeat(49))), Game.LOL, false)
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -465,7 +459,7 @@ class ViewsServiceTest {
                     listOf(),
                     defaultCredentialsState
                 )
-                val entities = listOf(LolEntityRequest("kako", "EUW", "a".repeat(48)))
+                val entities = listOf(LolEntityRequest("kako", "EUW").withAlias("a".repeat(48)))
 
                 viewsService.create(owner, ViewRequest(name, published, entities, Game.LOL, false))
                     .onRight { assertOperation(it, EventType.VIEW_TO_BE_CREATED) }
@@ -485,7 +479,7 @@ class ViewsServiceTest {
                     defaultCredentialsState
                 )
                 val request = ViewRequest(
-                    name, published, listOf(LolEntityRequest("kako", "EUW", "  ${"a".repeat(48)}  ")), Game.LOL, false
+                    name, published, listOf(LolEntityRequest("kako", "EUW").withAlias("  ${"a".repeat(48)}  ")), Game.LOL, false
                 ).normalized()
 
                 viewsService.create(owner, request)
@@ -493,12 +487,7 @@ class ViewsServiceTest {
                     .onLeft { fail(it.toStr()) }
 
                 assertEventStoredCorrectly(
-                    eventStore,
-                    name,
-                    published,
-                    listOf(LolEntityRequest("kako", "EUW", "a".repeat(48))),
-                    Game.LOL,
-                    false
+                    eventStore, name, published, listOf(LolEntityRequest("kako", "EUW").withAlias("a".repeat(48))), Game.LOL, false
                 )
             }
         }
@@ -518,7 +507,7 @@ class ViewsServiceTest {
                     ViewRequest(
                         name,
                         published,
-                        listOf(WowForeverEntityRequest(name = "tsalab", region = "eu")),
+                        listOf(WowForeverEntityRequest(name = "tsalab", region = "eu")).withoutAliases(),
                         Game.WOW_FOREVER,
                         false,
                         WowExtraArguments(isGuild = true)
@@ -544,7 +533,7 @@ class ViewsServiceTest {
                     ViewRequest(
                         name,
                         published,
-                        listOf(WowForeverEntityRequest("tsalab", "zugzug", "eu")),
+                        listOf(WowForeverEntityRequest("tsalab", "zugzug", "eu")).withoutAliases(),
                         Game.WOW_FOREVER,
                         false,
                         WowExtraArguments(isGuild = true)
@@ -577,7 +566,7 @@ class ViewsServiceTest {
                         listOf(
                             WowForeverEntityRequest(name = "tsalab", region = "eu"),
                             WowForeverEntityRequest(name = "other", region = "eu")
-                        ),
+                        ).withoutAliases(),
                         Game.WOW_FOREVER,
                         false,
                         WowExtraArguments(isGuild = true)
@@ -607,7 +596,7 @@ class ViewsServiceTest {
                     ViewRequest(
                         name,
                         published,
-                        listOf(WowForeverEntityRequest(name = "sanxei", region = "eu")),
+                        listOf(WowForeverEntityRequest(name = "sanxei", region = "eu")).withoutAliases(),
                         Game.WOW_FOREVER,
                         false
                     )
@@ -633,7 +622,7 @@ class ViewsServiceTest {
 
                 viewsService.create(
                     owner,
-                    ViewRequest(name, published, listOf(WowEntityRequest("kakarona", "eu", "zuljin")), Game.LOL, false)
+                    ViewRequest(name, published, listOf(WowEntityRequest("kakarona", "eu", "zuljin")).withoutAliases(), Game.LOL, false)
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -661,7 +650,7 @@ class ViewsServiceTest {
 
                     viewsService.create(
                         owner,
-                        ViewRequest(name, published, listOf(basicWowRequest), Game.WOW_CLASSIC, false, extraArguments)
+                        ViewRequest(name, published, listOf(basicWowRequest).withoutAliases(), Game.WOW_CLASSIC, false, extraArguments)
                     ).onRight { fail() }.onLeft { assertEquals(ClassicModeRequired, it) }
 
                     assertNoEventsStored(eventStore)
@@ -682,7 +671,7 @@ class ViewsServiceTest {
 
                 viewsService.create(
                     owner,
-                    ViewRequest(name, published, listOf(basicWowRequest), Game.WOW_CLASSIC, false, extraArguments)
+                    ViewRequest(name, published, listOf(basicWowRequest).withoutAliases(), Game.WOW_CLASSIC, false, extraArguments)
                 ).onLeft { fail(it.toString()) }
 
                 val event = eventStore.getEvents(null).toList().single().event.eventData as ViewToBeCreatedEvent
@@ -705,7 +694,7 @@ class ViewsServiceTest {
                     ViewRequest(
                         name,
                         published,
-                        listOf(basicWowRequest, basicWowRequest2),
+                        listOf(basicWowRequest, basicWowRequest2).withoutAliases(),
                         Game.WOW_CLASSIC,
                         false,
                         WowClassicExtraArguments(WowClassicMode.ERA, isGuild = true)
@@ -731,7 +720,7 @@ class ViewsServiceTest {
                     ViewRequest(
                         name,
                         published,
-                        listOf(basicWowRequest),
+                        listOf(basicWowRequest).withoutAliases(),
                         Game.WOW,
                         false,
                         WowClassicExtraArguments(WowClassicMode.ERA)
@@ -754,7 +743,7 @@ class ViewsServiceTest {
 
                 viewsService.create(
                     owner,
-                    ViewRequest(name, published, listOf(LolEntityRequest("sanxei", "EUW")), Game.WOW_CLASSIC, false)
+                    ViewRequest(name, published, listOf(LolEntityRequest("sanxei", "EUW")).withoutAliases(), Game.WOW_CLASSIC, false)
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -852,7 +841,7 @@ class ViewsServiceTest {
         }
 
         private fun wowGuildViewRequest(published: Boolean = true) =
-            ViewRequest(name, published, listOf(methodRequest), Game.WOW, false, WowExtraArguments(isGuild = true))
+            ViewRequest(name, published, listOf(methodRequest).withoutAliases(), Game.WOW, false, WowExtraArguments(isGuild = true))
 
         @Test
         fun `creating an unpublished guild view does not store an event`() {
@@ -1016,7 +1005,7 @@ class ViewsServiceTest {
         private fun classicGuildViewRequest(mode: WowClassicMode) = ViewRequest(
             name,
             true,
-            listOf(methodRequest),
+            listOf(methodRequest).withoutAliases(),
             Game.WOW_CLASSIC,
             false,
             WowClassicExtraArguments(mode, isGuild = true)
@@ -1029,7 +1018,7 @@ class ViewsServiceTest {
                     ViewRequest(
                         name,
                         true,
-                        listOf(WowForeverEntityRequest(name = "TSALAB", region = "eu")),
+                        listOf(WowForeverEntityRequest(name = "TSALAB", region = "eu")).withoutAliases(),
                         Game.WOW_FOREVER,
                         false,
                         WowExtraArguments(isGuild = true)
@@ -1054,14 +1043,7 @@ class ViewsServiceTest {
         fun `creating an unpublished character view stores an event`() {
             runBlocking {
                 val (eventStore, result) = createGuildView(
-                    ViewRequest(
-                        name,
-                        false,
-                        listOf(methodRequest),
-                        Game.WOW,
-                        false,
-                        WowExtraArguments(isGuild = false)
-                    ),
+                    ViewRequest(name, false, listOf(methodRequest).withoutAliases(), Game.WOW, false, WowExtraArguments(isGuild = false)),
                     GroupsState(listOf(Triple(method, "guild-view", Game.WOW)))
                 )
 
@@ -1119,7 +1101,7 @@ class ViewsServiceTest {
 
                 viewsService.edit(
                     owner, id,
-                    ViewRequest(name, published, charactersRequest, Game.LOL, false)
+                    ViewRequest(name, published, charactersRequest.withoutAliases(), Game.LOL, false)
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -1144,7 +1126,7 @@ class ViewsServiceTest {
 
                 viewsService.edit(
                     owner, id,
-                    ViewRequest(name, published, listOf(WowEntityRequest("kakarona", "eu", "zuljin")), Game.LOL, false)
+                    ViewRequest(name, published, listOf(WowEntityRequest("kakarona", "eu", "zuljin")).withoutAliases(), Game.LOL, false)
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -1177,7 +1159,7 @@ class ViewsServiceTest {
                 viewsService.edit(
                     owner,
                     id,
-                    ViewRequest(name, published, charactersRequest, Game.WOW, false)
+                    ViewRequest(name, published, charactersRequest.withoutAliases(), Game.WOW, false)
                 ).onRight {
                     assertOperation(it, EventType.VIEW_TO_BE_EDITED)
                 }.onLeft {
@@ -1186,7 +1168,7 @@ class ViewsServiceTest {
 
                 assertEventStoredCorrectly(
                     eventStore,
-                    ViewToBeEditedEvent(id, name, published, charactersRequest, Game.WOW, false)
+                    ViewToBeEditedEvent(id, name, published, charactersRequest.withoutAliases(), Game.WOW, false)
                 )
 
             }
@@ -1204,13 +1186,7 @@ class ViewsServiceTest {
 
                 viewsService.edit(
                     owner, id,
-                    ViewRequest(
-                        name,
-                        published,
-                        listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))),
-                        Game.LOL,
-                        false
-                    )
+                    ViewRequest(name, published, listOf(LolEntityRequest("kako", "EUW").withAlias("a".repeat(49))), Game.LOL, false)
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -1230,7 +1206,7 @@ class ViewsServiceTest {
                     listOf(),
                     defaultCredentialsState
                 )
-                val entities = listOf(LolEntityRequest("kako", "EUW", "a".repeat(48)))
+                val entities = listOf(LolEntityRequest("kako", "EUW").withAlias("a".repeat(48)))
 
                 viewsService.edit(owner, id, ViewRequest(name, published, entities, Game.LOL, false))
                     .onRight { assertOperation(it, EventType.VIEW_TO_BE_EDITED) }
@@ -1381,7 +1357,7 @@ class ViewsServiceTest {
                 viewsService.patch(
                     owner,
                     id,
-                    ViewPatchRequest(null, null, charactersRequest, Game.WOW, false)
+                    ViewPatchRequest(null, null, charactersRequest.withoutAliases(), Game.WOW, false)
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -1404,13 +1380,7 @@ class ViewsServiceTest {
 
                 viewsService.patch(
                     owner, id,
-                    ViewPatchRequest(
-                        null,
-                        null,
-                        listOf(LolEntityRequest("kako", "EUW", "a".repeat(49))),
-                        Game.LOL,
-                        null
-                    )
+                    ViewPatchRequest(null, null, listOf(LolEntityRequest("kako", "EUW").withAlias("a".repeat(49))), Game.LOL, null)
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -1430,7 +1400,7 @@ class ViewsServiceTest {
                     listOf(),
                     defaultCredentialsState
                 )
-                val entities = listOf(LolEntityRequest("kako", "EUW", "a".repeat(48)))
+                val entities = listOf(LolEntityRequest("kako", "EUW").withAlias("a".repeat(48)))
 
                 viewsService.patch(owner, id, ViewPatchRequest(null, null, entities, Game.LOL, null))
                     .onRight { assertOperation(it, EventType.VIEW_TO_BE_PATCHED) }
@@ -1455,7 +1425,7 @@ class ViewsServiceTest {
                     ViewRequest(
                         name,
                         published,
-                        listOf(WowForeverEntityRequest(name = "sanxei", region = "eu")),
+                        listOf(WowForeverEntityRequest(name = "sanxei", region = "eu")).withoutAliases(),
                         Game.WOW_FOREVER,
                         false
                     )
@@ -1485,7 +1455,7 @@ class ViewsServiceTest {
                     ViewPatchRequest(
                         null,
                         null,
-                        listOf(WowForeverEntityRequest(name = "sanxei", region = "eu")),
+                        listOf(WowForeverEntityRequest(name = "sanxei", region = "eu")).withoutAliases(),
                         Game.WOW_FOREVER,
                         false
                     )
@@ -1514,7 +1484,7 @@ class ViewsServiceTest {
                 viewsService.patch(
                     owner,
                     id,
-                    ViewPatchRequest(null, null, listOf(LolEntityRequest("sanxei", "EUW")), Game.WOW, false)
+                    ViewPatchRequest(null, null, listOf(LolEntityRequest("sanxei", "EUW")).withoutAliases(), Game.WOW, false)
                 ).onRight {
                     fail()
                 }.onLeft {
@@ -1547,7 +1517,7 @@ class ViewsServiceTest {
                 viewsService.patch(
                     owner,
                     id,
-                    ViewPatchRequest(null, null, characterRequests, Game.WOW, false)
+                    ViewPatchRequest(null, null, characterRequests.withoutAliases(), Game.WOW, false)
                 ).onRight {
                     assertOperation(it, EventType.VIEW_TO_BE_PATCHED)
                 }.onLeft {
@@ -1560,7 +1530,7 @@ class ViewsServiceTest {
                 assertTrue(actual.operationId.isNotEmpty())
                 assertEquals("/views/$id", actual.aggregateRoot)
                 assertEquals(owner, actual.owner)
-                assertEquals(ViewToBePatchedEvent(id, null, null, characterRequests, Game.WOW, false), actual.eventData)
+                assertEquals(ViewToBePatchedEvent(id, null, null, characterRequests.withoutAliases(), Game.WOW, false), actual.eventData)
 
             }
         }
@@ -2084,7 +2054,7 @@ class ViewsServiceTest {
         eventStore: EventStore,
         viewName: String,
         published: Boolean,
-        characters: List<EntityRequest>,
+        characters: List<WithAlias<EntityRequest>>,
         game: Game,
         featured: Boolean,
     ) {

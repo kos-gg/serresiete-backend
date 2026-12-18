@@ -2,6 +2,7 @@ package com.kos.sources.lol
 
 import arrow.core.Either
 import com.kos.entities.EntitiesTestHelper
+import com.kos.entities.domain.withAlias
 import com.kos.eventsourcing.events.ViewCreatedEvent
 import com.kos.eventsourcing.events.ViewEditedEvent
 import com.kos.eventsourcing.events.ViewPatchedEvent
@@ -222,7 +223,7 @@ class LolSyncProcessorTest : SyncGameCharactersTestCommon() {
                     ViewsTestHelper.id,
                     ViewsTestHelper.name,
                     false,
-                    listOf(EntitiesTestHelper.basicWowRequest),
+                    listOf(EntitiesTestHelper.basicWowRequest.withAlias(null)),
                     Game.LOL,
                     owner,
                     ViewsTestHelper.featured,

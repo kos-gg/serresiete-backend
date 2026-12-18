@@ -8,6 +8,7 @@ import com.kos.datacache.BlizzardMockHelper
 import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.EntitiesTestHelper.basicWowClassicRequest
 import com.kos.entities.domain.EntityRequest
+import com.kos.entities.domain.Resolved
 import com.kos.entities.domain.WowClassicMode
 import com.kos.entities.domain.WowEntity
 import com.kos.entities.domain.WowEntityRequest
@@ -40,7 +41,7 @@ class WowClassicEntityResolverTest {
 
             resolver.resolve(listOf(request))
                 .let { res ->
-                    val resolved = res.entities.single().first as WowEntityRequest
+                    val resolved = res.entities.single().value as WowEntityRequest
                     assertEquals(request.name, resolved.name)
                     assertEquals(WowClassicMode.ERA_HARDCORE, resolved.mode)
                     assertEquals(profile.getOrNull()!!.id, resolved.blizzardId)
@@ -57,7 +58,7 @@ class WowClassicEntityResolverTest {
             val resolver = WowClassicEntityResolver(emptyRepository(), blizzardClient)
 
             resolver.resolve(listOf(anniversaryRequest))
-                .let { res -> assertEquals(WowClassicMode.ANNIVERSARY, (res.entities.single().first as WowEntityRequest).mode) }
+                .let { res -> assertEquals(WowClassicMode.ANNIVERSARY, (res.entities.single().value as WowEntityRequest).mode) }
             verify(blizzardClient).getClassicProfile(WowClassicMode.ANNIVERSARY, request.region, request.realm, request.name)
         }
     }
@@ -100,24 +101,25 @@ class WowClassicEntityResolverTest {
                 .withState(EntitiesState(listOf(), listOf(eraEntity), listOf()))
             val resolver = WowClassicEntityResolver(repo, blizzardClient)
 
-            resolver.resolve(listOf(request.copy(mode = WowClassicMode.ERA)))
-                .let { res -> assertEquals(listOf(eraEntity to null), res.existing) }
+            val eraRequest = request.copy(mode = WowClassicMode.ERA)
+            resolver.resolve(listOf(eraRequest))
+                .let { res -> assertEquals(listOf(Resolved(eraRequest, eraEntity)), res.existing) }
 
             verifyNoInteractions(blizzardClient)
         }
     }
 
     @Test
-    fun `a hardcore character is reused by its blizzard id`() {
+    fun `a hardcore character is reused by its blizzard id keeping the request it was resolved from`() {
         runBlocking {
             stubProfileWithId(basicWowClassicEntity.blizzardId)
             val repo = EntitiesInMemoryRepository()
                 .withState(EntitiesState(listOf(), listOf(basicWowClassicEntity), listOf()))
 
-            WowClassicEntityResolver(repo, blizzardClient).resolve(listOf(request.copy(alias = "pepe")))
+            WowClassicEntityResolver(repo, blizzardClient).resolve(listOf(request))
                 .let { res ->
                     assertEquals(listOf(), res.entities)
-                    assertEquals(listOf(basicWowClassicEntity to "pepe"), res.existing)
+                    assertEquals(listOf(Resolved(request, basicWowClassicEntity)), res.existing)
                 }
         }
     }
@@ -131,7 +133,7 @@ class WowClassicEntityResolverTest {
                 .withState(EntitiesState(listOf(), listOf(oldPepe), listOf()))
 
             val resolved = WowClassicEntityResolver(repo, blizzardClient).resolve(listOf(request))
-            val inserted = repo.insert(resolved.entities.map { it.first }, Game.WOW_CLASSIC)
+            val inserted = repo.insert(resolved.entities.map { it.value }, Game.WOW_CLASSIC)
 
             assertEquals(listOf(), resolved.existing)
             assertEquals(listOf(999L), inserted.map { (it as WowEntity).blizzardId })
@@ -149,7 +151,7 @@ class WowClassicEntityResolverTest {
                 .withState(EntitiesState(listOf(), listOf(renamed), listOf()))
 
             WowClassicEntityResolver(repo, blizzardClient).resolve(listOf(request))
-                .let { res -> assertEquals(listOf(basicWowClassicEntity to null), res.existing) }
+                .let { res -> assertEquals(listOf(Resolved(request, basicWowClassicEntity)), res.existing) }
 
             assertEquals(basicWowClassicEntity, repo.get(renamed.id, Game.WOW_CLASSIC))
         }
@@ -161,9 +163,10 @@ class WowClassicEntityResolverTest {
             val repo = EntitiesInMemoryRepository()
                 .withState(EntitiesState(listOf(), listOf(basicWowClassicEntity), listOf()))
 
+            val requestWithId = request.copy(blizzardId = basicWowClassicEntity.blizzardId)
             WowClassicEntityResolver(repo, blizzardClient)
-                .resolve(listOf(request.copy(blizzardId = basicWowClassicEntity.blizzardId)))
-                .let { res -> assertEquals(listOf(basicWowClassicEntity to null), res.existing) }
+                .resolve(listOf(requestWithId))
+                .let { res -> assertEquals(listOf(Resolved(requestWithId, basicWowClassicEntity)), res.existing) }
 
             verifyNoInteractions(blizzardClient)
         }
@@ -187,7 +190,7 @@ class WowClassicEntityResolverTest {
             resolver.resolve(listOf(eraRequest))
                 .let { res ->
                     assertEquals(listOf(), res.existing)
-                    assertEquals(WowClassicMode.ERA, (res.entities.single().first as WowEntityRequest).mode)
+                    assertEquals(WowClassicMode.ERA, (res.entities.single().value as WowEntityRequest).mode)
                 }
         }
     }

@@ -14,7 +14,6 @@ data class WowEntityRequest(
     val region: String,
     val realm: String,
     val blizzardId: Long? = null,
-    override val alias: String? = null,
     val mode: WowClassicMode = WowClassicMode.DEFAULT
 ) :
     EntityRequest, InsertEntityRequest {
@@ -54,7 +53,7 @@ data class WowEntity(
     val mode: WowClassicMode = WowClassicMode.DEFAULT
 ) : Entity {
     fun specsWithName(`class`: String): List<Spec> = classes.find { it.`class` == `class` }?.specs.orEmpty()
-    override fun toRequest(): WowEntityRequest = WowEntityRequest(this.name, this.region, this.realm, null, mode = mode)
+    override fun toRequest(): WowEntityRequest = WowEntityRequest(this.name, this.region, this.realm, mode = mode)
 }
 
 @Serializable
@@ -80,8 +79,8 @@ val WowEntity.classicMode: WowClassicMode
 val WowEntityRequest.classicMode: WowClassicMode
     get() = mode.also { require(it.isClassic) { "WoW Classic entity request $this has no mode" } }
 
-fun List<EntityRequest>.inClassicMode(mode: WowClassicMode): List<EntityRequest> =
-    map { if (it is WowEntityRequest) it.copy(mode = mode) else it }
+fun EntityRequest.inClassicMode(mode: WowClassicMode): EntityRequest =
+    if (this is WowEntityRequest) copy(mode = mode) else this
 
 fun findClassAndSpec(blizzardSpecId: Int): Pair<String, Spec>? =
     classes.firstNotNullOfOrNull { wowClass ->

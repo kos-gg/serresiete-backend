@@ -6,7 +6,7 @@ import arrow.fx.coroutines.parMapUnordered
 import com.kos.common.split
 import com.kos.entities.domain.Entity
 import com.kos.entities.domain.EntityRequest
-import com.kos.entities.domain.EntityWithAlias
+import com.kos.entities.domain.Resolved
 import com.kos.entities.domain.InsertEntityRequest
 import com.kos.views.Game
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,10 +18,10 @@ import kotlinx.coroutines.flow.toList
 suspend fun EntitiesRepository.getCurrentAndNewEntities(
     entities: List<EntityRequest>,
     game: Game
-): Pair<List<EntityRequest>, List<EntityWithAlias>> =
+): Pair<List<EntityRequest>, List<Resolved<Entity>>> =
     entities.asFlow()
         .parMapUnordered(3) { req ->
-            either { EntityWithAlias(ensureNotNull(get(req, game)) { req }, req.alias) }
+            either { Resolved(req, ensureNotNull(get(req, game)) { req }) }
         }
         .toList()
         .split()
