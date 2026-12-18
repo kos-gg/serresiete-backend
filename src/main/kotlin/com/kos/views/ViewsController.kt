@@ -37,80 +37,49 @@ class ViewsController(
         client: String?,
         id: String,
         activities: Set<Activity>
-    ): Either<ControllerError, View> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                return when (val maybeView = viewsService.get(id)) {
-                    null -> Either.Left(NotFound(id))
-                    else -> {
-                        if ((client in maybeView.owners && activities.contains(Activities.getOwnView))
-                            || activities.contains(Activities.getAnyView)
-                        ) Either.Right(maybeView)
-                        else Either.Left(NotEnoughPermissions(client))
-                    }
-                }
-            }
-        }
+    ): Either<ControllerError, View> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.getOwnView in activities || Activities.getAnyView in activities) { NotEnoughPermissions(client) }
+        val view = ensureNotNull(viewsService.get(id)) { NotFound(id) }
+        ensure(canGetView(view, client, activities)) { NotEnoughPermissions(client) }
+        view
     }
 
     suspend fun getViewData(
         client: String?,
         id: String,
         activities: Set<Activity>
-    ): Either<ControllerError, ViewData> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                return when (val maybeView = viewsService.get(id)) {
-                    null -> Either.Left(NotFound(id))
-                    else -> {
-                        if (activities.contains(Activities.getViewData) && maybeView.published) {
-                            Either.Right(ViewData(maybeView.name, groupsService.getGroup(id), viewsService.getData(maybeView), maybeView.extraArguments))
-                        } else if (!maybeView.published) Either.Left(NotPublished(id))
-                        else Either.Left(NotEnoughPermissions(client))
-                    }
-                }
-            }
-        }
+    ): Either<ControllerError, ViewData> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(activities.contains(Activities.getViewData)) { NotEnoughPermissions(client) }
+
+        val view = ensureNotNull(viewsService.get(id)) { NotFound(id) }
+        ensure(view.published) { NotPublished(id) }
+        ViewData(view.name, groupsService.getGroup(id), viewsService.getData(view), view.extraArguments)
     }
 
     suspend fun getViewCachedData(
         client: String?,
         id: String,
         activities: Set<Activity>
-    ): Either<ControllerError, ViewData> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                return when (val maybeView = viewsService.getSimple(id)) {
-                    null -> Either.Left(NotFound(id))
-                    else -> {
-                        if (activities.contains(Activities.getViewCachedData) && maybeView.published)
-                            Either.Right(ViewData(maybeView.name, groupsService.getGroup(id), viewsService.getCachedData(maybeView), maybeView.extraArguments))
-                        else if (!maybeView.published) Either.Left(NotPublished(id))
-                        else Either.Left(NotEnoughPermissions(client))
-                    }
-                }
-            }
-        }
+    ): Either<ControllerError, ViewData> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.getViewCachedData in activities) { NotEnoughPermissions(client) }
+
+        val view = ensureNotNull(viewsService.getSimple(id)) { NotFound(id) }
+        ensure(view.published) { NotPublished(id) }
+        ViewData(view.name, groupsService.getGroup(id), viewsService.getCachedData(view), view.extraArguments)
     }
 
     suspend fun createView(
         client: String?,
         request: ViewRequest,
         activities: Set<Activity>
-    ): Either<ControllerError, Operation> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (activities.contains(Activities.createViews)) {
-                    if (request.featured && !activities.contains(Activities.featureView))
-                        Either.Left(CantFeatureView)
-                    else viewsService.create(client, request)
-                } else Either.Left(NotEnoughPermissions(client))
-            }
-        }
+    ): Either<ControllerError, Operation> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.createViews in activities) { NotEnoughPermissions(client) }
+        ensure(!request.featured || Activities.featureView in activities) { CantFeatureView }
+        viewsService.create(client, request).bind()
     }
 
     suspend fun editView(
@@ -149,19 +118,16 @@ class ViewsController(
         client: String?,
         id: String,
         activities: Set<Activity>
-    ): Either<ControllerError, Operation> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> when (val maybeView = viewsService.getSimple(id)) {
-                null -> Either.Left(NotFound(id))
-                else -> {
-                    if (canDeleteView(maybeView, client, activities)) {
-                        Either.Right(viewsService.delete(client, maybeView))
-                    } else
-                        Either.Left(NotEnoughPermissions(client))
-                }
-            }
+    ): Either<ControllerError, Operation> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.deleteOwnView in activities || Activities.deleteAnyView in activities) {
+            NotEnoughPermissions(
+                client
+            )
         }
+        val view = ensureNotNull(viewsService.getSimple(id)) { NotFound(id) }
+        ensure(canDeleteView(view, client, activities)) { NotEnoughPermissions(client) }
+        viewsService.delete(client, view)
     }
 
     suspend fun followView(
@@ -204,6 +170,13 @@ class ViewsController(
         ensure(Activities.createViews in activities) { NotEnoughPermissions(client) }
         viewsService.acceptInvitation(client, id, token).bind()
     }
+
+    private fun canGetView(
+        maybeView: View,
+        client: String?,
+        activities: Set<Activity>
+    ) = ((client in maybeView.owners && activities.contains(Activities.getOwnView))
+            || activities.contains(Activities.getAnyView))
 
     private fun canDeleteView(
         maybeView: SimpleView,

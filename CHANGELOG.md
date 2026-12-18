@@ -8,6 +8,13 @@
   view's `extraArguments`, as `GET /api/views` does, so whoever can see a WoW Classic view knows whether it is of Era
   or Hardcore without being one of its owners. It's left out for views that have none.
 
+### Changed
+
+- **Permissions before the view is looked up**: `GET /api/views/{id}`, `GET /api/views/{id}/data`,
+  `GET /api/views/{id}/cached-data` and `DELETE /api/views/{id}` answer `403` to a user without the permission for
+  them, even when the view doesn't exist or isn't published. They used to answer `404` or `VIEW_NOT_PUBLISHED`
+  first, telling that user whether the view existed.
+
 ## [10.0.0] - 17-12-2026
 
 ### Changed (breaking — requires frontend update)

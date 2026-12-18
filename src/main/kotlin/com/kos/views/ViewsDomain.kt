@@ -191,7 +191,6 @@ data class ViewPatched(
     override val isSuccess: Boolean = true
 }
 
-/** [extraArguments] are the view's own, so whoever can see the data knows which mode it is of. */
 @Serializable
 data class ViewData(
     val viewName: String,

@@ -324,6 +324,28 @@ class ViewsControllerTest {
     }
 
     @Test
+    fun `without permissions i am not told whether a view exists or is published`() {
+        runBlocking {
+            val unpublishedView = basicSimpleWowView.copy(published = false)
+            val controller = createController(
+                emptyCredentialsState,
+                ViewsState(listOf(unpublishedView), listOf()),
+                emptyEntitiesState,
+                listOf()
+            )
+            val missing = "does-not-exist"
+            val expected = NotEnoughPermissions("sanxei")
+
+            assertEquals(expected, controller.getView("sanxei", missing, setOf()).getLeftOrNull())
+            assertEquals(expected, controller.getViewData("sanxei", missing, setOf()).getLeftOrNull())
+            assertEquals(expected, controller.getViewData("sanxei", unpublishedView.id, setOf()).getLeftOrNull())
+            assertEquals(expected, controller.getViewCachedData("sanxei", missing, setOf()).getLeftOrNull())
+            assertEquals(expected, controller.getViewCachedData("sanxei", unpublishedView.id, setOf()).getLeftOrNull())
+            assertEquals(expected, controller.deleteView("sanxei", missing, setOf()).getLeftOrNull())
+        }
+    }
+
+    @Test
     fun `i can create views`() {
         runBlocking {
             val user = "owner"
