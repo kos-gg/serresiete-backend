@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.2.1] - 18-12-2026
+
+### Changed
+
+- **Lighter syncs on the database**: the WoW, WoW Classic and LoL syncs read only the newest cached record of each
+  character instead of its whole history.
+
 ## [10.2.0] - 18-12-2026
 
 ### Changed

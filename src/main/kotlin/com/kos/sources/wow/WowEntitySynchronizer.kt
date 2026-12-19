@@ -146,8 +146,7 @@ class WowEntitySynchronizer(
         }
 
     private suspend fun getNewestDataCacheEntry(entityId: Long): WowData? =
-        dataCacheRepository.get(entityId)
-            .maxByOrNull { it.inserted }
+        dataCacheRepository.getLatest(entityId, Game.WOW)
             ?.let {
                 try {
                     json.decodeFromString<WowData>(it.data)

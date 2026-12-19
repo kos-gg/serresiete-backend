@@ -114,7 +114,7 @@ class LolEntitySynchronizer(
         either {
 
             val newestDataCacheEntry: LolData? =
-                dataCacheRepository.get(lolEntity.id).maxByOrNull { it.inserted }?.let {
+                dataCacheRepository.getLatest(lolEntity.id, Game.LOL)?.let {
                     try {
                         json.decodeFromString<LolData>(it.data)
                     } catch (e: SerializationException) {
