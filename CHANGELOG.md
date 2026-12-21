@@ -1,5 +1,13 @@
 # Changelog
 
+## [10.3.0] - 21-12-2026
+
+### Added
+
+- **The game of a view in its data**: `GET /api/views/{id}/data` and `GET /api/views/{id}/cached-data` carry the
+  view's `game` (`WOW`, `LOL`, `WOW_CLASSIC`, `WOW_FOREVER`...), as `GET /api/views` does, so whoever opens a link to a
+  view they don't own knows which game it is of.
+
 ## [10.2.1] - 18-12-2026
 
 ### Changed

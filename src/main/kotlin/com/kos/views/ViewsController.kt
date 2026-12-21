@@ -55,7 +55,7 @@ class ViewsController(
 
         val view = ensureNotNull(viewsService.get(id)) { NotFound(id) }
         ensure(view.published) { NotPublished(id) }
-        ViewData(view.name, groupsService.getGroup(id), viewsService.getData(view), view.extraArguments)
+        ViewData(view.name, view.game, groupsService.getGroup(id), viewsService.getData(view), view.extraArguments)
     }
 
     suspend fun getViewCachedData(
@@ -68,7 +68,7 @@ class ViewsController(
 
         val view = ensureNotNull(viewsService.getSimple(id)) { NotFound(id) }
         ensure(view.published) { NotPublished(id) }
-        ViewData(view.name, groupsService.getGroup(id), viewsService.getCachedData(view), view.extraArguments)
+        ViewData(view.name, view.game, groupsService.getGroup(id), viewsService.getCachedData(view), view.extraArguments)
     }
 
     suspend fun createView(
