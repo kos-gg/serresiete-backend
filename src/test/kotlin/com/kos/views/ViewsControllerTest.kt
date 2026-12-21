@@ -443,6 +443,7 @@ class ViewsControllerTest {
                     assertEquals(
                         ViewData(
                             basicSimpleWowView.name,
+                            basicSimpleWowView.game,
                             null,
                             raiderIoData.map { data -> data.withAlias("alias") }), it
                     )
@@ -466,7 +467,7 @@ class ViewsControllerTest {
 
             controller.getViewData("owner", basicSimpleLolView.id, setOf(Activities.getViewData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleLolView.name, null, listOf(riotData.withAlias("alias"))), it)
+                    assertEquals(ViewData(basicSimpleLolView.name, basicSimpleLolView.game, null, listOf(riotData.withAlias("alias"))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -485,7 +486,7 @@ class ViewsControllerTest {
 
             controller.getViewCachedData("owner", basicSimpleWowView.id, setOf(Activities.getViewCachedData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleWowView.name, null, listOf(raiderioCachedData.withAlias(null))), it)
+                    assertEquals(ViewData(basicSimpleWowView.name, basicSimpleWowView.game, null, listOf(raiderioCachedData.withAlias(null))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -502,7 +503,7 @@ class ViewsControllerTest {
                 listOf(),
                 GroupsState(listOf(Triple(guild, guildView.id, Game.WOW)))
             )
-            val expected = Either.Right(ViewData(guildView.name, guild, listOf(), guildView.extraArguments))
+            val expected = Either.Right(ViewData(guildView.name, guildView.game, guild, listOf(), guildView.extraArguments))
 
             assertEquals(expected, controller.getViewData("someone", guildView.id, setOf(Activities.getViewData)))
             assertEquals(
@@ -525,7 +526,7 @@ class ViewsControllerTest {
                 listOf()
             )
             val expected = Either.Right(
-                ViewData(hardcoreView.name, null, listOf(), WowClassicExtraArguments(WowClassicMode.ERA_HARDCORE))
+                ViewData(hardcoreView.name, hardcoreView.game, null, listOf(), WowClassicExtraArguments(WowClassicMode.ERA_HARDCORE))
             )
 
             assertEquals(expected, controller.getViewData("someone", hardcoreView.id, setOf(Activities.getViewData)))
@@ -553,7 +554,7 @@ class ViewsControllerTest {
 
             controller.getViewCachedData("owner", basicSimpleLolView.id, setOf(Activities.getViewCachedData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleLolView.name, null, listOf(riotData.withAlias(null))), it)
+                    assertEquals(ViewData(basicSimpleLolView.name, basicSimpleLolView.game, null, listOf(riotData.withAlias(null))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }
@@ -572,7 +573,7 @@ class ViewsControllerTest {
 
             controller.getViewCachedData("owner", basicSimpleLolView.id, setOf(Activities.getViewCachedData))
                 .onRight {
-                    assertEquals(ViewData(basicSimpleLolView.name, null, listOf(riotData.withAlias("kako"))), it)
+                    assertEquals(ViewData(basicSimpleLolView.name, basicSimpleLolView.game, null, listOf(riotData.withAlias("kako"))), it)
                 }
                 .onLeft { fail(it.toStr()) }
         }

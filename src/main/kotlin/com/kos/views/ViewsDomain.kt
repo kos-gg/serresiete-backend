@@ -194,6 +194,7 @@ data class ViewPatched(
 @Serializable
 data class ViewData(
     val viewName: String,
+    val game: Game,
     val group: Group?,
     val data: List<WithAlias<Data>>,
     val extraArguments: ViewExtraArguments? = null

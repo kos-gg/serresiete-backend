@@ -171,6 +171,7 @@ class ViewsRoutesTest {
         coEvery { viewsController.getViewData("user", "42", activities) } returns Either.Right(
             ViewData(
                 "name",
+                Game.WOW,
                 null,
                 emptyList()
             )
@@ -179,18 +180,18 @@ class ViewsRoutesTest {
         val response = client.get("/api/views/42/data") { bearerAuth(token) }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertEquals("""{"viewName":"name","group":null,"data":[]}""", response.bodyAsText())
+        assertEquals("""{"viewName":"name","game":"WOW","group":null,"data":[]}""", response.bodyAsText())
     }
 
     @Test
     fun `get view cached data returns the cached data from the controller`() = withViewsRoutes {
         coEvery { viewsController.getViewCachedData("user", "42", activities) } returns
-                Either.Right(ViewData("name", null, emptyList()))
+                Either.Right(ViewData("name", Game.WOW, null, emptyList()))
 
         val response = client.get("/api/views/42/cached-data") { bearerAuth(token) }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertEquals("""{"viewName":"name","group":null,"data":[]}""", response.bodyAsText())
+        assertEquals("""{"viewName":"name","game":"WOW","group":null,"data":[]}""", response.bodyAsText())
     }
 
     @Test
