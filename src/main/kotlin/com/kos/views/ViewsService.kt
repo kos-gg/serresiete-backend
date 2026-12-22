@@ -64,6 +64,13 @@ class ViewsService(
 
     suspend fun getSimple(id: String): SimpleView? = viewsRepository.get(id)
 
+    suspend fun reserveSync(
+        viewId: String,
+        now: OffsetDateTime,
+        nextSyncAt: OffsetDateTime
+    ): Either<OffsetDateTime, Unit> =
+        viewsRepository.reserveSync(viewId, now, nextSyncAt)
+
     suspend fun updateLastSyncedAt(viewId: String, at: OffsetDateTime) =
         viewsRepository.updateLastSyncedAt(viewId, at)
 

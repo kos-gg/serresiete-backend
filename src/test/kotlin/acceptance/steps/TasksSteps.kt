@@ -403,13 +403,13 @@ class TasksSteps(private val scenarioVariables: ScenarioVariables) {
                 ViewsState(
                     views = listOf(
                         SimpleView(
-                            viewId, "Test LOL View", listOf("sanxei"), false, emptyList(), Game.LOL, false,
-                            lastSyncedAt = OffsetDateTime.now().minusSeconds(10)
+                            viewId, "Test LOL View", listOf("sanxei"), false, emptyList(), Game.LOL, false
                         )
                     ),
                     viewEntities = emptyList()
                 )
             )
+            viewsRepo.reserveSync(viewId, OffsetDateTime.now(), OffsetDateTime.now().plusMinutes(5))
         }
     }
 

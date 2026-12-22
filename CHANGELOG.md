@@ -7,14 +7,17 @@
 - **Owners sync their views**: `POST /api/tasks` lets a user with the new activity `sync own view` run
   `CACHE_GAME_VIEW_DATA_TASK` on a view they own, and answers `403` for any other view or task. `run task` still runs
   every task.
-- **Users check entities with their own token**: the `user` role can call `POST /api/entities/exists`,
-  `POST /api/entities/groups/exists` and `GET /api/tasks/{id}`, so the frontend stops needing the service token for
-  them.
+
+### Changed
+
+- **The cooldown of a view's sync starts with the sync**: `CACHE_GAME_VIEW_DATA_TASK` used to start it only after a
+  successful sync, so a view could be synced several times at once, or again and again when a sync failed. Now only one
+  goes through every `VIEW_SYNC_COOLDOWN_SECONDS`, and the others end as before: `WARNING` with `retryAfter`.
 
 ### Migration
 
-- `V1797400000__Sync_own_view_activity`: creates `sync own view`, grants it to `admin` and `user`, and grants
-  `get task` and `check entities exist` to `user`.
+- `V1797400000__Sync_own_view_activity`: creates `sync own view` and grants it to `admin` and `user`.
+- `V1797400001__Views_next_sync_at`: adds `next_sync_at` to `views`, empty until each view's next sync.
 
 ## [10.3.0] - 21-12-2026
 

@@ -105,7 +105,6 @@
       "sync own view"
     ],
     "USER": [
-      "check entities exist",
       "create a view",
       "delete own view",
       "edit own view",
@@ -114,7 +113,6 @@
       "get own credentials roles",
       "get own view",
       "get own views",
-      "get task",
       "login",
       "logout",
       "sync own view"

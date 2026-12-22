@@ -1,5 +1,6 @@
 package com.kos.views
 
+import arrow.core.Either
 import com.kos.credentials.Credentials
 import com.kos.credentials.repository.CredentialsDatabaseRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
@@ -440,6 +441,23 @@ abstract class ViewsRepositoryTest {
 
     private val now = OffsetDateTime.parse("2026-12-14T10:00:00Z")
     private val invitation = ViewInvitation(id, "token-hash", owner, now.plusHours(1))
+
+    @Test
+    fun `a view can not be synced again until its next sync`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(
+                ViewsState(listOf(basicSimpleWowView, basicSimpleWowView.copy(id = "2")), listOf())
+            )
+            val nextSyncAt = now.plusMinutes(5)
+            suspend fun reserve(viewId: String, at: OffsetDateTime) =
+                repositoryWithState.reserveSync(viewId, at, at.plusMinutes(5)).mapLeft { it.toInstant() }
+
+            assertEquals(Either.Right(Unit), reserve(id, now))
+            assertEquals(Either.Left(nextSyncAt.toInstant()), reserve(id, now.plusMinutes(4)))
+            assertEquals(Either.Right(Unit), reserve("2", now.plusMinutes(4)))
+            assertEquals(Either.Right(Unit), reserve(id, nextSyncAt))
+        }
+    }
 
     @Test
     fun `an invitation can be used until it expires`() {
@@ -922,6 +940,22 @@ class ViewsDatabaseRepositoryTest : ViewsRepositoryTest() {
                 val uses = List(5) { async(Dispatchers.IO) { repository.useInvitation(id, "hash-$attempt", now) } }
 
                 assertEquals(listOf(owner), uses.awaitAll().mapNotNull { it?.createdBy })
+            }
+        }
+    }
+
+    @Test
+    fun `only one of the simultaneous syncs of a view is let through`() {
+        runBlocking {
+            val now = OffsetDateTime.now()
+            repository.withState(ViewsState(listOf(basicSimpleWowView), listOf()))
+
+            repeat(20) { attempt ->
+                val at = now.plusMinutes(5L * attempt)
+
+                val syncs = List(5) { async(Dispatchers.IO) { repository.reserveSync(id, at, at.plusMinutes(5)) } }
+
+                assertEquals(1, syncs.awaitAll().count { it.isRight() })
             }
         }
     }

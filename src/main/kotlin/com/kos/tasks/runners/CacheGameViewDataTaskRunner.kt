@@ -25,20 +25,18 @@ class CacheGameViewDataTaskRunner(
     override suspend fun run(arguments: Map<String, String>?): Either<TaskFailed, TaskCompleted> = either {
         val viewId = ensureNotNull(arguments?.get("viewId")) { TaskFailed("viewId argument is required") }
         val view = ensureNotNull(viewsService.getSimple(viewId)) { TaskFailed("view $viewId not found") }
-        view.lastSyncedAt?.let { lastSyncedAt ->
-            val nextAllowedAt = lastSyncedAt.plusSeconds(cooldownSeconds)
-            ensure(OffsetDateTime.now().isAfter(nextAllowedAt)) {
-                TaskFailed("view ${view.id} was synced recently", retryAfter = nextAllowedAt, isWarning = true)
-            }
-        }
+        val now = OffsetDateTime.now()
+        val nextSyncAt = now.plusSeconds(cooldownSeconds)
+        viewsService.reserveSync(view.id, now, nextSyncAt)
+            .mapLeft { TaskFailed("view ${view.id} was synced recently", retryAfter = it, isWarning = true) }
+            .bind()
 
         logger.info("Running $type for game=${view.game} viewId=${view.id}")
         val entities = view.entitiesIds.mapNotNull { entitiesService.get(it, view.game) }
         val errors = entitySynchronizerProvider.synchronizerFor(view.game).synchronize(entities)
         ensure(errors.isEmpty()) { TaskFailed(errors.joinToString(",\n") { it.error() }, isWarning = true) }
 
-        val now = OffsetDateTime.now()
-        viewsService.updateLastSyncedAt(view.id, now)
-        TaskCompleted(retryAfter = now.plusSeconds(cooldownSeconds))
+        viewsService.updateLastSyncedAt(view.id, OffsetDateTime.now())
+        TaskCompleted(retryAfter = nextSyncAt)
     }
 }

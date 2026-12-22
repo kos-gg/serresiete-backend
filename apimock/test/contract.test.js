@@ -1021,7 +1021,7 @@ test('users can only sync the views they own', async () => {
   const owner = await login('eric');
   const task = await call('POST', '/tasks', { token: owner, body: sync('m9TjX5uK') });
   assert.equal(task.status, 201);
-  assert.equal((await call('GET', `/tasks/${task.body.id}`, { token: owner })).status, 200);
+  assert.equal((await call('GET', `/tasks/${task.body.id}`, { token: await login('service') })).status, 200);
   problem(await call('POST', '/tasks', { token: await login('kakoshi'), body: sync('m9TjX5uK') }), 403, 'FORBIDDEN');
   problem(await call('POST', '/tasks', { token: owner, body: sync('nope') }), 403, 'FORBIDDEN');
   problem(await call('POST', '/tasks', { token: owner, body: { type: 'CACHE_CLEAR_TASK' } }), 403, 'FORBIDDEN');

@@ -1,6 +1,7 @@
 package com.kos.tasks.runners
 
 import arrow.core.Either
+import com.kos.clients.NetworkError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
 import com.kos.credentials.CredentialsService
@@ -10,8 +11,10 @@ import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntitiesTestHelper.basicWowClassicEntity
 import com.kos.entities.EntityResolverProvider
+import com.kos.entities.ThirdPartyCallFailed
 import com.kos.entities.repository.EntitiesInMemoryRepository
 import com.kos.entities.repository.EntitiesState
+import com.kos.entities.sync.EntitySynchronizer
 import com.kos.entities.sync.EntitySynchronizerProvider
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.sources.lol.LolEntityResolver
@@ -26,7 +29,8 @@ import com.kos.views.repository.ViewsInMemoryRepository
 import com.kos.views.repository.ViewsState
 import kotlinx.coroutines.runBlocking
 import org.mockito.Mockito.mock
-import java.time.OffsetDateTime
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -113,13 +117,36 @@ class CacheGameViewDataTaskRunnerTest {
 
     @Test
     fun `task warns with retryAfter when view synced recently`(): Unit = runBlocking {
-        val recentlySynced = lolView.copy(lastSyncedAt = OffsetDateTime.now().minusSeconds(10))
-        viewsRepo.withState(ViewsState(listOf(recentlySynced), emptyList()))
+        viewsRepo.withState(ViewsState(listOf(lolView), emptyList()))
+        val nextSyncAt = runner.run(mapOf("viewId" to lolView.id)).getOrNull()?.retryAfter
 
-        val result = runner.run(mapOf("viewId" to recentlySynced.id))
+        val result = runner.run(mapOf("viewId" to lolView.id))
 
-        assertNotNull(result.leftOrNull()?.retryAfter)
-        assertEquals(true, result.leftOrNull()?.isWarning)
+        assertEquals(
+            Either.Left(TaskFailed("view test-view was synced recently", nextSyncAt, isWarning = true)),
+            result
+        )
+    }
+
+    @Test
+    fun `a failed sync has to wait too`(): Unit = runBlocking {
+        viewsRepo.withState(ViewsState(listOf(lolView), emptyList()))
+        val failure = ThirdPartyCallFailed(1, NetworkError("riot is down"))
+        val synchronizer = mock(EntitySynchronizer::class.java)
+        whenever(synchronizer.synchronize(emptyList())).thenReturn(listOf(failure))
+        val failingRunner = CacheGameViewDataTaskRunner(
+            viewsService,
+            entitiesService,
+            EntitySynchronizerProvider(mock(), mock(), lolSynchronizer = synchronizer, mock()),
+            cooldownSeconds
+        )
+
+        val failed = failingRunner.run(mapOf("viewId" to lolView.id))
+        val retried = failingRunner.run(mapOf("viewId" to lolView.id))
+
+        assertEquals(Either.Left(TaskFailed(failure.error(), isWarning = true)), failed)
+        assertNotNull(retried.leftOrNull()?.retryAfter)
+        verify(synchronizer).synchronize(emptyList())
     }
 
     @Test

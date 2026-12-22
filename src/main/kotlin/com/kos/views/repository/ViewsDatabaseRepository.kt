@@ -1,5 +1,8 @@
 package com.kos.views.repository
 
+import arrow.core.Either
+import arrow.core.left
+import arrow.core.right
 import com.kos.common.fold
 import com.kos.common.getOrThrow
 import com.kos.common.ioTransaction
@@ -63,6 +66,7 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
         val featured = bool("featured")
         val extraArguments = text("extra_arguments").nullable()
         val lastSyncedAt = text("last_synced_at").nullable()
+        val nextSyncAt = timestampWithTimeZone("next_sync_at").nullable()
 
         override val primaryKey = PrimaryKey(id)
     }
@@ -388,6 +392,21 @@ class ViewsDatabaseRepository(private val db: Database) : ViewsRepository {
     override suspend fun getViewEntities(viewId: String): List<ViewEntity> =
         ioTransaction(db) {
             ViewEntities.selectAll().where(ViewEntities.viewId.eq(viewId)).map { resultRowToViewEntity(it) }
+        }
+
+    override suspend fun reserveSync(
+        viewId: String,
+        now: OffsetDateTime,
+        nextSyncAt: OffsetDateTime
+    ): Either<OffsetDateTime, Unit> =
+        ioTransaction(db, Connection.TRANSACTION_READ_COMMITTED) {
+            val reserved = Views.update({
+                (Views.id eq viewId) and (Views.nextSyncAt.isNull() or (Views.nextSyncAt lessEq now))
+            }) {
+                it[Views.nextSyncAt] = nextSyncAt
+            } > 0
+            if (reserved) Unit.right()
+            else Views.select(Views.nextSyncAt).where { Views.id eq viewId }.single()[Views.nextSyncAt]!!.left()
         }
 
     override suspend fun updateLastSyncedAt(viewId: String, at: OffsetDateTime) {
