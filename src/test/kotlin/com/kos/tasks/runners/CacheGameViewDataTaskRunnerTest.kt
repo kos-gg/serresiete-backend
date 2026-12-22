@@ -18,6 +18,7 @@ import com.kos.entities.sync.EntitySynchronizer
 import com.kos.entities.sync.EntitySynchronizerProvider
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.leases.LeasesInMemoryRepository
+import com.kos.leases.LeasesRepository
 import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.lol.LolEntitySynchronizer
 import com.kos.sources.wowclassic.WowClassicEntitySynchronizer
@@ -35,6 +36,7 @@ import org.mockito.Mockito.mock
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.time.Duration
 import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -200,6 +202,24 @@ class CacheGameViewDataTaskRunnerTest {
 
         assertEquals(true, second.leftOrNull()?.isWarning)
         assertTrue(first.await().isRight())
+    }
+
+    @Test
+    fun `a sync that finished just before taking the lease starts the cooldown too`(): Unit = runBlocking {
+        viewsRepo.withState(ViewsState(listOf(lolView), emptyList()))
+        val leasesAfterAnotherSync = object : LeasesRepository by LeasesInMemoryRepository() {
+            override suspend fun tryAcquireOrRenew(name: String, holder: String, ttl: Duration): Boolean {
+                viewsRepo.updateLastSyncedAt(lolView.id, OffsetDateTime.now())
+                return true
+            }
+        }
+        val lateRunner = CacheGameViewDataTaskRunner(
+            viewsService, entitiesService, entitySynchronizerProvider, leasesAfterAnotherSync, cooldownSeconds
+        )
+
+        val result = lateRunner.run(mapOf("viewId" to lolView.id))
+
+        assertEquals("view ${lolView.id} was synced recently", result.leftOrNull()?.detail)
     }
 
     @Test
