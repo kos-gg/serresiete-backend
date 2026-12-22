@@ -31,31 +31,22 @@ class TasksController(
         client: String?,
         activities: Set<Activity>,
         query: GetTasksQuery
-    ): Either<ControllerError, GetTasksResponse> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (activities.contains(Activities.getTasks)) {
-                    val response = tasksService.getTasks(query)
-                    Either.Right(response.copy(records = response.records.map { it.visibleTo(activities) }))
-                } else Either.Left(NotEnoughPermissions(client))
-            }
-        }
+    ): Either<ControllerError, GetTasksResponse> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.getTasks in activities) { NotEnoughPermissions(client) }
+        val response = tasksService.getTasks(query)
+        response.copy(records = response.records.map { it.visibleTo(activities) })
     }
 
-    suspend fun getTask(client: String?, id: String, activities: Set<Activity>): Either<ControllerError, Task> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                when (val maybeTask = tasksService.getTask(id)) {
-                    null -> Either.Left(NotFound(id))
-                    else -> {
-                        if (activities.contains(Activities.getTask)) Either.Right(maybeTask.visibleTo(activities))
-                        else Either.Left(NotEnoughPermissions(client))
-                    }
-                }
-            }
-        }
+    suspend fun getTask(
+        client: String?,
+        id: String,
+        activities: Set<Activity>
+    ): Either<ControllerError, Task> = either {
+        ensureNotNull(client) { NotAuthorized }
+        val task = ensureNotNull(tasksService.getTask(id)) { NotFound(id) }
+        ensure(Activities.getTask in activities) { NotEnoughPermissions(client) }
+        task.visibleTo(activities)
     }
 
     private suspend fun isSyncOfOwnView(client: String, taskRequest: TaskRequest): Boolean {
