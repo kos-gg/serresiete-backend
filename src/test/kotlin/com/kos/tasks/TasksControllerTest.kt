@@ -2,7 +2,6 @@ package com.kos.tasks
 
 import arrow.core.Either
 import com.kos.activities.Activities
-import com.kos.activities.Activity
 import com.kos.common.error.NotEnoughPermissions
 import com.kos.common.error.toProblem
 import com.kos.tasks.TasksTestHelper.allTasks
@@ -89,10 +88,7 @@ class TasksControllerTest {
             whenever(viewsService.getSimple(basicSimpleWowView.id)).thenReturn(basicSimpleWowView)
             whenever(taskService.runTask(syncRequest.type, syncRequest.arguments)).thenReturn("task-id")
 
-            assertEquals(
-                Either.Right("task-id"),
-                tasksController.runTask("owner", syncRequest, setOf(Activities.syncOwnView))
-            )
+            assertEquals(Either.Right("task-id"), tasksController.runTask("owner", syncRequest, emptySet()))
         }
     }
 
@@ -101,42 +97,34 @@ class TasksControllerTest {
         runBlocking {
             whenever(viewsService.getSimple(basicSimpleWowView.id)).thenReturn(basicSimpleWowView)
 
-            assertCanNotRun("someone else", syncRequest, setOf(Activities.syncOwnView))
-        }
-    }
-
-    @Test
-    fun `i can not sync a view i own without permission`() {
-        runBlocking {
-            whenever(viewsService.getSimple(basicSimpleWowView.id)).thenReturn(basicSimpleWowView)
-
-            assertCanNotRun("owner", syncRequest, emptySet())
+            assertCanNotRun("someone else", syncRequest)
         }
     }
 
     @Test
     fun `i can not sync a view that does not exist or is not given`() {
         runBlocking {
-            assertCanNotRun("owner", syncRequest, setOf(Activities.syncOwnView))
-            assertCanNotRun("owner", syncRequest.copy(arguments = null), setOf(Activities.syncOwnView))
+            assertCanNotRun("owner", syncRequest)
+            assertCanNotRun("owner", syncRequest.copy(arguments = null))
+            assertCanNotRun("owner", syncRequest.copy(arguments = emptyMap()))
         }
     }
 
     @Test
-    fun `i can not run any other task when i can only sync my own views`() {
+    fun `owning a view does not let me run any other task`() {
         runBlocking {
             whenever(viewsService.getSimple(basicSimpleWowView.id)).thenReturn(basicSimpleWowView)
 
             (TaskType.entries - TaskType.CACHE_GAME_VIEW_DATA_TASK).forEach {
-                assertCanNotRun("owner", syncRequest.copy(type = it), setOf(Activities.syncOwnView))
+                assertCanNotRun("owner", syncRequest.copy(type = it))
             }
         }
     }
 
-    private suspend fun assertCanNotRun(client: String, request: TaskRequest, activities: Set<Activity>) {
+    private suspend fun assertCanNotRun(client: String, request: TaskRequest) {
         assertEquals(
             Either.Left(NotEnoughPermissions(client)),
-            tasksController.runTask(client, request, activities)
+            tasksController.runTask(client, request, emptySet())
         )
         verifyNoInteractions(taskService)
     }

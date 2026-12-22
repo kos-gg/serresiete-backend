@@ -1,6 +1,5 @@
 package com.kos.views.repository
 
-import arrow.core.Either
 import com.kos.common.WithState
 import com.kos.views.*
 import java.time.OffsetDateTime
@@ -54,10 +53,5 @@ interface ViewsRepository : WithState<ViewsState, ViewsRepository> {
     suspend fun useInvitation(viewId: String, tokenHash: String, now: OffsetDateTime): ViewInvitation?
     suspend fun associateEntitiesIdsToView(entities: List<Pair<Long, String?>>, id: String)
     suspend fun disassociateEntitiesFromView(entities: Set<Long>, id: String)
-    suspend fun reserveSync(
-        viewId: String,
-        now: OffsetDateTime,
-        nextSyncAt: OffsetDateTime
-    ): Either<OffsetDateTime, Unit>
     suspend fun updateLastSyncedAt(viewId: String, at: OffsetDateTime)
 }

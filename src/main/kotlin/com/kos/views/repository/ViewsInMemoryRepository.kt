@@ -1,8 +1,5 @@
 package com.kos.views.repository
 
-import arrow.core.Either
-import arrow.core.left
-import arrow.core.right
 import com.kos.common.InMemoryRepository
 import com.kos.common.fold
 import com.kos.views.*
@@ -14,7 +11,6 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
     private val viewEntities: MutableList<ViewEntity> = mutableListOf()
     private val viewFollowers: MutableSet<Pair<String, String>> = mutableSetOf()
     private val viewInvitations: MutableList<ViewInvitation> = mutableListOf()
-    private val nextSyncs: MutableMap<String, OffsetDateTime> = mutableMapOf()
 
     override suspend fun getOwnViews(owner: String, query: GetViewsQuery): Pair<ViewMetadata, List<SimpleView>> =
         paginate(views.filter { owner in it.owners }, query)
@@ -201,16 +197,6 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         }
     }
 
-    override suspend fun reserveSync(
-        viewId: String,
-        now: OffsetDateTime,
-        nextSyncAt: OffsetDateTime
-    ): Either<OffsetDateTime, Unit> {
-        nextSyncs[viewId]?.takeIf { it.isAfter(now) }?.let { return it.left() }
-        nextSyncs[viewId] = nextSyncAt
-        return Unit.right()
-    }
-
     override suspend fun updateLastSyncedAt(viewId: String, at: OffsetDateTime) {
         val index = views.indexOfFirst { it.id == viewId }
         if (index != -1) {
@@ -234,6 +220,5 @@ class ViewsInMemoryRepository : ViewsRepository, InMemoryRepository {
         viewEntities.clear()
         viewFollowers.clear()
         viewInvitations.clear()
-        nextSyncs.clear()
     }
 }

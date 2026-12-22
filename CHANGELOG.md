@@ -4,20 +4,15 @@
 
 ### Added
 
-- **Owners sync their views**: `POST /api/tasks` lets a user with the new activity `sync own view` run
-  `CACHE_GAME_VIEW_DATA_TASK` on a view they own, and answers `403` for any other view or task. `run task` still runs
-  every task.
+- **Owners sync their views**: `POST /api/tasks` lets the owners of a view run `CACHE_GAME_VIEW_DATA_TASK` on it, and
+  answers `403` for any other view or task. `run task` still runs every task.
 
 ### Changed
 
-- **The cooldown of a view's sync starts with the sync**: `CACHE_GAME_VIEW_DATA_TASK` used to start it only after a
-  successful sync, so a view could be synced several times at once, or again and again when a sync failed. Now only one
-  goes through every `VIEW_SYNC_COOLDOWN_SECONDS`, and the others end as before: `WARNING` with `retryAfter`.
-
-### Migration
-
-- `V1797400000__Sync_own_view_activity`: creates `sync own view` and grants it to `admin` and `user`.
-- `V1797400001__Views_next_sync_at`: adds `next_sync_at` to `views`, empty until each view's next sync.
+- **One sync of a view at a time**: `CACHE_GAME_VIEW_DATA_TASK` takes a lease on the view while it syncs it, so
+  simultaneous syncs of the same view end in `WARNING` with `retryAfter`.
+- **Failed syncs have a cooldown too**: a sync with errors now updates the view's `lastSyncedAt`. Before, a view with one
+  failing entity could be synced again and again.
 
 ## [10.3.0] - 21-12-2026
 

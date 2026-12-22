@@ -23,7 +23,7 @@ class TasksController(
         activities: Set<Activity>
     ): Either<ControllerError, String> = either {
         ensureNotNull(client) { NotAuthorized }
-        ensure(canRunTask(client, taskRequest, activities)) { NotEnoughPermissions(client) }
+        ensure(Activities.runTask in activities || isSyncOfOwnView(client, taskRequest)) { NotEnoughPermissions(client) }
         tasksService.runTask(taskRequest.type, taskRequest.arguments)
     }
 
@@ -57,10 +57,6 @@ class TasksController(
             }
         }
     }
-
-    private suspend fun canRunTask(client: String, taskRequest: TaskRequest, activities: Set<Activity>): Boolean =
-        Activities.runTask in activities
-                || (Activities.syncOwnView in activities && isSyncOfOwnView(client, taskRequest))
 
     private suspend fun isSyncOfOwnView(client: String, taskRequest: TaskRequest): Boolean {
         if (taskRequest.type != TaskType.CACHE_GAME_VIEW_DATA_TASK) return false

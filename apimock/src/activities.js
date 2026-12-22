@@ -33,7 +33,6 @@ module.exports = {
   login: 'login',
   logout: 'logout',
   runTask: 'run task',
-  syncOwnView: 'sync own view',
   getTask: 'get task',
   getTasks: 'get tasks',
   getTaskErrors: 'get task errors',

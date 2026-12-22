@@ -35,7 +35,6 @@ object Activities {
     const val login = "login"
     const val logout = "logout"
     const val runTask = "run task"
-    const val syncOwnView = "sync own view"
     const val getTask = "get task"
     const val getTasks = "get tasks"
     const val getTaskErrors = "get task errors"

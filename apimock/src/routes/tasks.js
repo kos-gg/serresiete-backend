@@ -83,9 +83,7 @@ module.exports = (store) => {
   };
 
   const isSyncOfOwnView = (req, { type, arguments: args }) =>
-    can(req, A.syncOwnView) &&
-    type === 'CACHE_GAME_VIEW_DATA_TASK' &&
-    !!store.views.get(args?.viewId)?.owners.includes(req.user.name);
+    type === 'CACHE_GAME_VIEW_DATA_TASK' && !!store.views.get(args?.viewId)?.owners.includes(req.user.name);
 
   router.post('/tasks', (req, res) => {
     const body = receive(req, taskRequest);

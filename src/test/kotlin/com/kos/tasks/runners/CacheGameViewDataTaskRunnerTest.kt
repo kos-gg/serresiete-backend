@@ -17,6 +17,7 @@ import com.kos.entities.repository.EntitiesState
 import com.kos.entities.sync.EntitySynchronizer
 import com.kos.entities.sync.EntitySynchronizerProvider
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
+import com.kos.leases.LeasesInMemoryRepository
 import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.lol.LolEntitySynchronizer
 import com.kos.sources.wowclassic.WowClassicEntitySynchronizer
@@ -27,10 +28,14 @@ import com.kos.views.SimpleView
 import com.kos.views.ViewsService
 import com.kos.views.repository.ViewsInMemoryRepository
 import com.kos.views.repository.ViewsState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.mockito.Mockito.mock
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -75,7 +80,7 @@ class CacheGameViewDataTaskRunnerTest {
     )
     private val cooldownSeconds = 300L
     private val runner = CacheGameViewDataTaskRunner(
-        viewsService, entitiesService, entitySynchronizerProvider, cooldownSeconds
+        viewsService, entitiesService, entitySynchronizerProvider, LeasesInMemoryRepository(), cooldownSeconds
     )
 
     private val lolView = SimpleView("test-view", "Test View", listOf("sanxei"), false, emptyList(), Game.LOL, false)
@@ -117,15 +122,13 @@ class CacheGameViewDataTaskRunnerTest {
 
     @Test
     fun `task warns with retryAfter when view synced recently`(): Unit = runBlocking {
-        viewsRepo.withState(ViewsState(listOf(lolView), emptyList()))
-        val nextSyncAt = runner.run(mapOf("viewId" to lolView.id)).getOrNull()?.retryAfter
+        val recentlySynced = lolView.copy(lastSyncedAt = OffsetDateTime.now().minusSeconds(10))
+        viewsRepo.withState(ViewsState(listOf(recentlySynced), emptyList()))
 
-        val result = runner.run(mapOf("viewId" to lolView.id))
+        val result = runner.run(mapOf("viewId" to recentlySynced.id))
 
-        assertEquals(
-            Either.Left(TaskFailed("view test-view was synced recently", nextSyncAt, isWarning = true)),
-            result
-        )
+        assertNotNull(result.leftOrNull()?.retryAfter)
+        assertEquals(true, result.leftOrNull()?.isWarning)
     }
 
     @Test
@@ -138,6 +141,7 @@ class CacheGameViewDataTaskRunnerTest {
             viewsService,
             entitiesService,
             EntitySynchronizerProvider(mock(), mock(), lolSynchronizer = synchronizer, mock()),
+            LeasesInMemoryRepository(),
             cooldownSeconds
         )
 
@@ -146,7 +150,36 @@ class CacheGameViewDataTaskRunnerTest {
 
         assertEquals(Either.Left(TaskFailed(failure.error(), isWarning = true)), failed)
         assertNotNull(retried.leftOrNull()?.retryAfter)
+        assertEquals(true, retried.leftOrNull()?.isWarning)
         verify(synchronizer).synchronize(emptyList())
+    }
+
+    @Test
+    fun `only one of the simultaneous syncs of a view is let through`(): Unit = runBlocking {
+        viewsRepo.withState(ViewsState(listOf(lolView), emptyList()))
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val synchronizer = mock(EntitySynchronizer::class.java)
+        whenever(synchronizer.synchronize(emptyList())).doSuspendableAnswer {
+            started.complete(Unit)
+            finish.await()
+            emptyList()
+        }
+        val slowRunner = CacheGameViewDataTaskRunner(
+            viewsService,
+            entitiesService,
+            EntitySynchronizerProvider(mock(), mock(), lolSynchronizer = synchronizer, mock()),
+            LeasesInMemoryRepository(),
+            cooldownSeconds
+        )
+
+        val first = async { slowRunner.run(mapOf("viewId" to lolView.id)) }
+        started.await()
+        val second = slowRunner.run(mapOf("viewId" to lolView.id))
+        finish.complete(Unit)
+
+        assertEquals(true, second.leftOrNull()?.isWarning)
+        assertTrue(first.await().isRight())
     }
 
     @Test

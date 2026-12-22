@@ -171,7 +171,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | GET | `/entities/tracked?game=&name=&page=&limit=&include=metadata` | `get any entities` |
 | DELETE | `/entities/{game}/{id}` | `delete any entity` |
 | POST | `/entities/exists`, `/entities/exists/guild`, `/entities/groups/exists` | `check entities exist` |
-| POST | `/tasks` | `run task`, or `sync own view` to run `CACHE_GAME_VIEW_DATA_TASK` on a view you own |
+| POST | `/tasks` | `run task`, or being an owner of the view to run `CACHE_GAME_VIEW_DATA_TASK` on it |
 | GET | `/tasks?type=`, `/tasks/{id}` | `get tasks`, `get task` (+ `get task errors` to include `error`) |
 | GET, POST | `/credentials` | `get any credentials`, `create credentials` |
 | GET | `/credentials/{user}` | `get any credentials roles`, or `get own credentials roles` for yourself |
