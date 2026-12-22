@@ -37,6 +37,7 @@ class CredentialsDomainTest {
         assertEquals("logout", Activities.logout)
         assertEquals("delete role from user", Activities.deleteRoleFromUser)
         assertEquals("run task", Activities.runTask)
+        assertEquals("run view sync task", Activities.runViewSyncTask)
         assertEquals("get task", Activities.getTask)
         assertEquals("get tasks", Activities.getTasks)
     }

@@ -39,6 +39,7 @@ import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CacheGameViewDataTaskRunnerTest {
@@ -99,7 +100,7 @@ class CacheGameViewDataTaskRunnerTest {
     fun `view entities are synced and task is recorded as successful`() = runBlocking {
         viewsRepo.withState(ViewsState(listOf(lolView), emptyList()))
 
-        val result = runner.run(mapOf("viewId" to lolView.id))
+        val result = runner.run(mapOf("viewId" to lolView.id, "client" to "sanxei"))
 
         assertNotNull(result.getOrNull()?.retryAfter)
     }
@@ -115,9 +116,28 @@ class CacheGameViewDataTaskRunnerTest {
     @Test
     fun `task fails when view does not exist`() = runBlocking {
 
-        val result = runner.run(mapOf("viewId" to "non-existent"))
+        val result = runner.run(mapOf("viewId" to "non-existent", "client" to "sanxei"))
 
         assertEquals(Either.Left(TaskFailed("view non-existent not found")), result)
+    }
+
+    @Test
+    fun `task fails without syncing when the client does not own the view`(): Unit = runBlocking {
+        viewsRepo.withState(ViewsState(listOf(lolView), emptyList()))
+
+        val result = runner.run(mapOf("viewId" to lolView.id, "client" to "olduser"))
+
+        assertEquals(Either.Left(TaskFailed("olduser does not own view ${lolView.id}")), result)
+        assertNull(viewsRepo.get(lolView.id)?.lastSyncedAt)
+    }
+
+    @Test
+    fun `any view is synced when there is no client to check`() = runBlocking {
+        viewsRepo.withState(ViewsState(listOf(lolView), emptyList()))
+
+        val result = runner.run(mapOf("viewId" to lolView.id))
+
+        assertTrue(result.isRight())
     }
 
     @Test
@@ -125,7 +145,7 @@ class CacheGameViewDataTaskRunnerTest {
         val recentlySynced = lolView.copy(lastSyncedAt = OffsetDateTime.now().minusSeconds(10))
         viewsRepo.withState(ViewsState(listOf(recentlySynced), emptyList()))
 
-        val result = runner.run(mapOf("viewId" to recentlySynced.id))
+        val result = runner.run(mapOf("viewId" to recentlySynced.id, "client" to "sanxei"))
 
         assertNotNull(result.leftOrNull()?.retryAfter)
         assertEquals(true, result.leftOrNull()?.isWarning)
@@ -145,8 +165,8 @@ class CacheGameViewDataTaskRunnerTest {
             cooldownSeconds
         )
 
-        val failed = failingRunner.run(mapOf("viewId" to lolView.id))
-        val retried = failingRunner.run(mapOf("viewId" to lolView.id))
+        val failed = failingRunner.run(mapOf("viewId" to lolView.id, "client" to "sanxei"))
+        val retried = failingRunner.run(mapOf("viewId" to lolView.id, "client" to "sanxei"))
 
         assertEquals(Either.Left(TaskFailed(failure.error(), isWarning = true)), failed)
         assertNotNull(retried.leftOrNull()?.retryAfter)
@@ -173,9 +193,9 @@ class CacheGameViewDataTaskRunnerTest {
             cooldownSeconds
         )
 
-        val first = async { slowRunner.run(mapOf("viewId" to lolView.id)) }
+        val first = async { slowRunner.run(mapOf("viewId" to lolView.id, "client" to "sanxei")) }
         started.await()
-        val second = slowRunner.run(mapOf("viewId" to lolView.id))
+        val second = slowRunner.run(mapOf("viewId" to lolView.id, "client" to "sanxei"))
         finish.complete(Unit)
 
         assertEquals(true, second.leftOrNull()?.isWarning)
@@ -197,7 +217,7 @@ class CacheGameViewDataTaskRunnerTest {
         )
         viewsRepo.withState(ViewsState(listOf(wowClassicView), emptyList()))
 
-        val result = runner.run(mapOf("viewId" to wowClassicView.id))
+        val result = runner.run(mapOf("viewId" to wowClassicView.id, "client" to "sanxei"))
 
         assertTrue(result.isRight())
     }

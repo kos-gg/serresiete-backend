@@ -6,8 +6,6 @@ import com.kos.common.error.NotEnoughPermissions
 import com.kos.common.error.toProblem
 import com.kos.tasks.TasksTestHelper.allTasks
 import com.kos.tasks.TasksTestHelper.task
-import com.kos.views.ViewsService
-import com.kos.views.ViewsTestHelper.basicSimpleWowView
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -27,9 +25,7 @@ class TasksControllerTest {
 
     private val taskService = mock(TasksService::class.java)
 
-    private val viewsService = mock(ViewsService::class.java)
-
-    private val tasksController = TasksController(taskService, viewsService)
+    private val tasksController = TasksController(taskService)
 
     @Test
     fun `i can get tasks`() {
@@ -80,53 +76,36 @@ class TasksControllerTest {
         }
     }
 
-    private val syncRequest = TaskRequest(TaskType.CACHE_GAME_VIEW_DATA_TASK, mapOf("viewId" to basicSimpleWowView.id))
-
     @Test
-    fun `i can sync a view i own`() {
+    fun `i can run a view sync, always as myself, with only its activity`() {
         runBlocking {
-            whenever(viewsService.getSimple(basicSimpleWowView.id)).thenReturn(basicSimpleWowView)
-            whenever(taskService.runTask(syncRequest.type, syncRequest.arguments)).thenReturn("task-id")
+            whenever(
+                taskService.runTask(
+                    TaskType.CACHE_GAME_VIEW_DATA_TASK,
+                    mapOf("viewId" to "abc", "client" to "sanxei")
+                )
+            ).thenReturn("task-id")
+            val request =
+                TaskRequest(TaskType.CACHE_GAME_VIEW_DATA_TASK, mapOf("viewId" to "abc", "client" to "someone else"))
 
-            assertEquals(Either.Right("task-id"), tasksController.runTask("owner", syncRequest, emptySet()))
+            assertEquals(
+                Either.Right("task-id"),
+                tasksController.runTask("sanxei", request, setOf(Activities.runViewSyncTask))
+            )
         }
     }
 
     @Test
-    fun `i can not sync a view i do not own`() {
+    fun `i can not run any other task with only the view sync activity`() {
         runBlocking {
-            whenever(viewsService.getSimple(basicSimpleWowView.id)).thenReturn(basicSimpleWowView)
-
-            assertCanNotRun("someone else", syncRequest)
-        }
-    }
-
-    @Test
-    fun `i can not sync a view that does not exist or is not given`() {
-        runBlocking {
-            assertCanNotRun("owner", syncRequest)
-            assertCanNotRun("owner", syncRequest.copy(arguments = null))
-            assertCanNotRun("owner", syncRequest.copy(arguments = emptyMap()))
-        }
-    }
-
-    @Test
-    fun `owning a view does not let me run any other task`() {
-        runBlocking {
-            whenever(viewsService.getSimple(basicSimpleWowView.id)).thenReturn(basicSimpleWowView)
-
             (TaskType.entries - TaskType.CACHE_GAME_VIEW_DATA_TASK).forEach {
-                assertCanNotRun("owner", syncRequest.copy(type = it))
+                assertEquals(
+                    Either.Left(NotEnoughPermissions("sanxei")),
+                    tasksController.runTask("sanxei", TaskRequest(it), setOf(Activities.runViewSyncTask))
+                )
             }
+            verifyNoInteractions(taskService)
         }
-    }
-
-    private suspend fun assertCanNotRun(client: String, request: TaskRequest) {
-        assertEquals(
-            Either.Left(NotEnoughPermissions(client)),
-            tasksController.runTask(client, request, emptySet())
-        )
-        verifyNoInteractions(taskService)
     }
 
     private val error = TaskError(mapOf("viewId" to "abc"), "view abc not found")

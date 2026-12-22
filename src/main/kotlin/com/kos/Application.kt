@@ -353,7 +353,7 @@ fun Application.module() {
     monitor.subscribe(ApplicationStopped) {
         runBlocking { withTimeoutOrNull(Duration.ofSeconds(2).toMillis()) { tasksService.shutdown() } }
     }
-    val tasksController = TasksController(tasksService, viewsService)
+    val tasksController = TasksController(tasksService)
 
     coroutineScope.launch {
         TasksLauncher(

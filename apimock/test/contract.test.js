@@ -1004,25 +1004,35 @@ test('tasks run asynchronously and can be listed by type', async () => {
 });
 
 test('cacheGameViewDataTask needs a viewId and warns during the cooldown', async () => {
-  const token = await login('weewee');
+  const token = await login('eric');
+  const service = await login('service');
   const noArgs = await call('POST', '/tasks', { token, body: { type: 'CACHE_GAME_VIEW_DATA_TASK' } });
   const recent = await call('POST', '/tasks', {
     token, body: { type: 'CACHE_GAME_VIEW_DATA_TASK', arguments: { viewId: 'm9TjX5uK' } },
   });
   await sleep(80);
-  assert.equal((await call('GET', `/tasks/${noArgs.body.id}`, { token })).body.taskStatus.status, 'ERROR');
-  const status = (await call('GET', `/tasks/${recent.body.id}`, { token })).body.taskStatus;
+  assert.equal((await call('GET', `/tasks/${noArgs.body.id}`, { token: service })).body.taskStatus.status, 'ERROR');
+  const status = (await call('GET', `/tasks/${recent.body.id}`, { token: service })).body.taskStatus;
   assert.equal(status.status, 'WARNING');
   assert.ok(status.retryAfter);
 });
 
 test('users can only sync the views they own', async () => {
-  const sync = (viewId) => ({ type: 'CACHE_GAME_VIEW_DATA_TASK', arguments: { viewId } });
-  const owner = await login('eric');
-  assert.equal((await call('POST', '/tasks', { token: owner, body: sync('m9TjX5uK') })).status, 201);
-  problem(await call('POST', '/tasks', { token: await login('kakoshi'), body: sync('m9TjX5uK') }), 403, 'FORBIDDEN');
-  problem(await call('POST', '/tasks', { token: owner, body: sync('nope') }), 403, 'FORBIDDEN');
-  problem(await call('POST', '/tasks', { token: owner, body: { type: 'CACHE_CLEAR_TASK' } }), 403, 'FORBIDDEN');
+  const sync = { type: 'CACHE_GAME_VIEW_DATA_TASK', arguments: { viewId: 'm9TjX5uK', client: 'eric' } };
+  const notOwner = await call('POST', '/tasks', { token: await login('kakoshi'), body: sync });
+  assert.equal(notOwner.status, 201);
+  await sleep(80);
+  const task = (await call('GET', `/tasks/${notOwner.body.id}`, { token: await login('weewee') })).body;
+  assert.equal(task.taskStatus.status, 'ERROR');
+  assert.equal(task.error.detail, 'kakoshi does not own view m9TjX5uK');
+  problem(await call('POST', '/tasks', { token: await login('eric'), body: { type: 'CACHE_CLEAR_TASK' } }), 403, 'FORBIDDEN');
+  problem(await call('POST', '/tasks', { token: await login('service'), body: sync }), 403, 'FORBIDDEN');
+
+  const admin = await login('weewee');
+  const { viewId } = sync.arguments;
+  const byAdmin = await call('POST', '/tasks', { token: admin, body: { ...sync, arguments: { viewId } } });
+  await sleep(80);
+  assert.equal((await call('GET', `/tasks/${byAdmin.body.id}`, { token: admin })).body.taskStatus.status, 'WARNING');
 });
 
 test('task errors are only shown to callers with get task errors', async () => {

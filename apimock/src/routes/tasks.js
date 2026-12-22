@@ -64,6 +64,7 @@ module.exports = (store) => {
       if (!viewId) throw new Error('viewId argument is required');
       const view = store.views.get(viewId);
       if (!view) throw new Error(`view ${viewId} not found`);
+      if (args.client && !view.owners.includes(args.client)) throw new Error(`${args.client} does not own view ${viewId}`);
       const cooldownMs = config.viewSyncCooldownSeconds * 1000;
       if (view.lastSyncedAt && Date.now() <= view.lastSyncedAt.getTime() + cooldownMs) {
         const error = new Error(`view ${view.id} was synced recently`);
@@ -82,21 +83,22 @@ module.exports = (store) => {
     return {}; // Other tasks have no visible effect in the mock.
   };
 
-  const isSyncOfOwnView = (req, { type, arguments: args }) =>
-    type === 'CACHE_GAME_VIEW_DATA_TASK' && !!store.views.get(args?.viewId)?.owners.includes(req.user.name);
+  const canRun = (req, type) =>
+    can(req, A.runTask) || (type === 'CACHE_GAME_VIEW_DATA_TASK' && can(req, A.runViewSyncTask));
 
   router.post('/tasks', (req, res) => {
     const body = receive(req, taskRequest);
-    if (!can(req, A.runTask) && !isSyncOfOwnView(req, body)) throw Problems.forbidden();
+    if (!canRun(req, body.type)) throw Problems.forbidden();
+    const args = can(req, A.runTask) ? body.arguments : { ...body.arguments, client: req.user.name };
     const id = crypto.randomUUID();
     const task = { id, type: body.type, status: 'PENDING', inserted: new Date() };
     store.tasks.set(id, task);
     store.schedule(() => {
       try {
-        const { retryAfter } = runTask(body.type, body.arguments);
+        const { retryAfter } = runTask(body.type, args);
         Object.assign(task, { status: 'SUCCESSFUL', retryAfter, inserted: new Date() });
       } catch (e) {
-        const error = { arguments: body.arguments ?? null, detail: e.message };
+        const error = { arguments: args ?? null, detail: e.message };
         Object.assign(task, { status: e.warning ? 'WARNING' : 'ERROR', retryAfter: e.retryAfter, inserted: new Date(), error });
       }
     }, config.taskDelayMs);

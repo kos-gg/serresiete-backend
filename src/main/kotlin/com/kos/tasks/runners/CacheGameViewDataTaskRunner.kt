@@ -31,6 +31,11 @@ class CacheGameViewDataTaskRunner(
 
     override suspend fun run(arguments: Map<String, String>?): Either<TaskFailed, TaskCompleted> = either {
         val viewId = ensureNotNull(arguments?.get("viewId")) { TaskFailed("viewId argument is required") }
+        val owners = ensureNotNull(viewsService.getSimple(viewId)) { TaskFailed("view $viewId not found") }.owners
+        arguments["client"]?.let { client ->
+            ensure(client in owners) { TaskFailed("$client does not own view $viewId") }
+        }
+
         val lease = Lease(leases, "view-sync:$viewId", UUID.randomUUID().toString(), Duration.ofMinutes(5))
         ensure(lease.acquireOrRenew()) {
             TaskFailed(
