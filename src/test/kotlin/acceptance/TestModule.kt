@@ -271,7 +271,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         )
     )
     val tasksService = TasksService(tasksRepository, taskRunnerProvider)
-    val tasksController = TasksController(tasksService)
+    val tasksController = TasksController(tasksService, viewsService)
 
     val subscriptionsRepository = SubscriptionsDatabaseRepository(db)
     val leasesRepository = LeasesDatabaseRepository(db)

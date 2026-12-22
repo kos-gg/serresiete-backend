@@ -82,9 +82,14 @@ module.exports = (store) => {
     return {}; // Other tasks have no visible effect in the mock.
   };
 
+  const isSyncOfOwnView = (req, { type, arguments: args }) =>
+    can(req, A.syncOwnView) &&
+    type === 'CACHE_GAME_VIEW_DATA_TASK' &&
+    !!store.views.get(args?.viewId)?.owners.includes(req.user.name);
+
   router.post('/tasks', (req, res) => {
     const body = receive(req, taskRequest);
-    ensure(req, A.runTask);
+    if (!can(req, A.runTask) && !isSyncOfOwnView(req, body)) throw Problems.forbidden();
     const id = crypto.randomUUID();
     const task = { id, type: body.type, status: 'PENDING', inserted: new Date() };
     store.tasks.set(id, task);

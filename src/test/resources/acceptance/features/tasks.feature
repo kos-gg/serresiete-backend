@@ -111,3 +111,15 @@ Feature: Tasks
     And a LOL view "test-lol-view" was recently synced
     When they run the "cacheGameViewDataTask" task with viewId "test-lol-view"
     Then the task completes with status "WARNING" and a retryAfter timestamp
+
+  Scenario: An owner syncs their view without being able to run tasks
+    Given "sanxei" has a valid token with activities "sync own view, get task"
+    And a LOL view "test-lol-view" exists
+    When they run the "cacheGameViewDataTask" task with viewId "test-lol-view"
+    Then the task completes with status "SUCCESSFUL"
+
+  Scenario: Someone else can't sync a view they don't own
+    Given "olduser" has a valid token with activities "sync own view, get task"
+    And a LOL view "test-lol-view" exists
+    When they run the "cacheGameViewDataTask" task with viewId "test-lol-view"
+    Then the response status is 403

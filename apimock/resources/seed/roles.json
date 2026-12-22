@@ -48,7 +48,8 @@
     "manage event subscriptions",
     "patch credentials",
     "run task",
-    "search entity"
+    "search entity",
+    "sync own view"
   ],
   "roles": {
     "ADMIN": [
@@ -100,9 +101,11 @@
       "manage event subscriptions",
       "patch credentials",
       "run task",
-      "search entity"
+      "search entity",
+      "sync own view"
     ],
     "USER": [
+      "check entities exist",
       "create a view",
       "delete own view",
       "edit own view",
@@ -111,8 +114,10 @@
       "get own credentials roles",
       "get own view",
       "get own views",
+      "get task",
       "login",
-      "logout"
+      "logout",
+      "sync own view"
     ],
     "SERVICE": [
       "check entities exist",

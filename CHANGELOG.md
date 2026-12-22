@@ -1,5 +1,21 @@
 # Changelog
 
+## [10.4.0] - 22-12-2026
+
+### Added
+
+- **Owners sync their views**: `POST /api/tasks` lets a user with the new activity `sync own view` run
+  `CACHE_GAME_VIEW_DATA_TASK` on a view they own, and answers `403` for any other view or task. `run task` still runs
+  every task.
+- **Users check entities with their own token**: the `user` role can call `POST /api/entities/exists`,
+  `POST /api/entities/groups/exists` and `GET /api/tasks/{id}`, so the frontend stops needing the service token for
+  them.
+
+### Migration
+
+- `V1797400000__Sync_own_view_activity`: creates `sync own view`, grants it to `admin` and `user`, and grants
+  `get task` and `check entities exist` to `user`.
+
 ## [10.3.0] - 21-12-2026
 
 ### Added
