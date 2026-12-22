@@ -12,6 +12,7 @@ import com.kos.leases.LeasesRepository
 import com.kos.tasks.TaskCompleted
 import com.kos.tasks.TaskFailed
 import com.kos.tasks.TaskType
+import com.kos.views.SimpleView
 import com.kos.views.ViewsService
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -31,9 +32,9 @@ class CacheGameViewDataTaskRunner(
 
     override suspend fun run(arguments: Map<String, String>?): Either<TaskFailed, TaskCompleted> = either {
         val viewId = ensureNotNull(arguments?.get("viewId")) { TaskFailed("viewId argument is required") }
-        val owners = ensureNotNull(viewsService.getSimple(viewId)) { TaskFailed("view $viewId not found") }.owners
+        val view = ensureNotNull(viewsService.getSimple(viewId)) { TaskFailed("view $viewId not found") }
         arguments["client"]?.let { client ->
-            ensure(client in owners) { TaskFailed("$client does not own view $viewId") }
+            ensure(client in view.owners) { TaskFailed("$client does not own view $viewId") }
         }
 
         val lease = Lease(leases, "view-sync:$viewId", UUID.randomUUID().toString(), Duration.ofMinutes(5))
@@ -45,14 +46,13 @@ class CacheGameViewDataTaskRunner(
             )
         }
         try {
-            sync(viewId).bind()
+            sync(view).bind()
         } finally {
             withContext(NonCancellable) { lease.release() }
         }
     }
 
-    private suspend fun sync(viewId: String): Either<TaskFailed, TaskCompleted> = either {
-        val view = ensureNotNull(viewsService.getSimple(viewId)) { TaskFailed("view $viewId not found") }
+    private suspend fun sync(view: SimpleView): Either<TaskFailed, TaskCompleted> = either {
         view.lastSyncedAt?.let { lastSyncedAt ->
             val nextAllowedAt = lastSyncedAt.plusSeconds(cooldownSeconds)
             ensure(OffsetDateTime.now().isAfter(nextAllowedAt)) {
