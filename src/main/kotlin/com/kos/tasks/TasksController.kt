@@ -1,6 +1,8 @@
 package com.kos.tasks
 
 import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensureNotNull
 import com.kos.activities.Activities
 import com.kos.activities.Activity
 import com.kos.common.error.ControllerError
@@ -14,18 +16,15 @@ class TasksController(private val tasksService: TasksService) {
         client: String?,
         taskRequest: TaskRequest,
         activities: Set<Activity>
-    ): Either<ControllerError, String> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (activities.contains(Activities.runTask)) {
-                    Either.Right(tasksService.runTask(taskRequest.type, taskRequest.arguments))
-                } else if (taskRequest.type == TaskType.CACHE_GAME_VIEW_DATA_TASK && activities.contains(Activities.runViewSyncTask)) {
-                    val arguments = taskRequest.arguments.orEmpty() + ("client" to client)
-                    Either.Right(tasksService.runTask(taskRequest.type, arguments))
-                } else Either.Left(NotEnoughPermissions(client))
-            }
+    ): Either<ControllerError, String> = either {
+        ensureNotNull(client) { NotAuthorized }
+        val arguments = when {
+            activities.contains(Activities.runTask) -> taskRequest.arguments
+            taskRequest.type == TaskType.CACHE_GAME_VIEW_DATA_TASK && activities.contains(Activities.runViewSyncTask) ->
+                taskRequest.arguments.orEmpty() + ("client" to client)
+            else -> raise(NotEnoughPermissions(client))
         }
+        tasksService.runTask(taskRequest.type, arguments)
     }
 
     suspend fun getTasks(
