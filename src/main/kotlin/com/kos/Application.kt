@@ -115,6 +115,7 @@ fun main() {
 fun Application.module() {
     val riotApiKey = System.getenv("RIOT_API_KEY")
     val raiderIoApiKey = System.getenv("RAIDERIO_API_KEY")
+    val requestsPerMinute = System.getenv("REQUESTS_PER_MINUTE")?.toInt() ?: 300
 
     val jwtConfig = JWTConfig(
         System.getenv("JWT_ISSUER"),
@@ -373,6 +374,7 @@ fun Application.module() {
 
     configureAuthentication(credentialsService, authService, jwtConfig)
     configureCors()
+    configureRateLimit(requestsPerMinute)
     configureRouting(
         activitiesController,
         authController,
