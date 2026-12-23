@@ -288,6 +288,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     configureAuthentication(credentialsService, authService, jwtConfig)
     configureSerialization()
     configureCors()
+    configureRateLimit(requestsPerMinute = 300)
     configureStatusPages()
     configureRouting(
         activitiesController,

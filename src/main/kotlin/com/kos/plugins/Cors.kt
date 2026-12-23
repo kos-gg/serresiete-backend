@@ -14,6 +14,7 @@ fun Application.configureCors() {
         allowHeader(HttpHeaders.Authorization)
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.AccessControlAllowOrigin)
+        exposeHeader(HttpHeaders.RetryAfter)
         allowCredentials = true
     }
 }
