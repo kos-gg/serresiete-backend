@@ -6,7 +6,7 @@
 
 - **Request limit per IP**: each IP can make 300 requests per minute to the whole API. Over it, any endpoint answers
   `429 TOO_MANY_REQUESTS` with the seconds to wait in `Retry-After`. The limit can be changed with the
-  `REQUESTS_PER_MINUTE` environment variable.
+  `REQUESTS_PER_MINUTE` environment variable. IPv6 addresses are counted by their `/64` network.
 
 ## [10.3.0] - 21-12-2026
 

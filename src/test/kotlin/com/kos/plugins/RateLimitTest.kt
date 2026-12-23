@@ -67,6 +67,14 @@ class RateLimitTest {
     }
 
     @Test
+    fun `the addresses of an ipv6 network share the limit`() = withApp {
+        useUpLimitOf("2001:db8:1:1::1")
+
+        assertEquals(HttpStatusCode.TooManyRequests, getFrom("2001:db8:1:1::abcd").status)
+        assertEquals(HttpStatusCode.Unauthorized, getFrom("2001:db8:1:2::1").status)
+    }
+
+    @Test
     fun `browsers can read the rejection and when to retry`() = withApp {
         useUpLimitOf("1.1.1.1")
 
