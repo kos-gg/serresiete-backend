@@ -6,12 +6,14 @@ import com.kos.common.error.InvalidQueryParameter
 import com.kos.common.error.respondWithHandledError
 import com.kos.common.recoverToEither
 import com.kos.plugins.UserWithActivities
+import com.kos.plugins.syncTriggers
 import com.kos.views.parsePositiveIntQueryParam
 import io.ktor.http.*
 import io.ktor.http.HttpHeaders.Location
 import io.ktor.http.HttpStatusCode.Companion.OK
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
+import io.ktor.server.plugins.ratelimit.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -20,18 +22,20 @@ fun Route.tasksRouting(tasksController: TasksController) {
 
     authenticate("auth-jwt") {
         route("/tasks") {
-            post {
-                val userWithActivities = call.principal<UserWithActivities>()
-                tasksController.runTask(
-                    userWithActivities?.name,
-                    call.receive(),
-                    userWithActivities?.activities.orEmpty()
-                ).fold({
-                    call.respondWithHandledError(it)
-                }, {
-                    call.response.headers.append(Location, "/tasks/$it")
-                    call.respond(HttpStatusCode.Created, mapOf("id" to it))
-                })
+            rateLimit(syncTriggers) {
+                post {
+                    val userWithActivities = call.principal<UserWithActivities>()
+                    tasksController.runTask(
+                        userWithActivities?.name,
+                        call.receive(),
+                        userWithActivities?.activities.orEmpty()
+                    ).fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.response.headers.append(Location, "/tasks/$it")
+                        call.respond(HttpStatusCode.Created, mapOf("id" to it))
+                    })
+                }
             }
             get {
                 val userWithActivities = call.principal<UserWithActivities>()
