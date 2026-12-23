@@ -18,10 +18,12 @@ fun Application.configureStatusPages() {
                     call.respondProblem(internalError)
                 }
 
-                else -> call.respondProblem(
-                    Problem(status, status.description.uppercase().replace(' ', '_'), status.description)
-                )
+                else -> call.respondProblem(problemOf(status))
             }
         }
+        status(HttpStatusCode.TooManyRequests) { call, status -> call.respondProblem(problemOf(status)) }
     }
 }
+
+private fun problemOf(status: HttpStatusCode) =
+    Problem(status, status.description.uppercase().replace(' ', '_'), status.description)

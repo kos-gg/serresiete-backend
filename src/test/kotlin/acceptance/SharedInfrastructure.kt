@@ -2,13 +2,16 @@ package acceptance
 
 import com.kos.common.JWTConfig
 import io.ktor.client.*
+import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.request.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.testing.*
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlinx.coroutines.runBlocking
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.jdbc.Database
+import java.util.*
 
 object SharedInfrastructure {
 
@@ -42,7 +45,11 @@ private fun startApplication(db: Database, jwtConfig: JWTConfig): StartedApplica
     }
     val client = runBlocking {
         app.start()
-        app.createClient { install(ContentNegotiation) { json() } }
+        app.createClient {
+            install(ContentNegotiation) { json() }
+            // Every scenario shares the application, so without an IP of its own each request would add to the same limit.
+            defaultRequest { header("Fly-Client-IP", UUID.randomUUID().toString()) }
+        }
     }
     return StartedApplication(client, subscriptions)
 }

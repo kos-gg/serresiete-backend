@@ -23,6 +23,7 @@ import com.kos.tasks.tasksRouting
 import com.kos.views.ViewsController
 import com.kos.views.viewsRouting
 import io.ktor.server.application.*
+import io.ktor.server.plugins.ratelimit.*
 import io.ktor.server.plugins.swagger.*
 import io.ktor.server.routing.*
 
@@ -42,18 +43,20 @@ fun Application.configureRouting(
 
     routing {
         swaggerUI(path = "swagger", swaggerFile = "openapi/documentation.yaml")
-        route("/api") {
-            viewsRouting(viewsController)
-            authRouting(authController)
-            rolesRouting(rolesController)
-            activitiesRouting(activitiesController)
-            credentialsRouting(credentialsController)
-            tasksRouting(tasksController)
-            subscriptionsRouting(eventSubscriptionController)
-            skippedEventsRouting(skippedEventsController)
-            entitiesRouting(entitiesController)
-            sourcesRouting(sourcesController)
-            operationsRouting(operationsController)
+        rateLimit {
+            route("/api") {
+                viewsRouting(viewsController)
+                authRouting(authController)
+                rolesRouting(rolesController)
+                activitiesRouting(activitiesController)
+                credentialsRouting(credentialsController)
+                tasksRouting(tasksController)
+                subscriptionsRouting(eventSubscriptionController)
+                skippedEventsRouting(skippedEventsController)
+                entitiesRouting(entitiesController)
+                sourcesRouting(sourcesController)
+                operationsRouting(operationsController)
+            }
         }
     }
 }
