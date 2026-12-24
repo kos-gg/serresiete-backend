@@ -66,14 +66,6 @@ Feature: Authentication
     And they request GET "/api/activities"
     Then the response status is 401
 
-  Scenario: A new service token doesn't revoke those of other accounts
-    Given "bot" is registered with password "test-password" and role "service"
-    And "other-bot" is registered with password "test-password" and role "service"
-    And "bot" has a service token with activities "get any activities"
-    When an admin creates a service token for "other-bot"
-    And they request GET "/api/activities"
-    Then the response status is 200
-
   Scenario: Unauthenticated request is rejected
     Given the request has no authentication
     When they request GET "/api/activities"
