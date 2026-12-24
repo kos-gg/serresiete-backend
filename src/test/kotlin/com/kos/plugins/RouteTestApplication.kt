@@ -12,7 +12,7 @@ import io.ktor.server.testing.*
 import io.mockk.mockk
 import java.time.Instant
 
-private val testJwtConfig = JWTConfig(issuer = "route-tests", secret = "route-tests-secret")
+val testJwtConfig = JWTConfig(issuer = "route-tests", secret = "route-tests-secret")
 
 fun routeTest(
     routes: Route.() -> Unit,
@@ -22,6 +22,13 @@ fun routeTest(
 ) = testApplication {
     application {
         configureSerialization()
+        configureRateLimit(
+            requestsPerMinute = 300,
+            loginsPerMinute = 10,
+            externalLookupsPerMinute = 30,
+            syncTriggersPerMinute = 20,
+            viewDataPerMinute = 120
+        )
         configureStatusPages()
         configureAuthentication(credentialsService, authService, testJwtConfig)
         routing { route("/api", routes) }

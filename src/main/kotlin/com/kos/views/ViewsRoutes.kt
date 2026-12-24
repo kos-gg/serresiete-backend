@@ -7,9 +7,12 @@ import com.kos.common.error.InvalidQueryParameter
 import com.kos.common.error.respondWithHandledError
 import com.kos.common.recoverToEither
 import com.kos.plugins.UserWithActivities
+import com.kos.plugins.syncTriggers
+import com.kos.plugins.viewData
 import io.ktor.http.HttpStatusCode.Companion.NoContent
 import io.ktor.http.HttpStatusCode.Companion.OK
 import io.ktor.server.auth.*
+import io.ktor.server.plugins.ratelimit.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -66,68 +69,72 @@ fun Route.viewsRouting(
                     call.respond(OK, it)
                 })
             }
-            get("/{id}/data") {
-                val userWithActivities = call.principal<UserWithActivities>()
-                viewsController.getViewData(
-                    userWithActivities?.name,
-                    call.parameters["id"].orEmpty(),
-                    userWithActivities?.activities.orEmpty()
-                )
-                    .fold({
+            rateLimit(viewData) {
+                get("/{id}/data") {
+                    val userWithActivities = call.principal<UserWithActivities>()
+                    viewsController.getViewData(
+                        userWithActivities?.name,
+                        call.parameters["id"].orEmpty(),
+                        userWithActivities?.activities.orEmpty()
+                    )
+                        .fold({
+                            call.respondWithHandledError(it)
+                        }, {
+                            call.respond(OK, it)
+                        })
+                }
+                get("/{id}/cached-data") {
+                    val userWithActivities = call.principal<UserWithActivities>()
+                    viewsController.getViewCachedData(
+                        userWithActivities?.name,
+                        call.parameters["id"].orEmpty(),
+                        userWithActivities?.activities.orEmpty()
+                    ).fold({
                         call.respondWithHandledError(it)
                     }, {
                         call.respond(OK, it)
                     })
+                }
             }
-            get("/{id}/cached-data") {
-                val userWithActivities = call.principal<UserWithActivities>()
-                viewsController.getViewCachedData(
-                    userWithActivities?.name,
-                    call.parameters["id"].orEmpty(),
-                    userWithActivities?.activities.orEmpty()
-                ).fold({
-                    call.respondWithHandledError(it)
-                }, {
-                    call.respond(OK, it)
-                })
-            }
-            post {
-                val userWithActivities = call.principal<UserWithActivities>()
-                viewsController.createView(
-                    userWithActivities?.name,
-                    call.receive<ViewRequest>().normalized(),
-                    userWithActivities?.activities.orEmpty()
-                ).fold({
-                    call.respondWithHandledError(it)
-                }, {
-                    call.respond(OK, it)
-                })
-            }
-            put("/{id}") {
-                val userWithActivities = call.principal<UserWithActivities>()
-                viewsController.editView(
-                    userWithActivities?.name,
-                    call.receive<ViewRequest>().normalized(),
-                    call.parameters["id"].orEmpty(),
-                    userWithActivities?.activities.orEmpty()
-                ).fold({
-                    call.respondWithHandledError(it)
-                }, {
-                    call.respond(OK, it)
-                })
-            }
-            patch("/{id}") {
-                val userWithActivities = call.principal<UserWithActivities>()
-                viewsController.patchView(
-                    userWithActivities?.name,
-                    call.receive<ViewPatchRequest>().normalized(),
-                    call.parameters["id"].orEmpty(),
-                    userWithActivities?.activities.orEmpty()
-                ).fold({
-                    call.respondWithHandledError(it)
-                }, {
-                    call.respond(OK, it)
-                })
+            rateLimit(syncTriggers) {
+                post {
+                    val userWithActivities = call.principal<UserWithActivities>()
+                    viewsController.createView(
+                        userWithActivities?.name,
+                        call.receive<ViewRequest>().normalized(),
+                        userWithActivities?.activities.orEmpty()
+                    ).fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(OK, it)
+                    })
+                }
+                put("/{id}") {
+                    val userWithActivities = call.principal<UserWithActivities>()
+                    viewsController.editView(
+                        userWithActivities?.name,
+                        call.receive<ViewRequest>().normalized(),
+                        call.parameters["id"].orEmpty(),
+                        userWithActivities?.activities.orEmpty()
+                    ).fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(OK, it)
+                    })
+                }
+                patch("/{id}") {
+                    val userWithActivities = call.principal<UserWithActivities>()
+                    viewsController.patchView(
+                        userWithActivities?.name,
+                        call.receive<ViewPatchRequest>().normalized(),
+                        call.parameters["id"].orEmpty(),
+                        userWithActivities?.activities.orEmpty()
+                    ).fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(OK, it)
+                    })
+                }
             }
             delete("/{id}") {
                 val userWithActivities = call.principal<UserWithActivities>()
