@@ -103,11 +103,21 @@ test('logout revokes the refresh tokens of the user', async () => {
   assert.equal((await call('POST', '/auth/refresh', { token: refreshToken })).status, 401);
 });
 
-test('a non-expiring access token is only accepted for service users', async () => {
+test('a non-expiring access token is rejected unless it was issued to a service account', async () => {
   const unexpiring = (username) =>
     jwt.sign({ username, mode: 'access', iss: config.jwtIssuer, activities: ['get any activities'] }, config.jwtSecret);
   assert.equal((await call('GET', '/activities', { token: unexpiring('eric') })).status, 401);
-  assert.equal((await call('GET', '/activities', { token: unexpiring('service') })).status, 200);
+  assert.equal((await call('GET', '/activities', { token: unexpiring('service') })).status, 401);
+});
+
+test('a new service token revokes the previous one', async () => {
+  const previous = await login('service');
+  assert.equal((await call('GET', '/sources/wow/static', { token: previous })).status, 200);
+  // Tokens issued within the same second are identical.
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  const last = await login('service');
+  assert.equal((await call('GET', '/sources/wow/static', { token: previous })).status, 401);
+  assert.equal((await call('GET', '/sources/wow/static', { token: last })).status, 200);
 });
 
 test('logout answers 200 with no body', async () => {

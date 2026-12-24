@@ -64,6 +64,19 @@ class AuthDatabaseRepository(private val db: Database) : AuthRepository {
         }
     }
 
+    override suspend fun replaceServiceToken(userName: String, token: String) {
+        ioTransaction(db) {
+            Authorizations.deleteWhere { Authorizations.userName eq userName }
+            Authorizations.insert {
+                it[Authorizations.userName] = userName
+                it[Authorizations.token] = token
+                it[lastUsed] = OffsetDateTime.now().toString()
+                it[validUntil] = null
+                it[isAccess] = true
+            }
+        }
+    }
+
     override suspend fun deleteTokensFromUser(userName: String): Boolean =
         ioTransaction(db) {
             Authorizations.deleteWhere { this.userName.eq(userName) } > 0

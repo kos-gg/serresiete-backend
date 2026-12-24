@@ -122,13 +122,16 @@ class AuthServiceTest {
                 val rolesRepository = RolesInMemoryRepository()
                 val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
                 val credentialsService = CredentialsService(credentialsRepository)
-                val authInMemoryRepository = AuthInMemoryRepository()
+                val previousToken = basicAuthorization.copy(validUntil = null)
+                val authInMemoryRepository = AuthInMemoryRepository().withState(listOf(previousToken))
                 val authService =
                     AuthService(authInMemoryRepository, credentialsService, rolesService, JWTConfig("issuer", "secret"))
                 val token = authService.generateServiceToken(user)
 
                 validateToken(token, TokenMode.ACCESS, expectedActivities, Role.SERVICE)
-                assertEquals(0, authInMemoryRepository.state().size)
+                assertTrue(authService.isActiveServiceToken(token))
+                assertFalse(authService.isActiveServiceToken(previousToken.token))
+                assertFalse(authService.isActiveRefreshToken(token))
             }
         }
     }

@@ -20,7 +20,12 @@ const login = (store, userName) => {
   return { accessToken: issueToken(store, userName, 'access', config.accessTokenMinutes), refreshToken };
 };
 
-const serviceToken = (store, userName) => issueToken(store, userName, 'access', null);
+// Only the last service token of each account is valid.
+const serviceToken = (store, userName) => {
+  const token = issueToken(store, userName, 'access', null);
+  store.serviceTokens.set(userName, token);
+  return token;
+};
 
 const logout = (store, userName) => {
   for (const [token, owner] of store.refreshTokens) if (owner === userName) store.refreshTokens.delete(token);
@@ -62,7 +67,8 @@ const requireAccessToken = (store) => (req, res, next) => {
   }
   const claims = validClaims(token, 'access');
   if (!claims) return challenge(res, 'Bearer');
-  if (claims.exp === undefined && !store.users.get(claims.username)?.roles.includes('SERVICE')) {
+  if (claims.exp === undefined && !(store.users.get(claims.username)?.roles.includes('SERVICE')
+    && store.serviceTokens.get(claims.username) === token)) {
     return challenge(res, 'Bearer');
   }
   req.user = { name: claims.username, activities: new Set(claims.activities) };

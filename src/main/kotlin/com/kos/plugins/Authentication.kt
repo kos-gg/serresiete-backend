@@ -54,6 +54,9 @@ fun Application.configureAuthentication(
                             !credentialsService.getUserRoles(username).contains(Role.SERVICE) ->
                         rejected(username, "non-expiring token for a user without the SERVICE role")
 
+                    token.payload.expiresAtAsInstant == null && !authService.isActiveServiceToken(bearerToken()) ->
+                        rejected(username, "service token replaced or never issued")
+
                     else -> UserWithActivities(
                         username,
                         token.payload.getClaim("activities").asList(String::class.java).toSet()
