@@ -2,6 +2,7 @@ package com.kos.tasks
 
 import arrow.core.Either
 import com.kos.activities.Activities
+import com.kos.common.error.NotEnoughPermissions
 import com.kos.common.error.toProblem
 import com.kos.tasks.TasksTestHelper.allTasks
 import com.kos.tasks.TasksTestHelper.task
@@ -12,6 +13,7 @@ import kotlinx.serialization.json.Json
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.OffsetDateTime
 import kotlin.test.Test
@@ -71,6 +73,38 @@ class TasksControllerTest {
                 eq(TaskType.CACHE_GAME_VIEW_DATA_TASK),
                 eq(null)
             )
+        }
+    }
+
+    @Test
+    fun `i can run a view sync, always as myself, with only its activity`() {
+        runBlocking {
+            whenever(
+                taskService.runTask(
+                    TaskType.CACHE_GAME_VIEW_DATA_TASK,
+                    mapOf("viewId" to "abc", "client" to "sanxei")
+                )
+            ).thenReturn("task-id")
+            val request =
+                TaskRequest(TaskType.CACHE_GAME_VIEW_DATA_TASK, mapOf("viewId" to "abc", "client" to "someone else"))
+
+            assertEquals(
+                Either.Right("task-id"),
+                tasksController.runTask("sanxei", request, setOf(Activities.runViewSyncTask))
+            )
+        }
+    }
+
+    @Test
+    fun `i can not run any other task with only the view sync activity`() {
+        runBlocking {
+            (TaskType.entries - TaskType.CACHE_GAME_VIEW_DATA_TASK).forEach {
+                assertEquals(
+                    Either.Left(NotEnoughPermissions("sanxei")),
+                    tasksController.runTask("sanxei", TaskRequest(it), setOf(Activities.runViewSyncTask))
+                )
+            }
+            verifyNoInteractions(taskService)
         }
     }
 

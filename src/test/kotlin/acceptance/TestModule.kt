@@ -228,6 +228,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val syncEntitySelector = SyncEntitySelector(stalenessRule)
 
     val tasksRepository = TasksDatabaseRepository(db)
+    val leasesRepository = LeasesDatabaseRepository(db)
     val taskRunnerProvider = TaskRunnerProvider(
         listOf(
             TokenCleanupTaskRunner(authService),
@@ -266,6 +267,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
                 viewsService,
                 entitiesService,
                 entitySynchronizerProvider,
+                leasesRepository,
                 300L
             )
         )
@@ -274,7 +276,6 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val tasksController = TasksController(tasksService)
 
     val subscriptionsRepository = SubscriptionsDatabaseRepository(db)
-    val leasesRepository = LeasesDatabaseRepository(db)
     fun testLease(subscription: String) =
         Lease(leasesRepository, "subscription:$subscription", "test-instance", Duration.ofMinutes(5))
     val eventSubscriptionsService = EventSubscriptionService(subscriptionsRepository, eventStore, NewEventsSignal())

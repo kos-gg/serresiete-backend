@@ -1,5 +1,22 @@
 # Changelog
 
+## [10.7.0] - 24-12-2026
+
+### Added
+
+- **Owners sync their views**: the new activity `run view sync task`, given to `user`, lets `POST /api/tasks` run
+  `CACHE_GAME_VIEW_DATA_TASK` and no other task. It ends in `ERROR` when they don't own the view. `run task` still syncs
+  any view.
+
+### Changed
+
+- **The service role no longer runs tasks**: it loses `run task`. Service tokens issued before keep it until the JWT
+  secret is rotated.
+- **One sync of a view at a time**: `CACHE_GAME_VIEW_DATA_TASK` takes a lease on the view while it syncs it, so
+  simultaneous syncs of the same view end in `WARNING` with `retryAfter`.
+- **Failed syncs have a cooldown too**: a sync with errors now updates the view's `lastSyncedAt`. Before, a view with one
+  failing entity could be synced again and again.
+
 ## [10.6.0] - 23-12-2026
 
 ### Added

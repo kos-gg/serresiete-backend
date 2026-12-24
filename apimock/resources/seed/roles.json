@@ -48,6 +48,7 @@
     "manage event subscriptions",
     "patch credentials",
     "run task",
+    "run view sync task",
     "search entity"
   ],
   "roles": {
@@ -112,7 +113,8 @@
       "get own view",
       "get own views",
       "login",
-      "logout"
+      "logout",
+      "run view sync task"
     ],
     "SERVICE": [
       "check entities exist",
@@ -123,7 +125,6 @@
       "get view cached data",
       "get view data",
       "get wow static data",
-      "run task",
       "search entity"
     ]
   },

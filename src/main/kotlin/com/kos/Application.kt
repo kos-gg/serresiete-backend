@@ -349,6 +349,7 @@ fun Application.module() {
                 viewsService,
                 entitiesService,
                 entitySynchronizerProvider,
+                leasesRepository,
                 System.getenv("VIEW_SYNC_COOLDOWN_SECONDS")?.toLong() ?: 300L
             )
         )
