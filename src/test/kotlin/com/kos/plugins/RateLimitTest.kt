@@ -1,27 +1,47 @@
 package com.kos.plugins
 
-import com.kos.common.JWTConfig
+import arrow.core.Either
+import com.kos.common.error.NotFound
+import com.kos.credentials.CredentialsService
+import com.kos.operations.OperationsController
+import com.kos.tasks.TasksController
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.server.testing.*
+import io.mockk.coEvery
 import io.mockk.mockk
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 
 class RateLimitTest {
 
-    private val requestsPerMinute = 3
+    private val requestsPerMinute = 20
+    private val loginsPerMinute = 2
+    private val externalLookupsPerMinute = 3
+    private val syncTriggersPerMinute = 4
+    private val viewDataPerMinute = 5
+    private val credentialsService = mockk<CredentialsService>()
+    private val tasksController = mockk<TasksController>()
+    private val operationsController = mockk<OperationsController>()
 
     private fun withApp(test: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
         application {
             configureCors()
-            configureRateLimit(requestsPerMinute)
+            configureRateLimit(
+                requestsPerMinute,
+                loginsPerMinute,
+                externalLookupsPerMinute,
+                syncTriggersPerMinute,
+                viewDataPerMinute
+            )
             configureStatusPages()
-            configureAuthentication(mockk(), mockk(), JWTConfig("issuer", "secret"))
+            configureAuthentication(credentialsService, mockk(), testJwtConfig)
             configureRouting(
-                mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk()
+                mockk(), mockk(), mockk(), mockk(), mockk(), tasksController, mockk(), mockk(), mockk(), mockk(),
+                operationsController
             )
         }
         test()
@@ -96,5 +116,91 @@ class RateLimitTest {
         }
 
         assertEquals(HttpStatusCode.Unauthorized, getFrom("1.1.1.1").status)
+    }
+
+    private val lookupEndpoints = listOf(
+        HttpMethod.Get to "/api/entities",
+        HttpMethod.Post to "/api/entities/exists",
+        HttpMethod.Post to "/api/entities/exists/guild",
+        HttpMethod.Post to "/api/entities/groups/exists"
+    )
+    private val syncEndpoints = listOf(
+        HttpMethod.Post to "/api/tasks",
+        HttpMethod.Post to "/api/views",
+        HttpMethod.Put to "/api/views/1",
+        HttpMethod.Patch to "/api/views/1"
+    )
+    private val viewDataEndpoints = listOf(
+        HttpMethod.Get to "/api/views/1/data",
+        HttpMethod.Get to "/api/views/1/cached-data"
+    )
+
+    private suspend fun ApplicationTestBuilder.requestWithToken(method: HttpMethod, path: String): HttpStatusCode =
+        client.request(path) {
+            this.method = method
+            header("Fly-Client-IP", "1.1.1.1")
+            bearerAuth(accessToken("service", emptySet()))
+        }.status
+
+    private suspend fun ApplicationTestBuilder.useUp(limit: Int, endpoints: List<Pair<HttpMethod, String>>) =
+        repeat(limit) {
+            val (method, path) = endpoints[it % endpoints.size]
+            assertNotEquals(HttpStatusCode.TooManyRequests, requestWithToken(method, path), path)
+        }
+
+    private fun assertShareLimit(limit: Int, endpoints: List<Pair<HttpMethod, String>>) = withApp {
+        useUp(limit, endpoints)
+
+        endpoints.forEach { (method, path) ->
+            assertEquals(HttpStatusCode.TooManyRequests, requestWithToken(method, path), path)
+        }
+    }
+
+    @Test
+    fun `the endpoints that call the games' APIs share a lower limit`() =
+        assertShareLimit(externalLookupsPerMinute, lookupEndpoints)
+
+    @Test
+    fun `the endpoints that start syncs share a lower limit`() =
+        assertShareLimit(syncTriggersPerMinute, syncEndpoints)
+
+    @Test
+    fun `the endpoints of the data of a view share a lower limit`() =
+        assertShareLimit(viewDataPerMinute, viewDataEndpoints)
+
+    @Test
+    fun `failed logins count towards a lower limit of their ip`() = withApp {
+        coEvery { credentialsService.validateCredentials(any()) } returns false
+        suspend fun loginFrom(ip: String) = client.post("/api/auth") {
+            header("Fly-Client-IP", ip)
+            basicAuth("sanxei", "wrong")
+        }.status
+
+        repeat(loginsPerMinute) { assertEquals(HttpStatusCode.Unauthorized, loginFrom("1.1.1.1")) }
+
+        assertEquals(HttpStatusCode.TooManyRequests, loginFrom("1.1.1.1"))
+        assertEquals(HttpStatusCode.Unauthorized, loginFrom("2.2.2.2"))
+    }
+
+    @Test
+    fun `operations and tasks can still be polled over the lower limits`() = withApp {
+        coEvery { operationsController.getOperationStatus(any(), any(), any()) } returns Either.Left(NotFound("1"))
+        coEvery { tasksController.getTask(any(), any(), any()) } returns Either.Left(NotFound("1"))
+        useUp(externalLookupsPerMinute, lookupEndpoints)
+        useUp(syncTriggersPerMinute, syncEndpoints)
+        useUp(viewDataPerMinute, viewDataEndpoints)
+
+        assertEquals(HttpStatusCode.NotFound, requestWithToken(HttpMethod.Get, "/api/operations/1"))
+        assertEquals(HttpStatusCode.NotFound, requestWithToken(HttpMethod.Get, "/api/tasks/1"))
+    }
+
+    @Test
+    fun `the requests with a lower limit count towards the general one too`() = withApp {
+        useUp(externalLookupsPerMinute, lookupEndpoints)
+        repeat(requestsPerMinute - externalLookupsPerMinute) {
+            assertEquals(HttpStatusCode.Unauthorized, getFrom("1.1.1.1").status)
+        }
+
+        assertEquals(HttpStatusCode.TooManyRequests, getFrom("1.1.1.1").status)
     }
 }

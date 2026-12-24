@@ -1,5 +1,20 @@
 # Changelog
 
+## [10.6.0] - 23-12-2026
+
+### Added
+
+- **Lower limits per IP for the costly endpoints**: within the general limit of 300 requests per minute, each IP has a
+  lower one for each of these groups. Over it, the group answers `429 TOO_MANY_REQUESTS` and the rest of the API keeps
+  working. Each limit can be changed with its environment variable:
+
+  | Endpoints | Requests per minute | Variable |
+  |---|---|---|
+  | `POST /api/auth` | 10 | `LOGINS_PER_MINUTE` |
+  | `GET /api/entities`, `POST /api/entities/exists`, `POST /api/entities/exists/guild`, `POST /api/entities/groups/exists` | 30 | `EXTERNAL_LOOKUPS_PER_MINUTE` |
+  | `POST /api/tasks`, `POST /api/views`, `PUT /api/views/{id}`, `PATCH /api/views/{id}` | 20 | `SYNC_TRIGGERS_PER_MINUTE` |
+  | `GET /api/views/{id}/data`, `GET /api/views/{id}/cached-data` | 120 | `VIEW_DATA_PER_MINUTE` |
+
 ## [10.5.0] - 23-12-2026
 
 ### Added

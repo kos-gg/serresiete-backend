@@ -4,18 +4,15 @@ import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
-import com.kos.common.error.BadRequest
-import com.kos.common.error.ControllerError
-import com.kos.common.error.InvalidQueryParameter
-import com.kos.common.error.NotFound
-import com.kos.common.error.respondWithHandledError
+import com.kos.common.error.*
 import com.kos.entities.domain.*
 import com.kos.plugins.UserWithActivities
+import com.kos.plugins.externalLookups
 import com.kos.views.Game
 import com.kos.views.parsePositiveIntQueryParam
 import io.ktor.http.*
-import io.ktor.server.application.*
 import io.ktor.server.auth.*
+import io.ktor.server.plugins.ratelimit.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -25,22 +22,78 @@ fun Route.entitiesRouting(
 ) {
     authenticate("auth-jwt") {
         route("/entities") {
-            get {
-                parametersToEntityRequest(call.request.queryParameters).fold(
-                    ifLeft = { call.respondWithHandledError(it) },
-                    ifRight = { entityWithGame ->
-                        val userWithActivities = call.principal<UserWithActivities>()
-                        entitiesController.getEntityData(
-                            userWithActivities?.name,
-                            userWithActivities?.activities.orEmpty(),
-                            entityWithGame
-                        ).fold({
-                            call.respondWithHandledError(it)
-                        }, {
-                            call.respond(HttpStatusCode.OK, it)
-                        })
-                    }
-                )
+            rateLimit(externalLookups) {
+                get {
+                    parametersToEntityRequest(call.request.queryParameters).fold(
+                        ifLeft = { call.respondWithHandledError(it) },
+                        ifRight = { entityWithGame ->
+                            val userWithActivities = call.principal<UserWithActivities>()
+                            entitiesController.getEntityData(
+                                userWithActivities?.name,
+                                userWithActivities?.activities.orEmpty(),
+                                entityWithGame
+                            ).fold({
+                                call.respondWithHandledError(it)
+                            }, {
+                                call.respond(HttpStatusCode.OK, it)
+                            })
+                        }
+                    )
+                }
+
+                post("/exists") {
+                    val request = call.receive<EntitiesExistRequest>().normalized()
+                    val userWithActivities = call.principal<UserWithActivities>()
+
+                    entitiesController.exists(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        request.entities,
+                        request.game
+                    ).fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(HttpStatusCode.OK, it)
+                    })
+                }
+
+                post("/exists/guild") {
+                    val request = call.receive<GuildExistsRequest>().normalized()
+                    val userWithActivities = call.principal<UserWithActivities>()
+
+                    entitiesController.groupExists(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        request.name,
+                        request.region,
+                        request.realm,
+                        request.game,
+                        request.mode
+                    ).map { it.toGuildExistsResponse() }.fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(HttpStatusCode.OK, it)
+                    })
+                }
+
+                post("/groups/exists") {
+                    val request = call.receive<GroupExistsRequest>().normalized()
+                    val userWithActivities = call.principal<UserWithActivities>()
+
+                    entitiesController.groupExists(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        request.name,
+                        request.region,
+                        request.realm,
+                        request.game,
+                        request.mode
+                    ).map { it.toGroupExistsResponse() }.fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(HttpStatusCode.OK, it)
+                    })
+                }
             }
 
             get("/tracked") {
@@ -73,60 +126,6 @@ fun Route.entitiesRouting(
                     call.respondWithHandledError(it)
                 }, {
                     call.respond(HttpStatusCode.NoContent)
-                })
-            }
-
-            post("/exists") {
-                val request = call.receive<EntitiesExistRequest>().normalized()
-                val userWithActivities = call.principal<UserWithActivities>()
-
-                entitiesController.exists(
-                    userWithActivities?.name,
-                    userWithActivities?.activities.orEmpty(),
-                    request.entities,
-                    request.game
-                ).fold({
-                    call.respondWithHandledError(it)
-                }, {
-                    call.respond(HttpStatusCode.OK, it)
-                })
-            }
-
-            post("/exists/guild") {
-                val request = call.receive<GuildExistsRequest>().normalized()
-                val userWithActivities = call.principal<UserWithActivities>()
-
-                entitiesController.groupExists(
-                    userWithActivities?.name,
-                    userWithActivities?.activities.orEmpty(),
-                    request.name,
-                    request.region,
-                    request.realm,
-                    request.game,
-                    request.mode
-                ).map { it.toGuildExistsResponse() }.fold({
-                    call.respondWithHandledError(it)
-                }, {
-                    call.respond(HttpStatusCode.OK, it)
-                })
-            }
-
-            post("/groups/exists") {
-                val request = call.receive<GroupExistsRequest>().normalized()
-                val userWithActivities = call.principal<UserWithActivities>()
-
-                entitiesController.groupExists(
-                    userWithActivities?.name,
-                    userWithActivities?.activities.orEmpty(),
-                    request.name,
-                    request.region,
-                    request.realm,
-                    request.game,
-                    request.mode
-                ).map { it.toGroupExistsResponse() }.fold({
-                    call.respondWithHandledError(it)
-                }, {
-                    call.respond(HttpStatusCode.OK, it)
                 })
             }
         }
