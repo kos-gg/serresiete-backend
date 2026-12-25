@@ -47,6 +47,7 @@ Service accounts (`SERVICE` role) have no password, so they can't log in, and ev
 `POST`, `PUT` and `PATCH /credentials` answer `400 SERVICE_ACCOUNT_WITH_PASSWORD` or `400 PASSWORD_REQUIRED`
 otherwise. An admin gets a service account's token, an access token that never expires, with
 `POST /credentials/{user}/tokens` (`201 { "token": ... }`, `400 NOT_A_SERVICE_ACCOUNT` for other accounts).
+Only the last one created for each account works.
 
 Two fixed tokens skip the login: `mock-access-token` (as `weewee`) and `mock-service-token` (as `service`).
 

@@ -42,11 +42,29 @@ Feature: Authentication
     When they request GET "/api/activities"
     Then the response status is 401
 
-  Scenario: Non-expiring token is accepted for a service user
+  Scenario: Non-expiring token that was never issued is rejected for a service user
     Given "bot" is registered with password "test-password" and role "service"
     And "bot" has a non-expiring token with activities "get any activities"
     When they request GET "/api/activities"
+    Then the response status is 401
+
+  Scenario: The last service token of an account is accepted
+    Given "bot" is registered with password "test-password" and role "service"
+    And role "service" has activities "get any activities"
+    When an admin creates a service token for "bot"
+    Then the response status is 201
+    Given "bot" uses the service token just created
+    When they request GET "/api/activities"
     Then the response status is 200
+
+  Scenario: A new service token revokes the previous one of the account
+    Given "bot" is registered with password "test-password" and role "service"
+    And "bot" has a service token with activities "get any activities"
+    When they request GET "/api/activities"
+    Then the response status is 200
+    When an admin creates a service token for "bot"
+    And they request GET "/api/activities"
+    Then the response status is 401
 
   Scenario: Unauthenticated request is rejected
     Given the request has no authentication

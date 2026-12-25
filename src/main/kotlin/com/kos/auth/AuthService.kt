@@ -28,6 +28,9 @@ class AuthService(
     suspend fun isActiveRefreshToken(token: String?): Boolean =
         token != null && authRepository.getAuthorization(token)?.isAccess == false
 
+    suspend fun isActiveServiceToken(token: String?): Boolean =
+        token != null && authRepository.getAuthorization(token)?.isAccess == true
+
     suspend fun refresh(userName: String): LoginResponse =
         LoginResponse(generateToken(userName, TokenMode.ACCESS, expirationMinutes = 15), null)
 
@@ -66,6 +69,8 @@ class AuthService(
     }
 
     suspend fun generateServiceToken(userName: String): String {
-        return generateToken(userName, TokenMode.ACCESS, expirationMinutes = null)
+        val serviceToken = generateToken(userName, TokenMode.ACCESS, expirationMinutes = null)
+        authRepository.replaceServiceToken(userName, serviceToken)
+        return serviceToken
     }
 }

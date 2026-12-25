@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertThrows
+import java.time.OffsetDateTime
 
 abstract class AuthRepositoryTest {
 
@@ -59,6 +60,31 @@ abstract class AuthRepositoryTest {
             val repositoryWithState = repository.withState(listOf(basicAuthorization))
             assertThrows<Exception> { repositoryWithState.insertToken("differentUser", token, isAccess = false) }
             assertTrue(repositoryWithState.state().size == 1)
+        }
+    }
+
+    @Test
+    fun `replacing the service token deletes the previous ones of that user only`() {
+        runBlocking {
+            val otherUser = basicAuthorization.copy(userName = "other", token = "other-token")
+            val repositoryWithState = repository.withState(listOf(basicAuthorization, otherUser))
+
+            repositoryWithState.replaceServiceToken(user, "first")
+            repositoryWithState.replaceServiceToken(user, "second")
+
+            assertEquals(setOf("other-token", "second"), repositoryWithState.state().map { it.token }.toSet())
+        }
+    }
+
+    @Test
+    fun `the cleanup of expired tokens keeps the service token`() {
+        runBlocking {
+            val expired = basicAuthorization.copy(userName = "other", validUntil = OffsetDateTime.now().minusHours(1))
+            val repositoryWithState = repository.withState(listOf(expired))
+            repositoryWithState.replaceServiceToken(user, "service-token")
+
+            assertEquals(1, repositoryWithState.deleteExpiredTokens())
+            assertEquals(listOf("service-token"), repositoryWithState.state().map { it.token })
         }
     }
 }

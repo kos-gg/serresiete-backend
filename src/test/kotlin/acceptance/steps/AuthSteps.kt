@@ -3,6 +3,8 @@ package acceptance.steps
 import acceptance.JwtHelper
 import acceptance.ScenarioVariables
 import acceptance.SharedInfrastructure
+import com.kos.activities.Activities
+import com.kos.auth.repository.AuthDatabaseRepository
 import com.kos.credentials.repository.CredentialsDatabaseRepository
 import com.kos.roles.Role
 import com.kos.roles.repository.RolesActivitiesDatabaseRepository
@@ -106,6 +108,27 @@ class AuthSteps(private val scenarioVariables: ScenarioVariables) {
     fun userHasNonExpiringToken(username: String, activities: String) {
         scenarioVariables.token =
             JwtHelper.nonExpiringJwt(jwtConfig, username, *activities.split(",").map { it.trim() }.toTypedArray())
+    }
+
+    @Given("{string} has a service token with activities {string}")
+    fun userHasServiceToken(username: String, activities: String) {
+        userHasNonExpiringToken(username, activities)
+        runBlocking { AuthDatabaseRepository(db).replaceServiceToken(username, scenarioVariables.token!!) }
+    }
+
+    @When("an admin creates a service token for {string}")
+    fun adminCreatesServiceToken(username: String) {
+        scenarioVariables.response = runBlocking {
+            client.post("/api/credentials/$username/tokens") {
+                bearerAuth(JwtHelper.validJwt(jwtConfig, "sanxei", Activities.createCredentialTokens))
+            }
+        }
+    }
+
+    @Given("{string} uses the service token just created")
+    fun userUsesCreatedServiceToken(username: String) {
+        val body = runBlocking { scenarioVariables.response.bodyAsText() }
+        scenarioVariables.token = Json.parseToJsonElement(body).jsonObject["token"]?.jsonPrimitive?.contentOrNull
     }
 
     @Then("the response contains a new access token")

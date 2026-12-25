@@ -1,5 +1,13 @@
 # Changelog
 
+## [10.8.0] - 24-12-2026
+
+### Changed
+
+- **One token per service account**: `POST /api/credentials/{user}/tokens` now stores the token it creates and revokes
+  the previous ones of that account, which answer `401` from then on. A non-expiring token that isn't stored answers
+  `401` too, so each service account needs a new token after deploying this version.
+
 ## [10.7.0] - 24-12-2026
 
 ### Added

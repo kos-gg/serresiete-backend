@@ -25,6 +25,11 @@ class AuthInMemoryRepository : AuthRepository, InMemoryRepository {
         )
     }
 
+    override suspend fun replaceServiceToken(userName: String, token: String) {
+        authorizations.removeAll { it.userName == userName }
+        authorizations.add(Authorization(userName, token, OffsetDateTime.now(), validUntil = null, isAccess = true))
+    }
+
     override suspend fun deleteTokensFromUser(userName: String) = authorizations.removeIf { it.userName == userName }
     override suspend fun getAuthorization(token: String): Authorization? {
         return authorizations.find { it.token == token }
