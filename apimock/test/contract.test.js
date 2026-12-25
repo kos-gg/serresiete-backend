@@ -113,7 +113,6 @@ test('a non-expiring access token is rejected unless it was issued to a service 
 test('a new service token revokes the previous one', async () => {
   const previous = await login('service');
   assert.equal((await call('GET', '/sources/wow/static', { token: previous })).status, 200);
-  // Tokens issued within the same second are identical.
   await new Promise((resolve) => setTimeout(resolve, 1000));
   const last = await login('service');
   assert.equal((await call('GET', '/sources/wow/static', { token: previous })).status, 401);

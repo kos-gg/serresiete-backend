@@ -20,7 +20,6 @@ const login = (store, userName) => {
   return { accessToken: issueToken(store, userName, 'access', config.accessTokenMinutes), refreshToken };
 };
 
-// Only the last service token of each account is valid.
 const serviceToken = (store, userName) => {
   const token = issueToken(store, userName, 'access', null);
   store.serviceTokens.set(userName, token);
