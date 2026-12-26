@@ -32,6 +32,6 @@ private fun RateLimitProviderConfig.perMinuteAndIp(limit: Int) {
     requestKey { call -> networkOf(call.clientIp()) }
 }
 
-private fun ApplicationCall.clientIp(): String = request.headers["Fly-Client-IP"] ?: request.origin.remoteAddress
+fun ApplicationCall.clientIp(): String = request.headers["Fly-Client-IP"] ?: request.origin.remoteAddress
 
 private fun networkOf(ip: String): Any = if (':' in ip) InetAddress.getByName(ip).address.take(8) else ip

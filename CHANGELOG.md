@@ -1,5 +1,11 @@
 # Changelog
 
+## [10.8.1] - 26-12-2026
+
+### Changed
+
+- **Failed logins are logged**: each `401` of `POST /api/auth` logs the username and the client's IP.
+
 ## [10.8.0] - 24-12-2026
 
 ### Changed

@@ -29,7 +29,10 @@ fun Application.configureAuthentication(
         basic("auth-basic") {
             validate { credentials ->
                 if (credentialsService.validateCredentials(credentials.toCredentials())) UserIdPrincipal(credentials.name)
-                else null
+                else {
+                    logger.warn("Failed login of {} from {}", credentials.name, clientIp())
+                    null
+                }
             }
         }
 
