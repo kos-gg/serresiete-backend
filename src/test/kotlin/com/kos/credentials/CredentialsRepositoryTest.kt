@@ -121,6 +121,16 @@ abstract class CredentialsRepositoryTest {
     }
 
     @Test
+    open fun `deleting credentials deletes their roles`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(basicCredentialsWithRolesInitialState)
+            repositoryWithState.deleteCredentials(user)
+
+            assertEquals(listOf(), repositoryWithState.getUserRoles(user))
+        }
+    }
+
+    @Test
     open fun `given a repository with credentials and roles i can patch them`() {
         runBlocking {
             val repositoryWithState = repository.withState(basicCredentialsWithRolesInitialState)

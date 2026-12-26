@@ -30,6 +30,35 @@ Feature: Authentication
     When they refresh their access token
     Then the response status is 401
 
+  Scenario: Changing a password closes the user's sessions
+    Given "sanxei" is registered with password "test-password" and role "user"
+    And they login with username "sanxei" and password "test-password"
+    When an admin changes the password of "sanxei" to "new-password"
+    Then the response status is 204
+    When they refresh their access token
+    Then the response status is 401
+    When they login with username "sanxei" and password "new-password"
+    Then the response status is 200
+
+  Scenario: Deleting a user closes their sessions
+    Given "sanxei" is registered with password "test-password" and role "user"
+    And they login with username "sanxei" and password "test-password"
+    When an admin deletes the user "sanxei"
+    Then the response status is 204
+    When they refresh their access token
+    Then the response status is 401
+
+  Scenario: A user registered with a deleted user's name doesn't inherit their role
+    Given "sanxei" is registered with password "test-password" and role "admin"
+    And role "admin" has activities "get any activities"
+    When an admin deletes the user "sanxei"
+    Then the response status is 204
+    Given "sanxei" is registered with password "test-password" and role "user"
+    When they login with username "sanxei" and password "test-password"
+    Then the response status is 200
+    When they request GET "/api/activities"
+    Then the response status is 403
+
   Scenario: Refresh token that was never issued is rejected
     Given "sanxei" is registered with password "test-password" and role "admin"
     And "sanxei" holds a signed refresh token that was never issued

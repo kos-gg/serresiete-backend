@@ -8,6 +8,12 @@ import com.kos.auth.TokenMode
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.JWTConfig
 import com.kos.common.error.*
+import com.kos.eventsourcing.events.ViewOwnerToBeLeftEvent
+import com.kos.eventsourcing.events.repository.EventStoreInMemory
+import com.kos.views.ViewsService
+import com.kos.views.ViewsTestHelper.basicSimpleWowView
+import com.kos.views.repository.ViewsInMemoryRepository
+import com.kos.views.repository.ViewsState
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRoles
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRolesInitialState
@@ -22,11 +28,15 @@ import io.ktor.http.*
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
 import com.kos.roles.repository.RolesInMemoryRepository
 import kotlinx.coroutines.runBlocking
+import org.mockito.kotlin.mock
 import kotlin.test.*
 
 
 class CredentialsControllerTest {
     private val credentialsRepository = CredentialsInMemoryRepository()
+    private val authRepository = AuthInMemoryRepository()
+    private val viewsRepository = ViewsInMemoryRepository()
+    private val eventStore = EventStoreInMemory()
     private val serviceActivities = setOf(Activities.getViewData)
     private val serviceAccountState = CredentialsRepositoryState(
         listOf(Credentials("bot", null), basicCredentials),
@@ -44,14 +54,17 @@ class CredentialsControllerTest {
             RolesActivitiesInMemoryRepository().withState(mapOf(Role.SERVICE to serviceActivities))
         )
         val authService =
-            AuthService(AuthInMemoryRepository(), credentialsService, rolesService, JWTConfig("issuer", "secret"))
-        return CredentialsController(credentialsService, authService)
+            AuthService(authRepository, credentialsService, rolesService, JWTConfig("issuer", "secret"))
+        val viewsService = ViewsService(viewsRepository, mock(), mock(), mock(), credentialsService, eventStore)
+        return CredentialsController(credentialsService, authService, viewsService)
     }
 
 
     @BeforeTest
     fun beforeEach() {
         credentialsRepository.clear()
+        authRepository.clear()
+        viewsRepository.clear()
     }
 
     @Test
@@ -156,6 +169,91 @@ class CredentialsControllerTest {
             val controller = createController(credentialsState)
 
             assertTrue(controller.deleteCredential("owner", setOf(Activities.deleteCredentials), user).isRight())
+        }
+    }
+
+    @Test
+    fun `deleting credentials removes their roles and sessions`() {
+        runBlocking {
+            val controller = createController(basicCredentialsWithRolesInitialState)
+            authRepository.insertToken(user, "refresh-token", isAccess = false)
+            authRepository.insertToken("owner", "other-refresh-token", isAccess = false)
+
+            controller.deleteCredential("owner", setOf(Activities.deleteCredentials), user)
+
+            assertEquals(CredentialsRepositoryState(listOf(), mapOf()), credentialsRepository.state())
+            assertEquals(listOf("other-refresh-token"), authRepository.state().map { it.token })
+        }
+    }
+
+    @Test
+    fun `deleting credentials makes the user leave only their own views`() {
+        runBlocking {
+            val controller = createController(basicCredentialsWithRolesInitialState)
+            viewsRepository.withState(
+                ViewsState(
+                    listOf(
+                        basicSimpleWowView.copy(id = "own", owners = listOf(user)),
+                        basicSimpleWowView.copy(id = "shared", owners = listOf("owner", user)),
+                        basicSimpleWowView.copy(id = "other", owners = listOf("owner"))
+                    ),
+                    listOf()
+                )
+            )
+
+            controller.deleteCredential("owner", setOf(Activities.deleteCredentials), user)
+
+            assertEquals(
+                listOf(ViewOwnerToBeLeftEvent("own", user), ViewOwnerToBeLeftEvent("shared", user)),
+                eventStore.getEvents(null).toList().map { it.event.eventData }
+            )
+        }
+    }
+
+    @Test
+    fun `editing or patching the password closes the user's sessions`() {
+        runBlocking {
+            val controller = createController(basicCredentialsWithRolesInitialState)
+
+            authRepository.insertToken(user, "refresh-token", isAccess = false)
+            controller.editCredential(
+                "owner", setOf(Activities.editCredentials), user, EditCredentialRequest("new", setOf(Role.USER))
+            )
+            assertEquals(listOf(), authRepository.state())
+
+            authRepository.insertToken(user, "refresh-token", isAccess = false)
+            controller.patchCredential(
+                "owner", setOf(Activities.patchCredentials), user, PatchCredentialRequest("newer")
+            )
+            assertEquals(listOf(), authRepository.state())
+        }
+    }
+
+    @Test
+    fun `patching only the roles keeps the user's sessions`() {
+        runBlocking {
+            val controller = createController(basicCredentialsWithRolesInitialState)
+            authRepository.insertToken(user, "refresh-token", isAccess = false)
+
+            controller.patchCredential(
+                "owner", setOf(Activities.patchCredentials), user, PatchCredentialRequest(roles = setOf(Role.ADMIN))
+            )
+
+            assertEquals(listOf("refresh-token"), authRepository.state().map { it.token })
+        }
+    }
+
+    @Test
+    fun `editing a service account keeps its token`() {
+        runBlocking {
+            val controller = createController(serviceAccountState)
+            authRepository.replaceServiceToken("bot", "service-token")
+
+            controller.editCredential(
+                "owner", setOf(Activities.editCredentials), "bot", EditCredentialRequest(roles = setOf(Role.SERVICE))
+            )
+
+            assertEquals(listOf("service-token"), authRepository.state().map { it.token })
         }
     }
 

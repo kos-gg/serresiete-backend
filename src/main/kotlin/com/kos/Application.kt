@@ -163,7 +163,6 @@ fun Application.module() {
     val authRepository = AuthDatabaseRepository(db)
     val authService = AuthService(authRepository, credentialsService, rolesService, jwtConfig)
     val authController = AuthController(authService)
-    val credentialsController = CredentialsController(credentialsService, authService)
 
     val entitiesRepository = EntitiesDatabaseRepository(db)
     val wowGuildsDatabaseRepository = WowGuildsDatabaseRepository(db)
@@ -260,6 +259,7 @@ fun Application.module() {
         )
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService)
     val viewsController = ViewsController(viewsService, groupsService)
+    val credentialsController = CredentialsController(credentialsService, authService, viewsService)
 
     val operationsService = OperationsService(eventStore)
     val operationsController = OperationsController(operationsService)

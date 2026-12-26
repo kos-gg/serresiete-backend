@@ -1,5 +1,15 @@
 # Changelog
 
+## [10.9.0] - 26-12-2026
+
+### Changed
+
+- **Changing a password closes the user's sessions**: `PUT` and `PATCH /api/credentials/{user}` with a `password` revoke
+  the user's refresh tokens. Access tokens already issued work until they expire, 15 minutes at most.
+- **Deleting a user deletes what they had**: `DELETE /api/credentials/{user}` also removes their roles and tokens, deletes
+  the views only they own and takes them out of the shared ones. Roles and tokens left by users deleted before are
+  removed too.
+
 ## [10.8.1] - 26-12-2026
 
 ### Changed

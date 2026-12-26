@@ -112,6 +112,7 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
 
     override suspend fun deleteCredentials(user: String) {
         ioTransaction(db) {
+            CredentialsRoles.deleteWhere { userName.eq(user) }
             Users.deleteWhere { userName.eq(user) }
         }
     }

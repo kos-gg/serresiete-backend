@@ -6,8 +6,13 @@ import com.kos.activities.Activity
 import com.kos.auth.AuthService
 import com.kos.common.error.*
 import com.kos.roles.Role
+import com.kos.views.ViewsService
 
-class CredentialsController(val credentialsService: CredentialsService, val authService: AuthService) {
+class CredentialsController(
+    val credentialsService: CredentialsService,
+    val authService: AuthService,
+    private val viewsService: ViewsService
+) {
     suspend fun createCredential(
         client: String?,
         activities: Set<Activity>,
@@ -33,6 +38,7 @@ class CredentialsController(val credentialsService: CredentialsService, val auth
             else -> {
                 if (activities.contains(Activities.editCredentials)) {
                     credentialsService.editCredential(userName, request)
+                        .onRight { if (request.password != null) authService.logout(userName) }
                 } else Either.Left(NotEnoughPermissions(client))
             }
         }
@@ -49,6 +55,7 @@ class CredentialsController(val credentialsService: CredentialsService, val auth
             else -> {
                 if (activities.contains(Activities.patchCredentials)) {
                     credentialsService.patchCredential(username, credentials)
+                        .onRight { if (credentials.password != null) authService.logout(username) }
                 } else Either.Left(NotEnoughPermissions(client))
             }
         }
@@ -64,7 +71,12 @@ class CredentialsController(val credentialsService: CredentialsService, val auth
             else -> {
                 if (!activities.contains(Activities.deleteCredentials)) Either.Left(NotEnoughPermissions(client))
                 else if (client == userToDelete) Either.Left(CantDeleteYourself(client, userToDelete))
-                else Either.Right(credentialsService.deleteCredentials(userToDelete))
+                else {
+                    credentialsService.deleteCredentials(userToDelete)
+                    authService.logout(userToDelete)
+                    viewsService.leaveOwnViews(userToDelete)
+                    Either.Right(Unit)
+                }
             }
         }
     }
