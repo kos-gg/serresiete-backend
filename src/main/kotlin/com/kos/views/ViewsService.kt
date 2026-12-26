@@ -186,6 +186,10 @@ class ViewsService(
         if (owner in viewToDelete.owners) saveLeaveView(owner, viewToDelete.id)
         else saveViewDeletion(owner, viewToDelete)
 
+    suspend fun leaveOwnViews(owner: String) =
+        viewsRepository.getOwnViews(owner, GetViewsQuery(null, false, null, null, false)).second
+            .forEach { saveLeaveView(owner, it.id) }
+
     private suspend fun saveLeaveView(owner: String, viewId: String): Operation =
         eventStore.save(
             Event(

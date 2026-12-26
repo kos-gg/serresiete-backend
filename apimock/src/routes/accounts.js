@@ -67,6 +67,7 @@ module.exports = (store) => {
     ensurePasswordMatchesRoles(body.password, body.roles);
     const user = store.users.get(req.params.user);
     if (user) Object.assign(user, { password: body.password, roles: uniq(body.roles) });
+    if (body.password != null) logout(store, req.params.user);
     res.status(204).end();
   });
   router.patch('/credentials/:user', jwt, (req, res) => {
@@ -77,6 +78,7 @@ module.exports = (store) => {
     const password = isService(roles) ? body.password : body.password ?? user?.password;
     ensurePasswordMatchesRoles(password, roles);
     if (user) Object.assign(user, { password, roles: uniq(roles) });
+    if (body.password != null) logout(store, req.params.user);
     res.status(204).end();
   });
   router.post('/credentials/:user/tokens', jwt, (req, res) => {
@@ -89,8 +91,17 @@ module.exports = (store) => {
   router.delete('/credentials/:user', jwt, (req, res) => {
     ensure(req, A.deleteCredentials);
     if (req.user.name === req.params.user) throw Problems.cantDeleteYourself();
-    store.users.delete(req.params.user);
-    for (const view of store.views.values()) view.followers = view.followers.filter((f) => f !== req.params.user);
+    const deleted = req.params.user;
+    store.users.delete(deleted);
+    logout(store, deleted);
+    store.serviceTokens.delete(deleted);
+    for (const view of [...store.views.values()]) {
+      view.followers = view.followers.filter((f) => f !== deleted);
+      if (!view.owners.includes(deleted)) continue;
+      view.owners = view.owners.filter((o) => o !== deleted);
+      view.invitations = view.invitations.filter((i) => i.createdBy !== deleted);
+      if (view.owners.length === 0) store.views.delete(view.id);
+    }
     res.status(204).end();
   });
 

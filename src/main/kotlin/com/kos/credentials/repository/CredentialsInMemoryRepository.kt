@@ -36,8 +36,8 @@ class CredentialsInMemoryRepository : CredentialsRepository, InMemoryRepository 
     }
 
     override suspend fun deleteCredentials(user: String) {
-        val index = users.map { it.userName }.indexOf(user)
-        users.removeAt(index)
+        users.removeIf { it.userName == user }
+        userRoles.remove(user)
     }
 
     override suspend fun patch(userName: String, request: PatchCredentialRequest) {

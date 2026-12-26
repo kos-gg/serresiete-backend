@@ -74,6 +74,18 @@ Feature: Views
     Then a completed event is saved for the operation
     And the guild view no longer exists
 
+  Scenario: Deleting a user deletes the views only they own
+    Given a WOW guild view for "Method" owned by "sanxei"
+    When an admin deletes the user "sanxei"
+    And the views subscription processes pending events
+    Then the guild view no longer exists
+
+  Scenario: Deleting a user takes them out of the shared views
+    Given a WOW guild view for "Method" owned by "sanxei, eric"
+    When an admin deletes the user "sanxei"
+    And the views subscription processes pending events
+    Then the view is owned by "eric"
+
   Scenario: User can create a WOW_FOREVER guild view from the guild roster
     When they create a WOW_FOREVER guild view for "TSALAB"
     And the views subscription processes pending events

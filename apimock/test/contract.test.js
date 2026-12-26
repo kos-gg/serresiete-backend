@@ -1115,6 +1115,33 @@ test('tasks are listed newest first with status filter, paging and metadata', as
 
 // --- Credentials, roles, activities, subscriptions, sources ---------------------------------
 
+test('changing a password or deleting a user closes their sessions', async () => {
+  const token = await login('weewee');
+  const session = async (basic) => (await call('POST', '/auth', { basic })).body.refreshToken;
+  const refreshStatus = async (refreshToken) => (await call('POST', '/auth/refresh', { token: refreshToken })).status;
+
+  const first = await session('eric:1234');
+  assert.equal((await call('PATCH', '/credentials/eric', { token, body: { roles: ['USER'] } })).status, 204);
+  assert.equal(await refreshStatus(first), 200);
+  assert.equal((await call('PATCH', '/credentials/eric', { token, body: { password: 'new' } })).status, 204);
+  assert.equal(await refreshStatus(first), 401);
+
+  const second = await session('eric:new');
+  assert.equal((await call('DELETE', '/credentials/eric', { token })).status, 204);
+  assert.equal(await refreshStatus(second), 401);
+});
+
+test('deleting a user deletes the views only they own and leaves the shared ones', async () => {
+  const token = await login('weewee');
+  const views = store.app.locals.store.views;
+  const [own, shared] = [...views.values()];
+  own.owners = ['eric'];
+  shared.owners = ['weewee', 'eric'];
+  assert.equal((await call('DELETE', '/credentials/eric', { token })).status, 204);
+  assert.equal(views.has(own.id), false);
+  assert.deepEqual(views.get(shared.id).owners, ['weewee']);
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw', roles: ['USER'] } })).status, 201);
