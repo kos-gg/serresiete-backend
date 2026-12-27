@@ -17,7 +17,7 @@ fun Route.credentialsRouting(credentialsController: CredentialsController) {
                 credentialsController.createCredential(
                     userWithActivities?.name,
                     userWithActivities?.activities.orEmpty(),
-                    call.receive()
+                    call.receive<CreateCredentialRequest>().normalized()
                 ).fold({
                     call.respondWithHandledError(it)
                 }, {
@@ -41,7 +41,7 @@ fun Route.credentialsRouting(credentialsController: CredentialsController) {
                     credentialsController.deleteCredential(
                         userWithActivities?.name,
                         userWithActivities?.activities.orEmpty(),
-                        call.parameters["user"].orEmpty()
+                        call.userName()
                     ).fold({
                         call.respondWithHandledError(it)
                     }, {
@@ -53,7 +53,7 @@ fun Route.credentialsRouting(credentialsController: CredentialsController) {
                     credentialsController.getCredential(
                         userWithActivities?.name,
                         userWithActivities?.activities.orEmpty(),
-                        call.parameters["user"].orEmpty()
+                        call.userName()
                     ).fold({
                         call.respondWithHandledError(it)
                     }, {
@@ -65,7 +65,7 @@ fun Route.credentialsRouting(credentialsController: CredentialsController) {
                     credentialsController.editCredential(
                         userWithActivities?.name,
                         userWithActivities?.activities.orEmpty(),
-                        call.parameters["user"].orEmpty(),
+                        call.userName(),
                         call.receive()
                     ).fold({
                         call.respondWithHandledError(it)
@@ -78,7 +78,7 @@ fun Route.credentialsRouting(credentialsController: CredentialsController) {
                     credentialsController.patchCredential(
                         userWithActivities?.name,
                         userWithActivities?.activities.orEmpty(),
-                        call.parameters["user"].orEmpty(),
+                        call.userName(),
                         call.receive()
                     ).fold({
                         call.respondWithHandledError(it)
@@ -91,7 +91,7 @@ fun Route.credentialsRouting(credentialsController: CredentialsController) {
                     credentialsController.createCredentialToken(
                         userWithActivities?.name,
                         userWithActivities?.activities.orEmpty(),
-                        call.parameters["user"].orEmpty()
+                        call.userName()
                     ).fold({
                         call.respondWithHandledError(it)
                     }, {
@@ -102,3 +102,5 @@ fun Route.credentialsRouting(credentialsController: CredentialsController) {
         }
     }
 }
+
+private fun ApplicationCall.userName(): String = parameters["user"].orEmpty().lowercase()

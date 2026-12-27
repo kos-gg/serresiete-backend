@@ -7,6 +7,10 @@
 - **Password rules**: new passwords need 8 characters with a number and a lowercase letter, or 15 of any kind, and at
   most 72 bytes. `POST`, `PUT` and `PATCH /api/credentials` answer `400` `INVALID_PASSWORD` otherwise. Current passwords
   keep working.
+- **User name rules**: new user names have letters, numbers and single hyphens between them, and at most 39 characters.
+  `POST /api/credentials` answers `400` `INVALID_USER_NAME` otherwise.
+- **User names ignore their case**: they are stored in lowercase, and `POST /api/auth` and `/api/credentials/{user}`
+  accept them in any case.
 
 ## [10.9.1] - 27-12-2026
 

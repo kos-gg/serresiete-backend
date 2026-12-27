@@ -1162,6 +1162,17 @@ test('new passwords follow the rules of the backend', async () => {
   assert.equal((await call('PATCH', '/credentials/eric', { token, body: { password: 'ABCDEFGHIJKLMNO' } })).status, 204);
 });
 
+test('user names follow the rules of the backend and ignore their case', async () => {
+  const token = await login('weewee');
+  const create = (userName) => call('POST', '/credentials', { token, body: { userName, password: 'password1', roles: ['USER'] } });
+  for (const userName of ['', '-new', 'new-', 'ne--w', 'ne_w', 'ne:w', 'a'.repeat(40)]) {
+    problem(await create(userName), 400, 'INVALID_USER_NAME');
+  }
+  problem(await create('ERIC'), 409, 'USER_ALREADY_EXISTS');
+  assert.equal((await call('POST', '/auth', { basic: 'ERIC:1234' })).status, 200);
+  assert.equal((await call('GET', '/credentials/ERIC', { token })).body.userName, 'eric');
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } })).status, 201);

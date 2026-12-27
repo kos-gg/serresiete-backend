@@ -15,6 +15,7 @@ data class NotAServiceAccount(val user: String) : ControllerError
 data object ServiceAccountWithPassword : ControllerError
 data object PasswordRequired : ControllerError
 data object InvalidPassword : ControllerError
+data object InvalidUserName : ControllerError
 data class EntityInUse(val views: Int) : ControllerError
 data class SubscriptionNotFailed(val name: String) : ControllerError
 data class SubscriptionEventMismatch(val name: String) : ControllerError
@@ -155,6 +156,13 @@ fun ControllerError.toProblem(): Problem =
             )
 
         is PasswordRequired -> Problem(HttpStatusCode.BadRequest, "PASSWORD_REQUIRED", "Password required")
+        is InvalidUserName ->
+            Problem(
+                HttpStatusCode.BadRequest,
+                "INVALID_USER_NAME",
+                "User name must have letters, numbers and single hyphens between them, and at most 39 characters"
+            )
+
         is InvalidPassword ->
             Problem(
                 HttpStatusCode.BadRequest,

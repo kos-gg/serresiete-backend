@@ -7,6 +7,7 @@ import arrow.core.raise.ensure
 import com.kos.auth.AuthService
 import com.kos.common.error.ControllerError
 import com.kos.common.error.InvalidPassword
+import com.kos.common.error.InvalidUserName
 import com.kos.common.error.PasswordRequired
 import com.kos.common.error.ServiceAccountWithPassword
 import com.kos.common.error.UserAlreadyExists
@@ -24,6 +25,7 @@ class CredentialsService(
 ) {
     suspend fun createCredentials(createCredentialRequest: CreateCredentialRequest): Either<ControllerError, Unit> =
         either {
+            ensure(isValidUserName(createCredentialRequest.userName)) { InvalidUserName }
             val inserted = credentialsRepository.insertCredentials(
                 createCredentialRequest.userName,
                 password = passwordToStore(createCredentialRequest.roles, createCredentialRequest.password)

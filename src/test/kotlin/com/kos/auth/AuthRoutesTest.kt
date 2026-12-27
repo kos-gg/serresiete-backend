@@ -1,6 +1,7 @@
 package com.kos.auth
 
 import arrow.core.Either
+import com.kos.credentials.Credentials
 import com.kos.credentials.CredentialsService
 import com.kos.plugins.accessToken
 import com.kos.plugins.routeTest
@@ -34,6 +35,16 @@ class AuthRoutesTest {
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals("""{"accessToken":"access","refreshToken":"refresh"}""", response.bodyAsText())
+    }
+
+    @Test
+    fun `login ignores the case of the user name but not of the password`() = withAuthRoutes {
+        coEvery { credentialsService.validateCredentials(Credentials("sanxei", "PassWord")) } returns true
+        coEvery { authController.login("sanxei") } returns Either.Right(loginResponse)
+
+        val response = client.post("/api/auth") { basicAuth("SanXei", "PassWord") }
+
+        assertEquals(HttpStatusCode.OK, response.status)
     }
 
     @Test

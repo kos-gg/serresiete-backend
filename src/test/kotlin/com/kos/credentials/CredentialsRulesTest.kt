@@ -6,6 +6,30 @@ import kotlin.test.assertEquals
 class CredentialsRulesTest {
 
     @Test
+    fun `a user name has lowercase letters, numbers and single hyphens between them`() {
+        val userNames = mapOf(
+            "sanxei" to true,
+            "sanxei95" to true,
+            "san-xei-95" to true,
+            "a" to true,
+            "a".repeat(39) to true,
+            "a".repeat(40) to false,
+            "" to false,
+            "Sanxei" to false,
+            "-sanxei" to false,
+            "sanxei-" to false,
+            "san--xei" to false,
+            "san_xei" to false,
+            "san xei" to false,
+            "san:xei" to false,
+            "san/xei" to false,
+            "señor" to false
+        )
+
+        assertEquals(userNames, userNames.mapValues { (userName, _) -> isValidUserName(userName) })
+    }
+
+    @Test
     fun `a password needs 8 characters with a number and a lowercase letter, or 15 of any kind`() {
         val passwords = mapOf(
             "abcdef12" to true,

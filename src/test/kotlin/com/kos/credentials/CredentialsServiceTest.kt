@@ -4,6 +4,7 @@ import arrow.core.Either
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.error.ControllerError
 import com.kos.common.error.InvalidPassword
+import com.kos.common.error.InvalidUserName
 import com.kos.common.error.PasswordRequired
 import com.kos.common.error.ServiceAccountWithPassword
 import com.kos.common.error.UserAlreadyExists
@@ -54,6 +55,19 @@ class CredentialsServiceTest {
 
             credentialsService.createCredentials(CreateCredentialRequest(user, password, setOf()))
             assertEquals(credentialsInMemoryRepository.state().users.map { it.userName }, listOf(user))
+        }
+    }
+
+    @Test
+    fun `creating credentials with an invalid user name fails without storing them`() {
+        runBlocking {
+            val credentialsRepository = CredentialsInMemoryRepository()
+
+            val result = createCredentialsService(credentialsRepository)
+                .createCredentials(CreateCredentialRequest("san:xei", password, setOf(Role.USER)))
+
+            assertEquals(Either.Left(InvalidUserName), result)
+            assertEquals(listOf(), credentialsRepository.state().users)
         }
     }
 

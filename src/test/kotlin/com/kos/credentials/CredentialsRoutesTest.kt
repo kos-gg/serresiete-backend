@@ -46,6 +46,24 @@ class CredentialsRoutesTest {
     }
 
     @Test
+    fun `user names reach the controller in lowercase`() = withCredentialsRoutes {
+        val request = CreateCredentialRequest("sanxei", "password", setOf(Role.USER))
+        coEvery { credentialsController.createCredential("user", activities, request) } returns Either.Right(Unit)
+        coEvery { credentialsController.getCredential("user", activities, "sanxei") } returns
+                Either.Right(CredentialsWithRoles("sanxei", listOf(Role.USER)))
+
+        val created = client.post("/api/credentials") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"userName":"SanXei","password":"password","roles":["USER"]}""")
+        }
+        val found = client.get("/api/credentials/SanXei") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.Created, created.status)
+        assertEquals(HttpStatusCode.OK, found.status)
+    }
+
+    @Test
     fun `get credentials returns the credentials from the controller`() = withCredentialsRoutes {
         coEvery { credentialsController.getCredentials("user", activities) } returns
                 Either.Right(listOf(CredentialsWithRoles("other", listOf(Role.ADMIN))))
