@@ -28,6 +28,9 @@ const ensurePasswordMatchesRoles = (password, roles) => {
   if (isService(roles) && password != null) throw Problems.serviceAccountWithPassword();
   if (!isService(roles) && password == null) throw Problems.passwordRequired();
 };
+const ensureValidUserName = (userName) => {
+  if (userName.length > 39 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(userName)) throw Problems.invalidUserName();
+};
 const ensureValidPassword = (password) => {
   if (password == null) return;
   const strong = password.length >= 15 || (password.length >= 8 && /[0-9]/.test(password) && /[a-z]/.test(password));
@@ -54,7 +57,7 @@ module.exports = (store) => {
     const body = receive(req, createCredentialRequest);
     ensure(req, A.createCredentials);
     const userName = body.userName.toLowerCase();
-    if (userName.length > 39 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(userName)) throw Problems.invalidUserName();
+    ensureValidUserName(userName);
     ensurePasswordMatchesRoles(body.password, body.roles);
     ensureValidPassword(body.password);
     if (store.users.has(userName)) throw Problems.userAlreadyExists();
@@ -145,3 +148,6 @@ module.exports = (store) => {
 
   return router;
 };
+
+module.exports.ensureValidUserName = ensureValidUserName;
+module.exports.ensureValidPassword = ensureValidPassword;

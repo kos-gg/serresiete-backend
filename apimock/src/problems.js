@@ -54,6 +54,8 @@ const Problems = {
   subscriptionEventMismatch: p(409, 'SUBSCRIPTION_EVENT_MISMATCH', 'The subscription is not stopped at that event'),
   invalidEmail: p(400, 'INVALID_EMAIL', 'Invalid email'),
   tooManyRegistrations: p(503, 'TOO_MANY_REGISTRATIONS', 'No more registrations are accepted for now'),
+  registrationLinkNotValid: p(404, 'REGISTRATION_LINK_NOT_VALID', 'Registration link expired, already used or unknown'),
+  emailAlreadyRegistered: p(409, 'EMAIL_ALREADY_REGISTERED', 'The email already has an account'),
   thirdPartyUnavailable: p(503, 'THIRD_PARTY_UNAVAILABLE', 'A third party service is unavailable'),
   // Exceptions mapped by StatusPages (e.g. a body that can't be deserialized).
   malformedBody: p(400, 'BAD_REQUEST', 'Bad Request'),

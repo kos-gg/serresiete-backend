@@ -51,6 +51,7 @@ module.exports = {
   getOperations: 'get operations',
   createCredentialTokens: 'create credential tokens',
   requestRegistration: 'request registration',
+  completeRegistration: 'complete registration',
   getRegistrations: 'get registrations',
   manageRegistrations: 'manage registrations',
 };

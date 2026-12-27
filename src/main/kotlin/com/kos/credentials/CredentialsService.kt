@@ -18,16 +18,25 @@ class CredentialsService(
     private val authService: AuthService,
     private val viewsService: ViewsService
 ) {
-    suspend fun createCredentials(createCredentialRequest: CreateCredentialRequest): Either<ControllerError, Unit> =
+    suspend fun createCredentials(
+        createCredentialRequest: CreateCredentialRequest,
+        email: String? = null
+    ): Either<ControllerError, Unit> =
         either {
             ensure(isValidUserName(createCredentialRequest.userName)) { InvalidUserName }
             val inserted = credentialsRepository.insertCredentials(
                 createCredentialRequest.userName,
-                password = passwordToStore(createCredentialRequest.roles, createCredentialRequest.password)
+                password = passwordToStore(createCredentialRequest.roles, createCredentialRequest.password),
+                email = email
             )
-            ensure(inserted) { UserAlreadyExists(createCredentialRequest.userName) }
+            ensure(inserted) {
+                if (email != null && hasEmail(email)) EmailAlreadyRegistered
+                else UserAlreadyExists(createCredentialRequest.userName)
+            }
             rolesService.setUserRoles(createCredentialRequest.userName, createCredentialRequest.roles)
         }
+
+    suspend fun hasEmail(email: String): Boolean = credentialsRepository.hasEmail(email)
 
     suspend fun validateCredentials(credentials: Credentials): Boolean =
         credentialsRepository.getCredentials(credentials.userName)?.password

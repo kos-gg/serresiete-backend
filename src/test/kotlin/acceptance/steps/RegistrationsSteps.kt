@@ -3,17 +3,25 @@ package acceptance.steps
 import acceptance.ScenarioVariables
 import acceptance.SharedInfrastructure
 import com.kos.registrations.repository.RegistrationsDatabaseRepository
+import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
 import io.ktor.client.request.*
+import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
 
 class RegistrationsSteps(private val scenarioVariables: ScenarioVariables) {
 
     private val client = SharedInfrastructure.client
     private val registrationsRepository = RegistrationsDatabaseRepository(SharedInfrastructure.db)
+
+    private lateinit var linkToken: String
 
     @When("they request a registration for {string}")
     fun requestRegistration(email: String) {
@@ -39,6 +47,23 @@ class RegistrationsSteps(private val scenarioVariables: ScenarioVariables) {
                 scenarioVariables.token?.let { bearerAuth(it) }
                 contentType(ContentType.Application.Json)
                 setBody("""{"ids": [${ids.joinToString { "\"$it\"" }}]}""")
+            }
+        }
+    }
+
+    @Given("they keep the link of the approved registration")
+    fun keepLink() {
+        val body = runBlocking { scenarioVariables.response.bodyAsText() }
+        linkToken = Json.parseToJsonElement(body).jsonArray.single().jsonObject["token"]!!.jsonPrimitive.content
+    }
+
+    @When("they complete the registration as {string} with password {string}")
+    fun completeRegistration(userName: String, password: String) {
+        scenarioVariables.response = runBlocking {
+            client.post("/api/registrations/completion") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+                contentType(ContentType.Application.Json)
+                setBody("""{"token": "$linkToken", "userName": "$userName", "password": "$password"}""")
             }
         }
     }

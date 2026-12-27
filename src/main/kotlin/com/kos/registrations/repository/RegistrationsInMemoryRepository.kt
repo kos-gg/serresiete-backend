@@ -3,6 +3,7 @@ package com.kos.registrations.repository
 import com.kos.common.InMemoryRepository
 import com.kos.registrations.Registration
 import com.kos.registrations.RegistrationLink
+import java.time.OffsetDateTime
 
 class RegistrationsInMemoryRepository : RegistrationsRepository, InMemoryRepository {
     private val registrations = mutableListOf<Registration>()
@@ -14,6 +15,9 @@ class RegistrationsInMemoryRepository : RegistrationsRepository, InMemoryReposit
     override suspend fun count(): Long = registrations.size.toLong()
 
     override suspend fun getAll(): List<Registration> = registrations.sortedBy { it.requestedAt }
+
+    override suspend fun getByLink(tokenHash: String, now: OffsetDateTime): Registration? =
+        registrations.find { it.link?.tokenHash == tokenHash && it.link.expiresAt > now }
 
     override suspend fun setLinks(links: Map<String, RegistrationLink>): List<Registration> {
         registrations.replaceAll { registration -> links[registration.id]?.let { registration.copy(link = it) } ?: registration }

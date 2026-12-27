@@ -12,6 +12,10 @@
   `/rejections` approve or delete the ones in `ids`, one or several. Approving returns a `token` for each, valid for a
   week and shown only that once; approving again replaces it. Granted to `admin` with the new `get registrations` and
   `manage registrations` activities.
+- **Creating the account**: `POST /api/registrations/completion` takes the link's `token`, a `userName` and a `password`
+  and creates an account with the `user` role and the requested email. The link works once, but still does after a taken
+  user name or a rejected password. It answers `404` `REGISTRATION_LINK_NOT_VALID` otherwise. It needs the new
+  `complete registration` activity, granted to `service`.
 
 ### Changed
 

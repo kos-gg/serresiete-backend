@@ -288,7 +288,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val skippedEventsController = SkippedEventsController(eventStore)
 
     val registrationsController =
-        RegistrationsController(RegistrationsService(RegistrationsDatabaseRepository(db)))
+        RegistrationsController(RegistrationsService(RegistrationsDatabaseRepository(db), credentialsService))
 
     val operationsService = com.kos.operations.OperationsService(eventStore)
     val operationsController = com.kos.operations.OperationsController(operationsService)

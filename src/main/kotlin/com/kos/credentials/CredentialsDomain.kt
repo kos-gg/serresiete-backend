@@ -4,7 +4,7 @@ import com.kos.roles.Role
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class Credentials(val userName: String, val password: String?)
+data class Credentials(val userName: String, val password: String?, val email: String? = null)
 
 @Serializable
 data class CredentialsWithRoles(val userName: String, val roles: List<Role>)

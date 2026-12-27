@@ -3,6 +3,7 @@
     "add activity to role",
     "add role to user",
     "check entities exist",
+    "complete registration",
     "create a view",
     "create activities",
     "create credential tokens",
@@ -123,6 +124,7 @@
     ],
     "SERVICE": [
       "check entities exist",
+      "complete registration",
       "get any operation status",
       "get operation status",
       "get task",

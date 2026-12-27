@@ -268,7 +268,7 @@ fun Application.module() {
     val credentialsController = CredentialsController(credentialsService, authService)
 
     val registrationsRepository = RegistrationsDatabaseRepository(db)
-    val registrationsService = RegistrationsService(registrationsRepository)
+    val registrationsService = RegistrationsService(registrationsRepository, credentialsService)
     val registrationsController = RegistrationsController(registrationsService)
 
     val operationsService = OperationsService(eventStore)

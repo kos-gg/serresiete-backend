@@ -5,7 +5,9 @@ import com.kos.registrations.Registration
 import com.kos.registrations.RegistrationLink
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -14,6 +16,7 @@ import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
+import java.time.OffsetDateTime
 
 class RegistrationsDatabaseRepository(private val db: Database) : RegistrationsRepository {
 
@@ -42,6 +45,14 @@ class RegistrationsDatabaseRepository(private val db: Database) : RegistrationsR
     override suspend fun getAll(): List<Registration> =
         ioTransaction(db) {
             Registrations.selectAll().orderBy(Registrations.requestedAt).map(::resultRowToRegistration)
+        }
+
+    override suspend fun getByLink(tokenHash: String, now: OffsetDateTime): Registration? =
+        ioTransaction(db) {
+            Registrations.selectAll()
+                .where { (Registrations.tokenHash eq tokenHash) and (Registrations.linkExpiresAt greater now) }
+                .map(::resultRowToRegistration)
+                .singleOrNull()
         }
 
     override suspend fun setLinks(links: Map<String, RegistrationLink>): List<Registration> =

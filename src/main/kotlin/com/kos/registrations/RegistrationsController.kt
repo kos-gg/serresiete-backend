@@ -50,4 +50,14 @@ class RegistrationsController(private val registrationsService: RegistrationsSer
         ensure(Activities.manageRegistrations in activities) { NotEnoughPermissions(client) }
         registrationsService.reject(request.ids)
     }
+
+    suspend fun complete(
+        client: String?,
+        activities: Set<Activity>,
+        request: RegistrationCompletionRequest
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.completeRegistration in activities) { NotEnoughPermissions(client) }
+        registrationsService.complete(request).bind()
+    }
 }

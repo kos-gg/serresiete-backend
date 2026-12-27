@@ -13,6 +13,7 @@ import org.junit.jupiter.api.TestInstance
 import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 abstract class RegistrationsRepositoryTest {
 
@@ -70,6 +71,19 @@ abstract class RegistrationsRepositoryTest {
                 setOf(registration.copy(link = newLink), other),
                 repositoryWithState.state().toSet()
             )
+        }
+    }
+
+    @Test
+    fun `a registration is found by its link until it expires`() {
+        runBlocking {
+            val expiresAt = registration.requestedAt.plusDays(7)
+            val approved = registration.copy(link = RegistrationLink("hash", expiresAt))
+            val repositoryWithState = repository.withState(listOf(approved, registration.copy("2", "eric@kos.gg")))
+
+            assertEquals(approved, repositoryWithState.getByLink("hash", expiresAt.minusSeconds(1)))
+            assertNull(repositoryWithState.getByLink("hash", expiresAt))
+            assertNull(repositoryWithState.getByLink("other", registration.requestedAt))
         }
     }
 

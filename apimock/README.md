@@ -53,6 +53,8 @@ Someone without an account requests one with `POST /registrations` (`{ "email": 
 answers `202` whether or not the email was already there, and `503 TOO_MANY_REGISTRATIONS` once there are 100.
 An admin lists them with `GET /registrations` and reviews one or several with `POST /registrations/approvals` and
 `POST /registrations/rejections` (`{ "ids": [...] }`). Approving returns the token of each link, only that once.
+The account is created with `POST /registrations/completion` (`{ "token", "userName", "password" }`) and the service
+token, as a `USER`. The link lasts a week, works once and survives a rejected user name or password.
 
 Two fixed tokens skip the login: `mock-access-token` (as `weewee`) and `mock-service-token` (as `service`).
 

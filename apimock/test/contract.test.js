@@ -1215,6 +1215,30 @@ test('an admin lists, approves and rejects registrations, several at once', asyn
   problem(await call('POST', '/registrations/rejections', { token: service, body: { ids: [a.id] } }), 403, 'FORBIDDEN');
 });
 
+test('an approved registration is completed once with its link', async () => {
+  const service = await login('service');
+  const token = await login('weewee');
+  await call('POST', '/registrations', { token: service, body: { email: 'new@kos.gg' } });
+  const [{ id }] = (await call('GET', '/registrations', { token })).body;
+  const [link] = (await call('POST', '/registrations/approvals', { token, body: { ids: [id] } })).body;
+  const complete = (body = {}, as = service) => call('POST', '/registrations/completion', {
+    token: as, body: { token: link.token, userName: 'New', password: 'password1', ...body },
+  });
+
+  problem(await complete({}, token), 403, 'FORBIDDEN');
+  problem(await complete({ token: 'unknown' }), 404, 'REGISTRATION_LINK_NOT_VALID');
+  problem(await complete({ userName: 'eric' }), 409, 'USER_ALREADY_EXISTS');
+  problem(await complete({ userName: 'ne:w' }), 400, 'INVALID_USER_NAME');
+  problem(await complete({ password: 'short' }), 400, 'INVALID_PASSWORD');
+  assert.equal((await complete()).status, 201);
+  problem(await complete({ userName: 'other' }), 404, 'REGISTRATION_LINK_NOT_VALID');
+  assert.equal((await call('POST', '/auth', { basic: 'new:password1' })).status, 200);
+  assert.deepEqual((await call('GET', '/credentials/new', { token })).body, { userName: 'new', roles: ['USER'] });
+
+  assert.equal((await call('POST', '/registrations', { token: service, body: { email: 'new@kos.gg' } })).status, 202);
+  assert.deepEqual((await call('GET', '/registrations', { token })).body, []);
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } })).status, 201);

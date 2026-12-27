@@ -109,4 +109,21 @@ class RegistrationsRoutesTest {
 
         repeat(10) { assertEquals(HttpStatusCode.NoContent, review("rejections").status) }
     }
+
+    @Test
+    fun `completing a registration passes the user name in lowercase and the rest as it is`() = withRegistrationsRoutes {
+        coEvery {
+            registrationsController.complete(
+                "service", activities, RegistrationCompletionRequest("ToKen", "sanxei", "PassWord1")
+            )
+        } returns Either.Right(Unit)
+
+        val response = client.post("/api/registrations/completion") {
+            bearerAuth(accessToken("service", activities))
+            contentType(ContentType.Application.Json)
+            setBody("""{"token":"ToKen","userName":"SanXei","password":"PassWord1"}""")
+        }
+
+        assertEquals(HttpStatusCode.Created, response.status)
+    }
 }

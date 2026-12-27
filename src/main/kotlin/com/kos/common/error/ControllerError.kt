@@ -18,6 +18,8 @@ data object InvalidPassword : ControllerError
 data object InvalidUserName : ControllerError
 data object InvalidEmail : ControllerError
 data object TooManyRegistrations : ControllerError
+data object RegistrationLinkNotValid : ControllerError
+data object EmailAlreadyRegistered : ControllerError
 data class EntityInUse(val views: Int) : ControllerError
 data class SubscriptionNotFailed(val name: String) : ControllerError
 data class SubscriptionEventMismatch(val name: String) : ControllerError
@@ -180,6 +182,16 @@ fun ControllerError.toProblem(): Problem =
                 "TOO_MANY_REGISTRATIONS",
                 "No more registrations are accepted for now"
             )
+
+        is RegistrationLinkNotValid ->
+            Problem(
+                HttpStatusCode.NotFound,
+                "REGISTRATION_LINK_NOT_VALID",
+                "Registration link expired, already used or unknown"
+            )
+
+        is EmailAlreadyRegistered ->
+            Problem(HttpStatusCode.Conflict, "EMAIL_ALREADY_REGISTERED", "The email already has an account")
 
         is EntityInUse ->
             Problem(

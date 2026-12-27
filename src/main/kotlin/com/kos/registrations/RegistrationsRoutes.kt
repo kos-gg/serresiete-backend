@@ -40,6 +40,18 @@ fun Route.registrationsRouting(registrationsController: RegistrationsController)
                     call.respond(HttpStatusCode.OK, it)
                 })
             }
+            post("/completion") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                registrationsController.complete(
+                    userWithActivities?.name,
+                    userWithActivities?.activities.orEmpty(),
+                    call.receive<RegistrationCompletionRequest>().normalized()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(HttpStatusCode.Created)
+                })
+            }
             post("/approvals") {
                 val userWithActivities = call.principal<UserWithActivities>()
                 registrationsController.approve(

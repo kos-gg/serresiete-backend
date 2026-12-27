@@ -1,11 +1,15 @@
 package com.kos.registrations
 
 import arrow.core.Either
-import com.kos.common.error.InvalidEmail
-import com.kos.common.error.TooManyRegistrations
+import com.kos.common.error.*
 import com.kos.common.hashSingleUseToken
+import com.kos.credentials.CredentialsTestHelper.createCredentialsService
+import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.registrations.repository.RegistrationsInMemoryRepository
+import com.kos.roles.Role
+import com.kos.roles.repository.UserRolesInMemoryRepository
 import kotlinx.coroutines.runBlocking
+import org.mindrot.jbcrypt.BCrypt
 import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,7 +17,10 @@ import kotlin.test.assertTrue
 
 class RegistrationsServiceTest {
     private val repository = RegistrationsInMemoryRepository()
-    private val service = RegistrationsService(repository)
+    private val credentialsRepository = CredentialsInMemoryRepository()
+    private val userRolesRepository = UserRolesInMemoryRepository()
+    private val service =
+        RegistrationsService(repository, createCredentialsService(credentialsRepository, userRolesRepository))
 
     private fun registrations(amount: Int) =
         List(amount) { Registration("$it", "sanxei$it@kos.gg", OffsetDateTime.now()) }
@@ -124,6 +131,81 @@ class RegistrationsServiceTest {
             service.reject(setOf("0", "2"))
 
             assertEquals(listOf("1"), repository.state().map { it.id })
+        }
+    }
+
+    @Test
+    fun `requesting a registration with the email of an account answers the same without storing it`() {
+        runBlocking {
+            credentialsRepository.insertCredentials("sanxei", "hash", "sanxei@kos.gg")
+
+            assertEquals(Either.Right(Unit), service.request(RegistrationRequest("sanxei@kos.gg")))
+            assertEquals(listOf(), repository.state())
+        }
+    }
+
+    private suspend fun approvedRegistration(): RegistrationApprovalResponse {
+        repository.withState(registrations(1))
+        return service.approve(setOf("0")).single()
+    }
+
+    @Test
+    fun `completing a registration creates a user account with its email and uses up the link`() {
+        runBlocking {
+            val approval = approvedRegistration()
+            val request = RegistrationCompletionRequest(approval.token, "sanxei", "password1")
+
+            assertEquals(Either.Right(Unit), service.complete(request))
+
+            val account = credentialsRepository.state().users.single()
+            assertEquals("sanxei" to approval.email, account.userName to account.email)
+            assertTrue(BCrypt.checkpw("password1", account.password))
+            assertEquals(listOf(Role.USER), userRolesRepository.getUserRoles("sanxei"))
+            assertEquals(listOf(), repository.state())
+            assertEquals(Either.Left(RegistrationLinkNotValid), service.complete(request.copy(userName = "other")))
+        }
+    }
+
+    @Test
+    fun `a registration can't be completed with an unknown or expired link`() {
+        runBlocking {
+            val expired = RegistrationLink(hashSingleUseToken("expired"), OffsetDateTime.now().minusSeconds(1))
+            repository.withState(registrations(1).map { it.copy(link = expired) })
+
+            listOf("expired", "unknown", "").forEach {
+                assertEquals(
+                    Either.Left(RegistrationLinkNotValid),
+                    service.complete(RegistrationCompletionRequest(it, "sanxei", "password1"))
+                )
+            }
+            assertEquals(listOf(), credentialsRepository.state().users)
+        }
+    }
+
+    @Test
+    fun `a link still works after a taken or invalid user name or an invalid password`() {
+        runBlocking {
+            credentialsRepository.insertCredentials("eric", "hash")
+            val request = RegistrationCompletionRequest(approvedRegistration().token, "sanxei", "password1")
+
+            assertEquals(Either.Left(UserAlreadyExists("eric")), service.complete(request.copy(userName = "eric")))
+            assertEquals(Either.Left(InvalidUserName), service.complete(request.copy(userName = "san:xei")))
+            assertEquals(Either.Left(InvalidPassword), service.complete(request.copy(password = "short")))
+            assertEquals(Either.Right(Unit), service.complete(request))
+        }
+    }
+
+    @Test
+    fun `a link can't create a second account if its email already has one`() {
+        runBlocking {
+            val approval = approvedRegistration()
+            credentialsRepository.insertCredentials("sanxei", "hash", approval.email)
+
+            assertEquals(
+                Either.Left(EmailAlreadyRegistered),
+                service.complete(RegistrationCompletionRequest(approval.token, "other", "password1"))
+            )
+            assertEquals(listOf("sanxei"), credentialsRepository.state().users.map { it.userName })
         }
     }
 }

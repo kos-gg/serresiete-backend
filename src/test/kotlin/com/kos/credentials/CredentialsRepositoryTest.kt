@@ -58,6 +58,29 @@ abstract class CredentialsRepositoryTest {
     }
 
     @Test
+    open fun `an email can only have one account, unlike the lack of it`() {
+        runBlocking {
+            assertTrue(repository.insertCredentials("sanxei", "hash", "sanxei@kos.gg"))
+            assertFalse(repository.insertCredentials("eric", "hash", "sanxei@kos.gg"))
+            assertTrue(repository.insertCredentials("eric", "hash"))
+            assertTrue(repository.insertCredentials("kakoshi", "hash"))
+
+            assertTrue(repository.hasEmail("sanxei@kos.gg"))
+            assertFalse(repository.hasEmail("eric@kos.gg"))
+        }
+    }
+
+    @Test
+    open fun `editing credentials keeps their email`() {
+        runBlocking {
+            repository.insertCredentials("sanxei", "hash", "sanxei@kos.gg")
+            repository.editCredentials("sanxei", "new-hash")
+
+            assertEquals(Credentials("sanxei", "new-hash", "sanxei@kos.gg"), repository.getCredentials("sanxei"))
+        }
+    }
+
+    @Test
     open fun `given an empty repository i can insert credentials without password`() {
         runBlocking {
             assertTrue(repository.insertCredentials("bot", null))

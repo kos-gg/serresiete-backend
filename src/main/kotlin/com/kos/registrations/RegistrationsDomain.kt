@@ -19,6 +19,11 @@ data class RegistrationRequest(val email: String)
 fun RegistrationRequest.normalized(): RegistrationRequest = copy(email = email.trim().lowercase())
 
 @Serializable
+data class RegistrationCompletionRequest(val token: String, val userName: String, val password: String)
+
+fun RegistrationCompletionRequest.normalized(): RegistrationCompletionRequest = copy(userName = userName.lowercase())
+
+@Serializable
 data class RegistrationsReviewRequest(val ids: Set<String>)
 
 @Serializable

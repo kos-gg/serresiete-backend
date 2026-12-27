@@ -13,6 +13,7 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
             Users.batchInsert(initialState.users) {
                 this[Users.userName] = it.userName
                 this[Users.password] = it.password
+                this[Users.email] = it.email
             }
         }
         return this
@@ -21,13 +22,15 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
     object Users : Table("users") {
         val userName = varchar("user_name", 48)
         val password = varchar("password", 128).nullable()
+        val email = varchar("email", 254).nullable()
 
         override val primaryKey = PrimaryKey(userName)
     }
 
     private fun resultRowToUser(row: ResultRow) = Credentials(
         row[Users.userName],
-        row[Users.password]
+        row[Users.password],
+        row[Users.email]
     )
 
     override suspend fun getCredentials(): List<Credentials> {
@@ -40,12 +43,13 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
         }
     }
 
-    override suspend fun insertCredentials(userName: String, password: String?): Boolean {
+    override suspend fun insertCredentials(userName: String, password: String?, email: String?): Boolean {
         return ioTransaction(db) {
             try {
                 Users.insert {
                     it[Users.userName] = userName
                     it[Users.password] = password
+                    it[Users.email] = email
                 }
                 true
             } catch (e: SQLException) {
@@ -54,6 +58,9 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
             }
         }
     }
+
+    override suspend fun hasEmail(email: String): Boolean =
+        ioTransaction(db) { !Users.selectAll().where { Users.email eq email }.empty() }
 
     override suspend fun editCredentials(userName: String, newPassword: String?) {
         ioTransaction(db) {

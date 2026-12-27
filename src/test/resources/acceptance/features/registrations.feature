@@ -35,3 +35,21 @@ Feature: Registrations
     Given they request a registration for "sanxei@kos.gg"
     When they approve the registrations of "sanxei@kos.gg"
     Then the response status is 403
+
+  Scenario: An approved person creates their account with the link, which works only once
+    Given they request a registration for "sanxei@kos.gg"
+    And "admin" has a valid token with activities "manage registrations"
+    When they approve the registrations of "sanxei@kos.gg"
+    And they keep the link of the approved registration
+    Given role "user" has activities "get any activities"
+    And "service" has a valid token with activities "complete registration"
+    When they complete the registration as "SanXei" with password "short"
+    Then the response status is 400
+    When they complete the registration as "SanXei" with password "test-password1"
+    Then the response status is 201
+    When they complete the registration as "eric" with password "test-password1"
+    Then the response status is 404
+    When they login with username "sanxei" and password "test-password1"
+    Then the response status is 200
+    When they request GET "/api/activities"
+    Then the response status is 200

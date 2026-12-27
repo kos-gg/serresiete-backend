@@ -5,6 +5,8 @@ import com.kos.activities.Activities
 import com.kos.activities.Activity
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
+import com.kos.credentials.CredentialsTestHelper.createCredentialsService
+import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.registrations.repository.RegistrationsInMemoryRepository
 import kotlinx.coroutines.runBlocking
 import java.time.OffsetDateTime
@@ -13,7 +15,9 @@ import kotlin.test.assertEquals
 
 class RegistrationsControllerTest {
     private val repository = RegistrationsInMemoryRepository()
-    private val controller = RegistrationsController(RegistrationsService(repository))
+    private val controller = RegistrationsController(
+        RegistrationsService(repository, createCredentialsService(CredentialsInMemoryRepository()))
+    )
     private val request = RegistrationRequest("sanxei@kos.gg")
 
     @Test
@@ -74,6 +78,27 @@ class RegistrationsControllerTest {
                 attempts("service", setOf(Activities.requestRegistration))
             )
             assertEquals(listOf(registration), repository.state())
+        }
+    }
+
+    @Test
+    fun `a registration can be completed only with the required activity`() {
+        runBlocking {
+            repository.withState(listOf(Registration("1", "sanxei@kos.gg", OffsetDateTime.now())))
+            val token = controller.approve(
+                "admin", setOf(Activities.manageRegistrations), RegistrationsReviewRequest(setOf("1"))
+            ).getOrNull()?.single()?.token.orEmpty()
+            val completion = RegistrationCompletionRequest(token, "sanxei", "password1")
+            val complete = setOf(Activities.completeRegistration)
+
+            assertEquals(Either.Left(NotAuthorized), controller.complete(null, complete, completion))
+            assertEquals(
+                Either.Left(NotEnoughPermissions("service")),
+                controller.complete("service", setOf(Activities.requestRegistration), completion)
+            )
+            assertEquals(1, repository.state().size)
+            assertEquals(Either.Right(Unit), controller.complete("service", complete, completion))
+            assertEquals(listOf(), repository.state())
         }
     }
 }

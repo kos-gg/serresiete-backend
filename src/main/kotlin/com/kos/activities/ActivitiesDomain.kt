@@ -52,6 +52,7 @@ object Activities {
     const val getAnyEntities = "get any entities"
     const val deleteAnyEntity = "delete any entity"
     const val requestRegistration = "request registration"
+    const val completeRegistration = "complete registration"
     const val getRegistrations = "get registrations"
     const val manageRegistrations = "manage registrations"
 }
