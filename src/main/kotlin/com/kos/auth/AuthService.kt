@@ -6,13 +6,11 @@ import com.auth0.jwt.algorithms.Algorithm
 import com.kos.activities.Activity
 import com.kos.auth.repository.AuthRepository
 import com.kos.common.JWTConfig
-import com.kos.credentials.repository.CredentialsRepository
 import com.kos.roles.RolesService
 import java.time.OffsetDateTime
 
 class AuthService(
     private val authRepository: AuthRepository,
-    private val credentialsRepository: CredentialsRepository,
     private val rolesService: RolesService,
     private val jwtConfig: JWTConfig
 ) {
@@ -51,7 +49,7 @@ class AuthService(
             .withIssuedAt(now.toInstant())
 
         if (tokenMode == TokenMode.ACCESS) {
-            val userActivities: List<Activity> = credentialsRepository.getUserRoles(userName)
+            val userActivities: List<Activity> = rolesService.getUserRoles(userName)
                 .flatMap { rolesService.getRole(it).second }
             jwtBuilder.withClaim("activities", userActivities)
         }

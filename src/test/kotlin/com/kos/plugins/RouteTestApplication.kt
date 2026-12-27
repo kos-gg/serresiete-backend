@@ -30,7 +30,7 @@ fun routeTest(
             viewDataPerMinute = 120
         )
         configureStatusPages()
-        configureAuthentication(credentialsService, authService, testJwtConfig)
+        configureAuthentication(credentialsService, mockk(relaxed = true), authService, testJwtConfig)
         routing { route("/api", routes) }
     }
     test()

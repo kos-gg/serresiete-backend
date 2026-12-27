@@ -11,11 +11,13 @@ import com.kos.common.error.ServiceAccountWithPassword
 import com.kos.common.error.UserAlreadyExists
 import com.kos.credentials.repository.CredentialsRepository
 import com.kos.roles.Role
+import com.kos.roles.RolesService
 import com.kos.views.ViewsService
 import org.mindrot.jbcrypt.BCrypt
 
 class CredentialsService(
     private val credentialsRepository: CredentialsRepository,
+    private val rolesService: RolesService,
     private val authService: AuthService,
     private val viewsService: ViewsService
 ) {
@@ -26,7 +28,7 @@ class CredentialsService(
                 password = passwordToStore(createCredentialRequest.roles, createCredentialRequest.password)
             )
             ensure(inserted) { UserAlreadyExists(createCredentialRequest.userName) }
-            credentialsRepository.insertRoles(createCredentialRequest.userName, createCredentialRequest.roles)
+            rolesService.setUserRoles(createCredentialRequest.userName, createCredentialRequest.roles)
         }
 
     suspend fun validateCredentials(credentials: Credentials): Boolean =
@@ -36,18 +38,17 @@ class CredentialsService(
     suspend fun editCredential(userName: String, request: EditCredentialRequest): Either<ControllerError, Unit> =
         either {
             credentialsRepository.editCredentials(userName, passwordToStore(request.roles, request.password))
-            credentialsRepository.updateRoles(userName, request.roles)
+            rolesService.setUserRoles(userName, request.roles)
             if (request.password != null) authService.logout(userName)
         }
 
-    suspend fun getUserRoles(userName: String): List<Role> = credentialsRepository.getUserRoles(userName)
-
     suspend fun getCredentials(): List<CredentialsWithRoles> =
         credentialsRepository.getCredentials().map {
-            CredentialsWithRoles(it.userName, getUserRoles(it.userName))
+            CredentialsWithRoles(it.userName, rolesService.getUserRoles(it.userName))
         }
 
     suspend fun deleteCredentials(user: String) {
+        rolesService.setUserRoles(user, setOf())
         credentialsRepository.deleteCredentials(user)
         authService.logout(user)
         viewsService.leaveOwnViews(user)
@@ -55,23 +56,25 @@ class CredentialsService(
 
     suspend fun getCredential(user: String): CredentialsWithRoles? =
         credentialsRepository.getCredentials(user)?.let {
-            CredentialsWithRoles(it.userName, getUserRoles(it.userName))
+            CredentialsWithRoles(it.userName, rolesService.getUserRoles(it.userName))
         }
 
     suspend fun patchCredential(userName: String, request: PatchCredentialRequest): Either<ControllerError, Unit> =
         either {
-            val roles = request.roles ?: getUserRoles(userName).toSet()
+            val roles = request.roles ?: rolesService.getUserRoles(userName).toSet()
             if (Role.SERVICE in roles) {
                 ensure(request.password == null) { ServiceAccountWithPassword }
                 credentialsRepository.editCredentials(userName, null)
-                credentialsRepository.patch(userName, request)
             } else {
                 ensure(request.password != null || credentialsRepository.getCredentials(userName)?.password != null) {
                     PasswordRequired
                 }
-                credentialsRepository.patch(userName, request.copy(password = request.password?.let(::hash)))
-                if (request.password != null) authService.logout(userName)
+                if (request.password != null) {
+                    credentialsRepository.editCredentials(userName, hash(request.password))
+                    authService.logout(userName)
+                }
             }
+            if (request.roles != null) rolesService.setUserRoles(userName, request.roles)
         }
 
     private fun Raise<ControllerError>.passwordToStore(roles: Set<Role>, password: String?): String? =

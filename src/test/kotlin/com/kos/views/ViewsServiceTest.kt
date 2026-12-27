@@ -4,11 +4,6 @@ import arrow.core.Either
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
 import com.kos.common.error.*
-import com.kos.credentials.Credentials
-import com.kos.credentials.CredentialsTestHelper.emptyCredentialsInitialState
-import com.kos.credentials.CredentialsTestHelper.password
-import com.kos.credentials.repository.CredentialsInMemoryRepository
-import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.datacache.DataCache
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.RiotMockHelper.anotherRiotData
@@ -36,6 +31,10 @@ import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.events.repository.EventStore
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.roles.Role
+import com.kos.roles.RolesService
+import com.kos.roles.repository.RolesActivitiesInMemoryRepository
+import com.kos.roles.repository.RolesInMemoryRepository
+import com.kos.roles.repository.UserRolesInMemoryRepository
 import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wowclassic.WowClassicEntityResolver
@@ -69,10 +68,7 @@ class ViewsServiceTest {
     private val riotClient = mock(RiotClient::class.java)
     private val blizzardClient = mock(BlizzardClient::class.java)
 
-    private val defaultCredentialsState = CredentialsRepositoryState(
-        listOf(Credentials(owner, password)),
-        mapOf(owner to listOf(Role.USER))
-    )
+    private val defaultUserRoles = mapOf(owner to listOf(Role.USER))
 
     @Nested
     inner class BehaviorOfGetViews {
@@ -84,7 +80,7 @@ class ViewsServiceTest {
                     ViewsState(myViews, listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 val result = viewsService.getOwnViews(owner, GetViewsQuery(null, false, 1, 2, true))
@@ -103,7 +99,7 @@ class ViewsServiceTest {
                     ViewsState(basicSimpleGameViews, listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
                 assertEquals(
                     limit,
@@ -122,7 +118,7 @@ class ViewsServiceTest {
                     ViewsState(basicSimpleGameViews, listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
                 assertEquals(
                     0,
@@ -138,7 +134,7 @@ class ViewsServiceTest {
                     ViewsState(basicSimpleGameViews, listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 val views = viewsService.getViews(GetViewsQuery(Game.WOW, false, null, null, false))
@@ -156,7 +152,7 @@ class ViewsServiceTest {
                         basicSimpleWowView.entitiesIds.map { ViewEntity(it, basicSimpleWowView.id, "alias") }),
                     emptyEntitiesState,
                     listOf(),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 assertEquals(basicSimpleWowView, viewsService.getSimple("1"))
@@ -170,7 +166,7 @@ class ViewsServiceTest {
                     ViewsState(basicSimpleGameViews, listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 assertEquals(
@@ -187,7 +183,7 @@ class ViewsServiceTest {
                     ViewsState(basicSimpleGameViews, listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 assertEquals(
@@ -211,7 +207,7 @@ class ViewsServiceTest {
                     ),
                     EntitiesState(listOf(), listOf(), lolEntities),
                     listOf(),
-                    defaultCredentialsState,
+                    defaultUserRoles,
                 )
                 val view = viewsService.get(basicSimpleLolView.id)
 
@@ -227,7 +223,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(guildView), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState,
+                    defaultUserRoles,
                 )
 
                 assertEquals(WowExtraArguments(isGuild = true), viewsService.get(guildView.id)?.extraArguments)
@@ -245,7 +241,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState,
+                    defaultUserRoles,
                 )
 
                 viewsService.create(
@@ -275,7 +271,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState,
+                    defaultUserRoles,
                 )
 
                 viewsService.create(
@@ -305,7 +301,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 val charactersRequest = (1..10).map { LolEntityRequest(it.toString(), it.toString()) }
@@ -337,7 +333,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(basicSimpleLolView, basicSimpleLolView.copy(id = "2")), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -360,7 +356,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(basicSimpleLolView, basicSimpleLolView.copy(id = "2")), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -383,7 +379,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 val charactersRequest = (1..11).map { LolEntityRequest(it.toString(), it.toString()) }
@@ -405,7 +401,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -434,7 +430,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -463,7 +459,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
                 val entities = listOf(LolEntityRequest("kako", "EUW", "a".repeat(48)))
 
@@ -482,7 +478,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
                 val request = ViewRequest(
                     name, published, listOf(LolEntityRequest("kako", "EUW", "  ${"a".repeat(48)}  ")), Game.LOL, false
@@ -510,7 +506,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -536,7 +532,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -566,7 +562,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -599,7 +595,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -628,7 +624,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -656,7 +652,7 @@ class ViewsServiceTest {
                         ViewsState(listOf(), listOf()),
                         emptyEntitiesState,
                         listOf(),
-                        defaultCredentialsState
+                        defaultUserRoles
                     )
 
                     viewsService.create(
@@ -676,7 +672,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
                 val extraArguments = WowClassicExtraArguments(WowClassicMode.ANNIVERSARY)
 
@@ -697,7 +693,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -723,7 +719,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -749,7 +745,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.create(
@@ -782,10 +778,7 @@ class ViewsServiceTest {
                     }, listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    CredentialsRepositoryState(
-                        listOf(Credentials(owner, password)),
-                        mapOf(owner to listOf(Role.ADMIN))
-                    )
+                    mapOf(owner to listOf(Role.ADMIN))
                 )
 
                 viewsService.create(
@@ -814,7 +807,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    CredentialsRepositoryState(listOf(Credentials(owner, password)), mapOf(owner to listOf()))
+                    mapOf(owner to listOf())
                 )
 
                 viewsService.create(
@@ -845,7 +838,7 @@ class ViewsServiceTest {
                 viewsState,
                 emptyEntitiesState,
                 listOf(),
-                defaultCredentialsState,
+                defaultUserRoles,
                 groupsState
             )
             return eventStore to viewsService.create(owner, request)
@@ -1083,7 +1076,7 @@ class ViewsServiceTest {
                         basicSimpleLolView.entitiesIds.map { ViewEntity(it, basicSimpleLolView.id, "alias") }),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 val newName = "new-name"
@@ -1113,7 +1106,7 @@ class ViewsServiceTest {
                         basicSimpleLolView.entitiesIds.map { ViewEntity(it, basicSimpleLolView.id, "alias") }),
                     emptyEntitiesState,
                     listOf(),
-                    CredentialsRepositoryState(listOf(Credentials(owner, password)), mapOf(owner to listOf(Role.USER)))
+                    mapOf(owner to listOf(Role.USER))
                 )
                 val charactersRequest = (1..11).map { LolEntityRequest(it.toString(), it.toString()) }
 
@@ -1139,7 +1132,7 @@ class ViewsServiceTest {
                         basicSimpleLolView.entitiesIds.map { ViewEntity(it, basicSimpleLolView.id, "alias") }),
                     emptyEntitiesState,
                     listOf(),
-                    CredentialsRepositoryState(listOf(Credentials(owner, password)), mapOf(owner to listOf(Role.USER)))
+                    mapOf(owner to listOf(Role.USER))
                 )
 
                 viewsService.edit(
@@ -1170,7 +1163,7 @@ class ViewsServiceTest {
                         basicSimpleWowView.entitiesIds.map { ViewEntity(it, basicSimpleWowView.id, "alias") }),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 val charactersRequest = listOf(request1, request2, request3, request4)
@@ -1199,7 +1192,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(basicSimpleLolView), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.edit(
@@ -1228,7 +1221,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(basicSimpleLolView), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
                 val entities = listOf(LolEntityRequest("kako", "EUW", "a".repeat(48)))
 
@@ -1255,7 +1248,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(sharedView), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 assertOperation(viewsService.delete(owner, sharedView), EventType.VIEW_OWNER_TO_BE_LEFT)
@@ -1270,7 +1263,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(sharedView), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 assertOperation(viewsService.delete("admin", sharedView), EventType.VIEW_TO_BE_DELETED)
@@ -1299,7 +1292,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(sharedGuildView), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 assertOperation(viewsService.delete(owner, sharedGuildView), EventType.VIEW_OWNER_TO_BE_LEFT)
@@ -1314,7 +1307,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(sharedGuildView), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 assertOperation(viewsService.delete("admin", sharedGuildView), EventType.VIEW_TO_BE_DELETED)
@@ -1342,7 +1335,7 @@ class ViewsServiceTest {
                         basicSimpleWowView.entitiesIds.map { ViewEntity(it, basicSimpleWowView.id, "alias") }),
                     emptyEntitiesState,
                     listOf(),
-                    CredentialsRepositoryState(listOf(Credentials(owner, password)), mapOf(owner to listOf(Role.USER)))
+                    mapOf(owner to listOf(Role.USER))
                 )
 
                 viewsService.patch(
@@ -1371,7 +1364,7 @@ class ViewsServiceTest {
                         basicSimpleWowView.entitiesIds.map { ViewEntity(it, basicSimpleWowView.id, "alias") }),
                     emptyEntitiesState,
                     listOf(),
-                    CredentialsRepositoryState(listOf(Credentials(owner, password)), mapOf(owner to listOf(Role.USER)))
+                    mapOf(owner to listOf(Role.USER))
                 )
 
                 val id = UUID.randomUUID().toString()
@@ -1399,7 +1392,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(basicSimpleLolView), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.patch(
@@ -1428,7 +1421,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(basicSimpleLolView), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
                 val entities = listOf(LolEntityRequest("kako", "EUW", "a".repeat(48)))
 
@@ -1447,7 +1440,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.edit(
@@ -1476,7 +1469,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(), listOf()),
                     emptyEntitiesState,
                     listOf(),
-                    defaultCredentialsState
+                    defaultUserRoles
                 )
 
                 viewsService.patch(
@@ -1508,7 +1501,7 @@ class ViewsServiceTest {
                         basicSimpleWowView.entitiesIds.map { ViewEntity(it, basicSimpleWowView.id, "alias") }),
                     emptyEntitiesState,
                     listOf(),
-                    CredentialsRepositoryState(listOf(Credentials(owner, password)), mapOf(owner to listOf(Role.USER)))
+                    mapOf(owner to listOf(Role.USER))
                 )
 
                 viewsService.patch(
@@ -1540,7 +1533,7 @@ class ViewsServiceTest {
                         basicSimpleLolView.entitiesIds.map { ViewEntity(it, basicSimpleLolView.id, "alias") }),
                     emptyEntitiesState,
                     listOf(),
-                    CredentialsRepositoryState(listOf(Credentials(owner, password)), mapOf(owner to listOf(Role.USER)))
+                    mapOf(owner to listOf(Role.USER))
                 )
 
                 val characterRequests = listOf(request1, request2, request3, request4)
@@ -1591,7 +1584,7 @@ class ViewsServiceTest {
                         lolDataCache.copy(entityId = 1),
                         moreRecentDataCache
                     ),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 assertEquals(listOf(anotherRiotData.withAlias<Data>(null)), viewsService.getData(view))
@@ -1613,7 +1606,7 @@ class ViewsServiceTest {
                     ViewsState(listOf(simpleView), listOf()),
                     EntitiesState(listOf(), listOf(), listOf(basicLolEntity, basicLolEntity2)),
                     listOf(lolDataCache.copy(entityId = 1), anotherLolDataCache.copy(entityId = 2)),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 assertEquals(
@@ -1642,7 +1635,7 @@ class ViewsServiceTest {
                     ),
                     EntitiesState(listOf(), listOf(), listOf(basicLolEntity, basicLolEntity2)),
                     listOf(lolDataCache.copy(entityId = 1), anotherLolDataCache.copy(entityId = 2)),
-                    emptyCredentialsInitialState
+                    mapOf()
                 )
 
                 assertEquals(
@@ -1667,10 +1660,7 @@ class ViewsServiceTest {
                 ViewsState(views.toList(), listOf()),
                 emptyEntitiesState,
                 listOf(),
-                CredentialsRepositoryState(
-                    listOf(Credentials(guest, password), Credentials(otherGuest, password)),
-                    mapOf(guest to listOf(Role.USER), otherGuest to listOf(Role.USER))
-                ),
+                mapOf(guest to listOf(Role.USER), otherGuest to listOf(Role.USER)),
                 decorateViews = decorateViews
             )
 
@@ -1854,10 +1844,7 @@ class ViewsServiceTest {
                 ViewsState(views.toList(), listOf()),
                 emptyEntitiesState,
                 listOf(),
-                CredentialsRepositoryState(
-                    listOf(Credentials(follower, password)),
-                    mapOf(follower to listOf(role))
-                ),
+                mapOf(follower to listOf(role)),
                 decorateViews = decorateViews
             ).second
 
@@ -2032,7 +2019,7 @@ class ViewsServiceTest {
         viewsState: ViewsState,
         entitiesState: EntitiesState,
         dataCacheState: List<DataCache>,
-        credentialState: CredentialsRepositoryState,
+        userRolesState: Map<String, List<Role>>,
         groupsState: GroupsState = GroupsState(listOf()),
         decorateViews: (ViewsRepository) -> ViewsRepository = { it },
     ): Pair<EventStore, ViewsService> {
@@ -2041,8 +2028,11 @@ class ViewsServiceTest {
             .withState(entitiesState)
         val dataCacheRepository = DataCacheInMemoryRepository()
             .withState(dataCacheState)
-        val credentialsRepository = CredentialsInMemoryRepository()
-            .withState(credentialState)
+        val rolesService = RolesService(
+            RolesInMemoryRepository(),
+            RolesActivitiesInMemoryRepository(),
+            UserRolesInMemoryRepository().withState(userRolesState)
+        )
         val eventStore = EventStoreInMemory()
 
         val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
@@ -2066,7 +2056,7 @@ class ViewsServiceTest {
                 entitiesService,
                 GroupsService(WowGuildsInMemoryRepository().withState(groupsState), mapOf()),
                 dataCacheService,
-                credentialsRepository,
+                rolesService,
                 eventStore
             )
 

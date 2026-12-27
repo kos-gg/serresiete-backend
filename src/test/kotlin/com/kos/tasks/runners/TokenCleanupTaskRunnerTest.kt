@@ -1,12 +1,12 @@
 package com.kos.tasks.runners
 
+import com.kos.roles.repository.UserRolesInMemoryRepository
 import com.kos.tasks.TaskCompleted
 import arrow.core.Either
 import com.kos.auth.AuthService
 import com.kos.auth.AuthTestHelper.basicAuthorization
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.JWTConfig
-import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
 import com.kos.roles.repository.RolesInMemoryRepository
@@ -20,8 +20,7 @@ class TokenCleanupTaskRunnerTest {
     private val authRepo = AuthInMemoryRepository()
     private val authService = AuthService(
         authRepo,
-        CredentialsInMemoryRepository(),
-        RolesService(RolesInMemoryRepository(), RolesActivitiesInMemoryRepository()),
+        RolesService(RolesInMemoryRepository(), RolesActivitiesInMemoryRepository(), UserRolesInMemoryRepository()),
         JWTConfig("issuer", "secret")
     )
     private val runner = TokenCleanupTaskRunner(authService)

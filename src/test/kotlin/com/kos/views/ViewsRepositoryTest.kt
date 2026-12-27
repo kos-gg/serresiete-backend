@@ -906,7 +906,7 @@ class ViewsDatabaseRepositoryTest : ViewsRepositoryTest() {
 
     override suspend fun givenUsers(vararg userNames: String) {
         credentialsRepository.withState(
-            CredentialsRepositoryState(userNames.map { Credentials(it, "password") }, mapOf())
+            CredentialsRepositoryState(userNames.map { Credentials(it, "password") })
         )
     }
 

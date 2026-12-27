@@ -53,6 +53,7 @@ import com.kos.roles.RolesController
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesDatabaseRepository
 import com.kos.roles.repository.RolesDatabaseRepository
+import com.kos.roles.repository.UserRolesDatabaseRepository
 import com.kos.sources.SourcesController
 import com.kos.sources.SourcesService
 import com.kos.sources.lol.LolEntityResolver
@@ -126,11 +127,12 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
 
     val rolesRepository = RolesDatabaseRepository(db)
     val rolesActivitiesRepository = RolesActivitiesDatabaseRepository(db)
-    val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
+    val userRolesRepository = UserRolesDatabaseRepository(db)
+    val rolesService = RolesService(rolesRepository, rolesActivitiesRepository, userRolesRepository)
     val rolesController = RolesController(rolesService)
 
     val authRepository = AuthDatabaseRepository(db)
-    val authService = AuthService(authRepository, credentialsRepository, rolesService, jwtConfig)
+    val authService = AuthService(authRepository, rolesService, jwtConfig)
     val authController = AuthController(authService)
 
     val entitiesRepository = EntitiesDatabaseRepository(db)
@@ -204,10 +206,10 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val entitiesService = EntitiesService(entitiesRepository, entityResolverProvider, dataCacheService, eventStore)
     val entitiesController = EntitiesController(dataCacheService, entitiesService, groupsService)
 
-    val viewsService = ViewsService(viewsRepository, entitiesService, groupsService, dataCacheService, credentialsRepository, eventStore)
+    val viewsService = ViewsService(viewsRepository, entitiesService, groupsService, dataCacheService, rolesService, eventStore)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService)
     val viewsController = ViewsController(viewsService, groupsService)
-    val credentialsService = CredentialsService(credentialsRepository, authService, viewsService)
+    val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
     val credentialsController = CredentialsController(credentialsService, authService)
 
     val sourcesService = SourcesService(wowSeasonService)
@@ -285,7 +287,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val operationsService = com.kos.operations.OperationsService(eventStore)
     val operationsController = com.kos.operations.OperationsController(operationsService)
 
-    configureAuthentication(credentialsService, authService, jwtConfig)
+    configureAuthentication(credentialsService, rolesService, authService, jwtConfig)
     configureSerialization()
     configureCors()
     configureRateLimit(

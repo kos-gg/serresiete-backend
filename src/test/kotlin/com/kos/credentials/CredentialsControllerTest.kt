@@ -9,8 +9,9 @@ import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.JWTConfig
 import com.kos.common.error.*
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
+import com.kos.credentials.CredentialsTestHelper.basicCredentialsInitialState
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRoles
-import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRolesInitialState
+import com.kos.credentials.CredentialsTestHelper.basicUserRoles
 import com.kos.credentials.CredentialsTestHelper.createCredentialsService
 import com.kos.credentials.CredentialsTestHelper.emptyCredentialsState
 import com.kos.credentials.CredentialsTestHelper.password
@@ -22,6 +23,7 @@ import com.kos.roles.RolesService
 import io.ktor.http.*
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
 import com.kos.roles.repository.RolesInMemoryRepository
+import com.kos.roles.repository.UserRolesInMemoryRepository
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
@@ -30,22 +32,25 @@ class CredentialsControllerTest {
     private val credentialsRepository = CredentialsInMemoryRepository()
     private val serviceActivities = setOf(Activities.getViewData)
     private val serviceAccountState = CredentialsRepositoryState(
-        listOf(Credentials("bot", null), basicCredentials),
-        mapOf("bot" to listOf(Role.SERVICE), user to listOf(Role.USER))
+        listOf(Credentials("bot", null), basicCredentials)
     )
+    private val serviceAccountRoles = mapOf("bot" to listOf(Role.SERVICE), user to listOf(Role.USER))
 
     private suspend fun createController(
         credentialsState: CredentialsRepositoryState,
+        userRolesState: Map<String, List<Role>> = mapOf()
     ): CredentialsController {
         val credentialsRepositoryWithState = credentialsRepository.withState(credentialsState)
+        val userRolesRepository = UserRolesInMemoryRepository().withState(userRolesState)
 
-        val credentialsService = createCredentialsService(credentialsRepositoryWithState)
+        val credentialsService = createCredentialsService(credentialsRepositoryWithState, userRolesRepository)
         val rolesService = RolesService(
             RolesInMemoryRepository(),
-            RolesActivitiesInMemoryRepository().withState(mapOf(Role.SERVICE to serviceActivities))
+            RolesActivitiesInMemoryRepository().withState(mapOf(Role.SERVICE to serviceActivities)),
+            userRolesRepository
         )
         val authService =
-            AuthService(AuthInMemoryRepository(), credentialsRepositoryWithState, rolesService, JWTConfig("issuer", "secret"))
+            AuthService(AuthInMemoryRepository(), rolesService, JWTConfig("issuer", "secret"))
         return CredentialsController(credentialsService, authService)
     }
 
@@ -59,7 +64,7 @@ class CredentialsControllerTest {
     fun `i can get credentials`() {
         runBlocking {
 
-            val controller = createController(basicCredentialsWithRolesInitialState)
+            val controller = createController(basicCredentialsInitialState, basicUserRoles)
 
             assertEquals(
                 listOf(basicCredentialsWithRoles),
@@ -72,7 +77,7 @@ class CredentialsControllerTest {
     fun `i can get a credential`() {
         runBlocking {
 
-            val controller = createController(basicCredentialsWithRolesInitialState)
+            val controller = createController(basicCredentialsInitialState, basicUserRoles)
             val expected = CredentialsWithRoles(user, listOf(Role.USER))
             controller.getCredential("owner", setOf(Activities.getAnyCredentialsRoles), user)
                 .onLeft { fail(it.toString()) }
@@ -83,7 +88,7 @@ class CredentialsControllerTest {
     @Test
     fun `i can patch a credential`() {
         runBlocking {
-            val controller = createController(basicCredentialsWithRolesInitialState)
+            val controller = createController(basicCredentialsInitialState, basicUserRoles)
             controller.patchCredential(
                 "owner",
                 setOf(Activities.patchCredentials),
@@ -112,7 +117,7 @@ class CredentialsControllerTest {
     @Test
     fun `creating credentials for an existing user is rejected as already existing`() {
         runBlocking {
-            val controller = createController(basicCredentialsWithRolesInitialState)
+            val controller = createController(basicCredentialsInitialState, basicUserRoles)
 
             assertEquals(
                 Either.Left(UserAlreadyExists(user)),
@@ -129,8 +134,7 @@ class CredentialsControllerTest {
     fun `i can edit credentials`() {
         runBlocking {
             val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = "owner"), basicCredentials),
-                mapOf()
+                listOf(basicCredentials.copy(userName = "owner"), basicCredentials)
             )
 
             val controller = createController(credentialsState)
@@ -150,11 +154,10 @@ class CredentialsControllerTest {
     fun `i can delete credentials`() {
         runBlocking {
             val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = "owner"), basicCredentials),
-                mapOf(Pair("owner", listOf(Role.USER)))
+                listOf(basicCredentials.copy(userName = "owner"), basicCredentials)
             )
 
-            val controller = createController(credentialsState)
+            val controller = createController(credentialsState, mapOf(Pair("owner", listOf(Role.USER))))
 
             assertTrue(controller.deleteCredential("owner", setOf(Activities.deleteCredentials), user).isRight())
         }
@@ -164,8 +167,7 @@ class CredentialsControllerTest {
     fun `i cant remove my own credentials`() {
         runBlocking {
             val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = "owner"), basicCredentials),
-                mapOf()
+                listOf(basicCredentials.copy(userName = "owner"), basicCredentials)
             )
 
             val controller = createController(credentialsState)
@@ -180,13 +182,12 @@ class CredentialsControllerTest {
     fun `i can get any credential with get any credentials roles activity`() {
         runBlocking {
             val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = "owner"), basicCredentials),
-                mapOf("owner" to listOf(Role.ADMIN))
+                listOf(basicCredentials.copy(userName = "owner"), basicCredentials)
             )
 
             val expected = CredentialsWithRoles("owner", listOf(Role.ADMIN))
 
-            val controller = createController(credentialsState)
+            val controller = createController(credentialsState, mapOf("owner" to listOf(Role.ADMIN)))
 
             controller.getCredential("admin", setOf(Activities.getAnyCredentialsRoles), "owner")
                 .onRight { assertEquals(expected, it) }
@@ -198,13 +199,12 @@ class CredentialsControllerTest {
     fun `i can get only my credential with get own credentials roles activity`() {
         runBlocking {
             val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = "owner"), basicCredentials),
-                mapOf("owner" to listOf(Role.ADMIN), user to listOf(Role.USER))
+                listOf(basicCredentials.copy(userName = "owner"), basicCredentials)
             )
 
             val expected = CredentialsWithRoles("user", listOf(Role.USER))
 
-            val controller = createController(credentialsState)
+            val controller = createController(credentialsState, mapOf("owner" to listOf(Role.ADMIN), user to listOf(Role.USER)))
 
             controller.getCredential("user", setOf(Activities.getOwnCredentialsRoles), "owner")
                 .onRight { fail() }
@@ -270,7 +270,7 @@ class CredentialsControllerTest {
     @Test
     fun `i cant edit a credential into a service account with password`() {
         runBlocking {
-            val controller = createController(basicCredentialsWithRolesInitialState)
+            val controller = createController(basicCredentialsInitialState, basicUserRoles)
 
             assertEquals(
                 Either.Left(ServiceAccountWithPassword),
@@ -287,7 +287,7 @@ class CredentialsControllerTest {
     @Test
     fun `i cant patch a service account with a password`() {
         runBlocking {
-            val controller = createController(serviceAccountState)
+            val controller = createController(serviceAccountState, serviceAccountRoles)
 
             assertEquals(
                 Either.Left(ServiceAccountWithPassword),
@@ -304,7 +304,7 @@ class CredentialsControllerTest {
     @Test
     fun `i can create a token for a service account`() {
         runBlocking {
-            val controller = createController(serviceAccountState)
+            val controller = createController(serviceAccountState, serviceAccountRoles)
 
             val token = controller.createCredentialToken("owner", setOf(Activities.createCredentialTokens), "bot")
                 .onLeft { fail(it.toString()) }
@@ -323,7 +323,7 @@ class CredentialsControllerTest {
     @Test
     fun `i cant create a credential token without being authenticated`() {
         runBlocking {
-            val controller = createController(serviceAccountState)
+            val controller = createController(serviceAccountState, serviceAccountRoles)
 
             assertEquals(
                 Either.Left(NotAuthorized),
@@ -335,7 +335,7 @@ class CredentialsControllerTest {
     @Test
     fun `i cant create a credential token without create credential tokens activity`() {
         runBlocking {
-            val controller = createController(serviceAccountState)
+            val controller = createController(serviceAccountState, serviceAccountRoles)
 
             assertEquals(
                 Either.Left(NotEnoughPermissions("owner")),
@@ -347,7 +347,7 @@ class CredentialsControllerTest {
     @Test
     fun `i cant create a credential token for a user that does not exist`() {
         runBlocking {
-            val controller = createController(serviceAccountState)
+            val controller = createController(serviceAccountState, serviceAccountRoles)
 
             assertEquals(
                 Either.Left(NotFound("ghost")),
@@ -359,7 +359,7 @@ class CredentialsControllerTest {
     @Test
     fun `i cant create a credential token for a user that is not a service account`() {
         runBlocking {
-            val controller = createController(serviceAccountState)
+            val controller = createController(serviceAccountState, serviceAccountRoles)
 
             val result = controller.createCredentialToken("owner", setOf(Activities.createCredentialTokens), user)
 

@@ -12,6 +12,7 @@ import com.kos.common.JWTConfig
 import com.kos.common.toCredentials
 import com.kos.credentials.CredentialsService
 import com.kos.roles.Role
+import com.kos.roles.RolesService
 import io.ktor.http.auth.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
@@ -22,6 +23,7 @@ data class UserWithActivities(val name: String, val activities: Set<Activity>)
 
 fun Application.configureAuthentication(
     credentialsService: CredentialsService,
+    rolesService: RolesService,
     authService: AuthService,
     jwtConfig: JWTConfig
 ) {
@@ -54,7 +56,7 @@ fun Application.configureAuthentication(
                         rejected(username, "not an access token")
 
                     token.payload.expiresAtAsInstant == null &&
-                            !credentialsService.getUserRoles(username).contains(Role.SERVICE) ->
+                            !rolesService.getUserRoles(username).contains(Role.SERVICE) ->
                         rejected(username, "non-expiring token for a user without the SERVICE role")
 
                     token.payload.expiresAtAsInstant == null && !authService.isActiveServiceToken(bearerToken()) ->

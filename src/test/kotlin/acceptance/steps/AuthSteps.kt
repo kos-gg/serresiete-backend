@@ -8,6 +8,7 @@ import com.kos.auth.repository.AuthDatabaseRepository
 import com.kos.credentials.repository.CredentialsDatabaseRepository
 import com.kos.roles.Role
 import com.kos.roles.repository.RolesActivitiesDatabaseRepository
+import com.kos.roles.repository.UserRolesDatabaseRepository
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
@@ -41,7 +42,7 @@ class AuthSteps(private val scenarioVariables: ScenarioVariables) {
         val credentialsRepo = CredentialsDatabaseRepository(db)
         runBlocking {
             credentialsRepo.insertCredentials(username, BCrypt.hashpw(password, BCrypt.gensalt(12)))
-            credentialsRepo.insertRoles(username, setOf(role))
+            UserRolesDatabaseRepository(db).setUserRoles(username, setOf(role))
         }
     }
 

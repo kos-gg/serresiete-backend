@@ -6,7 +6,6 @@ import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.kos.common.WithLogger
 import com.kos.common.error.*
-import com.kos.credentials.repository.CredentialsRepository
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.domain.Data
 import com.kos.entities.EntitiesService
@@ -14,6 +13,7 @@ import com.kos.entities.domain.*
 import com.kos.entities.groups.GroupsService
 import com.kos.eventsourcing.events.*
 import com.kos.eventsourcing.events.repository.EventStore
+import com.kos.roles.RolesService
 import com.kos.views.repository.ViewsRepository
 import java.time.Duration
 import java.time.OffsetDateTime
@@ -24,7 +24,7 @@ class ViewsService(
     private val entitiesService: EntitiesService,
     private val groupsService: GroupsService,
     private val dataCacheService: DataCacheService,
-    private val credentialsRepository: CredentialsRepository,
+    private val rolesService: RolesService,
     private val eventStore: EventStore
 ) : WithLogger("ViewsService") {
 
@@ -281,17 +281,17 @@ class ViewsService(
     }
 
     private suspend fun getMaxNumberOfViewsByRole(owner: String): Either<UserWithoutRoles, Int> = either {
-        ensureNotNull(credentialsRepository.getUserRoles(owner).maxOfOrNull { it.maxNumberOfViews }) { UserWithoutRoles }
+        ensureNotNull(rolesService.getUserRoles(owner).maxOfOrNull { it.maxNumberOfViews }) { UserWithoutRoles }
     }
 
     private suspend fun getMaxNumberOfFollowedViewsByRole(follower: String): Either<UserWithoutRoles, Int> = either {
         ensureNotNull(
-            credentialsRepository.getUserRoles(follower).maxOfOrNull { it.maxNumberOfFollowedViews }) { UserWithoutRoles }
+            rolesService.getUserRoles(follower).maxOfOrNull { it.maxNumberOfFollowedViews }) { UserWithoutRoles }
     }
 
     private suspend fun getMaxNumberOfEntitiesByRole(owner: String): Either<UserWithoutRoles, Int> = either {
         ensureNotNull(
-            credentialsRepository.getUserRoles(owner).maxOfOrNull { it.maxNumberOfEntities }) { UserWithoutRoles }
+            rolesService.getUserRoles(owner).maxOfOrNull { it.maxNumberOfEntities }) { UserWithoutRoles }
     }
 
     private suspend fun ensureMaxNumberOfViews(owner: String, game: Game): Either<CreateViewError, Unit> {

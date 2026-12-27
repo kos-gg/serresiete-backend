@@ -45,6 +45,7 @@ import com.kos.eventsourcing.events.NewEventsSignal
 import com.kos.eventsourcing.subscriptions.EventProcessOutcome
 import com.kos.leases.Lease
 import com.kos.leases.LeasesDatabaseRepository
+import com.kos.roles.repository.UserRolesDatabaseRepository
 import com.kos.tasks.ScheduledTasks
 import java.util.UUID
 import com.kos.eventsourcing.events.SkippedEventsController
@@ -156,11 +157,12 @@ fun Application.module() {
 
     val rolesRepository = RolesDatabaseRepository(db)
     val rolesActivitiesRepository = RolesActivitiesDatabaseRepository(db)
-    val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
+    val userRolesRepository = UserRolesDatabaseRepository(db)
+    val rolesService = RolesService(rolesRepository, rolesActivitiesRepository, userRolesRepository)
     val rolesController = RolesController(rolesService)
 
     val authRepository = AuthDatabaseRepository(db)
-    val authService = AuthService(authRepository, credentialsRepository, rolesService, jwtConfig)
+    val authService = AuthService(authRepository, rolesService, jwtConfig)
     val authController = AuthController(authService)
 
     val entitiesRepository = EntitiesDatabaseRepository(db)
@@ -253,12 +255,12 @@ fun Application.module() {
             entitiesService,
             groupsService,
             dataCacheService,
-            credentialsRepository,
+            rolesService,
             eventStore
         )
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService)
     val viewsController = ViewsController(viewsService, groupsService)
-    val credentialsService = CredentialsService(credentialsRepository, authService, viewsService)
+    val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
     val credentialsController = CredentialsController(credentialsService, authService)
 
     val operationsService = OperationsService(eventStore)
@@ -377,7 +379,7 @@ fun Application.module() {
 
     eventSubscriptions.forEach { launchSubscription(it, newEvents) }
 
-    configureAuthentication(credentialsService, authService, jwtConfig)
+    configureAuthentication(credentialsService, rolesService, authService, jwtConfig)
     configureCors()
     configureRateLimit(
         requestsPerMinute,

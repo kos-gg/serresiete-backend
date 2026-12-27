@@ -4,6 +4,7 @@ import com.kos.activities.Activities
 import com.kos.activities.Activity
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
 import com.kos.roles.repository.RolesInMemoryRepository
+import com.kos.roles.repository.UserRolesInMemoryRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -12,11 +13,13 @@ import kotlin.test.Test
 class RolesServiceTest {
     private val rolesRepository = RolesInMemoryRepository()
     private val rolesActivitiesRepository = RolesActivitiesInMemoryRepository()
+    private val userRolesRepository = UserRolesInMemoryRepository()
 
     @BeforeEach
     fun beforeEach() {
         rolesRepository.clear()
         rolesActivitiesRepository.clear()
+        userRolesRepository.clear()
     }
 
     @Test
@@ -47,12 +50,22 @@ class RolesServiceTest {
         }
     }
 
+    @Test
+    fun `i can set the roles of a user and get them`() {
+        runBlocking {
+            val service = createService(listOf(), mapOf())
+            service.setUserRoles("sanxei", setOf(Role.USER))
+            service.setUserRoles("sanxei", setOf(Role.ADMIN))
+            assertEquals(listOf(Role.ADMIN), service.getUserRoles("sanxei"))
+        }
+    }
+
     private suspend fun createService(
         rolesState: List<Role>,
         rolesActivitiesState: Map<Role, Set<Activity>>
     ): RolesService {
         rolesRepository.withState(rolesState)
         rolesActivitiesRepository.withState(rolesActivitiesState)
-        return RolesService(rolesRepository, rolesActivitiesRepository)
+        return RolesService(rolesRepository, rolesActivitiesRepository, userRolesRepository)
     }
 }

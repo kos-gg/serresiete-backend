@@ -9,13 +9,11 @@ import com.kos.auth.AuthTestHelper.user
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.JWTConfig
 import com.kos.common.isDefined
-import com.kos.credentials.CredentialsTestHelper.basicCredentials
-import com.kos.credentials.repository.CredentialsInMemoryRepository
-import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.roles.Role
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
 import com.kos.roles.repository.RolesInMemoryRepository
+import com.kos.roles.repository.UserRolesInMemoryRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Nested
@@ -54,9 +52,8 @@ class AuthServiceTest {
         @Test
         fun `i can generate an access and refresh token on login`() {
             runBlocking {
-                val credentialsRepositoryState =
-                    CredentialsRepositoryState(listOf(basicCredentials), mapOf(user to listOf(Role.USER)))
-                val credentialsRepository = CredentialsInMemoryRepository().withState(credentialsRepositoryState)
+                val userRolesState = mapOf(user to listOf(Role.USER))
+                val userRolesRepository = UserRolesInMemoryRepository().withState(userRolesState)
                 val expectedActivities = setOf(Activities.login, Activities.getOwnView)
                 val rolesActivitiesRepository = RolesActivitiesInMemoryRepository().withState(
                     mapOf(
@@ -65,10 +62,10 @@ class AuthServiceTest {
                     )
                 )
                 val rolesRepository = RolesInMemoryRepository()
-                val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
+                val rolesService = RolesService(rolesRepository, rolesActivitiesRepository, userRolesRepository)
                 val authInMemoryRepository = AuthInMemoryRepository()
                 val authService =
-                    AuthService(authInMemoryRepository, credentialsRepository, rolesService, JWTConfig("issuer", "secret"))
+                    AuthService(authInMemoryRepository, rolesService, JWTConfig("issuer", "secret"))
                 val loginResponse = authService.login(user)
 
                 loginResponse.let {
@@ -86,13 +83,14 @@ class AuthServiceTest {
         @Test
         fun `login with the service role still generates an expiring access token and a refresh token`() {
             runBlocking {
-                val credentialsRepository = CredentialsInMemoryRepository().withState(
-                    CredentialsRepositoryState(listOf(basicCredentials), mapOf(user to listOf(Role.SERVICE)))
+                val userRolesRepository = UserRolesInMemoryRepository().withState(
+                    mapOf(user to listOf(Role.SERVICE))
                 )
-                val rolesService = RolesService(RolesInMemoryRepository(), RolesActivitiesInMemoryRepository())
+                val rolesService = RolesService(
+                    RolesInMemoryRepository(), RolesActivitiesInMemoryRepository(), userRolesRepository
+                )
                 val authService = AuthService(
                     AuthInMemoryRepository(),
-                    credentialsRepository,
                     rolesService,
                     JWTConfig("issuer", "secret")
                 )
@@ -107,9 +105,8 @@ class AuthServiceTest {
         @Test
         fun `i can generate a non expiring access token for a service account`() {
             runBlocking {
-                val credentialsRepositoryState =
-                    CredentialsRepositoryState(listOf(basicCredentials), mapOf(user to listOf(Role.SERVICE)))
-                val credentialsRepository = CredentialsInMemoryRepository().withState(credentialsRepositoryState)
+                val userRolesState = mapOf(user to listOf(Role.SERVICE))
+                val userRolesRepository = UserRolesInMemoryRepository().withState(userRolesState)
                 val expectedActivities = setOf(Activities.login, Activities.getOwnView)
                 val rolesActivitiesRepository = RolesActivitiesInMemoryRepository().withState(
                     mapOf(
@@ -118,11 +115,11 @@ class AuthServiceTest {
                     )
                 )
                 val rolesRepository = RolesInMemoryRepository()
-                val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
+                val rolesService = RolesService(rolesRepository, rolesActivitiesRepository, userRolesRepository)
                 val previousToken = basicAuthorization.copy(validUntil = null)
                 val authInMemoryRepository = AuthInMemoryRepository().withState(listOf(previousToken))
                 val authService =
-                    AuthService(authInMemoryRepository, credentialsRepository, rolesService, JWTConfig("issuer", "secret"))
+                    AuthService(authInMemoryRepository, rolesService, JWTConfig("issuer", "secret"))
                 val token = authService.generateServiceToken(user)
 
                 validateToken(token, TokenMode.ACCESS, expectedActivities, Role.SERVICE)
@@ -136,15 +133,15 @@ class AuthServiceTest {
     @Test
     fun `i can get an access token with a refresh token without needing to login`() {
         runBlocking {
-            val credentialsRepository = CredentialsInMemoryRepository()
+            val userRolesRepository = UserRolesInMemoryRepository()
             val rolesActivitiesRepository = RolesActivitiesInMemoryRepository()
             val rolesRepository = RolesInMemoryRepository()
-            val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
+            val rolesService = RolesService(rolesRepository, rolesActivitiesRepository, userRolesRepository)
             val authInMemoryRepository = AuthInMemoryRepository().withState(
                 listOf(basicAuthorization, basicRefreshAuthorization)
             )
             val authService =
-                AuthService(authInMemoryRepository, credentialsRepository, rolesService, JWTConfig("issuer", "secret"))
+                AuthService(authInMemoryRepository, rolesService, JWTConfig("issuer", "secret"))
             val newToken = authService.refresh("refresh")
 
             assertTrue(newToken.isDefined())
@@ -154,15 +151,15 @@ class AuthServiceTest {
     @Test
     fun `i can logout`() {
         runBlocking {
-            val credentialsRepository = CredentialsInMemoryRepository()
+            val userRolesRepository = UserRolesInMemoryRepository()
             val rolesActivitiesRepository = RolesActivitiesInMemoryRepository()
             val rolesRepository = RolesInMemoryRepository()
-            val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
+            val rolesService = RolesService(rolesRepository, rolesActivitiesRepository, userRolesRepository)
             val authInMemoryRepository = AuthInMemoryRepository().withState(
                 listOf(basicAuthorization, basicRefreshAuthorization)
             )
             val authService =
-                AuthService(authInMemoryRepository, credentialsRepository, rolesService, JWTConfig("issuer", "secret"))
+                AuthService(authInMemoryRepository, rolesService, JWTConfig("issuer", "secret"))
 
             authService.logout(basicAuthorization.userName)
             assertEquals(0, authInMemoryRepository.state().size)
