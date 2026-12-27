@@ -1,9 +1,6 @@
 package com.kos.credentials.repository
 
 import com.kos.credentials.Credentials
-import com.kos.credentials.CredentialsRole
-import com.kos.credentials.PatchCredentialRequest
-import com.kos.roles.Role
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.core.eq
@@ -16,12 +13,6 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
             Users.batchInsert(initialState.users) {
                 this[Users.userName] = it.userName
                 this[Users.password] = it.password
-            }
-            CredentialsRoles.batchInsert(initialState.credentialsRoles.flatMap { (userName, roles) ->
-                roles.map { Pair(userName, it) }
-            }) {
-                this[CredentialsRoles.userName] = it.first
-                this[CredentialsRoles.role] = it.second.toString()
             }
         }
         return this
@@ -64,48 +55,10 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
         }
     }
 
-    object CredentialsRoles : Table("credentials_roles") {
-        val userName = varchar("user_name", 48)
-        val role = varchar("role", 48)
-
-        override val primaryKey = PrimaryKey(userName, role)
-    }
-
-    private fun resultRowToCredentialsRoles(row: ResultRow) = CredentialsRole(
-        row[CredentialsRoles.userName],
-        Role.fromString(row[CredentialsRoles.role])
-    )
-
     override suspend fun editCredentials(userName: String, newPassword: String?) {
         ioTransaction(db) {
             Users.update({ Users.userName.eq(userName) }) {
                 it[password] = newPassword
-            }
-        }
-    }
-
-    override suspend fun getUserRoles(userName: String): List<Role> {
-        return ioTransaction(db) {
-            CredentialsRoles.selectAll().where { CredentialsRoles.userName.eq(userName) }
-                .map { resultRowToCredentialsRoles(it).role }
-        }
-    }
-
-    override suspend fun insertRoles(userName: String, roles: Set<Role>) {
-        ioTransaction(db) {
-            CredentialsRoles.batchInsert(roles) {
-                this[CredentialsRoles.userName] = userName
-                this[CredentialsRoles.role] = it.toString()
-            }
-        }
-    }
-
-    override suspend fun updateRoles(userName: String, roles: Set<Role>) {
-        ioTransaction(db) {
-            CredentialsRoles.deleteWhere { CredentialsRoles.userName.eq(userName) }
-            CredentialsRoles.batchInsert(roles) {
-                this[CredentialsRoles.userName] = userName
-                this[CredentialsRoles.role] = it.toString()
             }
         }
     }
@@ -116,30 +69,9 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
         }
     }
 
-    override suspend fun patch(userName: String, request: PatchCredentialRequest) {
-        ioTransaction(db) {
-            request.password?.let {
-                Users.update({ Users.userName.eq(userName) }) {
-                    it[password] = request.password
-                }
-            }
-            request.roles?.let { roles ->
-                CredentialsRoles.deleteWhere { CredentialsRoles.userName.eq(userName) }
-                CredentialsRoles.batchInsert(roles) {
-                    this[CredentialsRoles.userName] = userName
-                    this[CredentialsRoles.role] = it.toString()
-                }
-            }
-        }
-    }
-
     override suspend fun state(): CredentialsRepositoryState {
         return ioTransaction(db) {
-            CredentialsRepositoryState(
-                Users.selectAll().map { resultRowToUser(it) },
-                CredentialsRoles.selectAll().map { resultRowToCredentialsRoles(it) }.groupBy { it.userName }
-                    .mapValues { it.value.map { cr -> cr.role } }
-            )
+            CredentialsRepositoryState(Users.selectAll().map { resultRowToUser(it) })
         }
     }
 }

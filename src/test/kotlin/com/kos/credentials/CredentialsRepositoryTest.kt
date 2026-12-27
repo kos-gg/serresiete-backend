@@ -1,15 +1,12 @@
 package com.kos.credentials
 
-import com.kos.common.isDefined
 import com.kos.common.whileAnotherDatabaseIsTheDefault
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsInitialState
-import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRolesInitialState
 import com.kos.credentials.CredentialsTestHelper.encryptedCredentials
 import com.kos.credentials.CredentialsTestHelper.user
 import com.kos.credentials.repository.CredentialsDatabaseRepository
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepository
-import com.kos.roles.Role
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlinx.coroutines.runBlocking
 import org.flywaydb.core.Flyway
@@ -61,16 +58,6 @@ abstract class CredentialsRepositoryTest {
     }
 
     @Test
-    open fun `given an empty repository i can batch insert roles to a credential`() {
-        runBlocking {
-            assertTrue(repository.state().users.isEmpty())
-            repository.insertRoles(user, setOf(Role.USER, Role.ADMIN, Role.SERVICE))
-            assertEquals(3, repository.state().credentialsRoles[user]?.size)
-            assertEquals(listOf(Role.USER, Role.ADMIN, Role.SERVICE), repository.state().credentialsRoles[user])
-        }
-    }
-
-    @Test
     open fun `given an empty repository i can insert credentials without password`() {
         runBlocking {
             assertTrue(repository.insertCredentials("bot", null))
@@ -97,55 +84,12 @@ abstract class CredentialsRepositoryTest {
     }
 
     @Test
-    open fun `given a repository and a user with roles i can retrieve it's roles`() {
-        runBlocking {
-            val repositoryWithState = repository.withState(
-                basicCredentialsInitialState.copy(
-                    credentialsRoles = mapOf(user to listOf(Role.USER, Role.ADMIN))
-                )
-            )
-
-            val roles = repositoryWithState.getUserRoles(user)
-            assertEquals(listOf(Role.USER, Role.ADMIN), roles)
-        }
-    }
-
-    @Test
     open fun `given a repository with credentials i can delete them`() {
         runBlocking {
             val repositoryWithState = repository.withState(basicCredentialsInitialState)
             repositoryWithState.deleteCredentials(user)
 
             assertEquals(listOf(), repositoryWithState.state().users)
-        }
-    }
-
-    @Test
-    open fun `given a repository with credentials and roles i can patch them`() {
-        runBlocking {
-            val repositoryWithState = repository.withState(basicCredentialsWithRolesInitialState)
-            repositoryWithState.patch(user, PatchCredentialRequest("newPassword", setOf()))
-            assertTrue(repositoryWithState.state().users.contains(Credentials(user, "newPassword")))
-            assertFalse(repositoryWithState.state().credentialsRoles[user].isDefined())
-        }
-    }
-
-    @Test
-    open fun `given a repository with credentials and roles i can patch them updating roles`() {
-        runBlocking {
-            val repositoryWithState = repository.withState(basicCredentialsWithRolesInitialState)
-            val expected = setOf(Role.ADMIN)
-            repositoryWithState.patch(user, PatchCredentialRequest(null, expected))
-            assertEquals(expected.toList(), repositoryWithState.state().credentialsRoles[user])
-        }
-    }
-
-    @Test
-    open fun `given a repository with credentials and roles i can update roles`() {
-        runBlocking {
-            val repositoryWithState = repository.withState(basicCredentialsWithRolesInitialState)
-            repositoryWithState.updateRoles(user, setOf(Role.SERVICE))
-            assertEquals(listOf(Role.SERVICE), repositoryWithState.state().credentialsRoles[user])
         }
     }
 
@@ -194,14 +138,13 @@ class CredentialsDatabaseRepositoryTest : CredentialsRepositoryTest() {
     }
 
     @Test
-    fun `patching uses the repository's database and not the default one`() {
+    fun `editing uses the repository's database and not the default one`() {
         runBlocking {
-            val repositoryWithState = repository.withState(basicCredentialsWithRolesInitialState)
+            val repositoryWithState = repository.withState(basicCredentialsInitialState)
             whileAnotherDatabaseIsTheDefault {
-                repositoryWithState.patch(user, PatchCredentialRequest("newPassword", setOf(Role.ADMIN)))
+                repositoryWithState.editCredentials(user, "newPassword")
             }
             assertTrue(repositoryWithState.state().users.contains(Credentials(user, "newPassword")))
-            assertEquals(listOf(Role.ADMIN), repositoryWithState.state().credentialsRoles[user])
         }
     }
 }

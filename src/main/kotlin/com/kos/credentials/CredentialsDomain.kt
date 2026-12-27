@@ -21,5 +21,4 @@ data class PatchCredentialRequest(val password: String? = null, val roles: Set<R
 @Serializable
 data class CredentialToken(val token: String)
 
-data class CredentialsRole(val userName: String, val role: Role)
 

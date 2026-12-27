@@ -8,11 +8,6 @@ import com.kos.clients.raiderio.RaiderIoClient
 import com.kos.clients.riot.RiotClient
 import com.kos.common.error.*
 import com.kos.common.getLeftOrNull
-import com.kos.credentials.CredentialsService
-import com.kos.credentials.CredentialsTestHelper.basicCredentials
-import com.kos.credentials.CredentialsTestHelper.emptyCredentialsState
-import com.kos.credentials.repository.CredentialsInMemoryRepository
-import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.datacache.BlizzardMockHelper
 import com.kos.datacache.DataCache
 import com.kos.datacache.DataCacheService
@@ -43,7 +38,10 @@ import com.kos.entities.repository.EntitiesState
 import com.kos.eventsourcing.events.EventType
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.roles.Role
+import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
+import com.kos.roles.repository.RolesInMemoryRepository
+import com.kos.roles.repository.UserRolesInMemoryRepository
 import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wowclassic.WowClassicEntityResolver
@@ -71,13 +69,13 @@ class ViewsControllerTest {
     private val viewsRepository = ViewsInMemoryRepository()
     private val entitiesRepository = EntitiesInMemoryRepository()
     private val dataCacheRepository = DataCacheInMemoryRepository()
-    private val credentialsRepository = CredentialsInMemoryRepository()
+    private val userRolesRepository = UserRolesInMemoryRepository()
     private val rolesActivitiesRepository = RolesActivitiesInMemoryRepository()
     private val eventStore = EventStoreInMemory()
     private val groupsRepository = WowGuildsInMemoryRepository()
 
     private suspend fun createController(
-        credentialsState: CredentialsRepositoryState,
+        userRolesState: Map<String, List<Role>>,
         viewsState: ViewsState,
         entitiesState: EntitiesState,
         dataCacheState: List<DataCache>,
@@ -86,7 +84,9 @@ class ViewsControllerTest {
         val viewsRepositoryWithState = viewsRepository.withState(viewsState)
         entitiesRepository.withState(entitiesState)
         val dataCacheRepositoryWithState = dataCacheRepository.withState(dataCacheState)
-        val credentialsRepositoryWithState = credentialsRepository.withState(credentialsState)
+        val rolesService = RolesService(
+            RolesInMemoryRepository(), rolesActivitiesRepository, userRolesRepository.withState(userRolesState)
+        )
 
         val dataCacheService =
             DataCacheService(dataCacheRepositoryWithState)
@@ -104,14 +104,13 @@ class ViewsControllerTest {
 
         val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
 
-        val credentialsService = CredentialsService(credentialsRepositoryWithState)
         val groupsService = GroupsService(groupsRepository.withState(groupsState), mapOf())
         val viewsService = ViewsService(
             viewsRepositoryWithState,
             entitiesService,
             groupsService,
             dataCacheService,
-            credentialsService,
+            rolesService,
             eventStore
         )
 
@@ -123,7 +122,7 @@ class ViewsControllerTest {
         viewsRepository.clear()
         entitiesRepository.clear()
         dataCacheRepository.clear()
-        credentialsRepository.clear()
+        userRolesRepository.clear()
         rolesActivitiesRepository.clear()
         groupsRepository.clear()
     }
@@ -134,7 +133,7 @@ class ViewsControllerTest {
             val limit = 1
 
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(basicSimpleGameViews, listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -158,7 +157,7 @@ class ViewsControllerTest {
             val page = 2
 
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(basicSimpleGameViews, listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -181,7 +180,7 @@ class ViewsControllerTest {
             val featuredView = basicSimpleWowView.copy(featured = true)
 
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(listOf(basicSimpleWowView, featuredView), listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -203,7 +202,7 @@ class ViewsControllerTest {
             val views = listOf(basicSimpleWowView, basicSimpleWowView.copy(featured = true))
 
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(views, listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -227,7 +226,7 @@ class ViewsControllerTest {
     fun `i can get views returns only owner views`() {
         runBlocking {
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(listOf(basicSimpleWowView, basicSimpleWowView.copy(owners = listOf("not-owner"))), listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -248,7 +247,7 @@ class ViewsControllerTest {
         runBlocking {
             val myViews = (1..3).map { basicSimpleWowView.copy(id = "own-$it") }
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(myViews, listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -270,7 +269,7 @@ class ViewsControllerTest {
         runBlocking {
             val notOwnerView = basicSimpleWowView.copy(owners = listOf("not-owner"))
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(listOf(basicSimpleWowView, notOwnerView), listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -291,7 +290,7 @@ class ViewsControllerTest {
         runBlocking {
             val notOwnerView = basicSimpleWowView.copy(owners = listOf("not-owner"), id = "2")
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(listOf(basicSimpleWowView, notOwnerView), listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -311,7 +310,7 @@ class ViewsControllerTest {
     fun `i can't get view that does not exist`() {
         runBlocking {
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(listOf(), listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -328,7 +327,7 @@ class ViewsControllerTest {
         runBlocking {
             val unpublishedView = basicSimpleWowView.copy(published = false)
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(listOf(unpublishedView), listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -351,10 +350,7 @@ class ViewsControllerTest {
             val user = "owner"
 
             val controller = createController(
-                CredentialsRepositoryState(
-                    listOf(basicCredentials.copy(userName = user)),
-                    mapOf(owner to listOf(Role.USER))
-                ),
+                mapOf(owner to listOf(Role.USER)),
                 ViewsState(listOf(), listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -378,10 +374,7 @@ class ViewsControllerTest {
             val user = "owner"
 
             val controller = createController(
-                CredentialsRepositoryState(
-                    listOf(basicCredentials.copy(userName = user)),
-                    mapOf(owner to listOf(Role.USER))
-                ),
+                mapOf(owner to listOf(Role.USER)),
                 ViewsState(listOf(), listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -404,10 +397,7 @@ class ViewsControllerTest {
     fun `i can't create too much views`() {
         runBlocking {
             val controller = createController(
-                CredentialsRepositoryState(
-                    listOf(basicCredentials.copy(userName = "owner")),
-                    mapOf(owner to listOf(Role.USER))
-                ),
+                mapOf(owner to listOf(Role.USER)),
                 ViewsState(listOf(basicSimpleWowView, basicSimpleWowView), listOf()),
                 emptyEntitiesState,
                 listOf()
@@ -428,7 +418,7 @@ class ViewsControllerTest {
         runBlocking {
             val viewWithEntities = basicSimpleWowView.copy(entitiesIds = listOf(1))
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(
                     listOf(viewWithEntities),
                     viewWithEntities.entitiesIds.map { ViewEntity(it, viewWithEntities.id, "alias") }),
@@ -457,7 +447,7 @@ class ViewsControllerTest {
         runBlocking {
             val viewWithEntities = basicSimpleLolView.copy(entitiesIds = listOf(2))
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(
                     listOf(viewWithEntities),
                     viewWithEntities.entitiesIds.map { ViewEntity(it, viewWithEntities.id, "alias") }),
@@ -478,7 +468,7 @@ class ViewsControllerTest {
         runBlocking {
 
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(listOf(basicSimpleWowView.copy(entitiesIds = listOf(1))), listOf()),
                 EntitiesState(listOf(basicWowEntity), listOf(), listOf()),
                 listOf(wowDataCache)
@@ -497,7 +487,7 @@ class ViewsControllerTest {
         runBlocking {
             val guild = WowGuild("method", "twisting-nether", "eu", 999)
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(listOf(guildView), listOf()),
                 EntitiesState(listOf(), listOf(), listOf()),
                 listOf(),
@@ -520,7 +510,7 @@ class ViewsControllerTest {
                 extraArguments = WowClassicExtraArguments(WowClassicMode.ERA_HARDCORE)
             )
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(listOf(hardcoreView), listOf()),
                 EntitiesState(listOf(), listOf(), listOf()),
                 listOf()
@@ -540,13 +530,10 @@ class ViewsControllerTest {
     @Test
     fun `i can get lol cached data`() {
         runBlocking {
-            val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = "owner")),
-                mapOf(Pair("owner", listOf(Role.USER)))
-            )
+            val userRolesState = mapOf(Pair("owner", listOf(Role.USER)))
 
             val controller = createController(
-                credentialsState,
+                userRolesState,
                 ViewsState(listOf(basicSimpleLolView.copy(entitiesIds = listOf(2))), listOf()),
                 EntitiesState(listOf(), listOf(), listOf(basicLolEntity)),
                 listOf(lolDataCache)
@@ -565,7 +552,7 @@ class ViewsControllerTest {
         runBlocking {
             val viewWithEntities = basicSimpleLolView.copy(entitiesIds = listOf(2))
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 ViewsState(listOf(viewWithEntities), listOf(ViewEntity(2, viewWithEntities.id, "kako"))),
                 EntitiesState(listOf(), listOf(), listOf(basicLolEntity)),
                 listOf(lolDataCache)
@@ -582,13 +569,10 @@ class ViewsControllerTest {
     @Test
     fun `i can edit wow data`() {
         runBlocking {
-            val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = "owner")),
-                mapOf(Pair("owner", listOf(Role.USER)))
-            )
+            val userRolesState = mapOf(Pair("owner", listOf(Role.USER)))
 
             val controller = createController(
-                credentialsState,
+                userRolesState,
                 ViewsState(listOf(basicSimpleWowView), listOf()),
                 EntitiesState(listOf(basicWowEntity), listOf(), listOf(basicLolEntity)),
                 listOf(lolDataCache)
@@ -612,13 +596,10 @@ class ViewsControllerTest {
     @Test
     fun `i can't edit wow data`() {
         runBlocking {
-            val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = "owner")),
-                mapOf(Pair("owner", listOf(Role.USER)))
-            )
+            val userRolesState = mapOf(Pair("owner", listOf(Role.USER)))
 
             val controller = createController(
-                credentialsState,
+                userRolesState,
                 ViewsState(listOf(basicSimpleWowView), listOf()),
                 EntitiesState(listOf(basicWowEntity), listOf(), listOf(basicLolEntity)),
                 listOf(lolDataCache)
@@ -645,13 +626,10 @@ class ViewsControllerTest {
         runBlocking {
             val user = "owner"
 
-            val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = user)),
-                mapOf(Pair("owner", listOf(Role.USER)))
-            )
+            val userRolesState = mapOf(Pair("owner", listOf(Role.USER)))
 
             val controller = createController(
-                credentialsState,
+                userRolesState,
                 ViewsState(listOf(basicSimpleWowView), listOf()),
                 EntitiesState(listOf(basicWowEntity), listOf(), listOf(basicLolEntity)),
                 listOf(lolDataCache)
@@ -674,13 +652,10 @@ class ViewsControllerTest {
         runBlocking {
             val user = "owner"
 
-            val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = user)),
-                mapOf(Pair("owner", listOf(Role.USER)))
-            )
+            val userRolesState = mapOf(Pair("owner", listOf(Role.USER)))
 
             val controller = createController(
-                credentialsState,
+                userRolesState,
                 ViewsState(listOf(basicSimpleWowView), listOf()),
                 EntitiesState(listOf(basicWowEntity), listOf(), listOf(basicLolEntity)),
                 listOf(lolDataCache)
@@ -700,10 +675,7 @@ class ViewsControllerTest {
     }
 
     private val guildView = basicSimpleWowView.copy(extraArguments = WowExtraArguments(isGuild = true))
-    private val ownerWithUserRole = CredentialsRepositoryState(
-        listOf(basicCredentials.copy(userName = "owner")),
-        mapOf(Pair("owner", listOf(Role.USER)))
-    )
+    private val ownerWithUserRole = mapOf(Pair("owner", listOf(Role.USER)))
 
     @Test
     fun `creating a guild view of a tracked guild joins the tracking view`() {
@@ -974,13 +946,10 @@ class ViewsControllerTest {
         runBlocking {
             val user = "owner"
 
-            val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = user)),
-                mapOf(Pair("owner", listOf(Role.ADMIN)))
-            )
+            val userRolesState = mapOf(Pair("owner", listOf(Role.ADMIN)))
 
             val controller = createController(
-                credentialsState,
+                userRolesState,
                 ViewsState(listOf(basicSimpleWowView), listOf()),
                 EntitiesState(listOf(basicWowEntity), listOf(), listOf(basicLolEntity)),
                 listOf(lolDataCache)
@@ -1004,10 +973,7 @@ class ViewsControllerTest {
     }
 
     private suspend fun controllerWithFollower(vararg views: SimpleView) = createController(
-        CredentialsRepositoryState(
-            listOf(basicCredentials.copy(userName = "sanxei")),
-            mapOf("sanxei" to listOf(Role.USER))
-        ),
+        mapOf("sanxei" to listOf(Role.USER)),
         ViewsState(views.toList(), listOf()),
         emptyEntitiesState,
         listOf()

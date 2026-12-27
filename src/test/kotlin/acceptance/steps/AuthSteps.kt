@@ -8,6 +8,7 @@ import com.kos.auth.repository.AuthDatabaseRepository
 import com.kos.credentials.repository.CredentialsDatabaseRepository
 import com.kos.roles.Role
 import com.kos.roles.repository.RolesActivitiesDatabaseRepository
+import com.kos.roles.repository.UserRolesDatabaseRepository
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
@@ -21,6 +22,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.mindrot.jbcrypt.BCrypt
 import java.util.*
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 class AuthSteps(private val scenarioVariables: ScenarioVariables) {
@@ -41,7 +43,7 @@ class AuthSteps(private val scenarioVariables: ScenarioVariables) {
         val credentialsRepo = CredentialsDatabaseRepository(db)
         runBlocking {
             credentialsRepo.insertCredentials(username, BCrypt.hashpw(password, BCrypt.gensalt(12)))
-            credentialsRepo.insertRoles(username, setOf(role))
+            UserRolesDatabaseRepository(db).setUserRoles(username, setOf(role))
         }
     }
 
@@ -123,6 +125,31 @@ class AuthSteps(private val scenarioVariables: ScenarioVariables) {
                 bearerAuth(JwtHelper.validJwt(jwtConfig, "sanxei", Activities.createCredentialTokens))
             }
         }
+    }
+
+    @When("an admin changes the password of {string} to {string}")
+    fun adminChangesPassword(username: String, password: String) {
+        scenarioVariables.response = runBlocking {
+            client.patch("/api/credentials/$username") {
+                bearerAuth(JwtHelper.validJwt(jwtConfig, "admin", Activities.patchCredentials))
+                contentType(ContentType.Application.Json)
+                setBody("""{"password": "$password"}""")
+            }
+        }
+    }
+
+    @When("an admin deletes the user {string}")
+    fun adminDeletesUser(username: String) {
+        scenarioVariables.response = runBlocking {
+            client.delete("/api/credentials/$username") {
+                bearerAuth(JwtHelper.validJwt(jwtConfig, "admin", Activities.deleteCredentials))
+            }
+        }
+    }
+
+    @Then("{string} has no roles")
+    fun userHasNoRoles(username: String) {
+        assertEquals(listOf(), runBlocking { UserRolesDatabaseRepository(db).getUserRoles(username) })
     }
 
     @Given("{string} uses the service token just created")

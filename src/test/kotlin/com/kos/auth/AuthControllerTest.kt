@@ -7,15 +7,11 @@ import com.kos.auth.AuthTestHelper.basicAuthorization
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.JWTConfig
 import com.kos.common.isDefined
-import com.kos.credentials.CredentialsService
-import com.kos.credentials.CredentialsTestHelper.basicCredentials
-import com.kos.credentials.CredentialsTestHelper.emptyCredentialsState
-import com.kos.credentials.repository.CredentialsInMemoryRepository
-import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.roles.Role
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
 import com.kos.roles.repository.RolesInMemoryRepository
+import com.kos.roles.repository.UserRolesInMemoryRepository
 import com.kos.views.ViewsTestHelper.owner
 import kotlinx.coroutines.runBlocking
 import kotlin.test.BeforeTest
@@ -24,33 +20,34 @@ import kotlin.test.Test
 //TODO - this tests should be more exhaustive
 
 class AuthControllerTest {
-    private val credentialsRepository = CredentialsInMemoryRepository()
+    private val userRolesRepository = UserRolesInMemoryRepository()
     private val rolesRepository = RolesInMemoryRepository()
     private val rolesActivitiesRepository = RolesActivitiesInMemoryRepository()
     private val authRepository = AuthInMemoryRepository()
 
     private suspend fun createController(
-        credentialsState: CredentialsRepositoryState,
+        userRolesState: Map<String, List<Role>>,
         rolesActivitiesState: Map<Role, Set<Activity>>,
         rolesState: List<Role>,
         authState: List<Authorization>
     ): AuthController {
-        val credentialsRepositoryWithState = credentialsRepository.withState(credentialsState)
+        val userRolesRepositoryWithState = userRolesRepository.withState(userRolesState)
         val rolesActivitiesRepositoryWithState = rolesActivitiesRepository.withState(rolesActivitiesState)
         val authRepositoryWithState = authRepository.withState(authState)
         val rolesRepositoryWithState = rolesRepository.withState(rolesState)
 
-        val rolesService = RolesService(rolesRepositoryWithState, rolesActivitiesRepositoryWithState)
-        val credentialsService = CredentialsService(credentialsRepositoryWithState)
+        val rolesService = RolesService(
+            rolesRepositoryWithState, rolesActivitiesRepositoryWithState, userRolesRepositoryWithState
+        )
         val authService =
-            AuthService(authRepositoryWithState, credentialsService, rolesService, JWTConfig("issuer", "secret"))
+            AuthService(authRepositoryWithState, rolesService, JWTConfig("issuer", "secret"))
         return AuthController(authService)
     }
 
 
     @BeforeTest
     fun beforeEach() {
-        credentialsRepository.clear()
+        userRolesRepository.clear()
         rolesActivitiesRepository.clear()
         authRepository.clear()
     }
@@ -58,13 +55,10 @@ class AuthControllerTest {
     @Test
     fun `i can login`() {
         runBlocking {
-            val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = "owner")),
-                mapOf(Pair("owner", listOf(Role.USER)))
-            )
+            val userRolesState = mapOf(Pair("owner", listOf(Role.USER)))
 
             val controller = createController(
-                credentialsState,
+                userRolesState,
                 mapOf(Pair(Role.USER, setOf(Activities.login))),
                 listOf(),
                 listOf()
@@ -80,7 +74,7 @@ class AuthControllerTest {
     fun `i can logout`() {
         runBlocking {
             val controller = createController(
-                emptyCredentialsState,
+                mapOf(),
                 mapOf(),
                 listOf(),
                 listOf(basicAuthorization.copy(userName = "owner"))
@@ -92,13 +86,10 @@ class AuthControllerTest {
     @Test
     fun `I can refresh tokens`() {
         runBlocking {
-            val credentialsState = CredentialsRepositoryState(
-                listOf(basicCredentials.copy(userName = "owner")),
-                mapOf()
-            )
+            val userRolesState = mapOf<String, List<Role>>()
 
             val controller = createController(
-                credentialsState,
+                userRolesState,
                 mapOf(),
                 listOf(),
                 listOf(basicAuthorization.copy(userName = "owner").copy(isAccess = false))

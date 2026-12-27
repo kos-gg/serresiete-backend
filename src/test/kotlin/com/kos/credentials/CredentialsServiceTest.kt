@@ -1,20 +1,30 @@
 package com.kos.credentials
 
 import arrow.core.Either
+import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.error.PasswordRequired
 import com.kos.common.error.ServiceAccountWithPassword
 import com.kos.common.error.UserAlreadyExists
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsInitialState
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRoles
-import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRolesInitialState
+import com.kos.credentials.CredentialsTestHelper.basicUserRoles
+import com.kos.credentials.CredentialsTestHelper.createCredentialsService
 import com.kos.credentials.CredentialsTestHelper.encryptedCredentials
 import com.kos.credentials.CredentialsTestHelper.password
 import com.kos.credentials.CredentialsTestHelper.user
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
+import com.kos.eventsourcing.events.ViewOwnerToBeLeftEvent
+import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.roles.Role
+import com.kos.roles.repository.UserRolesInMemoryRepository
+import com.kos.roles.repository.UserRolesRepository
+import com.kos.views.ViewsTestHelper.basicSimpleWowView
+import com.kos.views.repository.ViewsInMemoryRepository
+import com.kos.views.repository.ViewsState
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.assertThrows
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,7 +38,7 @@ class CredentialsServiceTest {
         runBlocking {
             val credentialsInMemoryRepository = CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
             val credentialsService =
-                CredentialsService(credentialsInMemoryRepository)
+                createCredentialsService(credentialsInMemoryRepository)
             assertTrue(credentialsService.validateCredentials(basicCredentials))
         }
     }
@@ -38,7 +48,7 @@ class CredentialsServiceTest {
         runBlocking {
             val credentialsInMemoryRepository = CredentialsInMemoryRepository()
             val credentialsService =
-                CredentialsService(credentialsInMemoryRepository)
+                createCredentialsService(credentialsInMemoryRepository)
 
             credentialsService.createCredentials(CreateCredentialRequest(user, password, setOf()))
             assertEquals(credentialsInMemoryRepository.state().users.map { it.userName }, listOf(user))
@@ -48,15 +58,28 @@ class CredentialsServiceTest {
     @Test
     fun `creating credentials for an existing user fails and does not touch its roles`() {
         runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(mapOf("sanxei" to listOf(Role.USER)))
             val credentialsInMemoryRepository = CredentialsInMemoryRepository().withState(
-                CredentialsRepositoryState(listOf(Credentials("sanxei", "hash")), mapOf("sanxei" to listOf(Role.USER)))
+                CredentialsRepositoryState(listOf(Credentials("sanxei", "hash")))
             )
-            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+            val credentialsService = createCredentialsService(credentialsInMemoryRepository, userRolesRepository)
 
             val result = credentialsService.createCredentials(CreateCredentialRequest("sanxei", password, setOf(Role.ADMIN)))
 
             assertEquals(Either.Left(UserAlreadyExists("sanxei")), result)
-            assertEquals(listOf(Role.USER), credentialsInMemoryRepository.getUserRoles("sanxei"))
+            assertEquals(listOf(Role.USER), userRolesRepository.getUserRoles("sanxei"))
+        }
+    }
+
+    @Test
+    fun `new credentials keep no roles left under their name`() {
+        runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(mapOf("sanxei" to listOf(Role.ADMIN)))
+
+            createCredentialsService(CredentialsInMemoryRepository(), userRolesRepository)
+                .createCredentials(CreateCredentialRequest("sanxei", password, setOf(Role.USER)))
+
+            assertEquals(listOf(Role.USER), userRolesRepository.getUserRoles("sanxei"))
         }
     }
 
@@ -65,7 +88,7 @@ class CredentialsServiceTest {
         runBlocking {
             val credentialsInMemoryRepository = CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
             val credentialsService =
-                CredentialsService(credentialsInMemoryRepository)
+                createCredentialsService(credentialsInMemoryRepository)
 
             assertEquals(CredentialsWithRoles(user, listOf()), credentialsService.getCredential(user))
         }
@@ -77,7 +100,7 @@ class CredentialsServiceTest {
             val credentialsInMemoryRepository =
                 CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
             val credentialsService =
-                CredentialsService(credentialsInMemoryRepository)
+                createCredentialsService(credentialsInMemoryRepository)
 
             assertEquals(credentialsInMemoryRepository.getCredentials(user), encryptedCredentials)
             credentialsService.editCredential(user, EditCredentialRequest("newPassword", setOf()))
@@ -91,7 +114,7 @@ class CredentialsServiceTest {
             val credentialsInMemoryRepository =
                 CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
             val credentialsService =
-                CredentialsService(credentialsInMemoryRepository)
+                createCredentialsService(credentialsInMemoryRepository)
 
             assertEquals(credentialsInMemoryRepository.getCredentials(user), encryptedCredentials)
             credentialsService.patchCredential(user, PatchCredentialRequest("newPassword", null))
@@ -100,24 +123,13 @@ class CredentialsServiceTest {
     }
 
     @Test
-    fun `i can get user roles`() {
-        runBlocking {
-            val credentialsInMemoryRepository =
-                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
-            val credentialsService =
-                CredentialsService(credentialsInMemoryRepository)
-
-            assertEquals(credentialsService.getUserRoles(user), listOf(Role.USER))
-        }
-    }
-
-    @Test
     fun `i can get all credentials`() {
         runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
             val credentialsInMemoryRepository =
-                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
             val credentialsService =
-                CredentialsService(credentialsInMemoryRepository)
+                createCredentialsService(credentialsInMemoryRepository, userRolesRepository)
 
             assertEquals(credentialsService.getCredentials(), listOf(basicCredentialsWithRoles))
         }
@@ -126,10 +138,11 @@ class CredentialsServiceTest {
     @Test
     fun `i can delete credentials`() {
         runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
             val credentialsInMemoryRepository =
-                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
             val credentialsService =
-                CredentialsService(credentialsInMemoryRepository)
+                createCredentialsService(credentialsInMemoryRepository, userRolesRepository)
 
             credentialsService.deleteCredentials(user)
             assertEquals(credentialsInMemoryRepository.state().users, listOf())
@@ -139,10 +152,11 @@ class CredentialsServiceTest {
     @Test
     fun `an account without password never validates`() {
         runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(mapOf("bot" to listOf(Role.SERVICE)))
             val credentialsInMemoryRepository = CredentialsInMemoryRepository().withState(
-                CredentialsRepositoryState(listOf(Credentials("bot", null)), mapOf("bot" to listOf(Role.SERVICE)))
+                CredentialsRepositoryState(listOf(Credentials("bot", null)))
             )
-            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+            val credentialsService = createCredentialsService(credentialsInMemoryRepository, userRolesRepository)
 
             assertFalse(credentialsService.validateCredentials(Credentials("bot", "")))
             assertFalse(credentialsService.validateCredentials(Credentials("bot", "anything")))
@@ -152,73 +166,78 @@ class CredentialsServiceTest {
     @Test
     fun `editing credentials into a service account stores no password`() {
         runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
             val credentialsInMemoryRepository =
-                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
-            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
+            val credentialsService = createCredentialsService(credentialsInMemoryRepository, userRolesRepository)
 
             assertEquals(
                 Either.Right(Unit),
                 credentialsService.editCredential(user, EditCredentialRequest(null, setOf(Role.SERVICE)))
             )
             assertNull(credentialsInMemoryRepository.getCredentials(user)?.password)
-            assertEquals(listOf(Role.SERVICE), credentialsInMemoryRepository.getUserRoles(user))
+            assertEquals(listOf(Role.SERVICE), userRolesRepository.getUserRoles(user))
         }
     }
 
     @Test
     fun `editing credentials without service role requires a password`() {
         runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
             val credentialsInMemoryRepository =
-                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
-            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
+            val credentialsService = createCredentialsService(credentialsInMemoryRepository, userRolesRepository)
 
             assertEquals(
                 Either.Left(PasswordRequired),
                 credentialsService.editCredential(user, EditCredentialRequest(null, setOf(Role.ADMIN)))
             )
             assertEquals(encryptedCredentials, credentialsInMemoryRepository.getCredentials(user))
-            assertEquals(listOf(Role.USER), credentialsInMemoryRepository.getUserRoles(user))
+            assertEquals(listOf(Role.USER), userRolesRepository.getUserRoles(user))
         }
     }
 
     @Test
     fun `editing a service account with a password is rejected`() {
         runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
             val credentialsInMemoryRepository =
-                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
-            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
+            val credentialsService = createCredentialsService(credentialsInMemoryRepository, userRolesRepository)
 
             assertEquals(
                 Either.Left(ServiceAccountWithPassword),
                 credentialsService.editCredential(user, EditCredentialRequest(password, setOf(Role.SERVICE)))
             )
-            assertEquals(listOf(Role.USER), credentialsInMemoryRepository.getUserRoles(user))
+            assertEquals(listOf(Role.USER), userRolesRepository.getUserRoles(user))
         }
     }
 
     @Test
     fun `patching the service role into a user clears its password`() {
         runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
             val credentialsInMemoryRepository =
-                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
-            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
+            val credentialsService = createCredentialsService(credentialsInMemoryRepository, userRolesRepository)
 
             assertEquals(
                 Either.Right(Unit),
                 credentialsService.patchCredential(user, PatchCredentialRequest(null, setOf(Role.SERVICE)))
             )
             assertNull(credentialsInMemoryRepository.getCredentials(user)?.password)
-            assertEquals(listOf(Role.SERVICE), credentialsInMemoryRepository.getUserRoles(user))
+            assertEquals(listOf(Role.SERVICE), userRolesRepository.getUserRoles(user))
         }
     }
 
     @Test
     fun `patching a password into a service account is rejected`() {
         runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(mapOf("bot" to listOf(Role.SERVICE)))
             val credentialsInMemoryRepository = CredentialsInMemoryRepository().withState(
-                CredentialsRepositoryState(listOf(Credentials("bot", null)), mapOf("bot" to listOf(Role.SERVICE)))
+                CredentialsRepositoryState(listOf(Credentials("bot", null)))
             )
-            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+            val credentialsService = createCredentialsService(credentialsInMemoryRepository, userRolesRepository)
 
             assertEquals(
                 Either.Left(ServiceAccountWithPassword),
@@ -231,38 +250,164 @@ class CredentialsServiceTest {
     @Test
     fun `patching the service role out of an account requires a password`() {
         runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(mapOf("bot" to listOf(Role.SERVICE)))
             val credentialsInMemoryRepository = CredentialsInMemoryRepository().withState(
-                CredentialsRepositoryState(listOf(Credentials("bot", null)), mapOf("bot" to listOf(Role.SERVICE)))
+                CredentialsRepositoryState(listOf(Credentials("bot", null)))
             )
-            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+            val credentialsService = createCredentialsService(credentialsInMemoryRepository, userRolesRepository)
 
             assertEquals(
                 Either.Left(PasswordRequired),
                 credentialsService.patchCredential("bot", PatchCredentialRequest(null, setOf(Role.USER)))
             )
-            assertEquals(listOf(Role.SERVICE), credentialsInMemoryRepository.getUserRoles("bot"))
+            assertEquals(listOf(Role.SERVICE), userRolesRepository.getUserRoles("bot"))
 
             assertEquals(
                 Either.Right(Unit),
                 credentialsService.patchCredential("bot", PatchCredentialRequest(password, setOf(Role.USER)))
             )
             assertTrue(credentialsService.validateCredentials(Credentials("bot", password)))
-            assertEquals(listOf(Role.USER), credentialsInMemoryRepository.getUserRoles("bot"))
+            assertEquals(listOf(Role.USER), userRolesRepository.getUserRoles("bot"))
         }
     }
 
     @Test
     fun `patching only the roles of a user keeps its password`() {
         runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
             val credentialsInMemoryRepository =
-                CredentialsInMemoryRepository().withState(basicCredentialsWithRolesInitialState)
-            val credentialsService = CredentialsService(credentialsInMemoryRepository)
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
+            val credentialsService = createCredentialsService(credentialsInMemoryRepository, userRolesRepository)
 
             assertEquals(
                 Either.Right(Unit),
                 credentialsService.patchCredential(user, PatchCredentialRequest(null, setOf(Role.ADMIN)))
             )
             assertEquals(encryptedCredentials, credentialsInMemoryRepository.getCredentials(user))
+        }
+    }
+
+    @Test
+    fun `deleting credentials removes their roles and sessions`() {
+        runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
+            val credentialsRepository =
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
+            val authRepository = AuthInMemoryRepository()
+            authRepository.insertToken(user, "refresh-token", isAccess = false)
+            authRepository.insertToken("sanxei", "other-refresh-token", isAccess = false)
+
+            createCredentialsService(credentialsRepository, userRolesRepository, authRepository).deleteCredentials(user)
+
+            assertEquals(listOf(), credentialsRepository.state().users)
+            assertEquals(mapOf(), userRolesRepository.state())
+            assertEquals(listOf("other-refresh-token"), authRepository.state().map { it.token })
+        }
+    }
+
+    @Test
+    fun `deleting credentials makes the user leave only their own views`() {
+        runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
+            val credentialsRepository =
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
+            val eventStore = EventStoreInMemory()
+            val viewsRepository = ViewsInMemoryRepository().withState(
+                ViewsState(
+                    listOf(
+                        basicSimpleWowView.copy(id = "own", owners = listOf(user)),
+                        basicSimpleWowView.copy(id = "shared", owners = listOf("sanxei", user)),
+                        basicSimpleWowView.copy(id = "other", owners = listOf("sanxei"))
+                    ),
+                    listOf()
+                )
+            )
+
+            createCredentialsService(
+                credentialsRepository, userRolesRepository, viewsRepository = viewsRepository, eventStore = eventStore
+            ).deleteCredentials(user)
+
+            assertEquals(
+                listOf(ViewOwnerToBeLeftEvent("own", user), ViewOwnerToBeLeftEvent("shared", user)),
+                eventStore.getEvents(null).toList().map { it.event.eventData }
+            )
+        }
+    }
+
+    @Test
+    fun `editing or patching the password closes the user's sessions`() {
+        runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
+            val authRepository = AuthInMemoryRepository()
+            val credentialsService = createCredentialsService(
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState),
+                userRolesRepository,
+                authRepository
+            )
+
+            authRepository.insertToken(user, "refresh-token", isAccess = false)
+            credentialsService.editCredential(user, EditCredentialRequest("new", setOf(Role.USER)))
+            assertEquals(listOf(), authRepository.state())
+
+            authRepository.insertToken(user, "refresh-token", isAccess = false)
+            credentialsService.patchCredential(user, PatchCredentialRequest("newer"))
+            assertEquals(listOf(), authRepository.state())
+        }
+    }
+
+    @Test
+    fun `editing the password closes the user's sessions even if their roles can't be saved`() {
+        runBlocking {
+            val failingUserRolesRepository = object : UserRolesRepository by UserRolesInMemoryRepository() {
+                override suspend fun setUserRoles(userName: String, roles: Set<Role>) = error("roles not saved")
+            }
+            val authRepository = AuthInMemoryRepository()
+            authRepository.insertToken(user, "refresh-token", isAccess = false)
+            val credentialsService = createCredentialsService(
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState),
+                failingUserRolesRepository,
+                authRepository
+            )
+
+            assertThrows<IllegalStateException> {
+                credentialsService.editCredential(user, EditCredentialRequest("new", setOf(Role.USER)))
+            }
+
+            assertEquals(listOf(), authRepository.state())
+        }
+    }
+
+    @Test
+    fun `patching only the roles keeps the user's sessions`() {
+        runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
+            val authRepository = AuthInMemoryRepository()
+            authRepository.insertToken(user, "refresh-token", isAccess = false)
+
+            createCredentialsService(
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState),
+                userRolesRepository,
+                authRepository
+            ).patchCredential(user, PatchCredentialRequest(roles = setOf(Role.ADMIN)))
+
+            assertEquals(listOf("refresh-token"), authRepository.state().map { it.token })
+        }
+    }
+
+    @Test
+    fun `editing a service account keeps its token`() {
+        runBlocking {
+            val userRolesRepository = UserRolesInMemoryRepository().withState(mapOf("bot" to listOf(Role.SERVICE)))
+            val credentialsRepository = CredentialsInMemoryRepository().withState(
+                CredentialsRepositoryState(listOf(Credentials("bot", null)))
+            )
+            val authRepository = AuthInMemoryRepository()
+            authRepository.replaceServiceToken("bot", "service-token")
+
+            createCredentialsService(credentialsRepository, userRolesRepository, authRepository)
+                .editCredential("bot", EditCredentialRequest(roles = setOf(Role.SERVICE)))
+
+            assertEquals(listOf("service-token"), authRepository.state().map { it.token })
         }
     }
 }

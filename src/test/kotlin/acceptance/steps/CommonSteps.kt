@@ -5,6 +5,7 @@ import acceptance.SharedInfrastructure
 import arrow.core.Either
 import com.kos.credentials.repository.CredentialsDatabaseRepository
 import com.kos.roles.Role
+import com.kos.roles.repository.UserRolesDatabaseRepository
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import kotlinx.coroutines.delay
@@ -28,7 +29,7 @@ class CommonSteps(private val scenarioVariables: ScenarioVariables) {
         val repo = CredentialsDatabaseRepository(db)
         runBlocking {
             repo.insertCredentials(username, "test-password")
-            repo.insertRoles(username, setOf(role))
+            UserRolesDatabaseRepository(db).setUserRoles(username, setOf(role))
         }
     }
 

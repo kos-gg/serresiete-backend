@@ -45,6 +45,7 @@ import com.kos.eventsourcing.events.NewEventsSignal
 import com.kos.eventsourcing.subscriptions.EventProcessOutcome
 import com.kos.leases.Lease
 import com.kos.leases.LeasesDatabaseRepository
+import com.kos.roles.repository.UserRolesDatabaseRepository
 import com.kos.tasks.ScheduledTasks
 import java.util.UUID
 import com.kos.eventsourcing.events.SkippedEventsController
@@ -149,7 +150,6 @@ fun Application.module() {
     launch { NewEventsListener(DatabaseFactory::unpooledConnection, newEvents).listen() }
 
     val credentialsRepository = CredentialsDatabaseRepository(db)
-    val credentialsService = CredentialsService(credentialsRepository)
 
     val activitiesRepository = ActivitiesDatabaseRepository(db)
     val activitiesService = ActivitiesService(activitiesRepository)
@@ -157,13 +157,13 @@ fun Application.module() {
 
     val rolesRepository = RolesDatabaseRepository(db)
     val rolesActivitiesRepository = RolesActivitiesDatabaseRepository(db)
-    val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
+    val userRolesRepository = UserRolesDatabaseRepository(db)
+    val rolesService = RolesService(rolesRepository, rolesActivitiesRepository, userRolesRepository)
     val rolesController = RolesController(rolesService)
 
     val authRepository = AuthDatabaseRepository(db)
-    val authService = AuthService(authRepository, credentialsService, rolesService, jwtConfig)
+    val authService = AuthService(authRepository, rolesService, jwtConfig)
     val authController = AuthController(authService)
-    val credentialsController = CredentialsController(credentialsService, authService)
 
     val entitiesRepository = EntitiesDatabaseRepository(db)
     val wowGuildsDatabaseRepository = WowGuildsDatabaseRepository(db)
@@ -255,11 +255,13 @@ fun Application.module() {
             entitiesService,
             groupsService,
             dataCacheService,
-            credentialsService,
+            rolesService,
             eventStore
         )
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService)
     val viewsController = ViewsController(viewsService, groupsService)
+    val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
+    val credentialsController = CredentialsController(credentialsService, authService)
 
     val operationsService = OperationsService(eventStore)
     val operationsController = OperationsController(operationsService)
@@ -377,7 +379,7 @@ fun Application.module() {
 
     eventSubscriptions.forEach { launchSubscription(it, newEvents) }
 
-    configureAuthentication(credentialsService, authService, jwtConfig)
+    configureAuthentication(credentialsService, rolesService, authService, jwtConfig)
     configureCors()
     configureRateLimit(
         requestsPerMinute,

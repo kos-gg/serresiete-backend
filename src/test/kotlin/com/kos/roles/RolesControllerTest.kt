@@ -2,9 +2,9 @@ package com.kos.roles
 
 import com.kos.activities.Activities
 import com.kos.activities.Activity
-import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
 import com.kos.roles.repository.RolesInMemoryRepository
+import com.kos.roles.repository.UserRolesInMemoryRepository
 import kotlinx.coroutines.runBlocking
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -13,7 +13,7 @@ import kotlin.test.fail
 
 
 class RolesControllerTest {
-    private val credentialsRepository = CredentialsInMemoryRepository()
+    private val userRolesRepository = UserRolesInMemoryRepository()
     private val rolesRepository = RolesInMemoryRepository()
     private val rolesActivitiesRepository = RolesActivitiesInMemoryRepository()
     private val role = Role.USER
@@ -25,14 +25,14 @@ class RolesControllerTest {
         rolesRepository.withState(rolesState)
         rolesActivitiesRepository.withState(rolesActivitiesState)
 
-        val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
+        val rolesService = RolesService(rolesRepository, rolesActivitiesRepository, userRolesRepository)
         return RolesController(rolesService)
     }
 
 
     @BeforeTest
     fun beforeEach() {
-        credentialsRepository.clear()
+        userRolesRepository.clear()
         rolesActivitiesRepository.clear()
         rolesRepository.clear()
     }
