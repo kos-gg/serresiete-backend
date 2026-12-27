@@ -9,7 +9,6 @@ import com.kos.auth.AuthTestHelper.user
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.JWTConfig
 import com.kos.common.isDefined
-import com.kos.credentials.CredentialsService
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
@@ -67,10 +66,9 @@ class AuthServiceTest {
                 )
                 val rolesRepository = RolesInMemoryRepository()
                 val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
-                val credentialsService = CredentialsService(credentialsRepository)
                 val authInMemoryRepository = AuthInMemoryRepository()
                 val authService =
-                    AuthService(authInMemoryRepository, credentialsService, rolesService, JWTConfig("issuer", "secret"))
+                    AuthService(authInMemoryRepository, credentialsRepository, rolesService, JWTConfig("issuer", "secret"))
                 val loginResponse = authService.login(user)
 
                 loginResponse.let {
@@ -94,7 +92,7 @@ class AuthServiceTest {
                 val rolesService = RolesService(RolesInMemoryRepository(), RolesActivitiesInMemoryRepository())
                 val authService = AuthService(
                     AuthInMemoryRepository(),
-                    CredentialsService(credentialsRepository),
+                    credentialsRepository,
                     rolesService,
                     JWTConfig("issuer", "secret")
                 )
@@ -121,11 +119,10 @@ class AuthServiceTest {
                 )
                 val rolesRepository = RolesInMemoryRepository()
                 val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
-                val credentialsService = CredentialsService(credentialsRepository)
                 val previousToken = basicAuthorization.copy(validUntil = null)
                 val authInMemoryRepository = AuthInMemoryRepository().withState(listOf(previousToken))
                 val authService =
-                    AuthService(authInMemoryRepository, credentialsService, rolesService, JWTConfig("issuer", "secret"))
+                    AuthService(authInMemoryRepository, credentialsRepository, rolesService, JWTConfig("issuer", "secret"))
                 val token = authService.generateServiceToken(user)
 
                 validateToken(token, TokenMode.ACCESS, expectedActivities, Role.SERVICE)
@@ -141,14 +138,13 @@ class AuthServiceTest {
         runBlocking {
             val credentialsRepository = CredentialsInMemoryRepository()
             val rolesActivitiesRepository = RolesActivitiesInMemoryRepository()
-            val credentialsService = CredentialsService(credentialsRepository)
             val rolesRepository = RolesInMemoryRepository()
             val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
             val authInMemoryRepository = AuthInMemoryRepository().withState(
                 listOf(basicAuthorization, basicRefreshAuthorization)
             )
             val authService =
-                AuthService(authInMemoryRepository, credentialsService, rolesService, JWTConfig("issuer", "secret"))
+                AuthService(authInMemoryRepository, credentialsRepository, rolesService, JWTConfig("issuer", "secret"))
             val newToken = authService.refresh("refresh")
 
             assertTrue(newToken.isDefined())
@@ -160,14 +156,13 @@ class AuthServiceTest {
         runBlocking {
             val credentialsRepository = CredentialsInMemoryRepository()
             val rolesActivitiesRepository = RolesActivitiesInMemoryRepository()
-            val credentialsService = CredentialsService(credentialsRepository)
             val rolesRepository = RolesInMemoryRepository()
             val rolesService = RolesService(rolesRepository, rolesActivitiesRepository)
             val authInMemoryRepository = AuthInMemoryRepository().withState(
                 listOf(basicAuthorization, basicRefreshAuthorization)
             )
             val authService =
-                AuthService(authInMemoryRepository, credentialsService, rolesService, JWTConfig("issuer", "secret"))
+                AuthService(authInMemoryRepository, credentialsRepository, rolesService, JWTConfig("issuer", "secret"))
 
             authService.logout(basicAuthorization.userName)
             assertEquals(0, authInMemoryRepository.state().size)

@@ -119,7 +119,6 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val eventStore = EventStoreDatabase(db)
 
     val credentialsRepository = CredentialsDatabaseRepository(db)
-    val credentialsService = CredentialsService(credentialsRepository)
 
     val activitiesRepository = ActivitiesDatabaseRepository(db)
     val activitiesService = ActivitiesService(activitiesRepository)
@@ -131,7 +130,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val rolesController = RolesController(rolesService)
 
     val authRepository = AuthDatabaseRepository(db)
-    val authService = AuthService(authRepository, credentialsService, rolesService, jwtConfig)
+    val authService = AuthService(authRepository, credentialsRepository, rolesService, jwtConfig)
     val authController = AuthController(authService)
 
     val entitiesRepository = EntitiesDatabaseRepository(db)
@@ -205,10 +204,11 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val entitiesService = EntitiesService(entitiesRepository, entityResolverProvider, dataCacheService, eventStore)
     val entitiesController = EntitiesController(dataCacheService, entitiesService, groupsService)
 
-    val viewsService = ViewsService(viewsRepository, entitiesService, groupsService, dataCacheService, credentialsService, eventStore)
+    val viewsService = ViewsService(viewsRepository, entitiesService, groupsService, dataCacheService, credentialsRepository, eventStore)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService)
     val viewsController = ViewsController(viewsService, groupsService)
-    val credentialsController = CredentialsController(credentialsService, authService, viewsService)
+    val credentialsService = CredentialsService(credentialsRepository, authService, viewsService)
+    val credentialsController = CredentialsController(credentialsService, authService)
 
     val sourcesService = SourcesService(wowSeasonService)
     val sourcesController = SourcesController(sourcesService)

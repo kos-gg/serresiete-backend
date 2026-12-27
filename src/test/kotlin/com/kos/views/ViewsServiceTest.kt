@@ -5,7 +5,6 @@ import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
 import com.kos.common.error.*
 import com.kos.credentials.Credentials
-import com.kos.credentials.CredentialsService
 import com.kos.credentials.CredentialsTestHelper.emptyCredentialsInitialState
 import com.kos.credentials.CredentialsTestHelper.password
 import com.kos.credentials.repository.CredentialsInMemoryRepository
@@ -2046,8 +2045,6 @@ class ViewsServiceTest {
             .withState(credentialState)
         val eventStore = EventStoreInMemory()
 
-        val credentialsService = CredentialsService(credentialsRepository)
-
         val wowResolver = WowEntityResolver(entitiesRepository, blizzardClient)
         val wowClassicResolver = WowClassicEntityResolver(entitiesRepository, blizzardClient)
         val lolResolver = LolEntityResolver(entitiesRepository, riotClient)
@@ -2069,7 +2066,7 @@ class ViewsServiceTest {
                 entitiesService,
                 GroupsService(WowGuildsInMemoryRepository().withState(groupsState), mapOf()),
                 dataCacheService,
-                credentialsService,
+                credentialsRepository,
                 eventStore
             )
 

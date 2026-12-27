@@ -149,7 +149,6 @@ fun Application.module() {
     launch { NewEventsListener(DatabaseFactory::unpooledConnection, newEvents).listen() }
 
     val credentialsRepository = CredentialsDatabaseRepository(db)
-    val credentialsService = CredentialsService(credentialsRepository)
 
     val activitiesRepository = ActivitiesDatabaseRepository(db)
     val activitiesService = ActivitiesService(activitiesRepository)
@@ -161,7 +160,7 @@ fun Application.module() {
     val rolesController = RolesController(rolesService)
 
     val authRepository = AuthDatabaseRepository(db)
-    val authService = AuthService(authRepository, credentialsService, rolesService, jwtConfig)
+    val authService = AuthService(authRepository, credentialsRepository, rolesService, jwtConfig)
     val authController = AuthController(authService)
 
     val entitiesRepository = EntitiesDatabaseRepository(db)
@@ -254,12 +253,13 @@ fun Application.module() {
             entitiesService,
             groupsService,
             dataCacheService,
-            credentialsService,
+            credentialsRepository,
             eventStore
         )
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService)
     val viewsController = ViewsController(viewsService, groupsService)
-    val credentialsController = CredentialsController(credentialsService, authService, viewsService)
+    val credentialsService = CredentialsService(credentialsRepository, authService, viewsService)
+    val credentialsController = CredentialsController(credentialsService, authService)
 
     val operationsService = OperationsService(eventStore)
     val operationsController = OperationsController(operationsService)

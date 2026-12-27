@@ -6,7 +6,7 @@ import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.kos.common.WithLogger
 import com.kos.common.error.*
-import com.kos.credentials.CredentialsService
+import com.kos.credentials.repository.CredentialsRepository
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.domain.Data
 import com.kos.entities.EntitiesService
@@ -24,7 +24,7 @@ class ViewsService(
     private val entitiesService: EntitiesService,
     private val groupsService: GroupsService,
     private val dataCacheService: DataCacheService,
-    private val credentialsService: CredentialsService,
+    private val credentialsRepository: CredentialsRepository,
     private val eventStore: EventStore
 ) : WithLogger("ViewsService") {
 
@@ -281,17 +281,17 @@ class ViewsService(
     }
 
     private suspend fun getMaxNumberOfViewsByRole(owner: String): Either<UserWithoutRoles, Int> = either {
-        ensureNotNull(credentialsService.getUserRoles(owner).maxOfOrNull { it.maxNumberOfViews }) { UserWithoutRoles }
+        ensureNotNull(credentialsRepository.getUserRoles(owner).maxOfOrNull { it.maxNumberOfViews }) { UserWithoutRoles }
     }
 
     private suspend fun getMaxNumberOfFollowedViewsByRole(follower: String): Either<UserWithoutRoles, Int> = either {
         ensureNotNull(
-            credentialsService.getUserRoles(follower).maxOfOrNull { it.maxNumberOfFollowedViews }) { UserWithoutRoles }
+            credentialsRepository.getUserRoles(follower).maxOfOrNull { it.maxNumberOfFollowedViews }) { UserWithoutRoles }
     }
 
     private suspend fun getMaxNumberOfEntitiesByRole(owner: String): Either<UserWithoutRoles, Int> = either {
         ensureNotNull(
-            credentialsService.getUserRoles(owner).maxOfOrNull { it.maxNumberOfEntities }) { UserWithoutRoles }
+            credentialsRepository.getUserRoles(owner).maxOfOrNull { it.maxNumberOfEntities }) { UserWithoutRoles }
     }
 
     private suspend fun ensureMaxNumberOfViews(owner: String, game: Game): Either<CreateViewError, Unit> {

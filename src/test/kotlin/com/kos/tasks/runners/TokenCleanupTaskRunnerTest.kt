@@ -6,7 +6,6 @@ import com.kos.auth.AuthService
 import com.kos.auth.AuthTestHelper.basicAuthorization
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.JWTConfig
-import com.kos.credentials.CredentialsService
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
@@ -21,7 +20,7 @@ class TokenCleanupTaskRunnerTest {
     private val authRepo = AuthInMemoryRepository()
     private val authService = AuthService(
         authRepo,
-        CredentialsService(CredentialsInMemoryRepository()),
+        CredentialsInMemoryRepository(),
         RolesService(RolesInMemoryRepository(), RolesActivitiesInMemoryRepository()),
         JWTConfig("issuer", "secret")
     )

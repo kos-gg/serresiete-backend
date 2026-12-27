@@ -4,7 +4,6 @@ import arrow.core.Either
 import com.kos.clients.NetworkError
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
-import com.kos.credentials.CredentialsService
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.datacache.TestHelper.wowClassicDataCache
 import com.kos.datacache.repository.DataCacheInMemoryRepository
@@ -78,7 +77,7 @@ class CacheGameViewDataTaskRunnerTest {
         entitiesService,
         mock(),
         mock(),
-        CredentialsService(CredentialsInMemoryRepository()),
+        CredentialsInMemoryRepository(),
         EventStoreInMemory()
     )
     private val cooldownSeconds = 300L

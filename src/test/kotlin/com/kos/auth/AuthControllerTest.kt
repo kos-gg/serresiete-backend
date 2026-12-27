@@ -7,7 +7,6 @@ import com.kos.auth.AuthTestHelper.basicAuthorization
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.JWTConfig
 import com.kos.common.isDefined
-import com.kos.credentials.CredentialsService
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
 import com.kos.credentials.CredentialsTestHelper.emptyCredentialsState
 import com.kos.credentials.repository.CredentialsInMemoryRepository
@@ -41,9 +40,8 @@ class AuthControllerTest {
         val rolesRepositoryWithState = rolesRepository.withState(rolesState)
 
         val rolesService = RolesService(rolesRepositoryWithState, rolesActivitiesRepositoryWithState)
-        val credentialsService = CredentialsService(credentialsRepositoryWithState)
         val authService =
-            AuthService(authRepositoryWithState, credentialsService, rolesService, JWTConfig("issuer", "secret"))
+            AuthService(authRepositoryWithState, credentialsRepositoryWithState, rolesService, JWTConfig("issuer", "secret"))
         return AuthController(authService)
     }
 

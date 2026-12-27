@@ -8,7 +8,6 @@ import com.kos.clients.raiderio.RaiderIoClient
 import com.kos.clients.riot.RiotClient
 import com.kos.common.error.*
 import com.kos.common.getLeftOrNull
-import com.kos.credentials.CredentialsService
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
 import com.kos.credentials.CredentialsTestHelper.emptyCredentialsState
 import com.kos.credentials.repository.CredentialsInMemoryRepository
@@ -104,14 +103,13 @@ class ViewsControllerTest {
 
         val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
 
-        val credentialsService = CredentialsService(credentialsRepositoryWithState)
         val groupsService = GroupsService(groupsRepository.withState(groupsState), mapOf())
         val viewsService = ViewsService(
             viewsRepositoryWithState,
             entitiesService,
             groupsService,
             dataCacheService,
-            credentialsService,
+            credentialsRepositoryWithState,
             eventStore
         )
 
