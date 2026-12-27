@@ -1123,10 +1123,10 @@ test('changing a password or deleting a user closes their sessions', async () =>
   const first = await session('eric:1234');
   assert.equal((await call('PATCH', '/credentials/eric', { token, body: { roles: ['USER'] } })).status, 204);
   assert.equal(await refreshStatus(first), 200);
-  assert.equal((await call('PATCH', '/credentials/eric', { token, body: { password: 'new' } })).status, 204);
+  assert.equal((await call('PATCH', '/credentials/eric', { token, body: { password: 'new-password1' } })).status, 204);
   assert.equal(await refreshStatus(first), 401);
 
-  const second = await session('eric:new');
+  const second = await session('eric:new-password1');
   assert.equal((await call('DELETE', '/credentials/eric', { token })).status, 204);
   assert.equal(await refreshStatus(second), 401);
 });
@@ -1151,14 +1151,25 @@ test('a view still pending when its owner is deleted is not created', async () =
   assert.equal(store.app.locals.store.views.has(created.body.resourceId), false);
 });
 
+test('new passwords follow the rules of the backend', async () => {
+  const token = await login('weewee');
+  const roles = ['USER'];
+  for (const password of ['short1', 'abcdefgh', '12345678', 'ABCDEFGHIJKLMN', 'ñ'.repeat(37)]) {
+    problem(await call('POST', '/credentials', { token, body: { userName: 'new', password, roles } }), 400, 'INVALID_PASSWORD');
+    problem(await call('PUT', '/credentials/eric', { token, body: { password, roles } }), 400, 'INVALID_PASSWORD');
+    problem(await call('PATCH', '/credentials/eric', { token, body: { password } }), 400, 'INVALID_PASSWORD');
+  }
+  assert.equal((await call('PATCH', '/credentials/eric', { token, body: { password: 'ABCDEFGHIJKLMNO' } })).status, 204);
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
-  assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw', roles: ['USER'] } })).status, 201);
-  problem(await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw', roles: ['USER'] } }), 409, 'USER_ALREADY_EXISTS');
+  assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } })).status, 201);
+  problem(await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } }), 409, 'USER_ALREADY_EXISTS');
   assert.deepEqual((await call('GET', '/credentials/new', { token })).body, { userName: 'new', roles: ['USER'] });
   assert.equal((await call('PATCH', '/credentials/new', { token, body: { roles: ['ADMIN'] } })).status, 204);
-  assert.equal((await call('PUT', '/credentials/new', { token, body: { password: 'x', roles: ['USER'] } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'new:x' })).status, 200);
+  assert.equal((await call('PUT', '/credentials/new', { token, body: { password: 'x-password1', roles: ['USER'] } })).status, 204);
+  assert.equal((await call('POST', '/auth', { basic: 'new:x-password1' })).status, 200);
   problem(await call('DELETE', '/credentials/weewee', { token }), 400, 'CANT_DELETE_YOURSELF');
   assert.equal((await call('DELETE', '/credentials/new', { token })).status, 204);
   problem(await call('GET', '/credentials/new', { token }), 404, 'NOT_FOUND');
@@ -1198,37 +1209,37 @@ test('service accounts have no password and every other account has one', async 
     assert.deepEqual(res.body, body);
   };
 
-  await expect(await call('POST', '/credentials', { token, body: { userName: 'bot', password: 'pw', roles: ['SERVICE'] } }), withPassword);
+  await expect(await call('POST', '/credentials', { token, body: { userName: 'bot', password: 'pw-password1', roles: ['SERVICE'] } }), withPassword);
   await expect(await call('POST', '/credentials', { token, body: { userName: 'human', roles: ['USER'] } }), required);
   await expect(await call('POST', '/credentials', { token, body: { userName: 'eric', roles: ['USER'] } }), required);
-  problem(await call('POST', '/credentials', { token: await login('eric'), body: { userName: 'bot', password: 'pw', roles: ['SERVICE'] } }), 403, 'FORBIDDEN');
+  problem(await call('POST', '/credentials', { token: await login('eric'), body: { userName: 'bot', password: 'pw-password1', roles: ['SERVICE'] } }), 403, 'FORBIDDEN');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'bot', roles: ['SERVICE'] } })).status, 201);
-  assert.equal((await call('POST', '/credentials', { token, body: { userName: 'human', password: 'pw', roles: ['USER'] } })).status, 201);
+  assert.equal((await call('POST', '/credentials', { token, body: { userName: 'human', password: 'pw-password1', roles: ['USER'] } })).status, 201);
   assert.deepEqual((await call('GET', '/credentials/bot', { token })).body, { userName: 'bot', roles: ['SERVICE'] });
   assert.equal((await call('POST', '/credentials/bot/tokens', { token })).status, 201);
 
-  await expect(await call('PUT', '/credentials/bot', { token, body: { password: 'pw', roles: ['SERVICE'] } }), withPassword);
+  await expect(await call('PUT', '/credentials/bot', { token, body: { password: 'pw-password1', roles: ['SERVICE'] } }), withPassword);
   await expect(await call('PUT', '/credentials/bot', { token, body: { roles: ['USER'] } }), required);
-  assert.equal((await call('PUT', '/credentials/bot', { token, body: { password: 'pw', roles: ['USER'] } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'bot:pw' })).status, 200);
+  assert.equal((await call('PUT', '/credentials/bot', { token, body: { password: 'pw-password1', roles: ['USER'] } })).status, 204);
+  assert.equal((await call('POST', '/auth', { basic: 'bot:pw-password1' })).status, 200);
   assert.equal((await call('PUT', '/credentials/bot', { token, body: { roles: ['SERVICE'] } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'bot:pw' })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'bot:pw-password1' })).status, 401);
 
-  await expect(await call('PATCH', '/credentials/bot', { token, body: { password: 'pw' } }), withPassword);
+  await expect(await call('PATCH', '/credentials/bot', { token, body: { password: 'pw-password1' } }), withPassword);
   await expect(await call('PATCH', '/credentials/bot', { token, body: { roles: ['USER'] } }), required);
-  await expect(await call('PATCH', '/credentials/human', { token, body: { password: 'pw', roles: ['SERVICE'] } }), withPassword);
-  assert.equal((await call('PATCH', '/credentials/bot', { token, body: { roles: ['USER'], password: 'new' } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'bot:new' })).status, 200);
+  await expect(await call('PATCH', '/credentials/human', { token, body: { password: 'pw-password1', roles: ['SERVICE'] } }), withPassword);
+  assert.equal((await call('PATCH', '/credentials/bot', { token, body: { roles: ['USER'], password: 'new-password1' } })).status, 204);
+  assert.equal((await call('POST', '/auth', { basic: 'bot:new-password1' })).status, 200);
   assert.equal((await call('PATCH', '/credentials/bot', { token, body: { roles: ['ADMIN'] } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'bot:new' })).status, 200);
+  assert.equal((await call('POST', '/auth', { basic: 'bot:new-password1' })).status, 200);
 
   assert.equal((await call('PATCH', '/credentials/human', { token, body: { roles: ['SERVICE'] } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'human:pw' })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'human:pw-password1' })).status, 401);
   await expect(await call('PATCH', '/credentials/human', { token, body: { roles: ['USER'] } }), required);
   assert.equal((await call('PATCH', '/credentials/human', { token, body: {} })).status, 204);
 
   await expect(await call('PATCH', '/credentials/nobody', { token, body: {} }), required);
-  assert.equal((await call('PATCH', '/credentials/nobody', { token, body: { password: 'pw' } })).status, 204);
+  assert.equal((await call('PATCH', '/credentials/nobody', { token, body: { password: 'pw-password1' } })).status, 204);
   assert.equal((await call('GET', '/credentials/nobody', { token })).status, 404);
 });
 

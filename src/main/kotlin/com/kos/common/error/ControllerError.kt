@@ -14,6 +14,7 @@ data class UserAlreadyExists(val userName: String) : ControllerError
 data class NotAServiceAccount(val user: String) : ControllerError
 data object ServiceAccountWithPassword : ControllerError
 data object PasswordRequired : ControllerError
+data object InvalidPassword : ControllerError
 data class EntityInUse(val views: Int) : ControllerError
 data class SubscriptionNotFailed(val name: String) : ControllerError
 data class SubscriptionEventMismatch(val name: String) : ControllerError
@@ -154,6 +155,13 @@ fun ControllerError.toProblem(): Problem =
             )
 
         is PasswordRequired -> Problem(HttpStatusCode.BadRequest, "PASSWORD_REQUIRED", "Password required")
+        is InvalidPassword ->
+            Problem(
+                HttpStatusCode.BadRequest,
+                "INVALID_PASSWORD",
+                "Password must have 8 characters with a number and a lowercase letter, or 15 of any kind, and at most 72 bytes"
+            )
+
         is EntityInUse ->
             Problem(
                 HttpStatusCode.Conflict,

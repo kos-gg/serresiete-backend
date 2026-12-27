@@ -94,7 +94,7 @@ class CredentialsControllerTest {
                 "owner",
                 setOf(Activities.patchCredentials),
                 user,
-                PatchCredentialRequest("new-password", null)
+                PatchCredentialRequest("new-password1", null)
             )
                 .onLeft { fail(it.toString()) }
         }
@@ -145,7 +145,7 @@ class CredentialsControllerTest {
                     "owner",
                     setOf(Activities.editCredentials),
                     "owner",
-                    EditCredentialRequest("password", setOf())
+                    EditCredentialRequest("password1", setOf())
                 ).isRight()
             )
         }

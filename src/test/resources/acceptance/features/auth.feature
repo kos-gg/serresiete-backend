@@ -33,11 +33,11 @@ Feature: Authentication
   Scenario: Changing a password closes the user's sessions
     Given "sanxei" is registered with password "test-password" and role "user"
     And they login with username "sanxei" and password "test-password"
-    When an admin changes the password of "sanxei" to "new-password"
+    When an admin changes the password of "sanxei" to "new-password1"
     Then the response status is 204
     When they refresh their access token
     Then the response status is 401
-    When they login with username "sanxei" and password "new-password"
+    When they login with username "sanxei" and password "new-password1"
     Then the response status is 200
 
   Scenario: Deleting a user closes their sessions

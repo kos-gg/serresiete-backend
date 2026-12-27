@@ -6,6 +6,7 @@ import arrow.core.raise.either
 import arrow.core.raise.ensure
 import com.kos.auth.AuthService
 import com.kos.common.error.ControllerError
+import com.kos.common.error.InvalidPassword
 import com.kos.common.error.PasswordRequired
 import com.kos.common.error.ServiceAccountWithPassword
 import com.kos.common.error.UserAlreadyExists
@@ -70,7 +71,7 @@ class CredentialsService(
                     PasswordRequired
                 }
                 if (request.password != null) {
-                    credentialsRepository.editCredentials(userName, hash(request.password))
+                    credentialsRepository.editCredentials(userName, validHash(request.password))
                     authService.logout(userName)
                 }
             }
@@ -83,8 +84,11 @@ class CredentialsService(
             null
         } else {
             ensure(password != null) { PasswordRequired }
-            hash(password)
+            validHash(password)
         }
 
-    private fun hash(password: String): String = BCrypt.hashpw(password, BCrypt.gensalt(12))
+    private fun Raise<ControllerError>.validHash(password: String): String {
+        ensure(isValidPassword(password)) { InvalidPassword }
+        return BCrypt.hashpw(password, BCrypt.gensalt(12))
+    }
 }

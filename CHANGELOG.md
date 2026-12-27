@@ -1,5 +1,13 @@
 # Changelog
 
+## [10.10.0] - 27-12-2026
+
+### Changed
+
+- **Password rules**: new passwords need 8 characters with a number and a lowercase letter, or 15 of any kind, and at
+  most 72 bytes. `POST`, `PUT` and `PATCH /api/credentials` answer `400` `INVALID_PASSWORD` otherwise. Current passwords
+  keep working.
+
 ## [10.9.1] - 27-12-2026
 
 ### Fixed
