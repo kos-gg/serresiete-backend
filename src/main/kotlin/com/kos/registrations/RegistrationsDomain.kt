@@ -37,12 +37,3 @@ data class RegistrationResponse(
 )
 
 fun Registration.toResponse(): RegistrationResponse = RegistrationResponse(id, email, requestedAt, link?.expiresAt)
-
-@Serializable
-data class RegistrationApprovalResponse(
-    val id: String,
-    val email: String,
-    val token: String,
-    @Serializable(with = OffsetDateTimeSerializer::class)
-    val expiresAt: OffsetDateTime
-)

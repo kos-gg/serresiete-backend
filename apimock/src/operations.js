@@ -33,8 +33,11 @@ const EVENT_CLASSES = {
   operationFailed: 'OperationFailedEvent',
   viewSyncCompleted: 'ViewSyncCompletedEvent',
   entitySyncCompleted: 'EntitySyncCompletedEvent',
+  registrationApproved: 'RegistrationApprovedEvent',
+  registrationLinkSent: 'RegistrationLinkSentEvent',
 };
-const COMPLETION_EVENTS = ['viewSyncCompleted', 'viewDeleted', 'viewOwnerJoined', 'viewOwnerLeft', 'entitySyncCompleted'];
+const COMPLETION_EVENTS = ['viewSyncCompleted', 'viewDeleted', 'viewOwnerJoined', 'viewOwnerLeft', 'entitySyncCompleted',
+  'registrationLinkSent'];
 
 const enumName = (eventType) => eventType.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase();
 

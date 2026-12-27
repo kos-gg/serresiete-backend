@@ -9,9 +9,12 @@
   the service account needs a new one after deploying. It answers `202` whether or not that email was already there,
   and `503` `TOO_MANY_REGISTRATIONS` once there are 100. `REGISTRATIONS_PER_MINUTE` limits it per IP, 5 by default.
 - **Reviewing the requested accounts**: `GET /api/registrations` lists them, and `POST /api/registrations/approvals` and
-  `/rejections` approve or delete the ones in `ids`, one or several. Approving returns a `token` for each, valid for a
-  week and shown only that once; approving again replaces it. Granted to `admin` with the new `get registrations` and
-  `manage registrations` activities.
+  `/rejections` approve or delete the ones in `ids`, one or several. Approving answers `202` with an
+  operation for each and emails its link, valid for a week; approving again sends a new one that replaces it. Granted to
+  `admin` with the new `get registrations` and `manage registrations` activities.
+- **Emails**: the links are sent from a Gmail account by the new `registrations` subscription, which needs `GMAIL_USER`
+  and `GMAIL_APP_PASSWORD`. Without them the subscription fails and sends the links once they are set.
+  `REGISTRATION_URL` is the page the link opens, `https://alcaland-ranks.vercel.app/registro` by default.
 - **Creating the account**: `POST /api/registrations/completion` takes the link's `token`, a `userName` and a `password`
   and creates an account with the `user` role and the requested email. The link works once, but still does after a taken
   user name or a rejected password. It answers `404` `REGISTRATION_LINK_NOT_VALID` otherwise. It needs the new

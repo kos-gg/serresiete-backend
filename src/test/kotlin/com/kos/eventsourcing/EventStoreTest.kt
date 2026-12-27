@@ -101,6 +101,17 @@ abstract class EventStoreTest {
     }
 
     @Test
+    fun `the events of a registration are read as they were saved`() {
+        runBlocking {
+            val events = listOf(RegistrationApprovedEvent("1"), RegistrationLinkSentEvent("1"))
+                .map { Event("/registrations/1", "op", it, "admin") }
+            events.forEach { store.save(it) }
+
+            assertEquals(events, store.getEvents(null).map { it.event }.toList())
+        }
+    }
+
+    @Test
     fun `given a store with events i can retrieve events by operation id`() {
         runBlocking {
             val payload = ViewToBeCreatedEvent(

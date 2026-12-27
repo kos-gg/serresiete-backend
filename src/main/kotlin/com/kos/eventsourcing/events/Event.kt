@@ -56,6 +56,12 @@ enum class EventType {
     },
     ENTITY_SYNC_COMPLETED {
         override fun toString(): String = "entitySyncCompleted"
+    },
+    REGISTRATION_APPROVED {
+        override fun toString(): String = "registrationApproved"
+    },
+    REGISTRATION_LINK_SENT {
+        override fun toString(): String = "registrationLinkSent"
     };
 
     companion object {
@@ -77,6 +83,8 @@ enum class EventType {
                 "operationFailed" -> OPERATION_FAILED
                 "viewSyncCompleted" -> VIEW_SYNC_COMPLETED
                 "entitySyncCompleted" -> ENTITY_SYNC_COMPLETED
+                "registrationApproved" -> REGISTRATION_APPROVED
+                "registrationLinkSent" -> REGISTRATION_LINK_SENT
                 else -> throw IllegalArgumentException("error parsing EventType: $string")
             }
         }
@@ -314,6 +322,20 @@ data class EntitySyncCompletedEvent(
     val game: Game
 ) : EventData {
     override val eventType: EventType = EventType.ENTITY_SYNC_COMPLETED
+}
+
+@Serializable
+data class RegistrationApprovedEvent(
+    val registrationId: String
+) : EventData {
+    override val eventType: EventType = EventType.REGISTRATION_APPROVED
+}
+
+@Serializable
+data class RegistrationLinkSentEvent(
+    val registrationId: String
+) : EventData {
+    override val eventType: EventType = EventType.REGISTRATION_LINK_SENT
 }
 
 // aggregateRoot is what the event is about, e.g. /views/{id} or /entity/{id}.

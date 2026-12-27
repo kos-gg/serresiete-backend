@@ -2,6 +2,8 @@ package com.kos.registrations
 
 import arrow.core.Either
 import com.kos.common.error.TooManyRegistrations
+import com.kos.eventsourcing.events.EventType
+import com.kos.eventsourcing.events.Operation
 import com.kos.plugins.accessToken
 import com.kos.plugins.routeTest
 import io.ktor.client.request.*
@@ -83,15 +85,12 @@ class RegistrationsRoutesTest {
     fun `several registrations can be approved at once`() = withRegistrationsRoutes {
         coEvery {
             registrationsController.approve("admin", activities, RegistrationsReviewRequest(setOf("1", "2")))
-        } returns Either.Right(listOf(RegistrationApprovalResponse("1", "sanxei@kos.gg", "token", expiresAt)))
+        } returns Either.Right(listOf(Operation("op", EventType.REGISTRATION_APPROVED)))
 
         val response = review("approvals")
 
-        assertEquals(HttpStatusCode.OK, response.status)
-        assertEquals(
-            """[{"id":"1","email":"sanxei@kos.gg","token":"token","expiresAt":"2027-01-03T10:00Z"}]""",
-            response.bodyAsText()
-        )
+        assertEquals(HttpStatusCode.Accepted, response.status)
+        assertEquals("""[{"id":"op","type":"REGISTRATION_APPROVED"}]""", response.bodyAsText())
     }
 
     @Test

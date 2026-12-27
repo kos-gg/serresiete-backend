@@ -61,7 +61,7 @@ fun Route.registrationsRouting(registrationsController: RegistrationsController)
                 ).fold({
                     call.respondWithHandledError(it)
                 }, {
-                    call.respond(HttpStatusCode.OK, it)
+                    call.respond(HttpStatusCode.Accepted, it)
                 })
             }
             post("/rejections") {

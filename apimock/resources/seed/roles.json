@@ -142,6 +142,7 @@
     "sync-wow",
     "sync-wow-classic",
     "entities",
-    "sync-wow-forever"
+    "sync-wow-forever",
+    "registrations"
   ]
 }

@@ -3,17 +3,11 @@ package acceptance.steps
 import acceptance.ScenarioVariables
 import acceptance.SharedInfrastructure
 import com.kos.registrations.repository.RegistrationsDatabaseRepository
-import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
 import io.ktor.client.request.*
-import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
 
 class RegistrationsSteps(private val scenarioVariables: ScenarioVariables) {
@@ -51,10 +45,15 @@ class RegistrationsSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
-    @Given("they keep the link of the approved registration")
-    fun keepLink() {
-        val body = runBlocking { scenarioVariables.response.bodyAsText() }
-        linkToken = Json.parseToJsonElement(body).jsonArray.single().jsonObject["token"]!!.jsonPrimitive.content
+    @When("the registrations subscription processes pending events")
+    fun processPendingRegistrations() {
+        runBlocking { SharedInfrastructure.subscriptions.registrations.processPendingEvents() }
+    }
+
+    @Then("{string} receives an email with the link")
+    fun receivesTheLink(email: String) {
+        val received = SharedInfrastructure.subscriptions.emailSender.sent.last { it.to == email }
+        linkToken = received.body.substringAfter("https://alcaland.test/registro#token=").lines().first()
     }
 
     @When("they complete the registration as {string} with password {string}")

@@ -1202,10 +1202,13 @@ test('an admin lists, approves and rejects registrations, several at once', asyn
   assert.equal(a.linkExpiresAt, null);
 
   const approved = await call('POST', '/registrations/approvals', { token, body: { ids: [a.id, b.id, 'ghost'] } });
-  assert.equal(approved.status, 200);
-  assert.deepEqual(approved.body.map((r) => r.id), [a.id, b.id]);
-  assert.notEqual(approved.body[0].token, approved.body[1].token);
-  assert.equal((await list())[0].linkExpiresAt, approved.body[0].expiresAt);
+  assert.equal(approved.status, 202);
+  assert.deepEqual(approved.body.map((o) => o.type), ['REGISTRATION_APPROVED', 'REGISTRATION_APPROVED']);
+  for (const { id } of approved.body) assert.equal((await settle(token, id)).status, 'COMPLETED');
+  const { sentLinks } = store.app.locals.store;
+  assert.deepEqual([...sentLinks.keys()], ['a@kos.gg', 'b@kos.gg']);
+  assert.notEqual(sentLinks.get('a@kos.gg'), sentLinks.get('b@kos.gg'));
+  assert.ok((await list())[0].linkExpiresAt);
 
   assert.equal((await call('POST', '/registrations/rejections', { token, body: { ids: [b.id, c.id] } })).status, 204);
   assert.deepEqual((await list()).map((r) => r.id), [a.id]);
@@ -1220,9 +1223,11 @@ test('an approved registration is completed once with its link', async () => {
   const token = await login('weewee');
   await call('POST', '/registrations', { token: service, body: { email: 'new@kos.gg' } });
   const [{ id }] = (await call('GET', '/registrations', { token })).body;
-  const [link] = (await call('POST', '/registrations/approvals', { token, body: { ids: [id] } })).body;
+  const [operation] = (await call('POST', '/registrations/approvals', { token, body: { ids: [id] } })).body;
+  await settle(token, operation.id);
+  const linkToken = store.app.locals.store.sentLinks.get('new@kos.gg');
   const complete = (body = {}, as = service) => call('POST', '/registrations/completion', {
-    token: as, body: { token: link.token, userName: 'New', password: 'password1', ...body },
+    token: as, body: { token: linkToken, userName: 'New', password: 'password1', ...body },
   });
 
   problem(await complete({}, token), 403, 'FORBIDDEN');
@@ -1335,7 +1340,7 @@ test('roles and activities', async () => {
 test('subscriptions and static data', async () => {
   const token = await login('weewee');
   const subs = (await call('GET', '/subscriptions', { token })).body;
-  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-classic', 'entities', 'sync-wow-forever']);
+  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-classic', 'entities', 'sync-wow-forever', 'registrations']);
   assert.deepEqual(subs.views, {
     status: 'WAITING', version: 1258, time: subs.views.time, lastError: null, pendingEvents: 0, nextEvent: null,
   });
@@ -1349,6 +1354,7 @@ test('subscriptions show their pending events and, only when FAILED, the last er
   assert.deepEqual(Object.fromEntries(Object.entries(subs).map(([name, s]) => [name, s.status])), {
     views: 'WAITING', 'sync-lol': 'WAITING', 'sync-wow': 'FAILED', 'sync-wow-classic': 'WAITING', entities: 'WAITING',
     'sync-wow-forever': 'RUNNING',
+    registrations: 'WAITING',
   });
   const failed = subs['sync-wow'];
   assert.equal(failed.lastError, 'Read timed out');

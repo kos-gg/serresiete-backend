@@ -5,8 +5,11 @@ import com.kos.activities.Activities
 import com.kos.activities.Activity
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
+import com.kos.common.hashSingleUseToken
 import com.kos.credentials.CredentialsTestHelper.createCredentialsService
 import com.kos.credentials.repository.CredentialsInMemoryRepository
+import com.kos.emails.InMemoryEmailSender
+import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.registrations.repository.RegistrationsInMemoryRepository
 import kotlinx.coroutines.runBlocking
 import java.time.OffsetDateTime
@@ -16,7 +19,13 @@ import kotlin.test.assertEquals
 class RegistrationsControllerTest {
     private val repository = RegistrationsInMemoryRepository()
     private val controller = RegistrationsController(
-        RegistrationsService(repository, createCredentialsService(CredentialsInMemoryRepository()))
+        RegistrationsService(
+            repository,
+            createCredentialsService(CredentialsInMemoryRepository()),
+            EventStoreInMemory(),
+            InMemoryEmailSender(),
+            "https://alcaland.test/registro"
+        )
     )
     private val request = RegistrationRequest("sanxei@kos.gg")
 
@@ -51,7 +60,7 @@ class RegistrationsControllerTest {
 
             val listed = controller.getRegistrations("admin", setOf(Activities.getRegistrations)).getOrNull()
             assertEquals(listOf("1"), listed?.map { it.id })
-            assertEquals(listOf("1"), controller.approve("admin", manage, ids).getOrNull()?.map { it.id })
+            assertEquals(1, controller.approve("admin", manage, ids).getOrNull()?.size)
             assertEquals(Either.Right(Unit), controller.reject("admin", manage, ids))
             assertEquals(listOf(), repository.state())
         }
@@ -84,11 +93,10 @@ class RegistrationsControllerTest {
     @Test
     fun `a registration can be completed only with the required activity`() {
         runBlocking {
-            repository.withState(listOf(Registration("1", "sanxei@kos.gg", OffsetDateTime.now())))
-            val token = controller.approve(
-                "admin", setOf(Activities.manageRegistrations), RegistrationsReviewRequest(setOf("1"))
-            ).getOrNull()?.single()?.token.orEmpty()
-            val completion = RegistrationCompletionRequest(token, "sanxei", "password1")
+            val now = OffsetDateTime.now()
+            val link = RegistrationLink(hashSingleUseToken("token"), now.plusDays(1))
+            repository.withState(listOf(Registration("1", "sanxei@kos.gg", now, link)))
+            val completion = RegistrationCompletionRequest("token", "sanxei", "password1")
             val complete = setOf(Activities.completeRegistration)
 
             assertEquals(Either.Left(NotAuthorized), controller.complete(null, complete, completion))

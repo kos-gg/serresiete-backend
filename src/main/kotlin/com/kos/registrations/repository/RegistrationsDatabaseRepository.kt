@@ -55,19 +55,19 @@ class RegistrationsDatabaseRepository(private val db: Database) : RegistrationsR
                 .singleOrNull()
         }
 
-    override suspend fun setLinks(links: Map<String, RegistrationLink>): List<Registration> =
+    override suspend fun get(id: String): Registration? =
         ioTransaction(db) {
-            links.forEach { (registrationId, link) ->
-                Registrations.update({ Registrations.id eq registrationId }) {
-                    it[tokenHash] = link.tokenHash
-                    it[linkExpiresAt] = link.expiresAt
-                }
-            }
-            Registrations.selectAll()
-                .where { Registrations.id inList links.keys }
-                .orderBy(Registrations.requestedAt)
-                .map(::resultRowToRegistration)
+            Registrations.selectAll().where { Registrations.id eq id }.map(::resultRowToRegistration).singleOrNull()
         }
+
+    override suspend fun setLink(id: String, link: RegistrationLink) {
+        ioTransaction(db) {
+            Registrations.update({ Registrations.id eq id }) {
+                it[tokenHash] = link.tokenHash
+                it[linkExpiresAt] = link.expiresAt
+            }
+        }
+    }
 
     override suspend fun delete(ids: Set<String>) {
         ioTransaction(db) { Registrations.deleteWhere { id inList ids } }

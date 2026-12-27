@@ -10,6 +10,7 @@ interface RegistrationsRepository : WithState<List<Registration>, RegistrationsR
     suspend fun count(): Long
     suspend fun getAll(): List<Registration>
     suspend fun getByLink(tokenHash: String, now: OffsetDateTime): Registration?
-    suspend fun setLinks(links: Map<String, RegistrationLink>): List<Registration>
+    suspend fun get(id: String): Registration?
+    suspend fun setLink(id: String, link: RegistrationLink)
     suspend fun delete(ids: Set<String>)
 }

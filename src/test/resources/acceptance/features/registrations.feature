@@ -25,8 +25,9 @@ Feature: Registrations
     And they request a registration for "spam2@kos.gg"
     And "admin" has a valid token with activities "get registrations, manage registrations"
     When they approve the registrations of "sanxei@kos.gg, eric@kos.gg"
-    Then the response status is 200
-    And the approved registrations are "sanxei@kos.gg, eric@kos.gg"
+    Then the response status is 202
+    When the registrations subscription processes pending events
+    Then the approved registrations are "sanxei@kos.gg, eric@kos.gg"
     When they reject the registrations of "spam1@kos.gg, spam2@kos.gg"
     Then the response status is 204
     And the requested registrations are "sanxei@kos.gg, eric@kos.gg"
@@ -40,7 +41,8 @@ Feature: Registrations
     Given they request a registration for "sanxei@kos.gg"
     And "admin" has a valid token with activities "manage registrations"
     When they approve the registrations of "sanxei@kos.gg"
-    And they keep the link of the approved registration
+    And the registrations subscription processes pending events
+    Then "sanxei@kos.gg" receives an email with the link
     Given role "user" has activities "get any activities"
     And "service" has a valid token with activities "complete registration"
     When they complete the registration as "SanXei" with password "short"

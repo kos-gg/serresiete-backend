@@ -9,6 +9,7 @@ import com.kos.activities.Activity
 import com.kos.common.error.ControllerError
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
+import com.kos.eventsourcing.events.Operation
 
 class RegistrationsController(private val registrationsService: RegistrationsService) {
 
@@ -35,10 +36,10 @@ class RegistrationsController(private val registrationsService: RegistrationsSer
         client: String?,
         activities: Set<Activity>,
         request: RegistrationsReviewRequest
-    ): Either<ControllerError, List<RegistrationApprovalResponse>> = either {
+    ): Either<ControllerError, List<Operation>> = either {
         ensureNotNull(client) { NotAuthorized }
         ensure(Activities.manageRegistrations in activities) { NotEnoughPermissions(client) }
-        registrationsService.approve(request.ids)
+        registrationsService.approve(request.ids, client)
     }
 
     suspend fun reject(

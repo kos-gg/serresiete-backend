@@ -5,6 +5,7 @@ const A = require('../activities');
 const { requireAccessToken, ensure } = require('../auth');
 const { Problems } = require('../problems');
 const { receive, required } = require('../schema');
+const { startOperation, failIfRequested } = require('../operations');
 const { ensureValidUserName, ensureValidPassword } = require('./accounts');
 
 const MAX_REGISTRATIONS = 100;
@@ -22,6 +23,18 @@ const reviewRequest = { object: { ids: required({ array: 'string' }) } };
 module.exports = (store) => {
   const router = express.Router();
   const jwt = requireAccessToken(store);
+
+  // RegistrationsService.sendLink: no email is sent here, the link is written to the console.
+  const sendLink = (id) => {
+    const registration = store.registrations.get(id);
+    if (!registration) throw new Error(`Registration ${id} no longer exists`);
+    failIfRequested([registration.email]);
+    const token = crypto.randomBytes(32).toString('base64url');
+    registration.link = { tokenHash: hashToken(token), expiresAt: new Date(Date.now() + LINK_LIFETIME_MS) };
+    store.sentLinks.set(registration.email, token);
+    console.log(`Registration link of ${registration.email}: /registro#token=${token}`);
+    return ['registrationLinkSent', { registrationId: id }];
+  };
 
   router.post('/registrations', jwt, (req, res) => {
     const email = receive(req, registrationRequest).email.trim().toLowerCase();
@@ -60,12 +73,14 @@ module.exports = (store) => {
   router.post('/registrations/approvals', jwt, (req, res) => {
     const { ids } = receive(req, reviewRequest);
     ensure(req, A.manageRegistrations);
-    const expiresAt = new Date(Date.now() + LINK_LIFETIME_MS);
-    res.json([...store.registrations.values()].filter((r) => ids.includes(r.id)).map((registration) => {
-      const token = crypto.randomBytes(32).toString('base64url');
-      registration.link = { tokenHash: hashToken(token), expiresAt };
-      return { id: registration.id, email: registration.email, token, expiresAt };
-    }));
+    const approved = [...store.registrations.values()].filter((r) => ids.includes(r.id));
+    res.status(202).json(approved.map(({ id }) => startOperation(store, {
+      type: 'registrationApproved',
+      data: { registrationId: id },
+      aggregateRoot: `/registrations/${id}`,
+      owner: req.user.name,
+      apply: () => sendLink(id),
+    })));
   });
   router.post('/registrations/rejections', jwt, (req, res) => {
     const { ids } = receive(req, reviewRequest);

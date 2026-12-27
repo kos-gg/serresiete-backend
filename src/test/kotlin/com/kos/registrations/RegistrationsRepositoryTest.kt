@@ -54,23 +54,19 @@ abstract class RegistrationsRepositoryTest {
     }
 
     @Test
-    fun `links are set to the registrations that still exist, replacing the previous ones`() {
+    fun `a link is set only to its registration, replacing the previous one`() {
         runBlocking {
             val link = RegistrationLink("hash", registration.requestedAt.plusDays(7))
             val newLink = RegistrationLink("new-hash", registration.requestedAt.plusDays(8))
             val other = registration.copy(id = "2", email = "eric@kos.gg", link = RegistrationLink("other", link.expiresAt))
-            val repositoryWithState = repository.withState(listOf(registration, other))
+            val repositoryWithState = repository.withState(listOf(registration.copy(link = link), other))
 
-            assertEquals(
-                listOf(registration.copy(link = link)),
-                repositoryWithState.setLinks(mapOf("1" to link, "ghost" to newLink))
-            )
-            repositoryWithState.setLinks(mapOf("1" to newLink))
+            repositoryWithState.setLink("1", newLink)
+            repositoryWithState.setLink("ghost", link)
 
-            assertEquals(
-                setOf(registration.copy(link = newLink), other),
-                repositoryWithState.state().toSet()
-            )
+            assertEquals(registration.copy(link = newLink), repositoryWithState.get("1"))
+            assertEquals(other, repositoryWithState.get("2"))
+            assertNull(repositoryWithState.get("ghost"))
         }
     }
 

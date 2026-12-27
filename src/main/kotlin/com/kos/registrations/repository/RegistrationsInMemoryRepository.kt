@@ -19,9 +19,10 @@ class RegistrationsInMemoryRepository : RegistrationsRepository, InMemoryReposit
     override suspend fun getByLink(tokenHash: String, now: OffsetDateTime): Registration? =
         registrations.find { it.link?.tokenHash == tokenHash && it.link.expiresAt > now }
 
-    override suspend fun setLinks(links: Map<String, RegistrationLink>): List<Registration> {
-        registrations.replaceAll { registration -> links[registration.id]?.let { registration.copy(link = it) } ?: registration }
-        return registrations.filter { it.id in links }
+    override suspend fun get(id: String): Registration? = registrations.find { it.id == id }
+
+    override suspend fun setLink(id: String, link: RegistrationLink) {
+        registrations.replaceAll { if (it.id == id) it.copy(link = link) else it }
     }
 
     override suspend fun delete(ids: Set<String>) {

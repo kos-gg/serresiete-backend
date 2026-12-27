@@ -29,6 +29,8 @@ import com.kos.credentials.CredentialsService
 import com.kos.credentials.repository.CredentialsDatabaseRepository
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheDatabaseRepository
+import com.kos.emails.SmtpEmailSender
+import com.kos.emails.gmailSession
 import com.kos.entities.EntitiesController
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntityResolverProvider
@@ -54,6 +56,7 @@ import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
 import com.kos.eventsourcing.subscriptions.sync.EntitiesEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
+import com.kos.eventsourcing.subscriptions.sync.RegistrationsEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
 import com.kos.operations.OperationsController
 import com.kos.operations.OperationsService
@@ -124,6 +127,8 @@ fun Application.module() {
     val externalLookupsPerMinute = System.getenv("EXTERNAL_LOOKUPS_PER_MINUTE")?.toInt() ?: 30
     val syncTriggersPerMinute = System.getenv("SYNC_TRIGGERS_PER_MINUTE")?.toInt() ?: 20
     val viewDataPerMinute = System.getenv("VIEW_DATA_PER_MINUTE")?.toInt() ?: 120
+    val gmailUser = System.getenv("GMAIL_USER").orEmpty()
+    val gmailAppPassword = System.getenv("GMAIL_APP_PASSWORD").orEmpty()
     val registrationsPerMinute = System.getenv("REGISTRATIONS_PER_MINUTE")?.toInt() ?: 5
 
     val jwtConfig = JWTConfig(
@@ -268,7 +273,13 @@ fun Application.module() {
     val credentialsController = CredentialsController(credentialsService, authService)
 
     val registrationsRepository = RegistrationsDatabaseRepository(db)
-    val registrationsService = RegistrationsService(registrationsRepository, credentialsService)
+    val registrationsService = RegistrationsService(
+        registrationsRepository,
+        credentialsService,
+        eventStore,
+        SmtpEmailSender(gmailSession(gmailUser, gmailAppPassword), gmailUser),
+        System.getenv("REGISTRATION_URL") ?: "https://alcaland-ranks.vercel.app/registro"
+    )
     val registrationsController = RegistrationsController(registrationsService)
 
     val operationsService = OperationsService(eventStore)
@@ -317,7 +328,8 @@ fun Application.module() {
         eventSubscription("sync-wow-forever") {
             GameSyncEventProcessor(it, entitiesService, wowForeverEntitySynchronizer).process()
         },
-        eventSubscription("entities") { EntitiesEventProcessor(it, entitiesService).process() }
+        eventSubscription("entities") { EntitiesEventProcessor(it, entitiesService).process() },
+        eventSubscription("registrations") { RegistrationsEventProcessor(it, registrationsService).process() }
     )
 
     val taskRunnerProvider = TaskRunnerProvider(

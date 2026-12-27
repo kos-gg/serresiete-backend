@@ -47,6 +47,8 @@ import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
 import com.kos.eventsourcing.subscriptions.sync.EntitiesEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
+import com.kos.eventsourcing.subscriptions.sync.RegistrationsEventProcessor
+import com.kos.emails.InMemoryEmailSender
 import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
 import com.kos.plugins.*
 import com.kos.registrations.RegistrationsController
@@ -99,6 +101,8 @@ data class TestSubscriptions(
     val syncWowClassic: EventSubscription,
     val syncWowForever: EventSubscription,
     val entities: EventSubscription,
+    val registrations: EventSubscription,
+    val emailSender: InMemoryEmailSender,
 )
 
 fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscriptions {
@@ -287,8 +291,15 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val eventSubscriptionController = EventSubscriptionController(eventSubscriptionsService)
     val skippedEventsController = SkippedEventsController(eventStore)
 
-    val registrationsController =
-        RegistrationsController(RegistrationsService(RegistrationsDatabaseRepository(db), credentialsService))
+    val emailSender = InMemoryEmailSender()
+    val registrationsService = RegistrationsService(
+        RegistrationsDatabaseRepository(db),
+        credentialsService,
+        eventStore,
+        emailSender,
+        "https://alcaland.test/registro"
+    )
+    val registrationsController = RegistrationsController(registrationsService)
 
     val operationsService = com.kos.operations.OperationsService(eventStore)
     val operationsController = com.kos.operations.OperationsController(operationsService)
@@ -339,5 +350,9 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         entities = EventSubscription("entities", eventStore, subscriptionsRepository, testLease("entities")) {
             EntitiesEventProcessor(it, entitiesService).process()
         },
+        registrations = EventSubscription("registrations", eventStore, subscriptionsRepository, testLease("registrations")) {
+            RegistrationsEventProcessor(it, registrationsService).process()
+        },
+        emailSender = emailSender,
     )
 }
