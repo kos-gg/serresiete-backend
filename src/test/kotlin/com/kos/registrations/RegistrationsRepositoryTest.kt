@@ -41,6 +41,50 @@ abstract class RegistrationsRepositoryTest {
             assertEquals(listOf("1"), repositoryWithState.state().map { it.id })
         }
     }
+
+    @Test
+    fun `registrations are listed from the oldest to the newest`() {
+        runBlocking {
+            val older = registration.copy(id = "2", email = "eric@kos.gg", requestedAt = registration.requestedAt.minusDays(1))
+            val repositoryWithState = repository.withState(listOf(registration, older))
+
+            assertEquals(listOf("2", "1"), repositoryWithState.getAll().map { it.id })
+        }
+    }
+
+    @Test
+    fun `links are set to the registrations that still exist, replacing the previous ones`() {
+        runBlocking {
+            val link = RegistrationLink("hash", registration.requestedAt.plusDays(7))
+            val newLink = RegistrationLink("new-hash", registration.requestedAt.plusDays(8))
+            val other = registration.copy(id = "2", email = "eric@kos.gg", link = RegistrationLink("other", link.expiresAt))
+            val repositoryWithState = repository.withState(listOf(registration, other))
+
+            assertEquals(
+                listOf(registration.copy(link = link)),
+                repositoryWithState.setLinks(mapOf("1" to link, "ghost" to newLink))
+            )
+            repositoryWithState.setLinks(mapOf("1" to newLink))
+
+            assertEquals(
+                setOf(registration.copy(link = newLink), other),
+                repositoryWithState.state().toSet()
+            )
+        }
+    }
+
+    @Test
+    fun `several registrations can be deleted at once`() {
+        runBlocking {
+            val repositoryWithState = repository.withState(
+                listOf("1", "2", "3").map { registration.copy(id = it, email = "sanxei$it@kos.gg") }
+            )
+
+            repositoryWithState.delete(setOf("1", "3", "ghost"))
+
+            assertEquals(listOf("2"), repositoryWithState.state().map { it.id })
+        }
+    }
 }
 
 class RegistrationsInMemoryRepositoryTest : RegistrationsRepositoryTest() {

@@ -51,6 +51,8 @@ Only the last one created for each account works.
 
 Someone without an account requests one with `POST /registrations` (`{ "email": ... }`) and the service token. It
 answers `202` whether or not the email was already there, and `503 TOO_MANY_REGISTRATIONS` once there are 100.
+An admin lists them with `GET /registrations` and reviews one or several with `POST /registrations/approvals` and
+`POST /registrations/rejections` (`{ "ids": [...] }`). Approving returns the token of each link, only that once.
 
 Two fixed tokens skip the login: `mock-access-token` (as `weewee`) and `mock-service-token` (as `service`).
 

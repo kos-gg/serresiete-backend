@@ -8,6 +8,10 @@
   to review. It needs the new `request registration` activity, granted to `service`: activities travel in the token, so
   the service account needs a new one after deploying. It answers `202` whether or not that email was already there,
   and `503` `TOO_MANY_REGISTRATIONS` once there are 100. `REGISTRATIONS_PER_MINUTE` limits it per IP, 5 by default.
+- **Reviewing the requested accounts**: `GET /api/registrations` lists them, and `POST /api/registrations/approvals` and
+  `/rejections` approve or delete the ones in `ids`, one or several. Approving returns a `token` for each, valid for a
+  week and shown only that once; approving again replaces it. Granted to `admin` with the new `get registrations` and
+  `manage registrations` activities.
 
 ### Changed
 

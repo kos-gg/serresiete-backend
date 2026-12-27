@@ -2,10 +2,12 @@ package com.kos.registrations
 
 import arrow.core.Either
 import com.kos.activities.Activities
+import com.kos.activities.Activity
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
 import com.kos.registrations.repository.RegistrationsInMemoryRepository
 import kotlinx.coroutines.runBlocking
+import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -33,6 +35,45 @@ class RegistrationsControllerTest {
             )
             assertEquals(Either.Left(NotEnoughPermissions("service")), controller.request("service", setOf(), request))
             assertEquals(listOf(), repository.state())
+        }
+    }
+
+    @Test
+    fun `an admin can list, approve and reject registrations`() {
+        runBlocking {
+            repository.withState(listOf(Registration("1", "sanxei@kos.gg", OffsetDateTime.now())))
+            val ids = RegistrationsReviewRequest(setOf("1"))
+            val manage = setOf(Activities.manageRegistrations)
+
+            val listed = controller.getRegistrations("admin", setOf(Activities.getRegistrations)).getOrNull()
+            assertEquals(listOf("1"), listed?.map { it.id })
+            assertEquals(listOf("1"), controller.approve("admin", manage, ids).getOrNull()?.map { it.id })
+            assertEquals(Either.Right(Unit), controller.reject("admin", manage, ids))
+            assertEquals(listOf(), repository.state())
+        }
+    }
+
+    @Test
+    fun `registrations can't be listed, approved or rejected without authentication or the required activity`() {
+        runBlocking {
+            val registration = Registration("1", "sanxei@kos.gg", OffsetDateTime.now())
+            repository.withState(listOf(registration))
+            val ids = RegistrationsReviewRequest(setOf("1"))
+            suspend fun attempts(client: String?, activities: Set<Activity>) = listOf(
+                controller.getRegistrations(client, activities),
+                controller.approve(client, activities, ids),
+                controller.reject(client, activities, ids)
+            )
+
+            assertEquals(
+                List(3) { Either.Left(NotAuthorized) },
+                attempts(null, setOf(Activities.getRegistrations, Activities.manageRegistrations))
+            )
+            assertEquals(
+                List(3) { Either.Left(NotEnoughPermissions("service")) },
+                attempts("service", setOf(Activities.requestRegistration))
+            )
+            assertEquals(listOf(registration), repository.state())
         }
     }
 }

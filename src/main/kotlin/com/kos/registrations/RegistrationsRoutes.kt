@@ -28,5 +28,42 @@ fun Route.registrationsRouting(registrationsController: RegistrationsController)
                 }
             }
         }
+        authenticate("auth-jwt") {
+            get {
+                val userWithActivities = call.principal<UserWithActivities>()
+                registrationsController.getRegistrations(
+                    userWithActivities?.name,
+                    userWithActivities?.activities.orEmpty()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(HttpStatusCode.OK, it)
+                })
+            }
+            post("/approvals") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                registrationsController.approve(
+                    userWithActivities?.name,
+                    userWithActivities?.activities.orEmpty(),
+                    call.receive()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(HttpStatusCode.OK, it)
+                })
+            }
+            post("/rejections") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                registrationsController.reject(
+                    userWithActivities?.name,
+                    userWithActivities?.activities.orEmpty(),
+                    call.receive()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(HttpStatusCode.NoContent)
+                })
+            }
+        }
     }
 }

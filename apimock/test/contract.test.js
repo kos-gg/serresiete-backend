@@ -1192,6 +1192,29 @@ test('a registration is requested with an email and the service token', async ()
   problem(await request('eric@kos.gg'), 503, 'TOO_MANY_REGISTRATIONS');
 });
 
+test('an admin lists, approves and rejects registrations, several at once', async () => {
+  const service = await login('service');
+  const token = await login('weewee');
+  for (const email of ['a@kos.gg', 'b@kos.gg', 'c@kos.gg']) await call('POST', '/registrations', { token: service, body: { email } });
+  const list = async () => (await call('GET', '/registrations', { token })).body;
+  const [a, b, c] = await list();
+  assert.deepEqual([a.email, b.email, c.email], ['a@kos.gg', 'b@kos.gg', 'c@kos.gg']);
+  assert.equal(a.linkExpiresAt, null);
+
+  const approved = await call('POST', '/registrations/approvals', { token, body: { ids: [a.id, b.id, 'ghost'] } });
+  assert.equal(approved.status, 200);
+  assert.deepEqual(approved.body.map((r) => r.id), [a.id, b.id]);
+  assert.notEqual(approved.body[0].token, approved.body[1].token);
+  assert.equal((await list())[0].linkExpiresAt, approved.body[0].expiresAt);
+
+  assert.equal((await call('POST', '/registrations/rejections', { token, body: { ids: [b.id, c.id] } })).status, 204);
+  assert.deepEqual((await list()).map((r) => r.id), [a.id]);
+
+  problem(await call('GET', '/registrations', { token: service }), 403, 'FORBIDDEN');
+  problem(await call('POST', '/registrations/approvals', { token: service, body: { ids: [a.id] } }), 403, 'FORBIDDEN');
+  problem(await call('POST', '/registrations/rejections', { token: service, body: { ids: [a.id] } }), 403, 'FORBIDDEN');
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } })).status, 201);

@@ -21,4 +21,33 @@ class RegistrationsController(private val registrationsService: RegistrationsSer
         ensure(Activities.requestRegistration in activities) { NotEnoughPermissions(client) }
         registrationsService.request(request).bind()
     }
+
+    suspend fun getRegistrations(
+        client: String?,
+        activities: Set<Activity>
+    ): Either<ControllerError, List<RegistrationResponse>> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.getRegistrations in activities) { NotEnoughPermissions(client) }
+        registrationsService.getRegistrations()
+    }
+
+    suspend fun approve(
+        client: String?,
+        activities: Set<Activity>,
+        request: RegistrationsReviewRequest
+    ): Either<ControllerError, List<RegistrationApprovalResponse>> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.manageRegistrations in activities) { NotEnoughPermissions(client) }
+        registrationsService.approve(request.ids)
+    }
+
+    suspend fun reject(
+        client: String?,
+        activities: Set<Activity>,
+        request: RegistrationsReviewRequest
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.manageRegistrations in activities) { NotEnoughPermissions(client) }
+        registrationsService.reject(request.ids)
+    }
 }

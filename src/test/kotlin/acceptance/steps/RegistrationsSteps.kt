@@ -26,6 +26,29 @@ class RegistrationsSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
+    @When("they approve the registrations of {string}")
+    fun approveRegistrations(emails: String) = review("approvals", emails)
+
+    @When("they reject the registrations of {string}")
+    fun rejectRegistrations(emails: String) = review("rejections", emails)
+
+    private fun review(action: String, emails: String) {
+        scenarioVariables.response = runBlocking {
+            val ids = registrationsRepository.state().filter { it.email in emails.split(", ") }.map { it.id }
+            client.post("/api/registrations/$action") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+                contentType(ContentType.Application.Json)
+                setBody("""{"ids": [${ids.joinToString { "\"$it\"" }}]}""")
+            }
+        }
+    }
+
+    @Then("the approved registrations are {string}")
+    fun approvedRegistrationsAre(emails: String) {
+        val approved = runBlocking { registrationsRepository.state() }.filter { it.link != null }
+        assertEquals(emails.split(", ").toSet(), approved.map { it.email }.toSet())
+    }
+
     @Then("the requested registrations are {string}")
     fun requestedRegistrationsAre(emails: String) {
         assertEquals(emails.split(", "), runBlocking { registrationsRepository.state() }.map { it.email })
