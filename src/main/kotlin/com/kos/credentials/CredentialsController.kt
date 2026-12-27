@@ -1,6 +1,9 @@
 package com.kos.credentials
 
 import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
 import com.kos.activities.Activities
 import com.kos.activities.Activity
 import com.kos.auth.AuthService
@@ -12,14 +15,10 @@ class CredentialsController(val credentialsService: CredentialsService, val auth
         client: String?,
         activities: Set<Activity>,
         request: CreateCredentialRequest,
-    ): Either<ControllerError, Unit> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (activities.contains(Activities.createCredentials)) credentialsService.createCredentials(request)
-                else Either.Left(NotEnoughPermissions(client))
-            }
-        }
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.createCredentials in activities) { NotEnoughPermissions(client) }
+        credentialsService.createCredentials(request).bind()
     }
 
     suspend fun editCredential(
@@ -27,15 +26,10 @@ class CredentialsController(val credentialsService: CredentialsService, val auth
         activities: Set<Activity>,
         userName: String,
         request: EditCredentialRequest
-    ): Either<ControllerError, Unit> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (activities.contains(Activities.editCredentials)) {
-                    credentialsService.editCredential(userName, request)
-                } else Either.Left(NotEnoughPermissions(client))
-            }
-        }
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.editCredentials in activities) { NotEnoughPermissions(client) }
+        credentialsService.editCredential(userName, request).bind()
     }
 
     suspend fun patchCredential(
@@ -43,83 +37,54 @@ class CredentialsController(val credentialsService: CredentialsService, val auth
         activities: Set<Activity>,
         username: String,
         credentials: PatchCredentialRequest
-    ): Either<ControllerError, Unit> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (activities.contains(Activities.patchCredentials)) {
-                    credentialsService.patchCredential(username, credentials)
-                } else Either.Left(NotEnoughPermissions(client))
-            }
-        }
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.patchCredentials in activities) { NotEnoughPermissions(client) }
+        credentialsService.patchCredential(username, credentials).bind()
     }
 
     suspend fun deleteCredential(
         client: String?,
         activities: Set<Activity>,
         userToDelete: String
-    ): Either<ControllerError, Unit> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (!activities.contains(Activities.deleteCredentials)) Either.Left(NotEnoughPermissions(client))
-                else if (client == userToDelete) Either.Left(CantDeleteYourself(client, userToDelete))
-                else Either.Right(credentialsService.deleteCredentials(userToDelete))
-            }
-        }
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.deleteCredentials in activities) { NotEnoughPermissions(client) }
+        ensure(client != userToDelete) { CantDeleteYourself(client, userToDelete) }
+        credentialsService.deleteCredentials(userToDelete)
     }
 
     suspend fun getCredentials(
         client: String?,
         activities: Set<Activity>
-    ): Either<ControllerError, List<CredentialsWithRoles>> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (activities.contains(Activities.getAnyCredentials)) {
-                    Either.Right(credentialsService.getCredentials())
-                } else Either.Left(NotEnoughPermissions(client))
-            }
-        }
+    ): Either<ControllerError, List<CredentialsWithRoles>> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.getAnyCredentials in activities) { NotEnoughPermissions(client) }
+        credentialsService.getCredentials()
     }
 
     suspend fun getCredential(
         client: String?,
         activities: Set<Activity>,
         user: String
-    ): Either<ControllerError, CredentialsWithRoles> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (activities.contains(Activities.getAnyCredentialsRoles) || (client == user && activities.contains(
-                        Activities.getOwnCredentialsRoles
-                    ))
-                ) {
-                    when (val credential = credentialsService.getCredential(user)) {
-                        null -> Either.Left(NotFound(user))
-                        else -> Either.Right(credential)
-                    }
-                } else Either.Left(NotEnoughPermissions(client))
-            }
-        }
+    ): Either<ControllerError, CredentialsWithRoles> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(
+            Activities.getAnyCredentialsRoles in activities ||
+                    (client == user && Activities.getOwnCredentialsRoles in activities)
+        ) { NotEnoughPermissions(client) }
+        ensureNotNull(credentialsService.getCredential(user)) { NotFound(user) }
     }
 
     suspend fun createCredentialToken(
         client: String?,
         activities: Set<Activity>,
         user: String
-    ): Either<ControllerError, CredentialToken> {
-        return when (client) {
-            null -> Either.Left(NotAuthorized)
-            else -> {
-                if (!activities.contains(Activities.createCredentialTokens)) Either.Left(NotEnoughPermissions(client))
-                else when (val credential = credentialsService.getCredential(user)) {
-                    null -> Either.Left(NotFound(user))
-                    else -> if (credential.roles.contains(Role.SERVICE)) {
-                        Either.Right(CredentialToken(authService.generateServiceToken(user)))
-                    } else Either.Left(NotAServiceAccount(user))
-                }
-            }
-        }
+    ): Either<ControllerError, CredentialToken> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.createCredentialTokens in activities) { NotEnoughPermissions(client) }
+        val credential = ensureNotNull(credentialsService.getCredential(user)) { NotFound(user) }
+        ensure(Role.SERVICE in credential.roles) { NotAServiceAccount(user) }
+        CredentialToken(authService.generateServiceToken(user))
     }
 }

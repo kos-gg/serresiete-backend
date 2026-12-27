@@ -3,6 +3,7 @@ package com.kos.credentials
 import arrow.core.Either
 import com.auth0.jwt.JWT
 import com.kos.activities.Activities
+import com.kos.activities.Activity
 import com.kos.auth.AuthService
 import com.kos.auth.TokenMode
 import com.kos.auth.repository.AuthInMemoryRepository
@@ -370,4 +371,48 @@ class CredentialsControllerTest {
             )
         }
     }
+
+    @Test
+    fun `nothing can be done without being authenticated`() {
+        runBlocking {
+            val controller = createController(serviceAccountState, serviceAccountRoles)
+
+            everyRequest(controller, null, allActivities).forEach { assertEquals(Either.Left(NotAuthorized), it) }
+        }
+    }
+
+    @Test
+    fun `nothing can be done without the activity it requires`() {
+        runBlocking {
+            val controller = createController(serviceAccountState, serviceAccountRoles)
+
+            everyRequest(controller, "owner", setOf()).forEach {
+                assertEquals(Either.Left(NotEnoughPermissions("owner")), it)
+            }
+        }
+    }
+
+    private val allActivities = setOf(
+        Activities.createCredentials,
+        Activities.editCredentials,
+        Activities.patchCredentials,
+        Activities.deleteCredentials,
+        Activities.getAnyCredentials,
+        Activities.getAnyCredentialsRoles,
+        Activities.createCredentialTokens
+    )
+
+    private suspend fun everyRequest(
+        controller: CredentialsController,
+        client: String?,
+        activities: Set<Activity>
+    ): List<Either<ControllerError, Any>> = listOf(
+        controller.createCredential(client, activities, CreateCredentialRequest("new", password, setOf(Role.USER))),
+        controller.editCredential(client, activities, user, EditCredentialRequest(password, setOf(Role.USER))),
+        controller.patchCredential(client, activities, user, PatchCredentialRequest(password)),
+        controller.deleteCredential(client, activities, user),
+        controller.getCredentials(client, activities),
+        controller.getCredential(client, activities, user),
+        controller.createCredentialToken(client, activities, "bot")
+    )
 }
