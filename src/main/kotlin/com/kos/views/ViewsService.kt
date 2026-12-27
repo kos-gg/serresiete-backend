@@ -6,6 +6,8 @@ import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.kos.common.WithLogger
 import com.kos.common.error.*
+import com.kos.common.hashSingleUseToken
+import com.kos.common.newSingleUseToken
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.domain.Data
 import com.kos.entities.EntitiesService
@@ -246,9 +248,9 @@ class ViewsService(
         ensure(!view.isGuild) { GuildViewNotInvitable }
         ensure(view.published) { NotPublished(viewId) }
 
-        val token = newInvitationToken()
+        val token = newSingleUseToken()
         val now = OffsetDateTime.now()
-        val invitation = ViewInvitation(viewId, hashInvitationToken(token), owner, now.plus(INVITATION_LIFETIME))
+        val invitation = ViewInvitation(viewId, hashSingleUseToken(token), owner, now.plus(INVITATION_LIFETIME))
         val stillOwner = viewsRepository.addInvitationIfOwner(invitation, now)
         ensure(stillOwner) { NotEnoughPermissions(owner) }
         ViewInvitationResponse(token, invitation.expiresAt)
@@ -256,7 +258,7 @@ class ViewsService(
 
     suspend fun acceptInvitation(guest: String, viewId: String, token: String): Either<ControllerError, Operation> =
         either {
-            val tokenHash = hashInvitationToken(token)
+            val tokenHash = hashSingleUseToken(token)
             val now = OffsetDateTime.now()
             ensure(viewsRepository.hasInvitation(viewId, tokenHash, now)) { InvitationNotValid }
             val view = ensureNotNull(viewsRepository.get(viewId)) { InvitationNotValid }
