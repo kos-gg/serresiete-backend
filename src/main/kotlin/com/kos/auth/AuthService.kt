@@ -1,11 +1,16 @@
 package com.kos.auth
 
+import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensure
 import com.auth0.jwt.JWT
 import com.auth0.jwt.JWTCreator
 import com.auth0.jwt.algorithms.Algorithm
 import com.kos.activities.Activity
 import com.kos.auth.repository.AuthRepository
 import com.kos.common.JWTConfig
+import com.kos.common.error.ControllerError
+import com.kos.common.error.NotAuthorized
 import com.kos.roles.RolesService
 import java.time.OffsetDateTime
 
@@ -15,10 +20,11 @@ class AuthService(
     private val jwtConfig: JWTConfig
 ) {
 
-    suspend fun login(userName: String): LoginResponse {
+    suspend fun login(userName: String): Either<ControllerError, LoginResponse> = either {
         val refreshToken = generateUserToken(userName, TokenMode.REFRESH)
-        authRepository.insertToken(userName, refreshToken, isAccess = false)
-        return LoginResponse(generateUserToken(userName, TokenMode.ACCESS), refreshToken)
+        val inserted = authRepository.insertToken(userName, refreshToken, isAccess = false)
+        ensure(inserted) { NotAuthorized }
+        LoginResponse(generateUserToken(userName, TokenMode.ACCESS), refreshToken)
     }
 
     suspend fun logout(user: String) = authRepository.deleteTokensFromUser(user)

@@ -6,6 +6,8 @@
 
 - **Pending views of a deleted user**: a view whose creation, or a join whose processing, was still pending when the
   user was deleted now ends as a failed operation instead of leaving the view to whoever takes that name later.
+- **Login of a user being deleted**: `POST /api/auth` answers `401` if the user is deleted while they log in, instead of
+  storing a refresh token that whoever holds it could use once the name is taken again.
 
 ## [10.9.0] - 26-12-2026
 

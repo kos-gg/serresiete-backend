@@ -13,7 +13,7 @@ class AuthController(
     suspend fun login(client: String?): Either<ControllerError, LoginResponse> {
         return when (client) {
             null -> Either.Left(NotAuthorized)
-            else -> Either.Right(authService.login(client))
+            else -> authService.login(client)
         }
     }
 
