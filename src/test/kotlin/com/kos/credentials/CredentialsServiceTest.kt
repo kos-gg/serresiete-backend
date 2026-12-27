@@ -19,10 +19,12 @@ import com.kos.eventsourcing.events.ViewOwnerToBeLeftEvent
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.roles.Role
 import com.kos.roles.repository.UserRolesInMemoryRepository
+import com.kos.roles.repository.UserRolesRepository
 import com.kos.views.ViewsTestHelper.basicSimpleWowView
 import com.kos.views.repository.ViewsInMemoryRepository
 import com.kos.views.repository.ViewsState
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.assertThrows
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -349,6 +351,28 @@ class CredentialsServiceTest {
 
             authRepository.insertToken(user, "refresh-token", isAccess = false)
             credentialsService.patchCredential(user, PatchCredentialRequest("newer"))
+            assertEquals(listOf(), authRepository.state())
+        }
+    }
+
+    @Test
+    fun `editing the password closes the user's sessions even if their roles can't be saved`() {
+        runBlocking {
+            val failingUserRolesRepository = object : UserRolesRepository by UserRolesInMemoryRepository() {
+                override suspend fun setUserRoles(userName: String, roles: Set<Role>) = error("roles not saved")
+            }
+            val authRepository = AuthInMemoryRepository()
+            authRepository.insertToken(user, "refresh-token", isAccess = false)
+            val credentialsService = createCredentialsService(
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState),
+                failingUserRolesRepository,
+                authRepository
+            )
+
+            assertThrows<IllegalStateException> {
+                credentialsService.editCredential(user, EditCredentialRequest("new", setOf(Role.USER)))
+            }
+
             assertEquals(listOf(), authRepository.state())
         }
     }

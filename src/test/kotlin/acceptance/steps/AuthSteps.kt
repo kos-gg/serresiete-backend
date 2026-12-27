@@ -22,6 +22,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.mindrot.jbcrypt.BCrypt
 import java.util.*
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 class AuthSteps(private val scenarioVariables: ScenarioVariables) {
@@ -144,6 +145,11 @@ class AuthSteps(private val scenarioVariables: ScenarioVariables) {
                 bearerAuth(JwtHelper.validJwt(jwtConfig, "admin", Activities.deleteCredentials))
             }
         }
+    }
+
+    @Then("{string} has no roles")
+    fun userHasNoRoles(username: String) {
+        assertEquals(listOf(), runBlocking { UserRolesDatabaseRepository(db).getUserRoles(username) })
     }
 
     @Given("{string} uses the service token just created")

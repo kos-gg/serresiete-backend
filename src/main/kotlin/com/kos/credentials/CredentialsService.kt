@@ -38,8 +38,8 @@ class CredentialsService(
     suspend fun editCredential(userName: String, request: EditCredentialRequest): Either<ControllerError, Unit> =
         either {
             credentialsRepository.editCredentials(userName, passwordToStore(request.roles, request.password))
-            rolesService.setUserRoles(userName, request.roles)
             if (request.password != null) authService.logout(userName)
+            rolesService.setUserRoles(userName, request.roles)
         }
 
     suspend fun getCredentials(): List<CredentialsWithRoles> =

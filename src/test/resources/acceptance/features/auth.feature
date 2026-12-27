@@ -48,16 +48,11 @@ Feature: Authentication
     When they refresh their access token
     Then the response status is 401
 
-  Scenario: A user registered with a deleted user's name doesn't inherit their role
+  Scenario: Deleting a user removes their roles
     Given "sanxei" is registered with password "test-password" and role "admin"
-    And role "admin" has activities "get any activities"
     When an admin deletes the user "sanxei"
     Then the response status is 204
-    Given "sanxei" is registered with password "test-password" and role "user"
-    When they login with username "sanxei" and password "test-password"
-    Then the response status is 200
-    When they request GET "/api/activities"
-    Then the response status is 403
+    And "sanxei" has no roles
 
   Scenario: Refresh token that was never issued is rejected
     Given "sanxei" is registered with password "test-password" and role "admin"
