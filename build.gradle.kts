@@ -132,6 +132,7 @@ dependencies {
     implementation("com.zaxxer:HikariCP:5.0.1")
     implementation("org.flywaydb:flyway-database-postgresql:10.20.1")
     implementation("org.mindrot:jbcrypt:0.4")
+    implementation("org.eclipse.angus:angus-mail:2.0.5")
     implementation("io.ktor:ktor-server-call-logging:$ktor_version")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("io.ktor:ktor-server-auth:$ktor_version")
@@ -150,4 +151,5 @@ dependencies {
     testImplementation("org.mockito.kotlin:mockito-kotlin:5.1.0")
     testImplementation("io.mockk:mockk:1.13.8")
     testImplementation("com.tngtech.archunit:archunit:1.3.0")
+    testImplementation("com.icegreen:greenmail:2.1.19")
 }
