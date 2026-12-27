@@ -22,8 +22,7 @@ class AuthService(
 
     suspend fun login(userName: String): Either<ControllerError, LoginResponse> = either {
         val refreshToken = generateUserToken(userName, TokenMode.REFRESH)
-        val inserted = authRepository.insertToken(userName, refreshToken, isAccess = false)
-        ensure(inserted) { NotAuthorized }
+        ensure(authRepository.insertToken(userName, refreshToken, isAccess = false)) { NotAuthorized }
         LoginResponse(generateUserToken(userName, TokenMode.ACCESS), refreshToken)
     }
 
