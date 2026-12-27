@@ -61,6 +61,7 @@ data object MissingSurname : ViewEntitiesError
 data object MissingMode : ViewEntitiesError
 data object AliasTooLong : ViewEntitiesError
 
+//TODO: this is growing too large
 fun ControllerError.toProblem(): Problem =
     when (this) {
         is NotFound -> Problem(HttpStatusCode.NotFound, "NOT_FOUND", "Resource not found", id)

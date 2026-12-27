@@ -30,7 +30,7 @@ Feature: Authentication
     When they refresh their access token
     Then the response status is 401
 
-  Scenario: The case of the user name doesn't matter to log in
+  Scenario: The case of the user name doesn't matter to login
     Given "sanxei" is registered with password "test-password" and role "admin"
     And role "admin" has activities "get any activities"
     When they login with username "SanXei" and password "test-password"

@@ -5,12 +5,7 @@ import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import com.kos.auth.AuthService
-import com.kos.common.error.ControllerError
-import com.kos.common.error.InvalidPassword
-import com.kos.common.error.InvalidUserName
-import com.kos.common.error.PasswordRequired
-import com.kos.common.error.ServiceAccountWithPassword
-import com.kos.common.error.UserAlreadyExists
+import com.kos.common.error.*
 import com.kos.credentials.repository.CredentialsRepository
 import com.kos.roles.Role
 import com.kos.roles.RolesService
