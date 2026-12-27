@@ -4,15 +4,15 @@ import com.kos.emails.Email
 
 fun registrationEmail(to: String, link: String): Email = Email(
     to = to,
-    subject = "Tu cuenta de Alcaland está lista para crearse",
+    subject = "Your Alcaland account is ready to be created",
     body = """
-        |Hola:
+        |Hi,
         |
-        |Hemos aprobado tu cuenta de Alcaland. Elige tu usuario y tu contraseña aquí:
+        |Your Alcaland account has been approved. Choose your username and password here:
         |
         |$link
         |
-        |El enlace caduca en 7 días y solo sirve una vez.
-        |Si no has pedido una cuenta, ignora este correo.
+        |The link expires in 7 days and can only be used once.
+        |If you didn't request an account, please ignore this email.
     """.trimMargin()
 )
