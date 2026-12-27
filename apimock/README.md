@@ -49,6 +49,9 @@ otherwise. An admin gets a service account's token, an access token that never e
 `POST /credentials/{user}/tokens` (`201 { "token": ... }`, `400 NOT_A_SERVICE_ACCOUNT` for other accounts).
 Only the last one created for each account works.
 
+Someone without an account requests one with `POST /registrations` (`{ "email": ... }`) and the service token. It
+answers `202` whether or not the email was already there, and `503 TOO_MANY_REGISTRATIONS` once there are 100.
+
 Two fixed tokens skip the login: `mock-access-token` (as `weewee`) and `mock-service-token` (as `service`).
 
 Each role's activities come from the backend's prod migrations (`resources/seed/roles.json`). After adding a

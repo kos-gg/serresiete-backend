@@ -49,6 +49,9 @@ import com.kos.eventsourcing.subscriptions.sync.EntitiesEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
 import com.kos.plugins.*
+import com.kos.registrations.RegistrationsController
+import com.kos.registrations.RegistrationsService
+import com.kos.registrations.repository.RegistrationsDatabaseRepository
 import com.kos.roles.RolesController
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesDatabaseRepository
@@ -284,6 +287,9 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val eventSubscriptionController = EventSubscriptionController(eventSubscriptionsService)
     val skippedEventsController = SkippedEventsController(eventStore)
 
+    val registrationsController =
+        RegistrationsController(RegistrationsService(RegistrationsDatabaseRepository(db)))
+
     val operationsService = com.kos.operations.OperationsService(eventStore)
     val operationsController = com.kos.operations.OperationsController(operationsService)
 
@@ -295,7 +301,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         loginsPerMinute = 10,
         externalLookupsPerMinute = 30,
         syncTriggersPerMinute = 20,
-        viewDataPerMinute = 120
+        viewDataPerMinute = 120,
+        registrationsPerMinute = 5
     )
     configureStatusPages()
     configureRouting(
@@ -309,7 +316,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         skippedEventsController,
         entitiesController,
         sourcesController,
-        operationsController
+        operationsController,
+        registrationsController
     )
 
     return TestSubscriptions(

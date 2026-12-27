@@ -36,6 +36,7 @@ class Store {
     this.staticTokens = new Map(Object.entries(seed.staticTokens));
     this.refreshTokens = new Map();
     this.serviceTokens = new Map();
+    this.registrations = new Map();
     this.entities = Object.fromEntries(GAME_NAMES.map((g) => [g, new Map()]));
     this.nextEntityId = 1;
     this.dataCache = new Map();

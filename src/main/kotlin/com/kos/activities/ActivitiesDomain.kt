@@ -51,5 +51,6 @@ object Activities {
     const val checkEntitiesExist = "check entities exist"
     const val getAnyEntities = "get any entities"
     const val deleteAnyEntity = "delete any entity"
+    const val requestRegistration = "request registration"
 }
 typealias Activity = String

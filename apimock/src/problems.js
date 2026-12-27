@@ -52,6 +52,8 @@ const Problems = {
   userAlreadyExists: p(409, 'USER_ALREADY_EXISTS', 'User already exists'),
   subscriptionNotFailed: p(409, 'SUBSCRIPTION_NOT_FAILED', 'Subscription is not failed'),
   subscriptionEventMismatch: p(409, 'SUBSCRIPTION_EVENT_MISMATCH', 'The subscription is not stopped at that event'),
+  invalidEmail: p(400, 'INVALID_EMAIL', 'Invalid email'),
+  tooManyRegistrations: p(503, 'TOO_MANY_REGISTRATIONS', 'No more registrations are accepted for now'),
   thirdPartyUnavailable: p(503, 'THIRD_PARTY_UNAVAILABLE', 'A third party service is unavailable'),
   // Exceptions mapped by StatusPages (e.g. a body that can't be deserialized).
   malformedBody: p(400, 'BAD_REQUEST', 'Bad Request'),

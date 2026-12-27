@@ -50,4 +50,5 @@ module.exports = {
   getSkippedEvents: 'get skipped events',
   getOperations: 'get operations',
   createCredentialTokens: 'create credential tokens',
+  requestRegistration: 'request registration',
 };

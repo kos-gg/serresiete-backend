@@ -47,6 +47,7 @@
     "logout",
     "manage event subscriptions",
     "patch credentials",
+    "request registration",
     "run task",
     "run view sync task",
     "search entity"
@@ -125,6 +126,7 @@
       "get view cached data",
       "get view data",
       "get wow static data",
+      "request registration",
       "search entity"
     ]
   },

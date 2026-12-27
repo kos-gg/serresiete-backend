@@ -28,6 +28,8 @@ for (const raw of sql.split(';')) {
     }
   } else if ((m = s.match(/^delete from roles_activities where activity\s*=\s*'([^']*)'$/i))) {
     for (const set of Object.values(roles)) set.delete(m[1]);
+  } else if ((m = s.match(/^delete from roles_activities where role\s*=\s*'([^']*)' and activity\s*=\s*'([^']*)'$/i))) {
+    roles[m[1]]?.delete(m[2]);
   } else if ((m = s.match(/^delete from activities where activity\s*=\s*'([^']*)'$/i))) {
     activities.delete(m[1]);
   } else if ((m = s.match(/^update roles_activities set activity\s*=\s*'([^']*)' where activity\s*=\s*'([^']*)'$/i))) {

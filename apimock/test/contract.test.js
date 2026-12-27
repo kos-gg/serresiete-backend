@@ -1173,6 +1173,25 @@ test('user names follow the rules of the backend and ignore their case', async (
   assert.equal((await call('GET', '/credentials/ERIC', { token })).body.userName, 'eric');
 });
 
+test('a registration is requested with an email and the service token', async () => {
+  const token = await login('service');
+  const request = (email, as = token) => call('POST', '/registrations', { token: as, body: { email } });
+  const { registrations } = store.app.locals.store;
+
+  assert.equal((await request(' SanXei@Kos.gg ')).status, 202);
+  assert.equal((await request('sanxei@kos.gg')).status, 202);
+  assert.deepEqual([...registrations.values()].map((r) => r.email), ['sanxei@kos.gg']);
+
+  for (const email of ['', 'sanxei', 'sanxei@kos', 'a@kos.gg,b@kos.gg', 'san xei@kos.gg']) {
+    problem(await request(email), 400, 'INVALID_EMAIL');
+  }
+  problem(await request('eric@kos.gg', await login('eric')), 403, 'FORBIDDEN');
+  assert.equal((await call('POST', '/registrations', { body: { email: 'eric@kos.gg' } })).status, 401);
+
+  for (let i = registrations.size; i < 100; i++) assert.equal((await request(`user${i}@kos.gg`)).status, 202);
+  problem(await request('eric@kos.gg'), 503, 'TOO_MANY_REGISTRATIONS');
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } })).status, 201);

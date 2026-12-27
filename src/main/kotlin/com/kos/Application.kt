@@ -58,6 +58,9 @@ import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
 import com.kos.operations.OperationsController
 import com.kos.operations.OperationsService
 import com.kos.plugins.*
+import com.kos.registrations.RegistrationsController
+import com.kos.registrations.RegistrationsService
+import com.kos.registrations.repository.RegistrationsDatabaseRepository
 import com.kos.roles.RolesController
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesDatabaseRepository
@@ -121,6 +124,7 @@ fun Application.module() {
     val externalLookupsPerMinute = System.getenv("EXTERNAL_LOOKUPS_PER_MINUTE")?.toInt() ?: 30
     val syncTriggersPerMinute = System.getenv("SYNC_TRIGGERS_PER_MINUTE")?.toInt() ?: 20
     val viewDataPerMinute = System.getenv("VIEW_DATA_PER_MINUTE")?.toInt() ?: 120
+    val registrationsPerMinute = System.getenv("REGISTRATIONS_PER_MINUTE")?.toInt() ?: 5
 
     val jwtConfig = JWTConfig(
         System.getenv("JWT_ISSUER"),
@@ -263,6 +267,10 @@ fun Application.module() {
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
     val credentialsController = CredentialsController(credentialsService, authService)
 
+    val registrationsRepository = RegistrationsDatabaseRepository(db)
+    val registrationsService = RegistrationsService(registrationsRepository)
+    val registrationsController = RegistrationsController(registrationsService)
+
     val operationsService = OperationsService(eventStore)
     val operationsController = OperationsController(operationsService)
 
@@ -386,7 +394,8 @@ fun Application.module() {
         loginsPerMinute,
         externalLookupsPerMinute,
         syncTriggersPerMinute,
-        viewDataPerMinute
+        viewDataPerMinute,
+        registrationsPerMinute
     )
     configureRouting(
         activitiesController,
@@ -399,7 +408,8 @@ fun Application.module() {
         skippedEventsController,
         entitiesController,
         sourcesController,
-        operationsController
+        operationsController,
+        registrationsController
     )
     configureSerialization()
     configureLogging()

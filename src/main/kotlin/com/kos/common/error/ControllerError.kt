@@ -16,6 +16,8 @@ data object ServiceAccountWithPassword : ControllerError
 data object PasswordRequired : ControllerError
 data object InvalidPassword : ControllerError
 data object InvalidUserName : ControllerError
+data object InvalidEmail : ControllerError
+data object TooManyRegistrations : ControllerError
 data class EntityInUse(val views: Int) : ControllerError
 data class SubscriptionNotFailed(val name: String) : ControllerError
 data class SubscriptionEventMismatch(val name: String) : ControllerError
@@ -168,6 +170,14 @@ fun ControllerError.toProblem(): Problem =
                 HttpStatusCode.BadRequest,
                 "INVALID_PASSWORD",
                 "Password must have 8 characters with a number and a lowercase letter, or 15 of any kind, and at most 72 bytes"
+            )
+
+        is InvalidEmail -> Problem(HttpStatusCode.BadRequest, "INVALID_EMAIL", "Invalid email")
+        is TooManyRegistrations ->
+            Problem(
+                HttpStatusCode.ServiceUnavailable,
+                "TOO_MANY_REGISTRATIONS",
+                "No more registrations are accepted for now"
             )
 
         is EntityInUse ->

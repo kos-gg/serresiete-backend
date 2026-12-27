@@ -2,6 +2,13 @@
 
 ## [10.10.0] - 27-12-2026
 
+### Added
+
+- **Requesting an account**: `POST /api/registrations` stores the `email` of someone who wants an account, for an admin
+  to review. It needs the new `request registration` activity, granted to `service`: activities travel in the token, so
+  the service account needs a new one after deploying. It answers `202` whether or not that email was already there,
+  and `503` `TOO_MANY_REGISTRATIONS` once there are 100. `REGISTRATIONS_PER_MINUTE` limits it per IP, 5 by default.
+
 ### Changed
 
 - **Password rules**: new passwords need 8 characters with a number and a lowercase letter, or 15 of any kind, and at
