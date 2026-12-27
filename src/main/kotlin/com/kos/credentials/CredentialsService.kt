@@ -48,7 +48,7 @@ class CredentialsService(
         }
 
     suspend fun deleteCredentials(user: String) {
-        rolesService.setUserRoles(user, setOf())
+        rolesService.deleteUserRoles(user)
         credentialsRepository.deleteCredentials(user)
         authService.logout(user)
         viewsService.leaveOwnViews(user)

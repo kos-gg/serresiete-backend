@@ -60,6 +60,18 @@ class RolesServiceTest {
         }
     }
 
+    @Test
+    fun `i can delete the roles of a user without touching those of the others`() {
+        runBlocking {
+            val service = createService(listOf(), mapOf())
+            service.setUserRoles("sanxei", setOf(Role.USER, Role.ADMIN))
+            service.setUserRoles("eric", setOf(Role.USER))
+            service.deleteUserRoles("sanxei")
+            assertEquals(listOf<Role>(), service.getUserRoles("sanxei"))
+            assertEquals(listOf(Role.USER), service.getUserRoles("eric"))
+        }
+    }
+
     private suspend fun createService(
         rolesState: List<Role>,
         rolesActivitiesState: Map<Role, Set<Activity>>

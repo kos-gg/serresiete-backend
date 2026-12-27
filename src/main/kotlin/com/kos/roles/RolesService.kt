@@ -20,4 +20,5 @@ class RolesService(
 
     suspend fun getUserRoles(userName: String): List<Role> = userRolesRepository.getUserRoles(userName)
     suspend fun setUserRoles(userName: String, roles: Set<Role>) = userRolesRepository.setUserRoles(userName, roles)
+    suspend fun deleteUserRoles(userName: String) = userRolesRepository.setUserRoles(userName, setOf())
 }
