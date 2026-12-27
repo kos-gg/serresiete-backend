@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.9.1] - 27-12-2026
+
+### Fixed
+
+- **Pending views of a deleted user**: a view whose creation, or a join whose processing, was still pending when the
+  user was deleted now ends as a failed operation instead of leaving the view to whoever takes that name later.
+
 ## [10.9.0] - 26-12-2026
 
 ### Changed

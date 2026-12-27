@@ -1142,6 +1142,15 @@ test('deleting a user deletes the views only they own and leaves the shared ones
   assert.deepEqual(views.get(shared.id).owners, ['weewee']);
 });
 
+test('a view still pending when its owner is deleted is not created', async () => {
+  const token = await login('weewee');
+  const eric = await login('eric');
+  const created = await call('POST', '/views', { token: eric, body: guildView() });
+  assert.equal((await call('DELETE', '/credentials/eric', { token })).status, 204);
+  assert.equal((await settle(eric, created.body.id)).status, 'FAILED');
+  assert.equal(store.app.locals.store.views.has(created.body.resourceId), false);
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw', roles: ['USER'] } })).status, 201);

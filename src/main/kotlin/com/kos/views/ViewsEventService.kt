@@ -1,6 +1,7 @@
 package com.kos.views
 
 import com.kos.common.WithLogger
+import com.kos.credentials.CredentialsService
 import com.kos.entities.EntitiesService
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.ResolvedEntities
@@ -13,7 +14,8 @@ import com.kos.views.repository.ViewsRepository
 class ViewsEventService(
     private val viewsRepository: ViewsRepository,
     private val entitiesService: EntitiesService,
-    private val groupsService: GroupsService
+    private val groupsService: GroupsService,
+    private val credentialsService: CredentialsService
 ) : WithLogger("ViewsEventService") {
 
     suspend fun createView(viewToBeCreatedEvent: ViewToBeCreatedEvent): ViewCreatedEvent {
@@ -30,6 +32,7 @@ class ViewsEventService(
         val entities = inserted.zip(resolved.entities.map { it.second }) +
                 resolved.existing
 
+        ensureUserExists(viewToBeCreatedEvent.owner)
         val view = viewsRepository.create(
             viewToBeCreatedEvent.id,
             viewToBeCreatedEvent.name,
@@ -121,6 +124,7 @@ class ViewsEventService(
 
     suspend fun joinView(event: ViewOwnerToBeJoinedEvent): ViewOwnerJoinedEvent {
         existingView(event.id)
+        ensureUserExists(event.owner)
         viewsRepository.addOwner(event.id, event.owner)
         return ViewOwnerJoinedEvent(event.id, event.owner, event.invitedBy)
     }
@@ -141,6 +145,10 @@ class ViewsEventService(
 
     private suspend fun existingView(id: String): SimpleView =
         viewsRepository.get(id) ?: throw ExpectedFailure("View $id no longer exists")
+
+    private suspend fun ensureUserExists(userName: String) {
+        credentialsService.getCredential(userName) ?: throw ExpectedFailure("User $userName no longer exists")
+    }
 
     suspend fun deleteView(event: ViewToBeDeletedEvent): ViewDeletedEvent {
         viewsRepository.delete(event.id)
