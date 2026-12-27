@@ -1,5 +1,6 @@
 package com.kos.auth
 
+import arrow.core.Either
 import com.auth0.jwt.JWT
 import com.kos.activities.Activities
 import com.kos.activities.Activity
@@ -7,7 +8,9 @@ import com.kos.auth.AuthTestHelper.basicAuthorization
 import com.kos.auth.AuthTestHelper.basicRefreshAuthorization
 import com.kos.auth.AuthTestHelper.user
 import com.kos.auth.repository.AuthInMemoryRepository
+import com.kos.auth.repository.AuthRepository
 import com.kos.common.JWTConfig
+import com.kos.common.error.NotAuthorized
 import com.kos.common.isDefined
 import com.kos.roles.Role
 import com.kos.roles.RolesService
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Nested
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -66,7 +70,7 @@ class AuthServiceTest {
                 val authInMemoryRepository = AuthInMemoryRepository()
                 val authService =
                     AuthService(authInMemoryRepository, rolesService, JWTConfig("issuer", "secret"))
-                val loginResponse = authService.login(user)
+                val loginResponse = assertNotNull(authService.login(user).getOrNull())
 
                 loginResponse.let {
                     val accessToken = it.accessToken
@@ -95,10 +99,25 @@ class AuthServiceTest {
                     JWTConfig("issuer", "secret")
                 )
 
-                val loginResponse = authService.login(user)
+                val loginResponse = assertNotNull(authService.login(user).getOrNull())
 
                 assertTrue(JWT.decode(loginResponse.accessToken).expiresAtAsInstant.isDefined())
                 assertTrue(loginResponse.refreshToken.isDefined())
+            }
+        }
+
+        @Test
+        fun `login fails if the user stopped existing meanwhile`() {
+            runBlocking {
+                val authRepository = object : AuthRepository by AuthInMemoryRepository() {
+                    override suspend fun insertToken(userName: String, token: String, isAccess: Boolean) = false
+                }
+                val rolesService = RolesService(
+                    RolesInMemoryRepository(), RolesActivitiesInMemoryRepository(), UserRolesInMemoryRepository()
+                )
+                val authService = AuthService(authRepository, rolesService, JWTConfig("issuer", "secret"))
+
+                assertEquals(Either.Left(NotAuthorized), authService.login(user))
             }
         }
 

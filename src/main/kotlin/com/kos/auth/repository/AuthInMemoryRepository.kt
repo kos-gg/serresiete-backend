@@ -14,9 +14,9 @@ class AuthInMemoryRepository : AuthRepository, InMemoryRepository {
         userName: String,
         token: String,
         isAccess: Boolean
-    ) {
+    ): Boolean {
         check(token !in authorizations.map { it.token }) { "Error inserting token $token" }
-        authorizations.add(
+        return authorizations.add(
             Authorization(
                 userName, token, OffsetDateTime.now(), OffsetDateTime.now().plusDays(
                     if (isAccess) daysBeforeAccessTokenExpires else daysBeforeRefreshTokenExpires

@@ -9,6 +9,10 @@ import com.kos.clients.domain.WowCharacterResponse
 import com.kos.clients.domain.WowGuildResponse
 import com.kos.clients.domain.WowMemberResponse
 import com.kos.clients.riot.RiotClient
+import com.kos.credentials.Credentials
+import com.kos.credentials.CredentialsTestHelper.createCredentialsService
+import com.kos.credentials.repository.CredentialsInMemoryRepository
+import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.datacache.BlizzardMockHelper
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntitiesTestHelper.basicLolEntity
@@ -78,6 +82,27 @@ class ViewsEventServiceTest {
                         ViewToBeCreatedEvent(id, name, published, listOf(), Game.LOL, owner, false, null)
                     )
                 )
+            }
+        }
+
+        @Test
+        fun `creating a view fails without creating it if its owner no longer exists`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val viewsEventService = createService(
+                    ViewsState(listOf(), listOf()),
+                    emptyEntitiesState,
+                    viewsRepository = viewsRepository,
+                    users = listOf()
+                )
+
+                assertFailsWith<ExpectedFailure> {
+                    viewsEventService.createView(
+                        ViewToBeCreatedEvent(id, name, published, listOf(), Game.LOL, owner, false, null)
+                    )
+                }
+
+                assertNull(viewsRepository.get(id))
             }
         }
 
@@ -670,6 +695,25 @@ class ViewsEventServiceTest {
         }
 
         @Test
+        fun `joining a view fails without changing its owners if the user no longer exists`() {
+            runBlocking {
+                val viewsRepository = ViewsInMemoryRepository()
+                val viewsEventService = createService(
+                    ViewsState(listOf(basicSimpleWowView), listOf()),
+                    emptyEntitiesState,
+                    viewsRepository = viewsRepository,
+                    users = listOf(owner)
+                )
+
+                assertFailsWith<ExpectedFailure> {
+                    viewsEventService.joinView(ViewOwnerToBeJoinedEvent(id, "sanxei"))
+                }
+
+                assertEquals(listOf(owner), viewsRepository.get(id)?.owners)
+            }
+        }
+
+        @Test
         fun `leaving a view that has other owners keeps it for them`() {
             runBlocking {
                 val viewsRepository = ViewsInMemoryRepository()
@@ -725,6 +769,7 @@ class ViewsEventServiceTest {
         entitiesState: EntitiesState,
         wowGuildsState: List<Triple<Group, String, Game>> = listOf(),
         viewsRepository: ViewsInMemoryRepository = ViewsInMemoryRepository(),
+        users: List<String> = listOf(owner, "sanxei"),
     ): ViewsEventService {
         viewsRepository.withState(viewsState)
         val entitiesRepository = EntitiesInMemoryRepository()
@@ -758,6 +803,10 @@ class ViewsEventServiceTest {
 
         val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
 
-        return ViewsEventService(viewsRepository, entitiesService, groupsService)
+        val credentialsService = createCredentialsService(
+            CredentialsInMemoryRepository().withState(CredentialsRepositoryState(users.map { Credentials(it, "hash") }))
+        )
+
+        return ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
     }
 }

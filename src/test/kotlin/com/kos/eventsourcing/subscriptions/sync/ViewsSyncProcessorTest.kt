@@ -3,6 +3,10 @@ package com.kos.eventsourcing.subscriptions.sync
 import com.kos.assertTrue
 import com.kos.clients.blizzard.BlizzardClient
 import com.kos.clients.riot.RiotClient
+import com.kos.credentials.Credentials
+import com.kos.credentials.CredentialsTestHelper.createCredentialsService
+import com.kos.credentials.repository.CredentialsInMemoryRepository
+import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntitiesTestHelper
 import com.kos.entities.EntityResolverProvider
@@ -222,7 +226,17 @@ class ViewsSyncProcessorTest {
         )
 
         val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
-        return Pair(ViewsEventService(viewsRepository, entitiesService, groupsService), viewsRepository)
+        val credentialsService = createCredentialsService(
+            CredentialsInMemoryRepository().withState(
+                CredentialsRepositoryState(
+                    listOf(Credentials(ViewsTestHelper.owner, "hash"), Credentials("sanxei", "hash"))
+                )
+            )
+        )
+        return Pair(
+            ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService),
+            viewsRepository
+        )
     }
 
     private suspend fun assertView(viewsRepository: ViewsRepository, name: String) {

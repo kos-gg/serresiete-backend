@@ -6,6 +6,7 @@ import com.kos.auth.AuthTestHelper.user
 import com.kos.auth.repository.AuthDatabaseRepository
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.auth.repository.AuthRepository
+import com.kos.credentials.repository.CredentialsDatabaseRepository
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -14,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
@@ -37,7 +39,7 @@ abstract class AuthRepositoryTest {
         runBlocking {
             val token =
                 "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6Im9zY2FyIiwiYWN0aXZpdGllcyI6WyJhZGQgYWN0aXZpdHkgdG8gcm9sZSIsImFkZCByb2xlIHRvIHVzZXIiLCJjcmVhdGUgYSB2aWV3IiwiY3JlYXRlIGFjdGl2aXRpZXMiLCJjcmVhdGUgY3JlZGVudGlhbHMiLCJjcmVhdGUgcm9sZXMiLCJkZWxldGUgYWN0aXZpdGllcyIsImRlbGV0ZSBhY3Rpdml0eSBmcm9tIHJvbGUiLCJkZWxldGUgYW55IHZpZXciLCJkZWxldGUgY3JlZGVudGlhbHMiLCJkZWxldGUgb3duIHZpZXciLCJkZWxldGUgcm9sZSBmcm9tIHVzZXIiLCJkZWxldGUgcm9sZXMiLCJlZGl0IGFueSB2aWV3IiwiZWRpdCBjcmVkZW50aWFscyIsImVkaXQgb3duIHZpZXciLCJnZXQgYW55IGFjdGl2aXRpZXMiLCJnZXQgYW55IGNyZWRlbnRpYWxzIiwiZ2V0IGFueSBjcmVkZW50aWFscyByb2xlcyIsImdldCBhbnkgcm9sZXMiLCJnZXQgYW55IHZpZXciLCJnZXQgYW55IHZpZXdzIiwiZ2V0IG93biBjcmVkZW50aWFscyByb2xlcyIsImdldCBvd24gdmlldyIsImdldCBvd24gdmlld3MiLCJnZXQgdGFzayIsImdldCB0YXNrcyIsImdldCB2aWV3IGNhY2hlZCBkYXRhIiwiZ2V0IHZpZXcgZGF0YSIsImxvZ2luIiwibG9nb3V0IiwicnVuIHRhc2siXX0.7FhxhHM0VtRTmWsu4Oy7A_dLroiO0jMFIDq_8ZnDrOQ"
-            repository.insertToken(user, token, isAccess = true)
+            assertTrue(repository.insertToken(user, token, isAccess = true))
             assertEquals(user, repository.getAuthorization(token)?.userName)
             val finalStateOfAuthorizations = repository.state()
             assertContains(finalStateOfAuthorizations.map { it.token }, token)
@@ -110,13 +112,26 @@ class AuthDatabaseRepositoryTest : AuthRepositoryTest() {
         .cleanDisabled(false)
         .load()
 
-    override val repository: AuthRepository =
-        AuthDatabaseRepository(Database.connect(embeddedPostgres.postgresDatabase))
+    private val database = Database.connect(embeddedPostgres.postgresDatabase)
+
+    override val repository: AuthRepository = AuthDatabaseRepository(database)
 
     @BeforeEach
     fun beforeEach() {
         flyway.clean()
         flyway.migrate()
+        runBlocking {
+            CredentialsDatabaseRepository(database).insertCredentials(user, "hash")
+            CredentialsDatabaseRepository(database).insertCredentials("differentUser", "hash")
+        }
+    }
+
+    @Test
+    fun `the token of a user that doesn't exist is not stored`() {
+        runBlocking {
+            assertFalse(repository.insertToken("sanxei", token, isAccess = false))
+            assertEquals(listOf(), repository.state())
+        }
     }
 
     @AfterAll

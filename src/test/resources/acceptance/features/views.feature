@@ -80,6 +80,14 @@ Feature: Views
     And the views subscription processes pending events
     Then the guild view no longer exists
 
+  Scenario: A view still pending when its owner is deleted isn't created
+    Given they create a "LOL" view
+    When an admin deletes the user "sanxei"
+    And the views subscription processes pending events
+    Then GET "/api/views" returns 0 views
+    When they GET the operation status
+    Then the operation status is "FAILED"
+
   Scenario: Deleting a user takes them out of the shared views
     Given a WOW guild view for "Method" owned by "sanxei, eric"
     When an admin deletes the user "sanxei"

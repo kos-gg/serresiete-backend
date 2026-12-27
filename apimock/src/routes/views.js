@@ -107,6 +107,10 @@ module.exports = (store) => {
     return view;
   };
 
+  const ensureUserExists = (userName) => {
+    if (!store.users.has(userName)) throw new Error(`User ${userName} no longer exists`);
+  };
+
   // Resolves requests into view entities (unknown characters are skipped, like the backend).
   // A guild view tracks every member of the guild's roster.
   const gameApiCantCheck = (r) => r.name.toLowerCase().includes('unchecked');
@@ -142,6 +146,7 @@ module.exports = (store) => {
       resourceId: viewId,
       apply: () => {
         const view = existingView(viewId);
+        ensureUserExists(owner);
         if (!view.owners.includes(owner)) view.owners = [...view.owners, owner];
         view.followers = view.followers.filter((f) => f !== owner);
         return ['viewOwnerJoined', data];
@@ -254,6 +259,7 @@ module.exports = (store) => {
       owner,
       resourceId: viewId,
       apply: (op) => {
+        ensureUserExists(owner);
         store.views.set(viewId, {
           id: viewId,
           name: request.name,
