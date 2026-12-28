@@ -36,7 +36,7 @@ class CredentialsService(
             rolesService.setUserRoles(createCredentialRequest.userName, createCredentialRequest.roles)
         }
 
-    suspend fun hasEmail(email: String): Boolean = credentialsRepository.hasEmail(email)
+    suspend fun hasEmail(email: String): Boolean = credentialsRepository.getCredentialsByEmail(email) != null
 
     suspend fun validateCredentials(credentials: Credentials): Boolean =
         credentialsRepository.getCredentials(credentials.userName)?.password

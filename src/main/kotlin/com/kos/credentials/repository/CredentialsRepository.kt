@@ -7,7 +7,7 @@ interface CredentialsRepository : WithState<CredentialsRepositoryState, Credenti
     suspend fun getCredentials(): List<Credentials>
     suspend fun getCredentials(userName: String): Credentials?
     suspend fun insertCredentials(userName: String, password: String?, email: String? = null): Boolean
-    suspend fun hasEmail(email: String): Boolean
+    suspend fun getCredentialsByEmail(email: String): Credentials?
     suspend fun editCredentials(userName: String, newPassword: String?)
     suspend fun deleteCredentials(user: String)
 }

@@ -59,8 +59,10 @@ class CredentialsDatabaseRepository(private val db: Database) : CredentialsRepos
         }
     }
 
-    override suspend fun hasEmail(email: String): Boolean =
-        ioTransaction(db) { !Users.selectAll().where { Users.email eq email }.empty() }
+    override suspend fun getCredentialsByEmail(email: String): Credentials? =
+        ioTransaction(db) {
+            Users.selectAll().where { Users.email eq email }.map { resultRowToUser(it) }.singleOrNull()
+        }
 
     override suspend fun editCredentials(userName: String, newPassword: String?) {
         ioTransaction(db) {
