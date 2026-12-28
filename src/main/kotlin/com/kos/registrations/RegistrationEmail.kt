@@ -4,7 +4,7 @@ import com.kos.emails.Email
 
 fun registrationEmail(to: String, link: String): Email = Email(
     to = to,
-    subject = "Your Alcaland account is ready to be created",
+    subject = "Alcaland Ranks - Create an account",
     body = """
         |Hi,
         |
