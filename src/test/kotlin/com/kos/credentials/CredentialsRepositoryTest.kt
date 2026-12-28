@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 abstract class CredentialsRepositoryTest {
 
@@ -65,8 +66,8 @@ abstract class CredentialsRepositoryTest {
             assertTrue(repository.insertCredentials("eric", "hash"))
             assertTrue(repository.insertCredentials("kakoshi", "hash"))
 
-            assertTrue(repository.hasEmail("sanxei@kos.gg"))
-            assertFalse(repository.hasEmail("eric@kos.gg"))
+            assertEquals("sanxei", repository.getCredentialsByEmail("sanxei@kos.gg")?.userName)
+            assertNull(repository.getCredentialsByEmail("eric@kos.gg"))
         }
     }
 

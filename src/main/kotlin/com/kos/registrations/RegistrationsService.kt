@@ -36,9 +36,10 @@ class RegistrationsService(
     suspend fun request(request: RegistrationRequest): Either<ControllerError, Unit> = either {
         ensure(isValidEmail(request.email)) { InvalidEmail }
         ensure(registrationsRepository.count() < MAX_REGISTRATIONS) { TooManyRegistrations }
-        if (!credentialsService.hasEmail(request.email)) registrationsRepository.insert(
-            Registration(UUID.randomUUID().toString(), request.email, OffsetDateTime.now())
-        )
+        credentialsService.getCredentialsByEmail(request.email)
+            ?: registrationsRepository.insert(
+                Registration(UUID.randomUUID().toString(), request.email, OffsetDateTime.now())
+            )
     }
 
     suspend fun get(): List<RegistrationResponse> =

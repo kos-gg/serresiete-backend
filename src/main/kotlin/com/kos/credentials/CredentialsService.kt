@@ -30,13 +30,13 @@ class CredentialsService(
                 email = email
             )
             ensure(inserted) {
-                if (email != null && hasEmail(email)) EmailAlreadyRegistered
+                if (email != null && getCredentialsByEmail(email) != null) EmailAlreadyRegistered
                 else UserAlreadyExists(createCredentialRequest.userName)
             }
             rolesService.setUserRoles(createCredentialRequest.userName, createCredentialRequest.roles)
         }
 
-    suspend fun hasEmail(email: String): Boolean = credentialsRepository.hasEmail(email)
+    suspend fun getCredentialsByEmail(email: String): Credentials? = credentialsRepository.getCredentialsByEmail(email)
 
     suspend fun validateCredentials(credentials: Credentials): Boolean =
         credentialsRepository.getCredentials(credentials.userName)?.password

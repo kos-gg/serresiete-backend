@@ -17,7 +17,7 @@ class CredentialsInMemoryRepository : CredentialsRepository, InMemoryRepository 
         users.none { it.userName == userName || email != null && it.email == email } &&
                 users.add(Credentials(userName, password, email))
 
-    override suspend fun hasEmail(email: String): Boolean = users.any { it.email == email }
+    override suspend fun getCredentialsByEmail(email: String): Credentials? = users.find { it.email == email }
 
     override suspend fun editCredentials(userName: String, newPassword: String?) {
         val index = users.map { it.userName }.indexOf(userName)
