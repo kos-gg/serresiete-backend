@@ -12,9 +12,9 @@
   `/rejections` approve or delete the ones in `ids`, one or several. Approving answers `202` with an
   operation for each and emails its link, valid for a week; approving again sends a new one that replaces it. Granted to
   `admin` with the new `get registrations` and `manage registrations` activities.
-- **Emails**: the links are sent from a Gmail account by the new `registrations` subscription, which needs `GMAIL_USER`
-  and `GMAIL_APP_PASSWORD`. Without them the subscription fails and sends the links once they are set.
-  `REGISTRATION_URL` is the page the link opens, `https://alcaland-ranks.vercel.app/registro` by default.
+- **Emails**: the links are sent from a Gmail account by the new `registrations` subscription, which needs `GMAIL_USER`,
+  `GMAIL_APP_PASSWORD` and `REGISTRATION_URL`, the page the link opens. Without them the subscription fails and sends
+  the links once they are set.
 - **Creating the account**: `POST /api/registrations/completion` takes the link's `token`, a `userName` and a `password`
   and creates an account with the `user` role and the requested email. The link works once, but still does after a taken
   user name or a rejected password. It answers `404` `REGISTRATION_LINK_NOT_VALID` otherwise. It needs the new

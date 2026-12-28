@@ -32,7 +32,7 @@ module.exports = (store) => {
     const token = crypto.randomBytes(32).toString('base64url');
     registration.link = { tokenHash: hashToken(token), expiresAt: new Date(Date.now() + LINK_LIFETIME_MS) };
     store.sentLinks.set(registration.email, token);
-    console.log(`Registration link of ${registration.email}: /registro#token=${token}`);
+    console.log(`Registration link of ${registration.email}: /signup/complete#token=${token}`);
     return ['registrationLinkSent', { registrationId: id }];
   };
 

@@ -33,12 +33,15 @@ class RegistrationsServiceTest {
     private val emailSender = InMemoryEmailSender()
     private val service = service(emailSender)
 
-    private fun service(emailSender: EmailSender) = RegistrationsService(
+    private fun service(
+        emailSender: EmailSender,
+        registrationUrl: String? = "https://alcaland.test/registro"
+    ) = RegistrationsService(
         repository,
         createCredentialsService(credentialsRepository, userRolesRepository),
         eventStore,
         emailSender,
-        "https://alcaland.test/registro"
+        registrationUrl
     )
 
     private fun registrations(amount: Int) =
@@ -263,6 +266,19 @@ class RegistrationsServiceTest {
                 service.complete(RegistrationCompletionRequest(token, "other", "password1"))
             )
             assertEquals(listOf("sanxei"), credentialsRepository.state().users.map { it.userName })
+        }
+    }
+
+    @Test
+    fun `no link is sent without the page it opens, so it can be retried once it is set`() {
+        runBlocking {
+            repository.withState(registrations(1))
+
+            assertThrows<IllegalStateException> {
+                service(emailSender, registrationUrl = null).sendLink(RegistrationApprovedEvent("0"))
+            }
+            assertEquals(listOf(), emailSender.sent)
+            assertEquals(null, repository.state().single().link)
         }
     }
 }

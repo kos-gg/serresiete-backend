@@ -278,7 +278,7 @@ fun Application.module() {
         credentialsService,
         eventStore,
         SmtpEmailSender(gmailSession(gmailUser, gmailAppPassword), gmailUser),
-        System.getenv("REGISTRATION_URL") ?: "https://alcaland-ranks.vercel.app/registro"
+        System.getenv("REGISTRATION_URL")
     )
     val registrationsController = RegistrationsController(registrationsService)
 

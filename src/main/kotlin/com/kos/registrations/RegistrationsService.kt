@@ -30,7 +30,7 @@ class RegistrationsService(
     private val credentialsService: CredentialsService,
     private val eventStore: EventStore,
     private val emailSender: EmailSender,
-    private val registrationUrl: String
+    private val registrationUrl: String?
 ) {
 
     suspend fun request(request: RegistrationRequest): Either<ControllerError, Unit> = either {
@@ -59,6 +59,7 @@ class RegistrationsService(
     suspend fun sendLink(event: RegistrationApprovedEvent): RegistrationLinkSentEvent {
         val registration = registrationsRepository.get(event.registrationId)
             ?: throw ExpectedFailure("Registration ${event.registrationId} no longer exists")
+        checkNotNull(registrationUrl) { "REGISTRATION_URL is not set" }
         val token = newSingleUseToken()
         emailSender.send(registrationEmail(registration.email, "$registrationUrl#token=$token"))
             .onLeft { throw ExpectedFailure("The email address of the registration was refused") }
