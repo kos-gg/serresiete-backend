@@ -63,7 +63,6 @@ class CredentialsControllerTest {
             authService,
             PasswordResetService(
                 passwordResetsRepository,
-                credentialsRepository,
                 credentialsService,
                 EventStoreInMemory(),
                 InMemoryEmailSender(),

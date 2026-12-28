@@ -38,6 +38,11 @@ class CredentialsService(
 
     suspend fun hasEmail(email: String): Boolean = credentialsRepository.getCredentialsByEmail(email) != null
 
+    suspend fun getUserNameWithPassword(email: String): String? =
+        credentialsRepository.getCredentialsByEmail(email)?.takeIf { it.password != null }?.userName
+
+    suspend fun getEmail(userName: String): String? = credentialsRepository.getCredentials(userName)?.email
+
     suspend fun validateCredentials(credentials: Credentials): Boolean =
         credentialsRepository.getCredentials(credentials.userName)?.password
             ?.let { BCrypt.checkpw(credentials.password, it) } == true

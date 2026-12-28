@@ -277,7 +277,6 @@ fun Application.module() {
     val emailSender = SmtpEmailSender(gmailSession(gmailUser, gmailAppPassword), gmailUser)
     val passwordResetService = PasswordResetService(
         PasswordResetsDatabaseRepository(db),
-        credentialsRepository,
         credentialsService,
         eventStore,
         emailSender,

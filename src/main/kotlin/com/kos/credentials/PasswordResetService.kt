@@ -7,7 +7,6 @@ import com.kos.common.error.ControllerError
 import com.kos.common.error.PasswordResetLinkNotValid
 import com.kos.common.hashSingleUseToken
 import com.kos.common.newSingleUseToken
-import com.kos.credentials.repository.CredentialsRepository
 import com.kos.credentials.repository.PasswordResetsRepository
 import com.kos.emails.EmailSender
 import com.kos.eventsourcing.events.Event
@@ -21,7 +20,6 @@ import java.util.UUID
 
 class PasswordResetService(
     private val passwordResetsRepository: PasswordResetsRepository,
-    private val credentialsRepository: CredentialsRepository,
     private val credentialsService: CredentialsService,
     private val eventStore: EventStore,
     private val emailSender: EmailSender,
@@ -29,10 +27,10 @@ class PasswordResetService(
 ) {
 
     suspend fun request(request: PasswordResetRequest, requestedBy: String) {
-        val account = credentialsRepository.getCredentialsByEmail(request.email)?.takeIf { it.password != null }
-        if (account != null) {
+        val userName = credentialsService.getUserNameWithPassword(request.email)
+        if (userName != null) {
             val now = OffsetDateTime.now()
-            val reset = PasswordReset(UUID.randomUUID().toString(), account.userName, now)
+            val reset = PasswordReset(UUID.randomUUID().toString(), userName, now)
             if (passwordResetsRepository.insertOrRenew(reset, ifRequestedBefore = now.minus(TIME_BETWEEN_REQUESTS))) {
                 eventStore.save(
                     Event(
@@ -50,7 +48,7 @@ class PasswordResetService(
         val now = OffsetDateTime.now()
         val reset = passwordResetsRepository.get(event.passwordResetId)?.takeIf { it.requestedAt > now.minus(LINK_LIFETIME) }
             ?: throw ExpectedFailure("Password reset ${event.passwordResetId} is too old or no longer exists")
-        val email = credentialsRepository.getCredentials(reset.userName)?.email
+        val email = credentialsService.getEmail(reset.userName)
             ?: throw ExpectedFailure("The user of password reset ${reset.id} no longer has an email")
         checkNotNull(passwordResetUrl) { "PASSWORD_RESET_URL is not set" }
         val token = newSingleUseToken()

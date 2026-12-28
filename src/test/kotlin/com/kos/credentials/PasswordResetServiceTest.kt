@@ -44,7 +44,6 @@ class PasswordResetServiceTest {
         passwordResetUrl: String? = "https://alcaland.test/reset"
     ) = PasswordResetService(
         repository,
-        credentialsRepository,
         createCredentialsService(credentialsRepository, userRolesRepository, authRepository),
         eventStore,
         emailSender,

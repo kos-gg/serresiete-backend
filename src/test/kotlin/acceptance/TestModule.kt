@@ -224,7 +224,6 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val emailSender = InMemoryEmailSender()
     val passwordResetService = PasswordResetService(
         PasswordResetsDatabaseRepository(db),
-        credentialsRepository,
         credentialsService,
         eventStore,
         emailSender,
