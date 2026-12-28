@@ -19,6 +19,8 @@ import com.kos.credentials.CredentialsTestHelper.password
 import com.kos.credentials.CredentialsTestHelper.user
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
+import com.kos.credentials.repository.PasswordResetsInMemoryRepository
+import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.roles.Role
 import com.kos.roles.RolesService
 import io.ktor.http.*
@@ -31,6 +33,7 @@ import kotlin.test.*
 
 class CredentialsControllerTest {
     private val credentialsRepository = CredentialsInMemoryRepository()
+    private val passwordResetsRepository = PasswordResetsInMemoryRepository()
     private val serviceActivities = setOf(Activities.getViewData)
     private val serviceAccountState = CredentialsRepositoryState(
         listOf(Credentials("bot", null), basicCredentials)
@@ -52,7 +55,11 @@ class CredentialsControllerTest {
         )
         val authService =
             AuthService(AuthInMemoryRepository(), rolesService, JWTConfig("issuer", "secret"))
-        return CredentialsController(credentialsService, authService)
+        return CredentialsController(
+            credentialsService,
+            authService,
+            PasswordResetService(passwordResetsRepository, credentialsRepository, EventStoreInMemory())
+        )
     }
 
 
@@ -415,4 +422,22 @@ class CredentialsControllerTest {
         controller.getCredential(client, activities, user),
         controller.createCredentialToken(client, activities, "bot")
     )
+
+    @Test
+    fun `a password reset can be requested only with the required activity`() {
+        runBlocking {
+            val controller = createController(CredentialsRepositoryState(listOf(Credentials("sanxei", "hash", "sanxei@kos.gg"))))
+            val request = PasswordResetRequest("sanxei@kos.gg")
+            val activities = setOf(Activities.requestPasswordReset)
+
+            assertEquals(Either.Left(NotAuthorized), controller.requestPasswordReset(null, activities, request))
+            assertEquals(
+                Either.Left(NotEnoughPermissions("service")),
+                controller.requestPasswordReset("service", setOf(), request)
+            )
+            assertEquals(listOf(), passwordResetsRepository.state())
+            assertEquals(Either.Right(Unit), controller.requestPasswordReset("service", activities, request))
+            assertEquals(1, passwordResetsRepository.state().size)
+        }
+    }
 }

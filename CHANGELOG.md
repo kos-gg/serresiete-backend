@@ -19,6 +19,10 @@
   and creates an account with the `user` role and the requested email. The link works once, but still does after a taken
   user name or a rejected password. It answers `404` `REGISTRATION_LINK_NOT_VALID` otherwise. It needs the new
   `complete registration` activity, granted to `service`.
+- **Asking to reset a password**: `POST /api/credentials/password-reset` takes the `email` of the account of whoever
+  forgot it. It always answers `202`, and does nothing if no account with a password has that email or it asked less
+  than 15 minutes ago. It needs the new `request password reset` activity, granted to `service`, and
+  `PASSWORD_RESETS_PER_MINUTE` limits it per IP, 5 by default.
 
 ### Changed
 

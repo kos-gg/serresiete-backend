@@ -12,6 +12,7 @@ const createApp = (store = new Store()) => {
   const api = express.Router();
   api.use(require('./routes/accounts')(store));
   api.use(require('./routes/registrations')(store));
+  api.use(require('./routes/passwordReset')(store));
   api.use(require('./routes/views')(store));
   api.use(require('./routes/entities')(store));
   api.use(require('./routes/tasks')(store));

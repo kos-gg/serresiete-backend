@@ -1,5 +1,6 @@
 package com.kos.credentials
 
+import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
 
 data class PasswordResetLink(val tokenHash: String, val expiresAt: OffsetDateTime)
@@ -10,3 +11,8 @@ data class PasswordReset(
     val requestedAt: OffsetDateTime,
     val link: PasswordResetLink? = null
 )
+
+@Serializable
+data class PasswordResetRequest(val email: String)
+
+fun PasswordResetRequest.normalized(): PasswordResetRequest = copy(email = email.trim().lowercase())

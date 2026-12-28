@@ -26,7 +26,9 @@ import com.kos.common.JWTConfig
 import com.kos.common.launchSubscription
 import com.kos.credentials.CredentialsController
 import com.kos.credentials.CredentialsService
+import com.kos.credentials.PasswordResetService
 import com.kos.credentials.repository.CredentialsDatabaseRepository
+import com.kos.credentials.repository.PasswordResetsDatabaseRepository
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.emails.SmtpEmailSender
@@ -130,6 +132,7 @@ fun Application.module() {
     val gmailUser = System.getenv("GMAIL_USER").orEmpty()
     val gmailAppPassword = System.getenv("GMAIL_APP_PASSWORD").orEmpty()
     val registrationsPerMinute = System.getenv("REGISTRATIONS_PER_MINUTE")?.toInt() ?: 5
+    val passwordResetsPerMinute = System.getenv("PASSWORD_RESETS_PER_MINUTE")?.toInt() ?: 5
 
     val jwtConfig = JWTConfig(
         System.getenv("JWT_ISSUER"),
@@ -270,7 +273,9 @@ fun Application.module() {
     val viewsController = ViewsController(viewsService, groupsService)
     val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
-    val credentialsController = CredentialsController(credentialsService, authService)
+    val passwordResetService =
+        PasswordResetService(PasswordResetsDatabaseRepository(db), credentialsRepository, eventStore)
+    val credentialsController = CredentialsController(credentialsService, authService, passwordResetService)
 
     val registrationsRepository = RegistrationsDatabaseRepository(db)
     val registrationsService = RegistrationsService(
@@ -407,7 +412,8 @@ fun Application.module() {
         externalLookupsPerMinute,
         syncTriggersPerMinute,
         viewDataPerMinute,
-        registrationsPerMinute
+        registrationsPerMinute,
+        passwordResetsPerMinute
     )
     configureRouting(
         activitiesController,

@@ -1244,6 +1244,24 @@ test('an approved registration is completed once with its link', async () => {
   assert.deepEqual((await call('GET', '/registrations', { token })).body, []);
 });
 
+test('a password reset is requested with the email of an account, answering the same to any', async () => {
+  const service = await login('service');
+  const request = (email, as = service) => call('POST', '/credentials/password-reset', { token: as, body: { email } });
+  const { passwordResets } = store.app.locals.store;
+
+  assert.equal((await request('nobody@kos.gg')).status, 202);
+  assert.equal(passwordResets.size, 0);
+  const requested = await request(' Eric@Example.com ');
+  assert.equal(requested.status, 202);
+  assert.equal(requested.body, undefined);
+  const { id } = passwordResets.get('eric');
+  await request('eric@example.com');
+  assert.equal(passwordResets.get('eric').id, id);
+
+  problem(await request('eric@example.com', await login('eric')), 403, 'FORBIDDEN');
+  assert.equal((await call('POST', '/credentials/password-reset', { body: { email: 'eric@example.com' } })).status, 401);
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } })).status, 201);

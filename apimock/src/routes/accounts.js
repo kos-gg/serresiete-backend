@@ -110,6 +110,7 @@ module.exports = (store) => {
     if (req.user.name === req.params.user) throw Problems.cantDeleteYourself();
     const deleted = req.params.user;
     store.users.delete(deleted);
+    store.passwordResets.delete(deleted);
     logout(store, deleted);
     store.serviceTokens.delete(deleted);
     for (const view of [...store.views.values()]) {

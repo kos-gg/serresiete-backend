@@ -1,0 +1,50 @@
+package acceptance.steps
+
+import acceptance.ScenarioVariables
+import acceptance.SharedInfrastructure
+import com.kos.common.ioTransaction
+import com.kos.credentials.repository.CredentialsDatabaseRepository.Users
+import com.kos.credentials.repository.PasswordResetsDatabaseRepository
+import io.cucumber.java.en.Given
+import io.cucumber.java.en.Then
+import io.cucumber.java.en.When
+import io.ktor.client.request.*
+import io.ktor.http.*
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.update
+import kotlin.test.assertEquals
+
+class PasswordResetSteps(private val scenarioVariables: ScenarioVariables) {
+
+    private val client = SharedInfrastructure.client
+    private val passwordResetsRepository = PasswordResetsDatabaseRepository(SharedInfrastructure.db)
+
+    @Given("the email of {string} is {string}")
+    fun emailOfUserIs(userName: String, email: String) {
+        runBlocking {
+            ioTransaction(SharedInfrastructure.db) { Users.update({ Users.userName eq userName }) { it[Users.email] = email } }
+        }
+    }
+
+    @When("they request a password reset for {string}")
+    fun requestPasswordReset(email: String) {
+        scenarioVariables.response = runBlocking {
+            client.post("/api/credentials/password-reset") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+                contentType(ContentType.Application.Json)
+                setBody("""{"email": "$email"}""")
+            }
+        }
+    }
+
+    @Then("a password reset is pending for {string}")
+    fun passwordResetIsPendingFor(userName: String) {
+        assertEquals(listOf(userName), runBlocking { passwordResetsRepository.state() }.map { it.userName })
+    }
+
+    @Then("no password reset is pending")
+    fun noPasswordResetIsPending() {
+        assertEquals(listOf(), runBlocking { passwordResetsRepository.state() })
+    }
+}

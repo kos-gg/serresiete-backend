@@ -54,4 +54,5 @@ module.exports = {
   completeRegistration: 'complete registration',
   getRegistrations: 'get registrations',
   manageRegistrations: 'manage registrations',
+  requestPasswordReset: 'request password reset',
 };

@@ -10,7 +10,11 @@ import com.kos.auth.AuthService
 import com.kos.common.error.*
 import com.kos.roles.Role
 
-class CredentialsController(val credentialsService: CredentialsService, val authService: AuthService) {
+class CredentialsController(
+    val credentialsService: CredentialsService,
+    val authService: AuthService,
+    private val passwordResetService: PasswordResetService
+) {
     suspend fun createCredential(
         client: String?,
         activities: Set<Activity>,
@@ -86,5 +90,15 @@ class CredentialsController(val credentialsService: CredentialsService, val auth
         val credential = ensureNotNull(credentialsService.getCredential(user)) { NotFound(user) }
         ensure(Role.SERVICE in credential.roles) { NotAServiceAccount(user) }
         CredentialToken(authService.generateServiceToken(user))
+    }
+
+    suspend fun requestPasswordReset(
+        client: String?,
+        activities: Set<Activity>,
+        request: PasswordResetRequest
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.requestPasswordReset in activities) { NotEnoughPermissions(client) }
+        passwordResetService.request(request, client)
     }
 }

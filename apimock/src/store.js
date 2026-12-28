@@ -32,11 +32,12 @@ class Store {
 
     this.activities = new Set(roles.activities);
     this.roleActivities = Object.fromEntries(Object.entries(roles.roles).map(([r, a]) => [r, new Set(a)]));
-    this.users = new Map(seed.users.map((u) => [u.userName, { userName: u.userName, password: u.password, roles: [...u.roles] }]));
+    this.users = new Map(seed.users.map((u) => [u.userName, { userName: u.userName, password: u.password, roles: [...u.roles], email: u.email }]));
     this.staticTokens = new Map(Object.entries(seed.staticTokens));
     this.refreshTokens = new Map();
     this.serviceTokens = new Map();
     this.registrations = new Map();
+    this.passwordResets = new Map();
     this.sentLinks = new Map();
     this.entities = Object.fromEntries(GAME_NAMES.map((g) => [g, new Map()]));
     this.nextEntityId = 1;

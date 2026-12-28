@@ -132,4 +132,30 @@ class CredentialsRoutesTest {
         assertEquals(HttpStatusCode.Created, response.status)
         assertEquals("""{"token":"a-token"}""", response.bodyAsText())
     }
+
+    @Test
+    fun `the email of a password reset reaches the controller trimmed and in lowercase, and the answer says nothing`() =
+        withCredentialsRoutes {
+            coEvery {
+                credentialsController.requestPasswordReset("user", activities, PasswordResetRequest("sanxei@kos.gg"))
+            } returns Either.Right(Unit)
+
+            val response = client.post("/api/credentials/password-reset") {
+                bearerAuth(token)
+                contentType(ContentType.Application.Json)
+                setBody("""{"email":" SanXei@Kos.gg "}""")
+            }
+
+            assertEquals(HttpStatusCode.Accepted, response.status)
+            assertEquals("", response.bodyAsText())
+        }
+
+    @Test
+    fun `a user can still be called password-reset`() = withCredentialsRoutes {
+        coEvery { credentialsController.deleteCredential("user", activities, "password-reset") } returns Either.Right(Unit)
+
+        val response = client.delete("/api/credentials/password-reset") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.NoContent, response.status)
+    }
 }

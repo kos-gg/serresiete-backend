@@ -24,7 +24,9 @@ import com.kos.clients.wowhead.WowheadHttpClient
 import com.kos.common.JWTConfig
 import com.kos.credentials.CredentialsController
 import com.kos.credentials.CredentialsService
+import com.kos.credentials.PasswordResetService
 import com.kos.credentials.repository.CredentialsDatabaseRepository
+import com.kos.credentials.repository.PasswordResetsDatabaseRepository
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.entities.EntitiesController
@@ -217,7 +219,9 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val viewsController = ViewsController(viewsService, groupsService)
     val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
-    val credentialsController = CredentialsController(credentialsService, authService)
+    val passwordResetService =
+        PasswordResetService(PasswordResetsDatabaseRepository(db), credentialsRepository, eventStore)
+    val credentialsController = CredentialsController(credentialsService, authService, passwordResetService)
 
     val sourcesService = SourcesService(wowSeasonService)
     val sourcesController = SourcesController(sourcesService)
@@ -313,7 +317,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         externalLookupsPerMinute = 30,
         syncTriggersPerMinute = 20,
         viewDataPerMinute = 120,
-        registrationsPerMinute = 5
+        registrationsPerMinute = 5,
+        passwordResetsPerMinute = 5
     )
     configureStatusPages()
     configureRouting(

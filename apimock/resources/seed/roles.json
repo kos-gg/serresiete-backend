@@ -50,6 +50,7 @@
     "manage event subscriptions",
     "manage registrations",
     "patch credentials",
+    "request password reset",
     "request registration",
     "run task",
     "run view sync task",
@@ -132,6 +133,7 @@
       "get view cached data",
       "get view data",
       "get wow static data",
+      "request password reset",
       "request registration",
       "search entity"
     ]

@@ -24,6 +24,7 @@ class RateLimitTest {
     private val syncTriggersPerMinute = 4
     private val viewDataPerMinute = 5
     private val registrationsPerMinute = 6
+    private val passwordResetsPerMinute = 7
     private val credentialsService = mockk<CredentialsService>()
     private val tasksController = mockk<TasksController>()
     private val operationsController = mockk<OperationsController>()
@@ -37,7 +38,8 @@ class RateLimitTest {
                 externalLookupsPerMinute,
                 syncTriggersPerMinute,
                 viewDataPerMinute,
-                registrationsPerMinute
+                registrationsPerMinute,
+                passwordResetsPerMinute
             )
             configureStatusPages()
             configureAuthentication(credentialsService, mockk(), mockk(), testJwtConfig)
@@ -173,6 +175,10 @@ class RateLimitTest {
     @Test
     fun `requesting a registration has a lower limit`() =
         assertShareLimit(registrationsPerMinute, listOf(HttpMethod.Post to "/api/registrations"))
+
+    @Test
+    fun `requesting a password reset has a lower limit`() =
+        assertShareLimit(passwordResetsPerMinute, listOf(HttpMethod.Post to "/api/credentials/password-reset"))
 
     @Test
     fun `failed logins count towards a lower limit of their ip`() = withApp {

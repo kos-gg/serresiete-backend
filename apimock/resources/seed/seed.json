@@ -1,7 +1,7 @@
 {
   "users": [
     { "userName": "weewee", "password": "1234", "roles": ["ADMIN"] },
-    { "userName": "eric", "password": "1234", "roles": ["USER"] },
+    { "userName": "eric", "email": "eric@example.com", "password": "1234", "roles": ["USER"] },
     { "userName": "kakoshi", "password": "1234", "roles": ["USER"] },
     { "userName": "service", "roles": ["SERVICE"] }
   ],

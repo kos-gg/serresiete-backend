@@ -55,5 +55,6 @@ object Activities {
     const val completeRegistration = "complete registration"
     const val getRegistrations = "get registrations"
     const val manageRegistrations = "manage registrations"
+    const val requestPasswordReset = "request password reset"
 }
 typealias Activity = String
