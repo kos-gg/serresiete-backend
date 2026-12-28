@@ -1,6 +1,7 @@
 package com.kos.credentials
 
 import arrow.core.Either
+import com.kos.common.error.PasswordResetLinkNotValid
 import com.kos.plugins.accessToken
 import com.kos.plugins.routeTest
 import com.kos.roles.Role
@@ -13,6 +14,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CredentialsRoutesTest {
 
@@ -157,5 +159,35 @@ class CredentialsRoutesTest {
         val response = client.delete("/api/credentials/password-reset") { bearerAuth(token) }
 
         assertEquals(HttpStatusCode.NoContent, response.status)
+    }
+
+    private suspend fun ApplicationTestBuilder.completePasswordReset() =
+        client.post("/api/credentials/password-reset/completion") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"token":"ToKen","password":"PassWord1"}""")
+        }
+
+    @Test
+    fun `completing a password reset passes the token and the password as they are`() = withCredentialsRoutes {
+        coEvery {
+            credentialsController.completePasswordReset(
+                "user", activities, PasswordResetCompletionRequest("ToKen", "PassWord1")
+            )
+        } returns Either.Right(Unit)
+
+        assertEquals(HttpStatusCode.NoContent, completePasswordReset().status)
+    }
+
+    @Test
+    fun `a link that isn't valid is answered as not found`() = withCredentialsRoutes {
+        coEvery {
+            credentialsController.completePasswordReset(any(), any(), any())
+        } returns Either.Left(PasswordResetLinkNotValid)
+
+        val response = completePasswordReset()
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        assertTrue("PASSWORD_RESET_LINK_NOT_VALID" in response.bodyAsText())
     }
 }

@@ -3,6 +3,7 @@
     "add activity to role",
     "add role to user",
     "check entities exist",
+    "complete password reset",
     "complete registration",
     "create a view",
     "create activities",
@@ -125,6 +126,7 @@
     ],
     "SERVICE": [
       "check entities exist",
+      "complete password reset",
       "complete registration",
       "get any operation status",
       "get operation status",

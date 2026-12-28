@@ -1,5 +1,10 @@
 package com.kos.credentials
 
+import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensureNotNull
+import com.kos.common.error.ControllerError
+import com.kos.common.error.PasswordResetLinkNotValid
 import com.kos.common.hashSingleUseToken
 import com.kos.common.newSingleUseToken
 import com.kos.credentials.repository.CredentialsRepository
@@ -17,6 +22,7 @@ import java.util.UUID
 class PasswordResetService(
     private val passwordResetsRepository: PasswordResetsRepository,
     private val credentialsRepository: CredentialsRepository,
+    private val credentialsService: CredentialsService,
     private val eventStore: EventStore,
     private val emailSender: EmailSender,
     private val passwordResetUrl: String?
@@ -55,6 +61,13 @@ class PasswordResetService(
             PasswordResetLink(hashSingleUseToken(token), OffsetDateTime.now().plus(LINK_LIFETIME))
         )
         return PasswordResetLinkSentEvent(reset.id)
+    }
+
+    suspend fun complete(request: PasswordResetCompletionRequest): Either<ControllerError, Unit> = either {
+        val reset = passwordResetsRepository.getByLink(hashSingleUseToken(request.token), OffsetDateTime.now())
+        ensureNotNull(reset) { PasswordResetLinkNotValid }
+        credentialsService.patchCredential(reset.userName, PatchCredentialRequest(request.password)).bind()
+        passwordResetsRepository.delete(reset.id)
     }
 
     private companion object {

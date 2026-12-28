@@ -20,6 +20,11 @@ class PasswordResetSteps(private val scenarioVariables: ScenarioVariables) {
     private val client = SharedInfrastructure.client
     private val passwordResetsRepository = PasswordResetsDatabaseRepository(SharedInfrastructure.db)
 
+    private val linkStart = "https://alcaland.test/reset#token="
+    private val emailSender = SharedInfrastructure.subscriptions.emailSender
+    private val sentByOtherScenarios = emailSender.sent.size
+    private lateinit var linkToken: String
+
     @Given("the email of {string} is {string}")
     fun emailOfUserIs(userName: String, email: String) {
         runBlocking {
@@ -55,7 +60,19 @@ class PasswordResetSteps(private val scenarioVariables: ScenarioVariables) {
 
     @Then("{string} receives {int} email(s) with the link to reset the password")
     fun receivesTheLink(email: String, amount: Int) {
-        val received = SharedInfrastructure.subscriptions.emailSender.sent.filter { it.to == email }
-        assertEquals(amount, received.count { "https://alcaland.test/reset#token=" in it.body })
+        val received = emailSender.sent.drop(sentByOtherScenarios).filter { it.to == email }
+        assertEquals(amount, received.count { linkStart in it.body })
+        linkToken = received.last().body.substringAfter(linkStart).lines().first()
+    }
+
+    @When("they reset the password to {string}")
+    fun resetPassword(password: String) {
+        scenarioVariables.response = runBlocking {
+            client.post("/api/credentials/password-reset/completion") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+                contentType(ContentType.Application.Json)
+                setBody("""{"token": "$linkToken", "password": "$password"}""")
+            }
+        }
     }
 }

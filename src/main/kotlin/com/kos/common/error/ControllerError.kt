@@ -19,6 +19,7 @@ data object InvalidUserName : ControllerError
 data object InvalidEmail : ControllerError
 data object TooManyRegistrations : ControllerError
 data object RegistrationLinkNotValid : ControllerError
+data object PasswordResetLinkNotValid : ControllerError
 data object EmailAlreadyRegistered : ControllerError
 data class EntityInUse(val views: Int) : ControllerError
 data class SubscriptionNotFailed(val name: String) : ControllerError
@@ -188,6 +189,13 @@ fun ControllerError.toProblem(): Problem =
                 HttpStatusCode.NotFound,
                 "REGISTRATION_LINK_NOT_VALID",
                 "Registration link expired, already used or unknown"
+            )
+
+        is PasswordResetLinkNotValid ->
+            Problem(
+                HttpStatusCode.NotFound,
+                "PASSWORD_RESET_LINK_NOT_VALID",
+                "Password reset link expired, already used or unknown"
             )
 
         is EmailAlreadyRegistered ->

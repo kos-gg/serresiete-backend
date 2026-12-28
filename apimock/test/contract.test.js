@@ -1266,6 +1266,27 @@ test('a password reset is requested with the email of an account, answering the 
   assert.equal((await call('POST', '/credentials/password-reset', { body: { email: 'eric@example.com' } })).status, 401);
 });
 
+test('a password is reset once with the link of the email', async () => {
+  const service = await login('service');
+  await call('POST', '/credentials/password-reset', { token: service, body: { email: 'eric@example.com' } });
+  const { passwordResets, sentLinks, operations } = store.app.locals.store;
+  const { id } = passwordResets.get('eric');
+  await settle(service, [...operations.values()].find((o) => o.aggregateRoot === `/password-resets/${id}`).id);
+  const complete = (body = {}, as = service) => call('POST', '/credentials/password-reset/completion', {
+    token: as, body: { token: sentLinks.get('eric@example.com'), password: 'new-password1', ...body },
+  });
+  const { refreshToken } = (await call('POST', '/auth', { basic: 'eric:1234' })).body;
+
+  problem(await complete({}, await login('eric')), 403, 'FORBIDDEN');
+  problem(await complete({ token: 'unknown' }), 404, 'PASSWORD_RESET_LINK_NOT_VALID');
+  problem(await complete({ password: 'short' }), 400, 'INVALID_PASSWORD');
+  assert.equal((await complete()).status, 204);
+  problem(await complete(), 404, 'PASSWORD_RESET_LINK_NOT_VALID');
+  assert.equal((await call('POST', '/auth/refresh', { token: refreshToken })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'eric:1234' })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'eric:new-password1' })).status, 200);
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } })).status, 201);

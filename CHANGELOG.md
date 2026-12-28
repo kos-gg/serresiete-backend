@@ -25,6 +25,10 @@
   `PASSWORD_RESETS_PER_MINUTE` limits it per IP, 5 by default. The new `credentials` subscription emails a link, valid
   for an hour, to the page in `PASSWORD_RESET_URL`. Without it, or without the Gmail account, the subscription fails and
   sends the links of the last hour once they are set.
+- **Resetting the password**: `POST /api/credentials/password-reset/completion` takes the link's `token` and the new
+  `password`, and closes the sessions of the account. The link works once, but still does after a rejected password. It
+  answers `404` `PASSWORD_RESET_LINK_NOT_VALID` otherwise. It needs the new `complete password reset` activity, granted
+  to `service`.
 
 ### Changed
 

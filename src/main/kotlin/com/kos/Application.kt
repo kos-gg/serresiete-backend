@@ -278,6 +278,7 @@ fun Application.module() {
     val passwordResetService = PasswordResetService(
         PasswordResetsDatabaseRepository(db),
         credentialsRepository,
+        credentialsService,
         eventStore,
         emailSender,
         System.getenv("PASSWORD_RESET_URL")

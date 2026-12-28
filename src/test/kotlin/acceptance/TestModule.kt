@@ -225,6 +225,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val passwordResetService = PasswordResetService(
         PasswordResetsDatabaseRepository(db),
         credentialsRepository,
+        credentialsService,
         eventStore,
         emailSender,
         "https://alcaland.test/reset"

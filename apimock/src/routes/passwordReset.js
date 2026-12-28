@@ -2,15 +2,18 @@
 const crypto = require('crypto');
 const express = require('express');
 const A = require('../activities');
-const { requireAccessToken, ensure } = require('../auth');
+const { requireAccessToken, ensure, logout } = require('../auth');
+const { Problems } = require('../problems');
 const { receive, required } = require('../schema');
 const { startOperation, failIfRequested } = require('../operations');
+const { ensureValidPassword } = require('./accounts');
 
 const TIME_BETWEEN_REQUESTS_MS = 15 * 60000;
 const LINK_LIFETIME_MS = 60 * 60000;
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 const passwordResetRequest = { object: { email: required('string') } };
+const completionRequest = { object: { token: required('string'), password: required('string') } };
 
 module.exports = (store) => {
   const router = express.Router();
@@ -45,6 +48,20 @@ module.exports = (store) => {
       });
     }
     res.status(202).end();
+  });
+
+  router.post('/credentials/password-reset/completion', jwt, (req, res) => {
+    const { token, password } = receive(req, completionRequest);
+    ensure(req, A.completePasswordReset);
+    const tokenHash = hashToken(token);
+    const reset = [...store.passwordResets.values()]
+      .find((r) => r.link?.tokenHash === tokenHash && r.link.expiresAt > new Date());
+    if (!reset) throw Problems.passwordResetLinkNotValid();
+    ensureValidPassword(password);
+    store.users.get(reset.userName).password = password;
+    logout(store, reset.userName);
+    store.passwordResets.delete(reset.userName);
+    res.status(204).end();
   });
 
   return router;

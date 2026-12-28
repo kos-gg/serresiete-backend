@@ -30,6 +30,18 @@ fun Route.credentialsRouting(credentialsController: CredentialsController) {
     }
     authenticate("auth-jwt") {
         route("/credentials") {
+            post("/password-reset/completion") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                credentialsController.completePasswordReset(
+                    userWithActivities?.name,
+                    userWithActivities?.activities.orEmpty(),
+                    call.receive()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(HttpStatusCode.NoContent)
+                })
+            }
             post {
                 val userWithActivities = call.principal<UserWithActivities>()
                 credentialsController.createCredential(

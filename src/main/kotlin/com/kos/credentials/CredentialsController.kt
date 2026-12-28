@@ -101,4 +101,14 @@ class CredentialsController(
         ensure(Activities.requestPasswordReset in activities) { NotEnoughPermissions(client) }
         passwordResetService.request(request, client)
     }
+
+    suspend fun completePasswordReset(
+        client: String?,
+        activities: Set<Activity>,
+        request: PasswordResetCompletionRequest
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.completePasswordReset in activities) { NotEnoughPermissions(client) }
+        passwordResetService.complete(request).bind()
+    }
 }

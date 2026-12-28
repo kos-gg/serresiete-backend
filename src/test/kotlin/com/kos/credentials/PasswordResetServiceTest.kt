@@ -1,7 +1,12 @@
 package com.kos.credentials
 
 import arrow.core.Either
+import com.kos.auth.Authorization
+import com.kos.auth.repository.AuthInMemoryRepository
+import com.kos.common.error.InvalidPassword
+import com.kos.common.error.PasswordResetLinkNotValid
 import com.kos.common.hashSingleUseToken
+import com.kos.credentials.CredentialsTestHelper.createCredentialsService
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.credentials.repository.PasswordResetsInMemoryRepository
@@ -13,9 +18,12 @@ import com.kos.eventsourcing.events.PasswordResetLinkSentEvent
 import com.kos.eventsourcing.events.PasswordResetRequestedEvent
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.eventsourcing.subscriptions.ExpectedFailure
+import com.kos.roles.Role
+import com.kos.roles.repository.UserRolesInMemoryRepository
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.assertThrows
+import org.mindrot.jbcrypt.BCrypt
 import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,6 +33,8 @@ import kotlin.test.assertTrue
 class PasswordResetServiceTest {
     private val repository = PasswordResetsInMemoryRepository()
     private val credentialsRepository = CredentialsInMemoryRepository()
+    private val userRolesRepository = UserRolesInMemoryRepository()
+    private val authRepository = AuthInMemoryRepository()
     private val eventStore = EventStoreInMemory()
     private val emailSender = InMemoryEmailSender()
     private val service = service(emailSender)
@@ -32,7 +42,14 @@ class PasswordResetServiceTest {
     private fun service(
         emailSender: EmailSender,
         passwordResetUrl: String? = "https://alcaland.test/reset"
-    ) = PasswordResetService(repository, credentialsRepository, eventStore, emailSender, passwordResetUrl)
+    ) = PasswordResetService(
+        repository,
+        credentialsRepository,
+        createCredentialsService(credentialsRepository, userRolesRepository, authRepository),
+        eventStore,
+        emailSender,
+        passwordResetUrl
+    )
 
     private val sanxei = Credentials("sanxei", "hash", "sanxei@kos.gg")
 
@@ -157,6 +174,54 @@ class PasswordResetServiceTest {
             assertThrows<IllegalStateException> { service(emailSender, passwordResetUrl = null).sendLink(requested) }
             assertEquals(listOf(), emailSender.sent)
             assertEquals(listOf(reset), repository.state())
+        }
+    }
+
+    private suspend fun withLink(expiresAt: OffsetDateTime = OffsetDateTime.now().plusMinutes(1)) {
+        withUsers(sanxei)
+        val link = PasswordResetLink(hashSingleUseToken("token"), expiresAt)
+        repository.withState(listOf(PasswordReset("1", "sanxei", OffsetDateTime.now(), link)))
+    }
+
+    private val completion = PasswordResetCompletionRequest("token", "new-password1")
+
+    @Test
+    fun `completing a password reset changes only the password, closes the sessions and uses up the link`() {
+        runBlocking {
+            withLink()
+            userRolesRepository.withState(mapOf("sanxei" to listOf(Role.ADMIN)))
+            authRepository.withState(listOf(Authorization("sanxei", "refresh", OffsetDateTime.now(), null, false)))
+
+            assertEquals(Either.Right(Unit), service.complete(completion))
+
+            val account = credentialsRepository.state().users.single()
+            assertTrue(BCrypt.checkpw("new-password1", account.password))
+            assertEquals("sanxei" to "sanxei@kos.gg", account.userName to account.email)
+            assertEquals(listOf(Role.ADMIN), userRolesRepository.getUserRoles("sanxei"))
+            assertEquals(listOf(), authRepository.state())
+            assertEquals(Either.Left(PasswordResetLinkNotValid), service.complete(completion))
+        }
+    }
+
+    @Test
+    fun `a password can't be reset with an unknown or expired link`() {
+        runBlocking {
+            withLink(expiresAt = OffsetDateTime.now().minusSeconds(1))
+
+            listOf("token", "unknown", "").forEach {
+                assertEquals(Either.Left(PasswordResetLinkNotValid), service.complete(completion.copy(token = it)))
+            }
+            assertEquals(listOf(sanxei), credentialsRepository.state().users)
+        }
+    }
+
+    @Test
+    fun `a link still works after a password that breaks the rules`() {
+        runBlocking {
+            withLink()
+
+            assertEquals(Either.Left(InvalidPassword), service.complete(completion.copy(password = "short")))
+            assertEquals(Either.Right(Unit), service.complete(completion))
         }
     }
 }

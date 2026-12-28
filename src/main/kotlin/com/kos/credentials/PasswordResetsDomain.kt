@@ -16,3 +16,6 @@ data class PasswordReset(
 data class PasswordResetRequest(val email: String)
 
 fun PasswordResetRequest.normalized(): PasswordResetRequest = copy(email = email.trim().lowercase())
+
+@Serializable
+data class PasswordResetCompletionRequest(val token: String, val password: String)

@@ -9,6 +9,7 @@ import com.kos.auth.TokenMode
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.JWTConfig
 import com.kos.common.error.*
+import com.kos.common.hashSingleUseToken
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsInitialState
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRoles
@@ -29,6 +30,7 @@ import com.kos.roles.repository.RolesActivitiesInMemoryRepository
 import com.kos.roles.repository.RolesInMemoryRepository
 import com.kos.roles.repository.UserRolesInMemoryRepository
 import kotlinx.coroutines.runBlocking
+import java.time.OffsetDateTime
 import kotlin.test.*
 
 
@@ -62,6 +64,7 @@ class CredentialsControllerTest {
             PasswordResetService(
                 passwordResetsRepository,
                 credentialsRepository,
+                credentialsService,
                 EventStoreInMemory(),
                 InMemoryEmailSender(),
                 "https://alcaland.test/reset"
@@ -445,6 +448,26 @@ class CredentialsControllerTest {
             assertEquals(listOf(), passwordResetsRepository.state())
             assertEquals(Either.Right(Unit), controller.requestPasswordReset("service", activities, request))
             assertEquals(1, passwordResetsRepository.state().size)
+        }
+    }
+
+    @Test
+    fun `a password reset can be completed only with the required activity`() {
+        runBlocking {
+            val controller = createController(CredentialsRepositoryState(listOf(Credentials("sanxei", "hash", "sanxei@kos.gg"))))
+            val link = PasswordResetLink(hashSingleUseToken("token"), OffsetDateTime.now().plusHours(1))
+            passwordResetsRepository.withState(listOf(PasswordReset("1", "sanxei", OffsetDateTime.now(), link)))
+            val request = PasswordResetCompletionRequest("token", "password1")
+            val activities = setOf(Activities.completePasswordReset)
+
+            assertEquals(Either.Left(NotAuthorized), controller.completePasswordReset(null, activities, request))
+            assertEquals(
+                Either.Left(NotEnoughPermissions("service")),
+                controller.completePasswordReset("service", setOf(Activities.requestPasswordReset), request)
+            )
+            assertEquals(1, passwordResetsRepository.state().size)
+            assertEquals(Either.Right(Unit), controller.completePasswordReset("service", activities, request))
+            assertEquals(listOf(), passwordResetsRepository.state())
         }
     }
 }
