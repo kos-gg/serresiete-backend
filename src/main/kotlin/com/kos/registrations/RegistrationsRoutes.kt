@@ -31,7 +31,7 @@ fun Route.registrationsRouting(registrationsController: RegistrationsController)
         authenticate("auth-jwt") {
             get {
                 val userWithActivities = call.principal<UserWithActivities>()
-                registrationsController.getRegistrations(
+                registrationsController.get(
                     userWithActivities?.name,
                     userWithActivities?.activities.orEmpty()
                 ).fold({

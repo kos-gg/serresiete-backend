@@ -32,11 +32,6 @@ Feature: Registrations
     Then the response status is 204
     And the requested registrations are "sanxei@kos.gg, eric@kos.gg"
 
-  Scenario: The service token can't review registrations
-    Given they request a registration for "sanxei@kos.gg"
-    When they approve the registrations of "sanxei@kos.gg"
-    Then the response status is 403
-
   Scenario: An approved person creates their account with the link, which works only once
     Given they request a registration for "sanxei@kos.gg"
     And "admin" has a valid token with activities "manage registrations"

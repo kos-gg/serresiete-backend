@@ -64,7 +64,7 @@ class RegistrationsRoutesTest {
 
     @Test
     fun `registrations are returned with when their link expires`() = withRegistrationsRoutes {
-        coEvery { registrationsController.getRegistrations("admin", activities) } returns Either.Right(
+        coEvery { registrationsController.get("admin", activities) } returns Either.Right(
             listOf(
                 RegistrationResponse("1", "sanxei@kos.gg", requestedAt, null),
                 RegistrationResponse("2", "eric@kos.gg", requestedAt, expiresAt)

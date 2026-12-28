@@ -58,7 +58,7 @@ class RegistrationsControllerTest {
             val ids = RegistrationsReviewRequest(setOf("1"))
             val manage = setOf(Activities.manageRegistrations)
 
-            val listed = controller.getRegistrations("admin", setOf(Activities.getRegistrations)).getOrNull()
+            val listed = controller.get("admin", setOf(Activities.getRegistrations)).getOrNull()
             assertEquals(listOf("1"), listed?.map { it.id })
             assertEquals(1, controller.approve("admin", manage, ids).getOrNull()?.size)
             assertEquals(Either.Right(Unit), controller.reject("admin", manage, ids))
@@ -73,7 +73,7 @@ class RegistrationsControllerTest {
             repository.withState(listOf(registration))
             val ids = RegistrationsReviewRequest(setOf("1"))
             suspend fun attempts(client: String?, activities: Set<Activity>) = listOf(
-                controller.getRegistrations(client, activities),
+                controller.get(client, activities),
                 controller.approve(client, activities, ids),
                 controller.reject(client, activities, ids)
             )

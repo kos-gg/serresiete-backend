@@ -30,7 +30,7 @@ class RegistrationsDatabaseRepository(private val db: Database) : RegistrationsR
         override val primaryKey = PrimaryKey(id)
     }
 
-    override suspend fun insertIfNew(registration: Registration) {
+    override suspend fun insert(registration: Registration) {
         ioTransaction(db) {
             Registrations.insertIgnore {
                 it[id] = registration.id

@@ -99,7 +99,7 @@ class RegistrationsServiceTest {
                     RegistrationResponse(pending.id, pending.email, pending.requestedAt, null),
                     RegistrationResponse(approved.id, approved.email, approved.requestedAt, OffsetDateTime.MAX)
                 ),
-                service.getRegistrations()
+                service.get()
             )
         }
     }
