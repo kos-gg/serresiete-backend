@@ -1,22 +1,38 @@
 package com.kos.credentials
 
+import arrow.core.Either
+import com.kos.common.hashSingleUseToken
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.credentials.repository.PasswordResetsInMemoryRepository
+import com.kos.emails.Email
+import com.kos.emails.EmailSender
+import com.kos.emails.InMemoryEmailSender
+import com.kos.emails.RecipientRejected
+import com.kos.eventsourcing.events.PasswordResetLinkSentEvent
 import com.kos.eventsourcing.events.PasswordResetRequestedEvent
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.assertThrows
 import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 class PasswordResetServiceTest {
     private val repository = PasswordResetsInMemoryRepository()
     private val credentialsRepository = CredentialsInMemoryRepository()
     private val eventStore = EventStoreInMemory()
-    private val service = PasswordResetService(repository, credentialsRepository, eventStore)
+    private val emailSender = InMemoryEmailSender()
+    private val service = service(emailSender)
+
+    private fun service(
+        emailSender: EmailSender,
+        passwordResetUrl: String? = "https://alcaland.test/reset"
+    ) = PasswordResetService(repository, credentialsRepository, eventStore, emailSender, passwordResetUrl)
 
     private val sanxei = Credentials("sanxei", "hash", "sanxei@kos.gg")
 
@@ -75,6 +91,72 @@ class PasswordResetServiceTest {
             val renewed = repository.state().single { it.userName == "eric" }
             assertNotEquals("old", renewed.id)
             assertEquals(listOf(PasswordResetRequestedEvent(renewed.id)), events().map { it.eventData })
+        }
+    }
+
+    private val requested = PasswordResetRequestedEvent("1")
+    private val oldLink = PasswordResetLink("old-hash", OffsetDateTime.now().plusMinutes(30))
+
+    private suspend fun withRequest(requestedAt: OffsetDateTime = OffsetDateTime.now()): PasswordReset {
+        withUsers(sanxei)
+        val reset = PasswordReset("1", "sanxei", requestedAt, oldLink)
+        repository.withState(listOf(reset))
+        return reset
+    }
+
+    private fun tokenIn(email: Email) = email.body.substringAfter("https://alcaland.test/reset#token=").lines().first()
+
+    @Test
+    fun `sending a link emails it with the user name, stores only its hash and lasts an hour`() {
+        runBlocking {
+            withRequest()
+            val now = OffsetDateTime.now()
+
+            assertEquals(PasswordResetLinkSentEvent("1"), service.sendLink(requested))
+
+            val email = emailSender.sent.single()
+            val link = repository.state().single().link!!
+            assertEquals("sanxei@kos.gg", email.to)
+            assertTrue("Hi sanxei," in email.body)
+            assertEquals(hashSingleUseToken(tokenIn(email)), link.tokenHash)
+            assertTrue(link.expiresAt in now.plusHours(1)..now.plusHours(1).plusMinutes(1))
+        }
+    }
+
+    @Test
+    fun `a request replaced by a newer one, or whose user was deleted, sends nothing`() {
+        runBlocking {
+            assertThrows<ExpectedFailure> { service.sendLink(requested) }
+            assertEquals(listOf(), emailSender.sent)
+        }
+    }
+
+    @Test
+    fun `a request that waited more than an hour sends nothing, even if emails can't be sent yet`() {
+        runBlocking {
+            val reset = withRequest(OffsetDateTime.now().minusMinutes(61))
+
+            assertThrows<ExpectedFailure> { service.sendLink(requested) }
+            assertThrows<ExpectedFailure> { service(emailSender, passwordResetUrl = null).sendLink(requested) }
+            assertEquals(listOf(), emailSender.sent)
+            assertEquals(listOf(reset), repository.state())
+        }
+    }
+
+    @Test
+    fun `a refused address is an expected failure, any other reaches the subscription, and both keep the previous link`() {
+        runBlocking {
+            val reset = withRequest()
+
+            assertThrows<ExpectedFailure> {
+                service(InMemoryEmailSender { Either.Left(RecipientRejected) }).sendLink(requested)
+            }
+            assertThrows<IllegalStateException> {
+                service(InMemoryEmailSender { error("Gmail is down") }).sendLink(requested)
+            }
+            assertThrows<IllegalStateException> { service(emailSender, passwordResetUrl = null).sendLink(requested) }
+            assertEquals(listOf(), emailSender.sent)
+            assertEquals(listOf(reset), repository.state())
         }
     }
 }

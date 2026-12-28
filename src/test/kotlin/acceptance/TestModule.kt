@@ -49,6 +49,7 @@ import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
 import com.kos.eventsourcing.subscriptions.sync.EntitiesEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
+import com.kos.eventsourcing.subscriptions.sync.CredentialsEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.RegistrationsEventProcessor
 import com.kos.emails.InMemoryEmailSender
 import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
@@ -104,6 +105,7 @@ data class TestSubscriptions(
     val syncWowForever: EventSubscription,
     val entities: EventSubscription,
     val registrations: EventSubscription,
+    val credentials: EventSubscription,
     val emailSender: InMemoryEmailSender,
 )
 
@@ -219,8 +221,14 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val viewsController = ViewsController(viewsService, groupsService)
     val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
-    val passwordResetService =
-        PasswordResetService(PasswordResetsDatabaseRepository(db), credentialsRepository, eventStore)
+    val emailSender = InMemoryEmailSender()
+    val passwordResetService = PasswordResetService(
+        PasswordResetsDatabaseRepository(db),
+        credentialsRepository,
+        eventStore,
+        emailSender,
+        "https://alcaland.test/reset"
+    )
     val credentialsController = CredentialsController(credentialsService, authService, passwordResetService)
 
     val sourcesService = SourcesService(wowSeasonService)
@@ -295,7 +303,6 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val eventSubscriptionController = EventSubscriptionController(eventSubscriptionsService)
     val skippedEventsController = SkippedEventsController(eventStore)
 
-    val emailSender = InMemoryEmailSender()
     val registrationsService = RegistrationsService(
         RegistrationsDatabaseRepository(db),
         credentialsService,
@@ -357,6 +364,9 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         },
         registrations = EventSubscription("registrations", eventStore, subscriptionsRepository, testLease("registrations")) {
             RegistrationsEventProcessor(it, registrationsService).process()
+        },
+        credentials = EventSubscription("credentials", eventStore, subscriptionsRepository, testLease("credentials")) {
+            CredentialsEventProcessor(it, passwordResetService).process()
         },
         emailSender = emailSender,
     )

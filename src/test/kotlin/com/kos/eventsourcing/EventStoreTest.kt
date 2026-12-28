@@ -114,7 +114,8 @@ abstract class EventStoreTest {
     @Test
     fun `the events of a password reset are read as they were saved`() {
         runBlocking {
-            val events = listOf(PasswordResetRequestedEvent("1")).map { Event("/password-resets/1", "op", it, "service") }
+            val events = listOf(PasswordResetRequestedEvent("1"), PasswordResetLinkSentEvent("1"))
+                .map { Event("/password-resets/1", "op", it, "service") }
             events.forEach { store.save(it) }
 
             assertEquals(events, store.getEvents(null).map { it.event }.toList())

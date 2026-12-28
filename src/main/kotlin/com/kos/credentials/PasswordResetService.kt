@@ -1,10 +1,15 @@
 package com.kos.credentials
 
+import com.kos.common.hashSingleUseToken
+import com.kos.common.newSingleUseToken
 import com.kos.credentials.repository.CredentialsRepository
 import com.kos.credentials.repository.PasswordResetsRepository
+import com.kos.emails.EmailSender
 import com.kos.eventsourcing.events.Event
+import com.kos.eventsourcing.events.PasswordResetLinkSentEvent
 import com.kos.eventsourcing.events.PasswordResetRequestedEvent
 import com.kos.eventsourcing.events.repository.EventStore
+import com.kos.eventsourcing.subscriptions.ExpectedFailure
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -12,7 +17,9 @@ import java.util.UUID
 class PasswordResetService(
     private val passwordResetsRepository: PasswordResetsRepository,
     private val credentialsRepository: CredentialsRepository,
-    private val eventStore: EventStore
+    private val eventStore: EventStore,
+    private val emailSender: EmailSender,
+    private val passwordResetUrl: String?
 ) {
 
     suspend fun request(request: PasswordResetRequest, requestedBy: String) {
@@ -33,7 +40,25 @@ class PasswordResetService(
         }
     }
 
+    suspend fun sendLink(event: PasswordResetRequestedEvent): PasswordResetLinkSentEvent {
+        val now = OffsetDateTime.now()
+        val reset = passwordResetsRepository.get(event.passwordResetId)?.takeIf { it.requestedAt > now.minus(LINK_LIFETIME) }
+            ?: throw ExpectedFailure("Password reset ${event.passwordResetId} is too old or no longer exists")
+        val email = credentialsRepository.getCredentials(reset.userName)?.email
+            ?: throw ExpectedFailure("The user of password reset ${reset.id} no longer has an email")
+        checkNotNull(passwordResetUrl) { "PASSWORD_RESET_URL is not set" }
+        val token = newSingleUseToken()
+        emailSender.send(passwordResetEmail(email, reset.userName, "$passwordResetUrl#token=$token"))
+            .onLeft { throw ExpectedFailure("The email address of the user was refused") }
+        passwordResetsRepository.setLink(
+            reset.id,
+            PasswordResetLink(hashSingleUseToken(token), OffsetDateTime.now().plus(LINK_LIFETIME))
+        )
+        return PasswordResetLinkSentEvent(reset.id)
+    }
+
     private companion object {
+        val LINK_LIFETIME: Duration = Duration.ofHours(1)
         val TIME_BETWEEN_REQUESTS: Duration = Duration.ofMinutes(15)
     }
 }

@@ -28,6 +28,7 @@ internal val eventDataJson = Json {
             subclass(RegistrationApprovedEvent::class, RegistrationApprovedEvent.serializer())
             subclass(RegistrationLinkSentEvent::class, RegistrationLinkSentEvent.serializer())
             subclass(PasswordResetRequestedEvent::class, PasswordResetRequestedEvent.serializer())
+            subclass(PasswordResetLinkSentEvent::class, PasswordResetLinkSentEvent.serializer())
         }
 
         include(entityRequestSerializersModule)

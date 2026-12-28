@@ -47,4 +47,15 @@ class PasswordResetSteps(private val scenarioVariables: ScenarioVariables) {
     fun noPasswordResetIsPending() {
         assertEquals(listOf(), runBlocking { passwordResetsRepository.state() })
     }
+
+    @When("the credentials subscription processes pending events")
+    fun processPendingPasswordResets() {
+        runBlocking { SharedInfrastructure.subscriptions.credentials.processPendingEvents() }
+    }
+
+    @Then("{string} receives {int} email(s) with the link to reset the password")
+    fun receivesTheLink(email: String, amount: Int) {
+        val received = SharedInfrastructure.subscriptions.emailSender.sent.filter { it.to == email }
+        assertEquals(amount, received.count { "https://alcaland.test/reset#token=" in it.body })
+    }
 }

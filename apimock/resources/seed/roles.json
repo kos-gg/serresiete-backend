@@ -145,6 +145,7 @@
     "sync-wow-classic",
     "entities",
     "sync-wow-forever",
-    "registrations"
+    "registrations",
+    "credentials"
   ]
 }

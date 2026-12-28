@@ -58,6 +58,7 @@ import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
 import com.kos.eventsourcing.subscriptions.sync.EntitiesEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
+import com.kos.eventsourcing.subscriptions.sync.CredentialsEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.RegistrationsEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
 import com.kos.operations.OperationsController
@@ -273,8 +274,14 @@ fun Application.module() {
     val viewsController = ViewsController(viewsService, groupsService)
     val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
-    val passwordResetService =
-        PasswordResetService(PasswordResetsDatabaseRepository(db), credentialsRepository, eventStore)
+    val emailSender = SmtpEmailSender(gmailSession(gmailUser, gmailAppPassword), gmailUser)
+    val passwordResetService = PasswordResetService(
+        PasswordResetsDatabaseRepository(db),
+        credentialsRepository,
+        eventStore,
+        emailSender,
+        System.getenv("PASSWORD_RESET_URL")
+    )
     val credentialsController = CredentialsController(credentialsService, authService, passwordResetService)
 
     val registrationsRepository = RegistrationsDatabaseRepository(db)
@@ -282,7 +289,7 @@ fun Application.module() {
         registrationsRepository,
         credentialsService,
         eventStore,
-        SmtpEmailSender(gmailSession(gmailUser, gmailAppPassword), gmailUser),
+        emailSender,
         System.getenv("REGISTRATION_URL")
     )
     val registrationsController = RegistrationsController(registrationsService)
@@ -334,7 +341,8 @@ fun Application.module() {
             GameSyncEventProcessor(it, entitiesService, wowForeverEntitySynchronizer).process()
         },
         eventSubscription("entities") { EntitiesEventProcessor(it, entitiesService).process() },
-        eventSubscription("registrations") { RegistrationsEventProcessor(it, registrationsService).process() }
+        eventSubscription("registrations") { RegistrationsEventProcessor(it, registrationsService).process() },
+        eventSubscription("credentials") { CredentialsEventProcessor(it, passwordResetService).process() }
     )
 
     val taskRunnerProvider = TaskRunnerProvider(

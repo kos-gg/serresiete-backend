@@ -20,6 +20,7 @@ import com.kos.credentials.CredentialsTestHelper.user
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.credentials.repository.PasswordResetsInMemoryRepository
+import com.kos.emails.InMemoryEmailSender
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
 import com.kos.roles.Role
 import com.kos.roles.RolesService
@@ -58,7 +59,13 @@ class CredentialsControllerTest {
         return CredentialsController(
             credentialsService,
             authService,
-            PasswordResetService(passwordResetsRepository, credentialsRepository, EventStoreInMemory())
+            PasswordResetService(
+                passwordResetsRepository,
+                credentialsRepository,
+                EventStoreInMemory(),
+                InMemoryEmailSender(),
+                "https://alcaland.test/reset"
+            )
         )
     }
 

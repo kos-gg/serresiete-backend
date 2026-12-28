@@ -14,3 +14,9 @@ Feature: Password reset
     When they request a password reset for "eric@kos.gg"
     Then the response status is 202
     And no password reset is pending
+
+  Scenario: Asking twice in a row sends a single link
+    When they request a password reset for "sanxei@kos.gg"
+    And they request a password reset for "sanxei@kos.gg"
+    And the credentials subscription processes pending events
+    Then "sanxei@kos.gg" receives 1 email with the link to reset the password
