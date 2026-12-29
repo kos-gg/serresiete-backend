@@ -1,49 +1,17 @@
 package com.kos.credentials
 
 import com.kos.common.error.respondWithHandledError
-import com.kos.passwordresets.PasswordResetRequest
-import com.kos.passwordresets.normalized
 import com.kos.plugins.UserWithActivities
-import com.kos.plugins.passwordResets
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
-import io.ktor.server.plugins.ratelimit.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 
 fun Route.credentialsRouting(credentialsController: CredentialsController) {
-    rateLimit(passwordResets) {
-        authenticate("auth-jwt") {
-            post("/credentials/password-reset") {
-                val userWithActivities = call.principal<UserWithActivities>()
-                credentialsController.requestPasswordReset(
-                    userWithActivities?.name,
-                    userWithActivities?.activities.orEmpty(),
-                    call.receive<PasswordResetRequest>().normalized()
-                ).fold({
-                    call.respondWithHandledError(it)
-                }, {
-                    call.respond(HttpStatusCode.Accepted)
-                })
-            }
-        }
-    }
     authenticate("auth-jwt") {
         route("/credentials") {
-            post("/password-reset/completion") {
-                val userWithActivities = call.principal<UserWithActivities>()
-                credentialsController.completePasswordReset(
-                    userWithActivities?.name,
-                    userWithActivities?.activities.orEmpty(),
-                    call.receive()
-                ).fold({
-                    call.respondWithHandledError(it)
-                }, {
-                    call.respond(HttpStatusCode.NoContent)
-                })
-            }
             post {
                 val userWithActivities = call.principal<UserWithActivities>()
                 credentialsController.createCredential(

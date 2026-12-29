@@ -27,6 +27,7 @@ import com.kos.common.launchSubscription
 import com.kos.credentials.CredentialsController
 import com.kos.credentials.CredentialsService
 import com.kos.passwordresets.PasswordResetService
+import com.kos.passwordresets.PasswordResetsController
 import com.kos.credentials.repository.CredentialsDatabaseRepository
 import com.kos.passwordresets.repository.PasswordResetsDatabaseRepository
 import com.kos.datacache.DataCacheService
@@ -283,7 +284,8 @@ fun Application.module() {
         emailSender,
         System.getenv("PASSWORD_RESET_URL")
     )
-    val credentialsController = CredentialsController(credentialsService, authService, passwordResetService)
+    val credentialsController = CredentialsController(credentialsService, authService)
+    val passwordResetsController = PasswordResetsController(passwordResetService)
 
     val registrationsRepository = RegistrationsDatabaseRepository(db)
     val registrationsService = RegistrationsService(
@@ -436,7 +438,8 @@ fun Application.module() {
         entitiesController,
         sourcesController,
         operationsController,
-        registrationsController
+        registrationsController,
+        passwordResetsController
     )
     configureSerialization()
     configureLogging()

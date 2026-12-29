@@ -9,7 +9,6 @@ import com.kos.auth.TokenMode
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.JWTConfig
 import com.kos.common.error.*
-import com.kos.common.hashSingleUseToken
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsInitialState
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRoles
@@ -20,14 +19,6 @@ import com.kos.credentials.CredentialsTestHelper.password
 import com.kos.credentials.CredentialsTestHelper.user
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
-import com.kos.passwordresets.repository.PasswordResetsInMemoryRepository
-import com.kos.emails.InMemoryEmailSender
-import com.kos.eventsourcing.events.repository.EventStoreInMemory
-import com.kos.passwordresets.PasswordReset
-import com.kos.passwordresets.PasswordResetCompletionRequest
-import com.kos.passwordresets.PasswordResetLink
-import com.kos.passwordresets.PasswordResetRequest
-import com.kos.passwordresets.PasswordResetService
 import com.kos.roles.Role
 import com.kos.roles.RolesService
 import io.ktor.http.*
@@ -35,13 +26,11 @@ import com.kos.roles.repository.RolesActivitiesInMemoryRepository
 import com.kos.roles.repository.RolesInMemoryRepository
 import com.kos.roles.repository.UserRolesInMemoryRepository
 import kotlinx.coroutines.runBlocking
-import java.time.OffsetDateTime
 import kotlin.test.*
 
 
 class CredentialsControllerTest {
     private val credentialsRepository = CredentialsInMemoryRepository()
-    private val passwordResetsRepository = PasswordResetsInMemoryRepository()
     private val serviceActivities = setOf(Activities.getViewData)
     private val serviceAccountState = CredentialsRepositoryState(
         listOf(Credentials("bot", null), basicCredentials)
@@ -63,17 +52,7 @@ class CredentialsControllerTest {
         )
         val authService =
             AuthService(AuthInMemoryRepository(), rolesService, JWTConfig("issuer", "secret"))
-        return CredentialsController(
-            credentialsService,
-            authService,
-            PasswordResetService(
-                passwordResetsRepository,
-                credentialsService,
-                EventStoreInMemory(),
-                InMemoryEmailSender(),
-                "https://alcaland.test/reset"
-            )
-        )
+        return CredentialsController(credentialsService, authService)
     }
 
 
@@ -436,42 +415,4 @@ class CredentialsControllerTest {
         controller.getCredential(client, activities, user),
         controller.createCredentialToken(client, activities, "bot")
     )
-
-    @Test
-    fun `a password reset can be requested only with the required activity`() {
-        runBlocking {
-            val controller = createController(CredentialsRepositoryState(listOf(Credentials("sanxei", "hash", "sanxei@kos.gg"))))
-            val request = PasswordResetRequest("sanxei@kos.gg")
-            val activities = setOf(Activities.requestPasswordReset)
-
-            assertEquals(Either.Left(NotAuthorized), controller.requestPasswordReset(null, activities, request))
-            assertEquals(
-                Either.Left(NotEnoughPermissions("service")),
-                controller.requestPasswordReset("service", setOf(), request)
-            )
-            assertEquals(listOf(), passwordResetsRepository.state())
-            assertEquals(Either.Right(Unit), controller.requestPasswordReset("service", activities, request))
-            assertEquals(1, passwordResetsRepository.state().size)
-        }
-    }
-
-    @Test
-    fun `a password reset can be completed only with the required activity`() {
-        runBlocking {
-            val controller = createController(CredentialsRepositoryState(listOf(Credentials("sanxei", "hash", "sanxei@kos.gg"))))
-            val link = PasswordResetLink(hashSingleUseToken("token"), OffsetDateTime.now().plusHours(1))
-            passwordResetsRepository.withState(listOf(PasswordReset("1", "sanxei", OffsetDateTime.now(), link)))
-            val request = PasswordResetCompletionRequest("token", "password1")
-            val activities = setOf(Activities.completePasswordReset)
-
-            assertEquals(Either.Left(NotAuthorized), controller.completePasswordReset(null, activities, request))
-            assertEquals(
-                Either.Left(NotEnoughPermissions("service")),
-                controller.completePasswordReset("service", setOf(Activities.requestPasswordReset), request)
-            )
-            assertEquals(1, passwordResetsRepository.state().size)
-            assertEquals(Either.Right(Unit), controller.completePasswordReset("service", activities, request))
-            assertEquals(listOf(), passwordResetsRepository.state())
-        }
-    }
 }

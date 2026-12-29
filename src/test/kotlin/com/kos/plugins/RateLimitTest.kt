@@ -45,7 +45,7 @@ class RateLimitTest {
             configureAuthentication(credentialsService, mockk(), mockk(), testJwtConfig)
             configureRouting(
                 mockk(), mockk(), mockk(), mockk(), mockk(), tasksController, mockk(), mockk(), mockk(), mockk(),
-                operationsController, mockk()
+                operationsController, mockk(), mockk()
             )
         }
         test()

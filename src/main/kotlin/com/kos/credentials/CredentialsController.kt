@@ -8,16 +8,9 @@ import com.kos.activities.Activities
 import com.kos.activities.Activity
 import com.kos.auth.AuthService
 import com.kos.common.error.*
-import com.kos.passwordresets.PasswordResetCompletionRequest
-import com.kos.passwordresets.PasswordResetRequest
-import com.kos.passwordresets.PasswordResetService
 import com.kos.roles.Role
 
-class CredentialsController(
-    val credentialsService: CredentialsService,
-    val authService: AuthService,
-    private val passwordResetService: PasswordResetService
-) {
+class CredentialsController(val credentialsService: CredentialsService, val authService: AuthService) {
     suspend fun createCredential(
         client: String?,
         activities: Set<Activity>,
@@ -93,25 +86,5 @@ class CredentialsController(
         val credential = ensureNotNull(credentialsService.getCredential(user)) { NotFound(user) }
         ensure(Role.SERVICE in credential.roles) { NotAServiceAccount(user) }
         CredentialToken(authService.generateServiceToken(user))
-    }
-
-    suspend fun requestPasswordReset(
-        client: String?,
-        activities: Set<Activity>,
-        request: PasswordResetRequest
-    ): Either<ControllerError, Unit> = either {
-        ensureNotNull(client) { NotAuthorized }
-        ensure(Activities.requestPasswordReset in activities) { NotEnoughPermissions(client) }
-        passwordResetService.request(request, client)
-    }
-
-    suspend fun completePasswordReset(
-        client: String?,
-        activities: Set<Activity>,
-        request: PasswordResetCompletionRequest
-    ): Either<ControllerError, Unit> = either {
-        ensureNotNull(client) { NotAuthorized }
-        ensure(Activities.completePasswordReset in activities) { NotEnoughPermissions(client) }
-        passwordResetService.complete(request).bind()
     }
 }

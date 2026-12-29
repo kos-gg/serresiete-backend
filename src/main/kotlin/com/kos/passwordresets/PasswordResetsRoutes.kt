@@ -1,0 +1,46 @@
+package com.kos.passwordresets
+
+import com.kos.common.error.respondWithHandledError
+import com.kos.plugins.UserWithActivities
+import com.kos.plugins.passwordResets
+import io.ktor.http.*
+import io.ktor.server.auth.*
+import io.ktor.server.plugins.ratelimit.*
+import io.ktor.server.request.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
+
+fun Route.passwordResetsRouting(passwordResetsController: PasswordResetsController) {
+    route("/credentials/password-reset") {
+        rateLimit(passwordResets) {
+            authenticate("auth-jwt") {
+                post {
+                    val userWithActivities = call.principal<UserWithActivities>()
+                    passwordResetsController.request(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        call.receive<PasswordResetRequest>().normalized()
+                    ).fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(HttpStatusCode.Accepted)
+                    })
+                }
+            }
+        }
+        authenticate("auth-jwt") {
+            post("/completion") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                passwordResetsController.complete(
+                    userWithActivities?.name,
+                    userWithActivities?.activities.orEmpty(),
+                    call.receive()
+                ).fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(HttpStatusCode.NoContent)
+                })
+            }
+        }
+    }
+}

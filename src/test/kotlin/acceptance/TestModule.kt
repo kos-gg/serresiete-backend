@@ -25,6 +25,7 @@ import com.kos.common.JWTConfig
 import com.kos.credentials.CredentialsController
 import com.kos.credentials.CredentialsService
 import com.kos.passwordresets.PasswordResetService
+import com.kos.passwordresets.PasswordResetsController
 import com.kos.credentials.repository.CredentialsDatabaseRepository
 import com.kos.passwordresets.repository.PasswordResetsDatabaseRepository
 import com.kos.datacache.DataCacheService
@@ -229,7 +230,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         emailSender,
         "https://alcaland.test/reset"
     )
-    val credentialsController = CredentialsController(credentialsService, authService, passwordResetService)
+    val credentialsController = CredentialsController(credentialsService, authService)
+    val passwordResetsController = PasswordResetsController(passwordResetService)
 
     val sourcesService = SourcesService(wowSeasonService)
     val sourcesController = SourcesController(sourcesService)
@@ -340,7 +342,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         entitiesController,
         sourcesController,
         operationsController,
-        registrationsController
+        registrationsController,
+        passwordResetsController
     )
 
     return TestSubscriptions(
