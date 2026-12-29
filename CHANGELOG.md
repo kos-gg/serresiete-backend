@@ -1,5 +1,11 @@
 # Changelog
 
+## [10.13.0] - 29-12-2026
+
+### Fixed
+
+- **Login times**: a login takes the same whether or not the account exists, so the time doesn't tell which ones do.
+
 ## [10.12.0] - 29-12-2026
 
 ### Added

@@ -40,9 +40,11 @@ class CredentialsService(
 
     suspend fun getEmail(userName: String): String? = credentialsRepository.getCredentials(userName)?.email
 
-    suspend fun validateCredentials(credentials: Credentials): Boolean =
-        credentialsRepository.getCredentials(credentials.userName)?.password
-            ?.let { BCrypt.checkpw(credentials.password, it) } == true
+    suspend fun validateCredentials(credentials: Credentials): Boolean {
+        val hash = credentialsRepository.getCredentials(credentials.userName)?.password
+        val matches = BCrypt.checkpw(credentials.password, hash ?: HASH_FOR_ACCOUNTS_WITHOUT_PASSWORD)
+        return hash != null && matches
+    }
 
     suspend fun editCredential(userName: String, request: EditCredentialRequest): Either<ControllerError, Unit> =
         either {
@@ -104,5 +106,9 @@ class CredentialsService(
     private fun Raise<ControllerError>.validHash(password: String): String {
         ensure(isValidPassword(password)) { InvalidPassword }
         return BCrypt.hashpw(password, BCrypt.gensalt(12))
+    }
+
+    private companion object {
+        const val HASH_FOR_ACCOUNTS_WITHOUT_PASSWORD = "\$2a\$12\$cKfh2SHjdVje.DBZXj5o7OCyPT8c00AMGsyJOep3VC/zdCMStO2iu"
     }
 }

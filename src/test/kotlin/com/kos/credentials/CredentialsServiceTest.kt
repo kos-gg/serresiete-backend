@@ -35,6 +35,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.measureTime
 
 class CredentialsServiceTest {
     @Test
@@ -44,6 +46,22 @@ class CredentialsServiceTest {
             val credentialsService =
                 createCredentialsService(credentialsInMemoryRepository)
             assertTrue(credentialsService.validateCredentials(basicCredentials))
+        }
+    }
+
+    @Test
+    fun `rejecting an account that doesn't exist, or has no password, takes as long as checking one`() {
+        runBlocking {
+            val credentialsService = createCredentialsService(
+                CredentialsInMemoryRepository().withState(CredentialsRepositoryState(listOf(Credentials("bot", null))))
+            )
+
+            listOf("unknown", "bot").forEach {
+                val duration = measureTime {
+                    assertFalse(credentialsService.validateCredentials(Credentials(it, password)))
+                }
+                assertTrue(duration > 50.milliseconds, "$it took $duration")
+            }
         }
     }
 
