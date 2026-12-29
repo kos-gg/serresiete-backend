@@ -1244,6 +1244,49 @@ test('an approved registration is completed once with its link', async () => {
   assert.deepEqual((await call('GET', '/registrations', { token })).body, []);
 });
 
+test('a password reset is requested with the email of an account, answering the same to any', async () => {
+  const service = await login('service');
+  const request = (email, as = service) => call('POST', '/credentials/password-reset', { token: as, body: { email } });
+  const { passwordResets } = store.app.locals.store;
+
+  assert.equal((await request('nobody@kos.gg')).status, 202);
+  assert.equal(passwordResets.size, 0);
+  const requested = await request(' Eric@Example.com ');
+  assert.equal(requested.status, 202);
+  assert.equal(requested.body, undefined);
+  const { id } = passwordResets.get('eric');
+  await request('eric@example.com');
+  assert.equal(passwordResets.get('eric').id, id);
+
+  const [operation] = [...store.app.locals.store.operations.values()].filter((o) => o.aggregateRoot === `/password-resets/${id}`);
+  assert.equal((await settle(service, operation.id)).status, 'COMPLETED');
+  assert.ok(store.app.locals.store.sentLinks.get('eric@example.com'));
+
+  problem(await request('eric@example.com', await login('eric')), 403, 'FORBIDDEN');
+  assert.equal((await call('POST', '/credentials/password-reset', { body: { email: 'eric@example.com' } })).status, 401);
+});
+
+test('a password is reset once with the link of the email', async () => {
+  const service = await login('service');
+  await call('POST', '/credentials/password-reset', { token: service, body: { email: 'eric@example.com' } });
+  const { passwordResets, sentLinks, operations } = store.app.locals.store;
+  const { id } = passwordResets.get('eric');
+  await settle(service, [...operations.values()].find((o) => o.aggregateRoot === `/password-resets/${id}`).id);
+  const complete = (body = {}, as = service) => call('POST', '/credentials/password-reset/completion', {
+    token: as, body: { token: sentLinks.get('eric@example.com'), password: 'new-password1', ...body },
+  });
+  const { refreshToken } = (await call('POST', '/auth', { basic: 'eric:1234' })).body;
+
+  problem(await complete({}, await login('eric')), 403, 'FORBIDDEN');
+  problem(await complete({ token: 'unknown' }), 404, 'PASSWORD_RESET_LINK_NOT_VALID');
+  problem(await complete({ password: 'short' }), 400, 'INVALID_PASSWORD');
+  assert.equal((await complete()).status, 204);
+  problem(await complete(), 404, 'PASSWORD_RESET_LINK_NOT_VALID');
+  assert.equal((await call('POST', '/auth/refresh', { token: refreshToken })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'eric:1234' })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'eric:new-password1' })).status, 200);
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } })).status, 201);
@@ -1340,7 +1383,7 @@ test('roles and activities', async () => {
 test('subscriptions and static data', async () => {
   const token = await login('weewee');
   const subs = (await call('GET', '/subscriptions', { token })).body;
-  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-classic', 'entities', 'sync-wow-forever', 'registrations']);
+  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-classic', 'entities', 'sync-wow-forever', 'registrations', 'password-resets']);
   assert.deepEqual(subs.views, {
     status: 'WAITING', version: 1258, time: subs.views.time, lastError: null, pendingEvents: 0, nextEvent: null,
   });
@@ -1355,6 +1398,7 @@ test('subscriptions show their pending events and, only when FAILED, the last er
     views: 'WAITING', 'sync-lol': 'WAITING', 'sync-wow': 'FAILED', 'sync-wow-classic': 'WAITING', entities: 'WAITING',
     'sync-wow-forever': 'RUNNING',
     registrations: 'WAITING',
+    'password-resets': 'WAITING',
   });
   const failed = subs['sync-wow'];
   assert.equal(failed.lastError, 'Read timed out');

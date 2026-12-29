@@ -57,6 +57,12 @@ the backend emails the link; here it is written to the console instead. An email
 The account is created with `POST /registrations/completion` (`{ "token", "userName", "password" }`) and the service
 token, as a `USER`. The link lasts a week, works once and survives a rejected user name or password.
 
+Whoever forgot their password asks for a link with `POST /credentials/password-reset` (`{ "email": ... }`) and the
+service token. It always answers `202`, and does nothing if no account has that email or it asked less than 15 minutes
+ago. The link lasts an hour and is written to the console. Of the seed users only `eric` has an email,
+`eric@example.com`. The new password is set with `POST /credentials/password-reset/completion`
+(`{ "token", "password" }`), which closes the user's sessions.
+
 Two fixed tokens skip the login: `mock-access-token` (as `weewee`) and `mock-service-token` (as `service`).
 
 Each role's activities come from the backend's prod migrations (`resources/seed/roles.json`). After adding a

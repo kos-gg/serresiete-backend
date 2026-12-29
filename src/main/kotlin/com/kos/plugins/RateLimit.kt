@@ -11,6 +11,7 @@ val externalLookups = RateLimitName("external-lookups")
 val syncTriggers = RateLimitName("sync-triggers")
 val viewData = RateLimitName("view-data")
 val registrations = RateLimitName("registrations")
+val passwordResets = RateLimitName("password-resets")
 
 fun Application.configureRateLimit(
     requestsPerMinute: Int,
@@ -18,7 +19,8 @@ fun Application.configureRateLimit(
     externalLookupsPerMinute: Int,
     syncTriggersPerMinute: Int,
     viewDataPerMinute: Int,
-    registrationsPerMinute: Int
+    registrationsPerMinute: Int,
+    passwordResetsPerMinute: Int
 ) {
     install(RateLimit) {
         register { perMinuteAndIp(requestsPerMinute) }
@@ -27,6 +29,7 @@ fun Application.configureRateLimit(
         register(syncTriggers) { perMinuteAndIp(syncTriggersPerMinute) }
         register(viewData) { perMinuteAndIp(viewDataPerMinute) }
         register(registrations) { perMinuteAndIp(registrationsPerMinute) }
+        register(passwordResets) { perMinuteAndIp(passwordResetsPerMinute) }
     }
 }
 

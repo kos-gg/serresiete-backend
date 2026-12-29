@@ -35,9 +35,11 @@ const EVENT_CLASSES = {
   entitySyncCompleted: 'EntitySyncCompletedEvent',
   registrationApproved: 'RegistrationApprovedEvent',
   registrationLinkSent: 'RegistrationLinkSentEvent',
+  passwordResetRequested: 'PasswordResetRequestedEvent',
+  passwordResetLinkSent: 'PasswordResetLinkSentEvent',
 };
 const COMPLETION_EVENTS = ['viewSyncCompleted', 'viewDeleted', 'viewOwnerJoined', 'viewOwnerLeft', 'entitySyncCompleted',
-  'registrationLinkSent'];
+  'registrationLinkSent', 'passwordResetLinkSent'];
 
 const enumName = (eventType) => eventType.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase();
 

@@ -24,7 +24,10 @@ import com.kos.clients.wowhead.WowheadHttpClient
 import com.kos.common.JWTConfig
 import com.kos.credentials.CredentialsController
 import com.kos.credentials.CredentialsService
+import com.kos.passwordresets.PasswordResetService
+import com.kos.passwordresets.PasswordResetsController
 import com.kos.credentials.repository.CredentialsDatabaseRepository
+import com.kos.passwordresets.repository.PasswordResetsDatabaseRepository
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.entities.EntitiesController
@@ -47,6 +50,7 @@ import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
 import com.kos.eventsourcing.subscriptions.sync.EntitiesEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
+import com.kos.eventsourcing.subscriptions.sync.PasswordResetsEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.RegistrationsEventProcessor
 import com.kos.emails.InMemoryEmailSender
 import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
@@ -102,6 +106,7 @@ data class TestSubscriptions(
     val syncWowForever: EventSubscription,
     val entities: EventSubscription,
     val registrations: EventSubscription,
+    val passwordResets: EventSubscription,
     val emailSender: InMemoryEmailSender,
 )
 
@@ -217,7 +222,16 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val viewsController = ViewsController(viewsService, groupsService)
     val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
+    val emailSender = InMemoryEmailSender()
+    val passwordResetService = PasswordResetService(
+        PasswordResetsDatabaseRepository(db),
+        credentialsService,
+        eventStore,
+        emailSender,
+        "https://alcaland.test/reset"
+    )
     val credentialsController = CredentialsController(credentialsService, authService)
+    val passwordResetsController = PasswordResetsController(passwordResetService)
 
     val sourcesService = SourcesService(wowSeasonService)
     val sourcesController = SourcesController(sourcesService)
@@ -291,7 +305,6 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val eventSubscriptionController = EventSubscriptionController(eventSubscriptionsService)
     val skippedEventsController = SkippedEventsController(eventStore)
 
-    val emailSender = InMemoryEmailSender()
     val registrationsService = RegistrationsService(
         RegistrationsDatabaseRepository(db),
         credentialsService,
@@ -313,7 +326,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         externalLookupsPerMinute = 30,
         syncTriggersPerMinute = 20,
         viewDataPerMinute = 120,
-        registrationsPerMinute = 5
+        registrationsPerMinute = 5,
+        passwordResetsPerMinute = 5
     )
     configureStatusPages()
     configureRouting(
@@ -328,7 +342,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         entitiesController,
         sourcesController,
         operationsController,
-        registrationsController
+        registrationsController,
+        passwordResetsController
     )
 
     return TestSubscriptions(
@@ -352,6 +367,9 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         },
         registrations = EventSubscription("registrations", eventStore, subscriptionsRepository, testLease("registrations")) {
             RegistrationsEventProcessor(it, registrationsService).process()
+        },
+        passwordResets = EventSubscription("password-resets", eventStore, subscriptionsRepository, testLease("password-resets")) {
+            PasswordResetsEventProcessor(it, passwordResetService).process()
         },
         emailSender = emailSender,
     )

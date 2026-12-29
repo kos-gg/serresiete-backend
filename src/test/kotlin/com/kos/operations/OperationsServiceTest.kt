@@ -372,4 +372,15 @@ class OperationsServiceTest {
             )
         }
     }
+
+    @Test
+    fun `a password reset is pending until its link is sent`() {
+        runBlocking {
+            eventStore.save(Event("/password-resets/1", operationId, PasswordResetRequestedEvent("1"), "service"))
+            assertEquals(OperationStatusType.PENDING, service.getOperationStatus(operationId, "service")?.status)
+
+            eventStore.save(Event("/password-resets/1", operationId, PasswordResetLinkSentEvent("1"), "service"))
+            assertEquals(OperationStatusType.COMPLETED, service.getOperationStatus(operationId, "service")?.status)
+        }
+    }
 }

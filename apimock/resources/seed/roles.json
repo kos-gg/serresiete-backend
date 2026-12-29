@@ -3,6 +3,7 @@
     "add activity to role",
     "add role to user",
     "check entities exist",
+    "complete password reset",
     "complete registration",
     "create a view",
     "create activities",
@@ -50,6 +51,7 @@
     "manage event subscriptions",
     "manage registrations",
     "patch credentials",
+    "request password reset",
     "request registration",
     "run task",
     "run view sync task",
@@ -124,6 +126,7 @@
     ],
     "SERVICE": [
       "check entities exist",
+      "complete password reset",
       "complete registration",
       "get any operation status",
       "get operation status",
@@ -132,6 +135,7 @@
       "get view cached data",
       "get view data",
       "get wow static data",
+      "request password reset",
       "request registration",
       "search entity"
     ]
@@ -143,6 +147,7 @@
     "sync-wow-classic",
     "entities",
     "sync-wow-forever",
-    "registrations"
+    "registrations",
+    "password-resets"
   ]
 }

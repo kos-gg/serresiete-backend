@@ -14,6 +14,8 @@ import com.kos.eventsourcing.subscriptions.EventSubscriptionController
 import com.kos.eventsourcing.subscriptions.subscriptionsRouting
 import com.kos.operations.OperationsController
 import com.kos.operations.operationsRouting
+import com.kos.passwordresets.PasswordResetsController
+import com.kos.passwordresets.passwordResetsRouting
 import com.kos.registrations.RegistrationsController
 import com.kos.registrations.registrationsRouting
 import com.kos.roles.RolesController
@@ -41,7 +43,8 @@ fun Application.configureRouting(
     entitiesController: EntitiesController,
     sourcesController: SourcesController,
     operationsController: OperationsController,
-    registrationsController: RegistrationsController
+    registrationsController: RegistrationsController,
+    passwordResetsController: PasswordResetsController
 ) {
 
     routing {
@@ -60,6 +63,7 @@ fun Application.configureRouting(
                 sourcesRouting(sourcesController)
                 operationsRouting(operationsController)
                 registrationsRouting(registrationsController)
+                passwordResetsRouting(passwordResetsController)
             }
         }
     }

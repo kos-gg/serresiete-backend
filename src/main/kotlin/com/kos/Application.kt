@@ -26,7 +26,10 @@ import com.kos.common.JWTConfig
 import com.kos.common.launchSubscription
 import com.kos.credentials.CredentialsController
 import com.kos.credentials.CredentialsService
+import com.kos.passwordresets.PasswordResetService
+import com.kos.passwordresets.PasswordResetsController
 import com.kos.credentials.repository.CredentialsDatabaseRepository
+import com.kos.passwordresets.repository.PasswordResetsDatabaseRepository
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.emails.SmtpEmailSender
@@ -56,6 +59,7 @@ import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
 import com.kos.eventsourcing.subscriptions.sync.EntitiesEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
+import com.kos.eventsourcing.subscriptions.sync.PasswordResetsEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.RegistrationsEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
 import com.kos.operations.OperationsController
@@ -128,6 +132,7 @@ fun Application.module() {
     val syncTriggersPerMinute = System.getenv("SYNC_TRIGGERS_PER_MINUTE")?.toInt() ?: 20
     val viewDataPerMinute = System.getenv("VIEW_DATA_PER_MINUTE")?.toInt() ?: 120
     val registrationsPerMinute = System.getenv("REGISTRATIONS_PER_MINUTE")?.toInt() ?: 5
+    val passwordResetsPerMinute = System.getenv("PASSWORD_RESETS_PER_MINUTE")?.toInt() ?: 5
 
     val gmailUser = System.getenv("GMAIL_USER").orEmpty()
     val gmailAppPassword = System.getenv("GMAIL_APP_PASSWORD").orEmpty()
@@ -271,14 +276,23 @@ fun Application.module() {
     val viewsController = ViewsController(viewsService, groupsService)
     val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
+    val emailSender = SmtpEmailSender(gmailSession(gmailUser, gmailAppPassword), gmailUser)
+    val passwordResetService = PasswordResetService(
+        PasswordResetsDatabaseRepository(db),
+        credentialsService,
+        eventStore,
+        emailSender,
+        System.getenv("PASSWORD_RESET_URL")
+    )
     val credentialsController = CredentialsController(credentialsService, authService)
+    val passwordResetsController = PasswordResetsController(passwordResetService)
 
     val registrationsRepository = RegistrationsDatabaseRepository(db)
     val registrationsService = RegistrationsService(
         registrationsRepository,
         credentialsService,
         eventStore,
-        SmtpEmailSender(gmailSession(gmailUser, gmailAppPassword), gmailUser),
+        emailSender,
         System.getenv("REGISTRATION_URL")
     )
     val registrationsController = RegistrationsController(registrationsService)
@@ -330,7 +344,8 @@ fun Application.module() {
             GameSyncEventProcessor(it, entitiesService, wowForeverEntitySynchronizer).process()
         },
         eventSubscription("entities") { EntitiesEventProcessor(it, entitiesService).process() },
-        eventSubscription("registrations") { RegistrationsEventProcessor(it, registrationsService).process() }
+        eventSubscription("registrations") { RegistrationsEventProcessor(it, registrationsService).process() },
+        eventSubscription("password-resets") { PasswordResetsEventProcessor(it, passwordResetService).process() }
     )
 
     val taskRunnerProvider = TaskRunnerProvider(
@@ -408,7 +423,8 @@ fun Application.module() {
         externalLookupsPerMinute,
         syncTriggersPerMinute,
         viewDataPerMinute,
-        registrationsPerMinute
+        registrationsPerMinute,
+        passwordResetsPerMinute
     )
     configureRouting(
         activitiesController,
@@ -422,7 +438,8 @@ fun Application.module() {
         entitiesController,
         sourcesController,
         operationsController,
-        registrationsController
+        registrationsController,
+        passwordResetsController
     )
     configureSerialization()
     configureLogging()

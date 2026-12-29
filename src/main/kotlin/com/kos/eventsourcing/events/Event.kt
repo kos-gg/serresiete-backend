@@ -62,6 +62,12 @@ enum class EventType {
     },
     REGISTRATION_LINK_SENT {
         override fun toString(): String = "registrationLinkSent"
+    },
+    PASSWORD_RESET_REQUESTED {
+        override fun toString(): String = "passwordResetRequested"
+    },
+    PASSWORD_RESET_LINK_SENT {
+        override fun toString(): String = "passwordResetLinkSent"
     };
 
     companion object {
@@ -85,6 +91,8 @@ enum class EventType {
                 "entitySyncCompleted" -> ENTITY_SYNC_COMPLETED
                 "registrationApproved" -> REGISTRATION_APPROVED
                 "registrationLinkSent" -> REGISTRATION_LINK_SENT
+                "passwordResetRequested" -> PASSWORD_RESET_REQUESTED
+                "passwordResetLinkSent" -> PASSWORD_RESET_LINK_SENT
                 else -> throw IllegalArgumentException("error parsing EventType: $string")
             }
         }
@@ -336,6 +344,20 @@ data class RegistrationLinkSentEvent(
     val registrationId: String
 ) : EventData {
     override val eventType: EventType = EventType.REGISTRATION_LINK_SENT
+}
+
+@Serializable
+data class PasswordResetRequestedEvent(
+    val passwordResetId: String
+) : EventData {
+    override val eventType: EventType = EventType.PASSWORD_RESET_REQUESTED
+}
+
+@Serializable
+data class PasswordResetLinkSentEvent(
+    val passwordResetId: String
+) : EventData {
+    override val eventType: EventType = EventType.PASSWORD_RESET_LINK_SENT
 }
 
 // aggregateRoot is what the event is about, e.g. /views/{id} or /entity/{id}.

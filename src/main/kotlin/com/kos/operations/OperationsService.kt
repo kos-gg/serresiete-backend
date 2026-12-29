@@ -9,7 +9,8 @@ private val completionEventTypes = setOf(
     EventType.VIEW_OWNER_JOINED,
     EventType.VIEW_OWNER_LEFT,
     EventType.ENTITY_SYNC_COMPLETED,
-    EventType.REGISTRATION_LINK_SENT
+    EventType.REGISTRATION_LINK_SENT,
+    EventType.PASSWORD_RESET_LINK_SENT
 )
 
 private fun statusOf(eventTypes: Collection<EventType>): OperationStatusType = when {
