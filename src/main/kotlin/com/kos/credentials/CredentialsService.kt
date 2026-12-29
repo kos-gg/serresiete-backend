@@ -105,6 +105,7 @@ class CredentialsService(
 
     private fun Raise<ControllerError>.validHash(password: String): String {
         ensure(isValidPassword(password)) { InvalidPassword }
+        ensure(!isCommonPassword(password)) { CommonPassword }
         return BCrypt.hashpw(password, BCrypt.gensalt(12))
     }
 

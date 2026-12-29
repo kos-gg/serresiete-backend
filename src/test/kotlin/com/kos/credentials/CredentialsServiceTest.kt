@@ -2,6 +2,7 @@ package com.kos.credentials
 
 import arrow.core.Either
 import com.kos.auth.repository.AuthInMemoryRepository
+import com.kos.common.error.CommonPassword
 import com.kos.common.error.ControllerError
 import com.kos.common.error.InvalidPassword
 import com.kos.common.error.InvalidUserName
@@ -400,6 +401,26 @@ class CredentialsServiceTest {
 
             assertEquals(basicCredentialsInitialState, credentialsRepository.state())
             assertEquals(listOf("refresh-token"), authRepository.state().map { it.token })
+        }
+    }
+
+    @Test
+    fun `a new password can't be one of the most common`() {
+        runBlocking {
+            val credentialsRepository = CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
+            val credentialsService = createCredentialsService(
+                credentialsRepository,
+                UserRolesInMemoryRepository().withState(basicUserRoles)
+            )
+            val roles = setOf(Role.USER)
+
+            listOf(
+                credentialsService.createCredentials(CreateCredentialRequest("sanxei", "password1", roles)),
+                credentialsService.editCredential(user, EditCredentialRequest("password1", roles)),
+                credentialsService.changePassword(user, PasswordChangeRequest(password, "password1"))
+            ).forEach { assertEquals(Either.Left(CommonPassword), it) }
+
+            assertEquals(basicCredentialsInitialState, credentialsRepository.state())
         }
     }
 

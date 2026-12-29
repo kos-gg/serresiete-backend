@@ -67,6 +67,9 @@ Someone logged in changes their own password with `POST /credentials/password-ch
 (`{ "currentPassword", "newPassword" }`), which closes their sessions too. It answers `400 WRONG_PASSWORD` if the
 current one isn't right.
 
+A new password can't be a common one: the backend checks a long list and answers `400 COMMON_PASSWORD`, and here only
+`password1`, `password123` and `qwerty123` get it.
+
 Two fixed tokens skip the login: `mock-access-token` (as `weewee`) and `mock-service-token` (as `service`).
 
 Each role's activities come from the backend's prod migrations (`resources/seed/roles.json`). After adding a

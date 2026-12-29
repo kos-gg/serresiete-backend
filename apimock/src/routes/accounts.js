@@ -23,6 +23,7 @@ const roleFromPath = (value) => {
 };
 
 const credentialsWithRoles = (user) => ({ userName: user.userName, roles: [...user.roles] });
+const COMMON_PASSWORDS = ['password1', 'password123', 'qwerty123'];
 const uniq = (list) => [...new Set(list)];
 const isService = (roles) => roles.includes('SERVICE');
 const ensurePasswordMatchesRoles = (password, roles) => {
@@ -36,6 +37,7 @@ const ensureValidPassword = (password) => {
   if (password == null) return;
   const strong = password.length >= 15 || (password.length >= 8 && /[0-9]/.test(password) && /[a-z]/.test(password));
   if (!strong || Buffer.byteLength(password) > 72) throw Problems.invalidPassword();
+  if (COMMON_PASSWORDS.includes(password.toLowerCase())) throw Problems.commonPassword();
 };
 
 module.exports = (store) => {

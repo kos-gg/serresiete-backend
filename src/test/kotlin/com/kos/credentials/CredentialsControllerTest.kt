@@ -145,7 +145,7 @@ class CredentialsControllerTest {
                     "owner",
                     setOf(Activities.editCredentials),
                     "owner",
-                    EditCredentialRequest("password1", setOf())
+                    EditCredentialRequest("new-password1", setOf())
                 ).isRight()
             )
         }

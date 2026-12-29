@@ -49,7 +49,7 @@ class PasswordResetsControllerTest {
             credentialsRepository.insertCredentials("sanxei", "hash", "sanxei@kos.gg")
             val link = PasswordResetLink(hashSingleUseToken("token"), OffsetDateTime.now().plusHours(1))
             repository.withState(listOf(PasswordReset("1", "sanxei", OffsetDateTime.now(), link)))
-            val request = PasswordResetCompletionRequest("token", "password1")
+            val request = PasswordResetCompletionRequest("token", "new-password1")
             val activities = setOf(Activities.completePasswordReset)
 
             assertEquals(Either.Left(NotAuthorized), controller.complete(null, activities, request))

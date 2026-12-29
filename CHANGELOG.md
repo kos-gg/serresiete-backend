@@ -2,6 +2,11 @@
 
 ## [10.13.0] - 29-12-2026
 
+### Added
+
+- **Common passwords**: a new password can't be one of the 25,000 most used that follow the rules, like `password1`. It
+  answers `400` `COMMON_PASSWORD` wherever a password is set. Passwords already in use keep working.
+
 ### Fixed
 
 - **Login times**: a login takes the same whether or not the account exists, so the time doesn't tell which ones do.
