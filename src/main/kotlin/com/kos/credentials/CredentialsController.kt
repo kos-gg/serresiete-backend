@@ -67,7 +67,7 @@ class CredentialsController(val credentialsService: CredentialsService, val auth
         client: String?,
         activities: Set<Activity>,
         user: String
-    ): Either<ControllerError, CredentialsWithRoles> = either {
+    ): Either<ControllerError, CredentialDetails> = either {
         ensureNotNull(client) { NotAuthorized }
         ensure(
             Activities.getAnyCredentialsRoles in activities ||

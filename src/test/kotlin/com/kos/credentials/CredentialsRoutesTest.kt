@@ -50,7 +50,7 @@ class CredentialsRoutesTest {
         val request = CreateCredentialRequest("sanxei", "password", setOf(Role.USER))
         coEvery { credentialsController.createCredential("user", activities, request) } returns Either.Right(Unit)
         coEvery { credentialsController.getCredential("user", activities, "sanxei") } returns
-                Either.Right(CredentialsWithRoles("sanxei", listOf(Role.USER)))
+                Either.Right(CredentialDetails("sanxei", listOf(Role.USER), null))
 
         val created = client.post("/api/credentials") {
             bearerAuth(token)
@@ -77,12 +77,22 @@ class CredentialsRoutesTest {
     @Test
     fun `get credential passes the user from the path`() = withCredentialsRoutes {
         coEvery { credentialsController.getCredential("user", activities, "other") } returns
-                Either.Right(CredentialsWithRoles("other", listOf(Role.USER)))
+                Either.Right(CredentialDetails("other", listOf(Role.USER), "other@kos.gg"))
 
         val response = client.get("/api/credentials/other") { bearerAuth(token) }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertEquals("""{"userName":"other","roles":["USER"]}""", response.bodyAsText())
+        assertEquals("""{"userName":"other","roles":["USER"],"email":"other@kos.gg"}""", response.bodyAsText())
+    }
+
+    @Test
+    fun `get credential answers a null email for the accounts without one`() = withCredentialsRoutes {
+        coEvery { credentialsController.getCredential("user", activities, "other") } returns
+                Either.Right(CredentialDetails("other", listOf(Role.USER), null))
+
+        val response = client.get("/api/credentials/other") { bearerAuth(token) }
+
+        assertEquals("""{"userName":"other","roles":["USER"],"email":null}""", response.bodyAsText())
     }
 
     @Test

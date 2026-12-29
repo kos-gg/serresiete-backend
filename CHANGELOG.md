@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.12.0] - 29-12-2026
+
+### Added
+
+- **Email of an account**: `GET /api/credentials/{user}` answers its `email` too, `null` if it has none. The list of
+  `GET /api/credentials` still leaves it out.
+
 ## [10.11.0] - 29-12-2026
 
 ### Added

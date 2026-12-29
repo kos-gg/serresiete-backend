@@ -74,7 +74,7 @@ module.exports = (store) => {
     if (!allowed) throw Problems.forbidden();
     const found = store.users.get(user);
     if (!found) throw Problems.notFound(user);
-    res.json(credentialsWithRoles(found));
+    res.json({ ...credentialsWithRoles(found), email: found.email ?? null });
   });
   router.put('/credentials/:user', jwt, (req, res) => {
     const body = receive(req, editCredentialRequest);

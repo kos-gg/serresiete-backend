@@ -63,9 +63,9 @@ class CredentialsService(
         viewsService.leaveOwnViews(user)
     }
 
-    suspend fun getCredential(user: String): CredentialsWithRoles? =
+    suspend fun getCredential(user: String): CredentialDetails? =
         credentialsRepository.getCredentials(user)?.let {
-            CredentialsWithRoles(it.userName, rolesService.getUserRoles(it.userName))
+            CredentialDetails(it.userName, rolesService.getUserRoles(it.userName), it.email)
         }
 
     suspend fun patchCredential(userName: String, request: PatchCredentialRequest): Either<ControllerError, Unit> =
