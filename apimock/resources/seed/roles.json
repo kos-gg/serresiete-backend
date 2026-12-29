@@ -3,6 +3,7 @@
     "add activity to role",
     "add role to user",
     "check entities exist",
+    "complete registration",
     "create a view",
     "create activities",
     "create credential tokens",
@@ -36,6 +37,7 @@
     "get own credentials roles",
     "get own view",
     "get own views",
+    "get registrations",
     "get skipped events",
     "get task",
     "get task errors",
@@ -46,7 +48,9 @@
     "login",
     "logout",
     "manage event subscriptions",
+    "manage registrations",
     "patch credentials",
+    "request registration",
     "run task",
     "run view sync task",
     "search entity"
@@ -89,6 +93,7 @@
       "get own credentials roles",
       "get own view",
       "get own views",
+      "get registrations",
       "get skipped events",
       "get task",
       "get task errors",
@@ -99,6 +104,7 @@
       "login",
       "logout",
       "manage event subscriptions",
+      "manage registrations",
       "patch credentials",
       "run task",
       "search entity"
@@ -118,6 +124,7 @@
     ],
     "SERVICE": [
       "check entities exist",
+      "complete registration",
       "get any operation status",
       "get operation status",
       "get task",
@@ -125,6 +132,7 @@
       "get view cached data",
       "get view data",
       "get wow static data",
+      "request registration",
       "search entity"
     ]
   },
@@ -134,6 +142,7 @@
     "sync-wow",
     "sync-wow-classic",
     "entities",
-    "sync-wow-forever"
+    "sync-wow-forever",
+    "registrations"
   ]
 }

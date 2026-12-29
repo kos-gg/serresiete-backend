@@ -2,6 +2,9 @@ package com.kos.credentials
 
 import arrow.core.Either
 import com.kos.auth.repository.AuthInMemoryRepository
+import com.kos.common.error.ControllerError
+import com.kos.common.error.InvalidPassword
+import com.kos.common.error.InvalidUserName
 import com.kos.common.error.PasswordRequired
 import com.kos.common.error.ServiceAccountWithPassword
 import com.kos.common.error.UserAlreadyExists
@@ -56,6 +59,19 @@ class CredentialsServiceTest {
     }
 
     @Test
+    fun `creating credentials with an invalid user name fails without storing them`() {
+        runBlocking {
+            val credentialsRepository = CredentialsInMemoryRepository()
+
+            val result = createCredentialsService(credentialsRepository)
+                .createCredentials(CreateCredentialRequest("san:xei", password, setOf(Role.USER)))
+
+            assertEquals(Either.Left(InvalidUserName), result)
+            assertEquals(listOf(), credentialsRepository.state().users)
+        }
+    }
+
+    @Test
     fun `creating credentials for an existing user fails and does not touch its roles`() {
         runBlocking {
             val userRolesRepository = UserRolesInMemoryRepository().withState(mapOf("sanxei" to listOf(Role.USER)))
@@ -103,7 +119,7 @@ class CredentialsServiceTest {
                 createCredentialsService(credentialsInMemoryRepository)
 
             assertEquals(credentialsInMemoryRepository.getCredentials(user), encryptedCredentials)
-            credentialsService.editCredential(user, EditCredentialRequest("newPassword", setOf()))
+            credentialsService.editCredential(user, EditCredentialRequest("newPassword1", setOf()))
             assertNotEquals(credentialsInMemoryRepository.getCredentials(user)?.password, encryptedCredentials.password)
         }
     }
@@ -117,7 +133,7 @@ class CredentialsServiceTest {
                 createCredentialsService(credentialsInMemoryRepository)
 
             assertEquals(credentialsInMemoryRepository.getCredentials(user), encryptedCredentials)
-            credentialsService.patchCredential(user, PatchCredentialRequest("newPassword", null))
+            credentialsService.patchCredential(user, PatchCredentialRequest("newPassword1", null))
             assertNotEquals(credentialsInMemoryRepository.getCredentials(user)?.password, encryptedCredentials.password)
         }
     }
@@ -335,6 +351,35 @@ class CredentialsServiceTest {
     }
 
     @Test
+    fun `an invalid password is rejected without storing it or closing the user's sessions`() {
+        runBlocking {
+            val credentialsRepository = CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
+            val authRepository = AuthInMemoryRepository()
+            authRepository.insertToken(user, "refresh-token", isAccess = false)
+            val credentialsService = createCredentialsService(
+                credentialsRepository,
+                UserRolesInMemoryRepository().withState(basicUserRoles),
+                authRepository
+            )
+            val roles = setOf(Role.USER)
+
+            assertEquals(
+                listOf<Either<ControllerError, Unit>>(
+                    Either.Left(InvalidPassword), Either.Left(InvalidPassword), Either.Left(InvalidPassword)
+                ),
+                listOf(
+                    credentialsService.createCredentials(CreateCredentialRequest("sanxei", "short", roles)),
+                    credentialsService.editCredential(user, EditCredentialRequest("short", roles)),
+                    credentialsService.patchCredential(user, PatchCredentialRequest("short"))
+                )
+            )
+
+            assertEquals(basicCredentialsInitialState, credentialsRepository.state())
+            assertEquals(listOf("refresh-token"), authRepository.state().map { it.token })
+        }
+    }
+
+    @Test
     fun `editing or patching the password closes the user's sessions`() {
         runBlocking {
             val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
@@ -346,11 +391,11 @@ class CredentialsServiceTest {
             )
 
             authRepository.insertToken(user, "refresh-token", isAccess = false)
-            credentialsService.editCredential(user, EditCredentialRequest("new", setOf(Role.USER)))
+            credentialsService.editCredential(user, EditCredentialRequest("new-password1", setOf(Role.USER)))
             assertEquals(listOf(), authRepository.state())
 
             authRepository.insertToken(user, "refresh-token", isAccess = false)
-            credentialsService.patchCredential(user, PatchCredentialRequest("newer"))
+            credentialsService.patchCredential(user, PatchCredentialRequest("newer-password1"))
             assertEquals(listOf(), authRepository.state())
         }
     }
@@ -370,7 +415,7 @@ class CredentialsServiceTest {
             )
 
             assertThrows<IllegalStateException> {
-                credentialsService.editCredential(user, EditCredentialRequest("new", setOf(Role.USER)))
+                credentialsService.editCredential(user, EditCredentialRequest("new-password1", setOf(Role.USER)))
             }
 
             assertEquals(listOf(), authRepository.state())

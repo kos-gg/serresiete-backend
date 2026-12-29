@@ -14,6 +14,12 @@ data class UserAlreadyExists(val userName: String) : ControllerError
 data class NotAServiceAccount(val user: String) : ControllerError
 data object ServiceAccountWithPassword : ControllerError
 data object PasswordRequired : ControllerError
+data object InvalidPassword : ControllerError
+data object InvalidUserName : ControllerError
+data object InvalidEmail : ControllerError
+data object TooManyRegistrations : ControllerError
+data object RegistrationLinkNotValid : ControllerError
+data object EmailAlreadyRegistered : ControllerError
 data class EntityInUse(val views: Int) : ControllerError
 data class SubscriptionNotFailed(val name: String) : ControllerError
 data class SubscriptionEventMismatch(val name: String) : ControllerError
@@ -57,6 +63,7 @@ data object MissingSurname : ViewEntitiesError
 data object MissingMode : ViewEntitiesError
 data object AliasTooLong : ViewEntitiesError
 
+//TODO: this is growing too large
 fun ControllerError.toProblem(): Problem =
     when (this) {
         is NotFound -> Problem(HttpStatusCode.NotFound, "NOT_FOUND", "Resource not found", id)
@@ -154,6 +161,38 @@ fun ControllerError.toProblem(): Problem =
             )
 
         is PasswordRequired -> Problem(HttpStatusCode.BadRequest, "PASSWORD_REQUIRED", "Password required")
+        is InvalidUserName ->
+            Problem(
+                HttpStatusCode.BadRequest,
+                "INVALID_USER_NAME",
+                "User name must have letters, numbers and single hyphens between them, and at most 39 characters"
+            )
+
+        is InvalidPassword ->
+            Problem(
+                HttpStatusCode.BadRequest,
+                "INVALID_PASSWORD",
+                "Password must have 8 characters with a number and a lowercase letter, or 15 of any kind, and at most 72 bytes"
+            )
+
+        is InvalidEmail -> Problem(HttpStatusCode.BadRequest, "INVALID_EMAIL", "Invalid email")
+        is TooManyRegistrations ->
+            Problem(
+                HttpStatusCode.ServiceUnavailable,
+                "TOO_MANY_REGISTRATIONS",
+                "No more registrations are accepted for now"
+            )
+
+        is RegistrationLinkNotValid ->
+            Problem(
+                HttpStatusCode.NotFound,
+                "REGISTRATION_LINK_NOT_VALID",
+                "Registration link expired, already used or unknown"
+            )
+
+        is EmailAlreadyRegistered ->
+            Problem(HttpStatusCode.Conflict, "EMAIL_ALREADY_REGISTERED", "The email already has an account")
+
         is EntityInUse ->
             Problem(
                 HttpStatusCode.Conflict,

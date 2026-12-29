@@ -13,12 +13,15 @@ class CredentialsInMemoryRepository : CredentialsRepository, InMemoryRepository 
         return users.find { it.userName == userName }
     }
 
-    override suspend fun insertCredentials(userName: String, password: String?): Boolean =
-        userName !in users.map { it.userName } && users.add(Credentials(userName, password))
+    override suspend fun insertCredentials(userName: String, password: String?, email: String?): Boolean =
+        users.none { it.userName == userName || email != null && it.email == email } &&
+                users.add(Credentials(userName, password, email))
+
+    override suspend fun getCredentialsByEmail(email: String): Credentials? = users.find { it.email == email }
 
     override suspend fun editCredentials(userName: String, newPassword: String?) {
         val index = users.map { it.userName }.indexOf(userName)
-        users[index] = Credentials(userName, newPassword)
+        users[index] = users[index].copy(password = newPassword)
     }
 
     override suspend fun deleteCredentials(user: String) {

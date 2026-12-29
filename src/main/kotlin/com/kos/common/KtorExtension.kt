@@ -14,7 +14,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 
-fun UserPasswordCredential.toCredentials() = Credentials(this.name, this.password)
+fun UserPasswordCredential.toCredentials() = Credentials(this.name.lowercase(), this.password)
 
 private val FALLBACK_POLL_INTERVAL = Duration.ofSeconds(10)
 

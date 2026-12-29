@@ -28,10 +28,22 @@ const ensurePasswordMatchesRoles = (password, roles) => {
   if (isService(roles) && password != null) throw Problems.serviceAccountWithPassword();
   if (!isService(roles) && password == null) throw Problems.passwordRequired();
 };
+const ensureValidUserName = (userName) => {
+  if (userName.length > 39 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(userName)) throw Problems.invalidUserName();
+};
+const ensureValidPassword = (password) => {
+  if (password == null) return;
+  const strong = password.length >= 15 || (password.length >= 8 && /[0-9]/.test(password) && /[a-z]/.test(password));
+  if (!strong || Buffer.byteLength(password) > 72) throw Problems.invalidPassword();
+};
 
 module.exports = (store) => {
   const router = express.Router();
   const jwt = requireAccessToken(store);
+  router.param('user', (req, res, next, user) => {
+    req.params.user = user.toLowerCase();
+    next();
+  });
 
   router.post('/auth', requireBasic(store), (req, res) => res.json(login(store, req.user.name)));
   router.delete('/auth', jwt, (req, res) => {
@@ -44,9 +56,12 @@ module.exports = (store) => {
   router.post('/credentials', jwt, (req, res) => {
     const body = receive(req, createCredentialRequest);
     ensure(req, A.createCredentials);
+    const userName = body.userName.toLowerCase();
+    ensureValidUserName(userName);
     ensurePasswordMatchesRoles(body.password, body.roles);
-    if (store.users.has(body.userName)) throw Problems.userAlreadyExists();
-    store.users.set(body.userName, { userName: body.userName, password: body.password, roles: uniq(body.roles) });
+    ensureValidPassword(body.password);
+    if (store.users.has(userName)) throw Problems.userAlreadyExists();
+    store.users.set(userName, { userName, password: body.password, roles: uniq(body.roles) });
     res.status(201).end();
   });
   router.get('/credentials', jwt, (req, res) => {
@@ -65,6 +80,7 @@ module.exports = (store) => {
     const body = receive(req, editCredentialRequest);
     ensure(req, A.editCredentials);
     ensurePasswordMatchesRoles(body.password, body.roles);
+    ensureValidPassword(body.password);
     const user = store.users.get(req.params.user);
     if (user) Object.assign(user, { password: body.password, roles: uniq(body.roles) });
     if (body.password != null) logout(store, req.params.user);
@@ -77,6 +93,7 @@ module.exports = (store) => {
     const roles = body.roles ?? user?.roles ?? [];
     const password = isService(roles) ? body.password : body.password ?? user?.password;
     ensurePasswordMatchesRoles(password, roles);
+    ensureValidPassword(body.password);
     if (user) Object.assign(user, { password, roles: uniq(roles) });
     if (body.password != null) logout(store, req.params.user);
     res.status(204).end();
@@ -131,3 +148,6 @@ module.exports = (store) => {
 
   return router;
 };
+
+module.exports.ensureValidUserName = ensureValidUserName;
+module.exports.ensureValidPassword = ensureValidPassword;

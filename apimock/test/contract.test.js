@@ -1123,10 +1123,10 @@ test('changing a password or deleting a user closes their sessions', async () =>
   const first = await session('eric:1234');
   assert.equal((await call('PATCH', '/credentials/eric', { token, body: { roles: ['USER'] } })).status, 204);
   assert.equal(await refreshStatus(first), 200);
-  assert.equal((await call('PATCH', '/credentials/eric', { token, body: { password: 'new' } })).status, 204);
+  assert.equal((await call('PATCH', '/credentials/eric', { token, body: { password: 'new-password1' } })).status, 204);
   assert.equal(await refreshStatus(first), 401);
 
-  const second = await session('eric:new');
+  const second = await session('eric:new-password1');
   assert.equal((await call('DELETE', '/credentials/eric', { token })).status, 204);
   assert.equal(await refreshStatus(second), 401);
 });
@@ -1151,14 +1151,107 @@ test('a view still pending when its owner is deleted is not created', async () =
   assert.equal(store.app.locals.store.views.has(created.body.resourceId), false);
 });
 
+test('new passwords follow the rules of the backend', async () => {
+  const token = await login('weewee');
+  const roles = ['USER'];
+  for (const password of ['short1', 'abcdefgh', '12345678', 'ABCDEFGHIJKLMN', 'ñ'.repeat(37)]) {
+    problem(await call('POST', '/credentials', { token, body: { userName: 'new', password, roles } }), 400, 'INVALID_PASSWORD');
+    problem(await call('PUT', '/credentials/eric', { token, body: { password, roles } }), 400, 'INVALID_PASSWORD');
+    problem(await call('PATCH', '/credentials/eric', { token, body: { password } }), 400, 'INVALID_PASSWORD');
+  }
+  assert.equal((await call('PATCH', '/credentials/eric', { token, body: { password: 'ABCDEFGHIJKLMNO' } })).status, 204);
+});
+
+test('user names follow the rules of the backend and ignore their case', async () => {
+  const token = await login('weewee');
+  const create = (userName) => call('POST', '/credentials', { token, body: { userName, password: 'password1', roles: ['USER'] } });
+  for (const userName of ['', '-new', 'new-', 'ne--w', 'ne_w', 'ne:w', 'a'.repeat(40)]) {
+    problem(await create(userName), 400, 'INVALID_USER_NAME');
+  }
+  problem(await create('ERIC'), 409, 'USER_ALREADY_EXISTS');
+  assert.equal((await call('POST', '/auth', { basic: 'ERIC:1234' })).status, 200);
+  assert.equal((await call('GET', '/credentials/ERIC', { token })).body.userName, 'eric');
+});
+
+test('a registration is requested with an email and the service token', async () => {
+  const token = await login('service');
+  const request = (email, as = token) => call('POST', '/registrations', { token: as, body: { email } });
+  const { registrations } = store.app.locals.store;
+
+  assert.equal((await request(' SanXei@Kos.gg ')).status, 202);
+  assert.equal((await request('sanxei@kos.gg')).status, 202);
+  assert.deepEqual([...registrations.values()].map((r) => r.email), ['sanxei@kos.gg']);
+
+  for (const email of ['', 'sanxei', 'sanxei@kos', 'a@kos.gg,b@kos.gg', 'san xei@kos.gg']) {
+    problem(await request(email), 400, 'INVALID_EMAIL');
+  }
+  problem(await request('eric@kos.gg', await login('eric')), 403, 'FORBIDDEN');
+  assert.equal((await call('POST', '/registrations', { body: { email: 'eric@kos.gg' } })).status, 401);
+
+  for (let i = registrations.size; i < 100; i++) assert.equal((await request(`user${i}@kos.gg`)).status, 202);
+  problem(await request('eric@kos.gg'), 503, 'TOO_MANY_REGISTRATIONS');
+});
+
+test('an admin lists, approves and rejects registrations, several at once', async () => {
+  const service = await login('service');
+  const token = await login('weewee');
+  for (const email of ['a@kos.gg', 'b@kos.gg', 'c@kos.gg']) await call('POST', '/registrations', { token: service, body: { email } });
+  const list = async () => (await call('GET', '/registrations', { token })).body;
+  const [a, b, c] = await list();
+  assert.deepEqual([a.email, b.email, c.email], ['a@kos.gg', 'b@kos.gg', 'c@kos.gg']);
+  assert.equal(a.linkExpiresAt, null);
+
+  const approved = await call('POST', '/registrations/approvals', { token, body: { ids: [a.id, b.id, 'ghost'] } });
+  assert.equal(approved.status, 202);
+  assert.deepEqual(approved.body.map((o) => o.type), ['REGISTRATION_APPROVED', 'REGISTRATION_APPROVED']);
+  for (const { id } of approved.body) assert.equal((await settle(token, id)).status, 'COMPLETED');
+  const { sentLinks } = store.app.locals.store;
+  assert.deepEqual([...sentLinks.keys()], ['a@kos.gg', 'b@kos.gg']);
+  assert.notEqual(sentLinks.get('a@kos.gg'), sentLinks.get('b@kos.gg'));
+  assert.ok((await list())[0].linkExpiresAt);
+
+  assert.equal((await call('POST', '/registrations/rejections', { token, body: { ids: [b.id, c.id] } })).status, 204);
+  assert.deepEqual((await list()).map((r) => r.id), [a.id]);
+
+  problem(await call('GET', '/registrations', { token: service }), 403, 'FORBIDDEN');
+  problem(await call('POST', '/registrations/approvals', { token: service, body: { ids: [a.id] } }), 403, 'FORBIDDEN');
+  problem(await call('POST', '/registrations/rejections', { token: service, body: { ids: [a.id] } }), 403, 'FORBIDDEN');
+});
+
+test('an approved registration is completed once with its link', async () => {
+  const service = await login('service');
+  const token = await login('weewee');
+  await call('POST', '/registrations', { token: service, body: { email: 'new@kos.gg' } });
+  const [{ id }] = (await call('GET', '/registrations', { token })).body;
+  const [operation] = (await call('POST', '/registrations/approvals', { token, body: { ids: [id] } })).body;
+  await settle(token, operation.id);
+  const linkToken = store.app.locals.store.sentLinks.get('new@kos.gg');
+  const complete = (body = {}, as = service) => call('POST', '/registrations/completion', {
+    token: as, body: { token: linkToken, userName: 'New', password: 'password1', ...body },
+  });
+
+  problem(await complete({}, token), 403, 'FORBIDDEN');
+  problem(await complete({ token: 'unknown' }), 404, 'REGISTRATION_LINK_NOT_VALID');
+  problem(await complete({ userName: 'eric' }), 409, 'USER_ALREADY_EXISTS');
+  problem(await complete({ userName: 'ne:w' }), 400, 'INVALID_USER_NAME');
+  problem(await complete({ password: 'short' }), 400, 'INVALID_PASSWORD');
+  assert.equal((await complete()).status, 201);
+  problem(await complete({ userName: 'other' }), 404, 'REGISTRATION_LINK_NOT_VALID');
+  assert.equal((await call('POST', '/auth', { basic: 'new:password1' })).status, 200);
+  assert.deepEqual((await call('GET', '/credentials/new', { token })).body, { userName: 'new', roles: ['USER'] });
+
+  assert.equal((await call('POST', '/registrations', { token: service, body: { email: 'new@kos.gg' } })).status, 202);
+  assert.deepEqual((await call('GET', '/registrations', { token })).body, []);
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
-  assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw', roles: ['USER'] } })).status, 201);
-  problem(await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw', roles: ['USER'] } }), 409, 'USER_ALREADY_EXISTS');
+  assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } })).status, 201);
+  problem(await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } }), 409, 'USER_ALREADY_EXISTS');
   assert.deepEqual((await call('GET', '/credentials/new', { token })).body, { userName: 'new', roles: ['USER'] });
   assert.equal((await call('PATCH', '/credentials/new', { token, body: { roles: ['ADMIN'] } })).status, 204);
-  assert.equal((await call('PUT', '/credentials/new', { token, body: { password: 'x', roles: ['USER'] } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'new:x' })).status, 200);
+  assert.equal((await call('PUT', '/credentials/new', { token, body: { password: 'x-password1', roles: ['USER'] } })).status, 204);
+  assert.equal((await call('POST', '/auth', { basic: 'new:x-password1' })).status, 200);
   problem(await call('DELETE', '/credentials/weewee', { token }), 400, 'CANT_DELETE_YOURSELF');
   assert.equal((await call('DELETE', '/credentials/new', { token })).status, 204);
   problem(await call('GET', '/credentials/new', { token }), 404, 'NOT_FOUND');
@@ -1198,37 +1291,37 @@ test('service accounts have no password and every other account has one', async 
     assert.deepEqual(res.body, body);
   };
 
-  await expect(await call('POST', '/credentials', { token, body: { userName: 'bot', password: 'pw', roles: ['SERVICE'] } }), withPassword);
+  await expect(await call('POST', '/credentials', { token, body: { userName: 'bot', password: 'pw-password1', roles: ['SERVICE'] } }), withPassword);
   await expect(await call('POST', '/credentials', { token, body: { userName: 'human', roles: ['USER'] } }), required);
   await expect(await call('POST', '/credentials', { token, body: { userName: 'eric', roles: ['USER'] } }), required);
-  problem(await call('POST', '/credentials', { token: await login('eric'), body: { userName: 'bot', password: 'pw', roles: ['SERVICE'] } }), 403, 'FORBIDDEN');
+  problem(await call('POST', '/credentials', { token: await login('eric'), body: { userName: 'bot', password: 'pw-password1', roles: ['SERVICE'] } }), 403, 'FORBIDDEN');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'bot', roles: ['SERVICE'] } })).status, 201);
-  assert.equal((await call('POST', '/credentials', { token, body: { userName: 'human', password: 'pw', roles: ['USER'] } })).status, 201);
+  assert.equal((await call('POST', '/credentials', { token, body: { userName: 'human', password: 'pw-password1', roles: ['USER'] } })).status, 201);
   assert.deepEqual((await call('GET', '/credentials/bot', { token })).body, { userName: 'bot', roles: ['SERVICE'] });
   assert.equal((await call('POST', '/credentials/bot/tokens', { token })).status, 201);
 
-  await expect(await call('PUT', '/credentials/bot', { token, body: { password: 'pw', roles: ['SERVICE'] } }), withPassword);
+  await expect(await call('PUT', '/credentials/bot', { token, body: { password: 'pw-password1', roles: ['SERVICE'] } }), withPassword);
   await expect(await call('PUT', '/credentials/bot', { token, body: { roles: ['USER'] } }), required);
-  assert.equal((await call('PUT', '/credentials/bot', { token, body: { password: 'pw', roles: ['USER'] } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'bot:pw' })).status, 200);
+  assert.equal((await call('PUT', '/credentials/bot', { token, body: { password: 'pw-password1', roles: ['USER'] } })).status, 204);
+  assert.equal((await call('POST', '/auth', { basic: 'bot:pw-password1' })).status, 200);
   assert.equal((await call('PUT', '/credentials/bot', { token, body: { roles: ['SERVICE'] } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'bot:pw' })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'bot:pw-password1' })).status, 401);
 
-  await expect(await call('PATCH', '/credentials/bot', { token, body: { password: 'pw' } }), withPassword);
+  await expect(await call('PATCH', '/credentials/bot', { token, body: { password: 'pw-password1' } }), withPassword);
   await expect(await call('PATCH', '/credentials/bot', { token, body: { roles: ['USER'] } }), required);
-  await expect(await call('PATCH', '/credentials/human', { token, body: { password: 'pw', roles: ['SERVICE'] } }), withPassword);
-  assert.equal((await call('PATCH', '/credentials/bot', { token, body: { roles: ['USER'], password: 'new' } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'bot:new' })).status, 200);
+  await expect(await call('PATCH', '/credentials/human', { token, body: { password: 'pw-password1', roles: ['SERVICE'] } }), withPassword);
+  assert.equal((await call('PATCH', '/credentials/bot', { token, body: { roles: ['USER'], password: 'new-password1' } })).status, 204);
+  assert.equal((await call('POST', '/auth', { basic: 'bot:new-password1' })).status, 200);
   assert.equal((await call('PATCH', '/credentials/bot', { token, body: { roles: ['ADMIN'] } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'bot:new' })).status, 200);
+  assert.equal((await call('POST', '/auth', { basic: 'bot:new-password1' })).status, 200);
 
   assert.equal((await call('PATCH', '/credentials/human', { token, body: { roles: ['SERVICE'] } })).status, 204);
-  assert.equal((await call('POST', '/auth', { basic: 'human:pw' })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'human:pw-password1' })).status, 401);
   await expect(await call('PATCH', '/credentials/human', { token, body: { roles: ['USER'] } }), required);
   assert.equal((await call('PATCH', '/credentials/human', { token, body: {} })).status, 204);
 
   await expect(await call('PATCH', '/credentials/nobody', { token, body: {} }), required);
-  assert.equal((await call('PATCH', '/credentials/nobody', { token, body: { password: 'pw' } })).status, 204);
+  assert.equal((await call('PATCH', '/credentials/nobody', { token, body: { password: 'pw-password1' } })).status, 204);
   assert.equal((await call('GET', '/credentials/nobody', { token })).status, 404);
 });
 
@@ -1247,7 +1340,7 @@ test('roles and activities', async () => {
 test('subscriptions and static data', async () => {
   const token = await login('weewee');
   const subs = (await call('GET', '/subscriptions', { token })).body;
-  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-classic', 'entities', 'sync-wow-forever']);
+  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-classic', 'entities', 'sync-wow-forever', 'registrations']);
   assert.deepEqual(subs.views, {
     status: 'WAITING', version: 1258, time: subs.views.time, lastError: null, pendingEvents: 0, nextEvent: null,
   });
@@ -1261,6 +1354,7 @@ test('subscriptions show their pending events and, only when FAILED, the last er
   assert.deepEqual(Object.fromEntries(Object.entries(subs).map(([name, s]) => [name, s.status])), {
     views: 'WAITING', 'sync-lol': 'WAITING', 'sync-wow': 'FAILED', 'sync-wow-classic': 'WAITING', entities: 'WAITING',
     'sync-wow-forever': 'RUNNING',
+    registrations: 'WAITING',
   });
   const failed = subs['sync-wow'];
   assert.equal(failed.lastError, 'Read timed out');

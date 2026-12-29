@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 abstract class CredentialsRepositoryTest {
 
@@ -54,6 +55,29 @@ abstract class CredentialsRepositoryTest {
         runBlocking {
             repository.withState(basicCredentialsInitialState)
             assertFalse(repository.insertCredentials(encryptedCredentials.userName, encryptedCredentials.password))
+        }
+    }
+
+    @Test
+    open fun `an email can only have one account, unlike the lack of it`() {
+        runBlocking {
+            assertTrue(repository.insertCredentials("sanxei", "hash", "sanxei@kos.gg"))
+            assertFalse(repository.insertCredentials("eric", "hash", "sanxei@kos.gg"))
+            assertTrue(repository.insertCredentials("eric", "hash"))
+            assertTrue(repository.insertCredentials("kakoshi", "hash"))
+
+            assertEquals("sanxei", repository.getCredentialsByEmail("sanxei@kos.gg")?.userName)
+            assertNull(repository.getCredentialsByEmail("eric@kos.gg"))
+        }
+    }
+
+    @Test
+    open fun `editing credentials keeps their email`() {
+        runBlocking {
+            repository.insertCredentials("sanxei", "hash", "sanxei@kos.gg")
+            repository.editCredentials("sanxei", "new-hash")
+
+            assertEquals(Credentials("sanxei", "new-hash", "sanxei@kos.gg"), repository.getCredentials("sanxei"))
         }
     }
 

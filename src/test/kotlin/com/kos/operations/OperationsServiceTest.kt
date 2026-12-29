@@ -291,6 +291,17 @@ class OperationsServiceTest {
     }
 
     @Test
+    fun `approving a registration is pending until its link is sent`() {
+        runBlocking {
+            eventStore.save(Event("/registrations/1", operationId, RegistrationApprovedEvent("1"), "admin"))
+            assertEquals(OperationStatusType.PENDING, service.getOperationStatus(operationId, "admin")?.status)
+
+            eventStore.save(Event("/registrations/1", operationId, RegistrationLinkSentEvent("1"), "admin"))
+            assertEquals(OperationStatusType.COMPLETED, service.getOperationStatus(operationId, "admin")?.status)
+        }
+    }
+
+    @Test
     fun `an operation is listed with its first event type, owner, aggregate root, times and event count`() {
         runBlocking {
             val request = WowEntityRequest("sanxei", "eu", "silvermoon")

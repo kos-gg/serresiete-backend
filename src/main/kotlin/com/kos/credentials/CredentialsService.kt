@@ -5,10 +5,7 @@ import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import com.kos.auth.AuthService
-import com.kos.common.error.ControllerError
-import com.kos.common.error.PasswordRequired
-import com.kos.common.error.ServiceAccountWithPassword
-import com.kos.common.error.UserAlreadyExists
+import com.kos.common.error.*
 import com.kos.credentials.repository.CredentialsRepository
 import com.kos.roles.Role
 import com.kos.roles.RolesService
@@ -21,15 +18,25 @@ class CredentialsService(
     private val authService: AuthService,
     private val viewsService: ViewsService
 ) {
-    suspend fun createCredentials(createCredentialRequest: CreateCredentialRequest): Either<ControllerError, Unit> =
+    suspend fun createCredentials(
+        createCredentialRequest: CreateCredentialRequest,
+        email: String? = null
+    ): Either<ControllerError, Unit> =
         either {
+            ensure(isValidUserName(createCredentialRequest.userName)) { InvalidUserName }
             val inserted = credentialsRepository.insertCredentials(
                 createCredentialRequest.userName,
-                password = passwordToStore(createCredentialRequest.roles, createCredentialRequest.password)
+                password = passwordToStore(createCredentialRequest.roles, createCredentialRequest.password),
+                email = email
             )
-            ensure(inserted) { UserAlreadyExists(createCredentialRequest.userName) }
+            ensure(inserted) {
+                if (email != null && getCredentialsByEmail(email) != null) EmailAlreadyRegistered
+                else UserAlreadyExists(createCredentialRequest.userName)
+            }
             rolesService.setUserRoles(createCredentialRequest.userName, createCredentialRequest.roles)
         }
+
+    suspend fun getCredentialsByEmail(email: String): Credentials? = credentialsRepository.getCredentialsByEmail(email)
 
     suspend fun validateCredentials(credentials: Credentials): Boolean =
         credentialsRepository.getCredentials(credentials.userName)?.password
@@ -70,7 +77,7 @@ class CredentialsService(
                     PasswordRequired
                 }
                 if (request.password != null) {
-                    credentialsRepository.editCredentials(userName, hash(request.password))
+                    credentialsRepository.editCredentials(userName, validHash(request.password))
                     authService.logout(userName)
                 }
             }
@@ -83,8 +90,11 @@ class CredentialsService(
             null
         } else {
             ensure(password != null) { PasswordRequired }
-            hash(password)
+            validHash(password)
         }
 
-    private fun hash(password: String): String = BCrypt.hashpw(password, BCrypt.gensalt(12))
+    private fun Raise<ControllerError>.validHash(password: String): String {
+        ensure(isValidPassword(password)) { InvalidPassword }
+        return BCrypt.hashpw(password, BCrypt.gensalt(12))
+    }
 }

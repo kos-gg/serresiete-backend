@@ -19,7 +19,7 @@ import org.mindrot.jbcrypt.BCrypt
 
 object CredentialsTestHelper {
     val user = "user"
-    val password = "password"
+    val password = "password1"
     val basicCredentials = Credentials(user, password)
     val basicCredentialsWithRoles = CredentialsWithRoles(user, listOf(Role.USER))
     val encryptedCredentials = Credentials(user, BCrypt.hashpw(password, BCrypt.gensalt(12)))

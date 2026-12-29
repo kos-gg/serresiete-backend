@@ -25,6 +25,8 @@ internal val eventDataJson = Json {
             subclass(OperationFailedEvent::class, OperationFailedEvent.serializer())
             subclass(ViewSyncCompletedEvent::class, ViewSyncCompletedEvent.serializer())
             subclass(EntitySyncCompletedEvent::class, EntitySyncCompletedEvent.serializer())
+            subclass(RegistrationApprovedEvent::class, RegistrationApprovedEvent.serializer())
+            subclass(RegistrationLinkSentEvent::class, RegistrationLinkSentEvent.serializer())
         }
 
         include(entityRequestSerializersModule)

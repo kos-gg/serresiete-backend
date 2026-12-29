@@ -90,7 +90,7 @@ const requireBasic = (store) => (req, res, next) => {
   if (scheme?.toLowerCase() === 'basic' && encoded) {
     const decoded = Buffer.from(encoded, 'base64').toString('utf8');
     const i = decoded.indexOf(':');
-    const user = store.users.get(decoded.slice(0, i));
+    const user = store.users.get(decoded.slice(0, i).toLowerCase());
     if (i > 0 && user?.password != null && user.password === decoded.slice(i + 1)) {
       req.user = { name: user.userName };
       return next();

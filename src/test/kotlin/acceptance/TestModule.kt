@@ -47,8 +47,13 @@ import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
 import com.kos.eventsourcing.subscriptions.sync.EntitiesEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
+import com.kos.eventsourcing.subscriptions.sync.RegistrationsEventProcessor
+import com.kos.emails.InMemoryEmailSender
 import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
 import com.kos.plugins.*
+import com.kos.registrations.RegistrationsController
+import com.kos.registrations.RegistrationsService
+import com.kos.registrations.repository.RegistrationsDatabaseRepository
 import com.kos.roles.RolesController
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesDatabaseRepository
@@ -96,6 +101,8 @@ data class TestSubscriptions(
     val syncWowClassic: EventSubscription,
     val syncWowForever: EventSubscription,
     val entities: EventSubscription,
+    val registrations: EventSubscription,
+    val emailSender: InMemoryEmailSender,
 )
 
 fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscriptions {
@@ -284,6 +291,16 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val eventSubscriptionController = EventSubscriptionController(eventSubscriptionsService)
     val skippedEventsController = SkippedEventsController(eventStore)
 
+    val emailSender = InMemoryEmailSender()
+    val registrationsService = RegistrationsService(
+        RegistrationsDatabaseRepository(db),
+        credentialsService,
+        eventStore,
+        emailSender,
+        "https://alcaland.test/registro"
+    )
+    val registrationsController = RegistrationsController(registrationsService)
+
     val operationsService = com.kos.operations.OperationsService(eventStore)
     val operationsController = com.kos.operations.OperationsController(operationsService)
 
@@ -295,7 +312,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         loginsPerMinute = 10,
         externalLookupsPerMinute = 30,
         syncTriggersPerMinute = 20,
-        viewDataPerMinute = 120
+        viewDataPerMinute = 120,
+        registrationsPerMinute = 5
     )
     configureStatusPages()
     configureRouting(
@@ -309,7 +327,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         skippedEventsController,
         entitiesController,
         sourcesController,
-        operationsController
+        operationsController,
+        registrationsController
     )
 
     return TestSubscriptions(
@@ -331,5 +350,9 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         entities = EventSubscription("entities", eventStore, subscriptionsRepository, testLease("entities")) {
             EntitiesEventProcessor(it, entitiesService).process()
         },
+        registrations = EventSubscription("registrations", eventStore, subscriptionsRepository, testLease("registrations")) {
+            RegistrationsEventProcessor(it, registrationsService).process()
+        },
+        emailSender = emailSender,
     )
 }

@@ -29,6 +29,8 @@ import com.kos.credentials.CredentialsService
 import com.kos.credentials.repository.CredentialsDatabaseRepository
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheDatabaseRepository
+import com.kos.emails.SmtpEmailSender
+import com.kos.emails.gmailSession
 import com.kos.entities.EntitiesController
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntityResolverProvider
@@ -54,10 +56,14 @@ import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
 import com.kos.eventsourcing.subscriptions.sync.EntitiesEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
+import com.kos.eventsourcing.subscriptions.sync.RegistrationsEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
 import com.kos.operations.OperationsController
 import com.kos.operations.OperationsService
 import com.kos.plugins.*
+import com.kos.registrations.RegistrationsController
+import com.kos.registrations.RegistrationsService
+import com.kos.registrations.repository.RegistrationsDatabaseRepository
 import com.kos.roles.RolesController
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesDatabaseRepository
@@ -121,6 +127,10 @@ fun Application.module() {
     val externalLookupsPerMinute = System.getenv("EXTERNAL_LOOKUPS_PER_MINUTE")?.toInt() ?: 30
     val syncTriggersPerMinute = System.getenv("SYNC_TRIGGERS_PER_MINUTE")?.toInt() ?: 20
     val viewDataPerMinute = System.getenv("VIEW_DATA_PER_MINUTE")?.toInt() ?: 120
+    val registrationsPerMinute = System.getenv("REGISTRATIONS_PER_MINUTE")?.toInt() ?: 5
+
+    val gmailUser = System.getenv("GMAIL_USER").orEmpty()
+    val gmailAppPassword = System.getenv("GMAIL_APP_PASSWORD").orEmpty()
 
     val jwtConfig = JWTConfig(
         System.getenv("JWT_ISSUER"),
@@ -263,6 +273,16 @@ fun Application.module() {
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
     val credentialsController = CredentialsController(credentialsService, authService)
 
+    val registrationsRepository = RegistrationsDatabaseRepository(db)
+    val registrationsService = RegistrationsService(
+        registrationsRepository,
+        credentialsService,
+        eventStore,
+        SmtpEmailSender(gmailSession(gmailUser, gmailAppPassword), gmailUser),
+        System.getenv("REGISTRATION_URL")
+    )
+    val registrationsController = RegistrationsController(registrationsService)
+
     val operationsService = OperationsService(eventStore)
     val operationsController = OperationsController(operationsService)
 
@@ -309,7 +329,8 @@ fun Application.module() {
         eventSubscription("sync-wow-forever") {
             GameSyncEventProcessor(it, entitiesService, wowForeverEntitySynchronizer).process()
         },
-        eventSubscription("entities") { EntitiesEventProcessor(it, entitiesService).process() }
+        eventSubscription("entities") { EntitiesEventProcessor(it, entitiesService).process() },
+        eventSubscription("registrations") { RegistrationsEventProcessor(it, registrationsService).process() }
     )
 
     val taskRunnerProvider = TaskRunnerProvider(
@@ -386,7 +407,8 @@ fun Application.module() {
         loginsPerMinute,
         externalLookupsPerMinute,
         syncTriggersPerMinute,
-        viewDataPerMinute
+        viewDataPerMinute,
+        registrationsPerMinute
     )
     configureRouting(
         activitiesController,
@@ -399,7 +421,8 @@ fun Application.module() {
         skippedEventsController,
         entitiesController,
         sourcesController,
-        operationsController
+        operationsController,
+        registrationsController
     )
     configureSerialization()
     configureLogging()

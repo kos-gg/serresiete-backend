@@ -1,5 +1,35 @@
 # Changelog
 
+## [10.10.0] - 27-12-2026
+
+### Added
+
+- **Requesting an account**: `POST /api/registrations` stores the `email` of someone who wants an account, for an admin
+  to review. It needs the new `request registration` activity, granted to `service`: activities travel in the token, so
+  the service account needs a new one after deploying. It answers `202` whether or not that email was already there,
+  and `503` `TOO_MANY_REGISTRATIONS` once there are 100. `REGISTRATIONS_PER_MINUTE` limits it per IP, 5 by default.
+- **Reviewing the requested accounts**: `GET /api/registrations` lists them, and `POST /api/registrations/approvals` and
+  `/rejections` approve or delete the ones in `ids`, one or several. Approving answers `202` with an
+  operation for each and emails its link, valid for a week; approving again sends a new one that replaces it. Granted to
+  `admin` with the new `get registrations` and `manage registrations` activities.
+- **Emails**: the links are sent from a Gmail account by the new `registrations` subscription, which needs `GMAIL_USER`,
+  `GMAIL_APP_PASSWORD` and `REGISTRATION_URL`, the page the link opens. Without them the subscription fails and sends
+  the links once they are set.
+- **Creating the account**: `POST /api/registrations/completion` takes the link's `token`, a `userName` and a `password`
+  and creates an account with the `user` role and the requested email. The link works once, but still does after a taken
+  user name or a rejected password. It answers `404` `REGISTRATION_LINK_NOT_VALID` otherwise. It needs the new
+  `complete registration` activity, granted to `service`.
+
+### Changed
+
+- **Password rules**: new passwords need 8 characters with a number and a lowercase letter, or 15 of any kind, and at
+  most 72 bytes. `POST`, `PUT` and `PATCH /api/credentials` answer `400` `INVALID_PASSWORD` otherwise. Current passwords
+  keep working.
+- **User name rules**: new user names have letters, numbers and single hyphens between them, and at most 39 characters.
+  `POST /api/credentials` answers `400` `INVALID_USER_NAME` otherwise.
+- **User names ignore their case**: they are stored in lowercase, and `POST /api/auth` and `/api/credentials/{user}`
+  accept them in any case.
+
 ## [10.9.1] - 27-12-2026
 
 ### Fixed

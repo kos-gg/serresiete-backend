@@ -29,10 +29,11 @@ fun Application.configureAuthentication(
 ) {
     install(Authentication) {
         basic("auth-basic") {
-            validate { credentials ->
-                if (credentialsService.validateCredentials(credentials.toCredentials())) UserIdPrincipal(credentials.name)
+            validate { basicCredentials ->
+                val credentials = basicCredentials.toCredentials()
+                if (credentialsService.validateCredentials(credentials)) UserIdPrincipal(credentials.userName)
                 else {
-                    logger.warn("Failed login of {} from {}", credentials.name, clientIp())
+                    logger.warn("Failed login of {} from {}", credentials.userName, clientIp())
                     null
                 }
             }
