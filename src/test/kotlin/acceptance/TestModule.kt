@@ -50,7 +50,7 @@ import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
 import com.kos.eventsourcing.subscriptions.sync.EntitiesEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
-import com.kos.eventsourcing.subscriptions.sync.CredentialsEventProcessor
+import com.kos.eventsourcing.subscriptions.sync.PasswordResetsEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.RegistrationsEventProcessor
 import com.kos.emails.InMemoryEmailSender
 import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
@@ -106,7 +106,7 @@ data class TestSubscriptions(
     val syncWowForever: EventSubscription,
     val entities: EventSubscription,
     val registrations: EventSubscription,
-    val credentials: EventSubscription,
+    val passwordResets: EventSubscription,
     val emailSender: InMemoryEmailSender,
 )
 
@@ -368,8 +368,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         registrations = EventSubscription("registrations", eventStore, subscriptionsRepository, testLease("registrations")) {
             RegistrationsEventProcessor(it, registrationsService).process()
         },
-        credentials = EventSubscription("credentials", eventStore, subscriptionsRepository, testLease("credentials")) {
-            CredentialsEventProcessor(it, passwordResetService).process()
+        passwordResets = EventSubscription("password-resets", eventStore, subscriptionsRepository, testLease("password-resets")) {
+            PasswordResetsEventProcessor(it, passwordResetService).process()
         },
         emailSender = emailSender,
     )

@@ -53,9 +53,9 @@ class PasswordResetSteps(private val scenarioVariables: ScenarioVariables) {
         assertEquals(listOf(), runBlocking { passwordResetsRepository.state() })
     }
 
-    @When("the credentials subscription processes pending events")
+    @When("the password resets subscription processes pending events")
     fun processPendingPasswordResets() {
-        runBlocking { SharedInfrastructure.subscriptions.credentials.processPendingEvents() }
+        runBlocking { SharedInfrastructure.subscriptions.passwordResets.processPendingEvents() }
     }
 
     @Then("{string} receives {int} email(s) with the link to reset the password")

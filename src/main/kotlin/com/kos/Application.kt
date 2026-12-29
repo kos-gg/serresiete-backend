@@ -59,7 +59,7 @@ import com.kos.eventsourcing.subscriptions.EventSubscriptionService
 import com.kos.eventsourcing.subscriptions.repository.SubscriptionsDatabaseRepository
 import com.kos.eventsourcing.subscriptions.sync.EntitiesEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.GameSyncEventProcessor
-import com.kos.eventsourcing.subscriptions.sync.CredentialsEventProcessor
+import com.kos.eventsourcing.subscriptions.sync.PasswordResetsEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.RegistrationsEventProcessor
 import com.kos.eventsourcing.subscriptions.sync.ViewsEventProcessor
 import com.kos.operations.OperationsController
@@ -345,7 +345,7 @@ fun Application.module() {
         },
         eventSubscription("entities") { EntitiesEventProcessor(it, entitiesService).process() },
         eventSubscription("registrations") { RegistrationsEventProcessor(it, registrationsService).process() },
-        eventSubscription("credentials") { CredentialsEventProcessor(it, passwordResetService).process() }
+        eventSubscription("password-resets") { PasswordResetsEventProcessor(it, passwordResetService).process() }
     )
 
     val taskRunnerProvider = TaskRunnerProvider(

@@ -7,7 +7,7 @@
 - **Asking to reset a password**: `POST /api/credentials/password-reset` takes the `email` of the account of whoever
   forgot it. It always answers `202`, and does nothing if no account with a password has that email or it asked less
   than 15 minutes ago. It needs the new `request password reset` activity, granted to `service`, and
-  `PASSWORD_RESETS_PER_MINUTE` limits it per IP, 5 by default. The new `credentials` subscription emails a link, valid
+  `PASSWORD_RESETS_PER_MINUTE` limits it per IP, 5 by default. The new `password-resets` subscription emails a link, valid
   for an hour, to the page in `PASSWORD_RESET_URL`. Without it, or without the Gmail account, the subscription fails and
   sends the links of the last hour once they are set.
 - **Resetting the password**: `POST /api/credentials/password-reset/completion` takes the link's `token` and the new

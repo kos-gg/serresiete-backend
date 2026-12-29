@@ -5,7 +5,7 @@ import com.kos.eventsourcing.events.EventWithVersion
 import com.kos.eventsourcing.events.PasswordResetRequestedEvent
 import com.kos.eventsourcing.subscriptions.EventProcessOutcome
 
-class CredentialsEventProcessor(
+class PasswordResetsEventProcessor(
     private val eventWithVersion: EventWithVersion,
     private val passwordResetService: PasswordResetService,
 ) : EventProcessor {

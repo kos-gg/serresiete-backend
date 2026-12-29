@@ -18,14 +18,14 @@ Feature: Password reset
   Scenario: Asking twice in a row sends a single link
     When they request a password reset for "sanxei@kos.gg"
     And they request a password reset for "sanxei@kos.gg"
-    And the credentials subscription processes pending events
+    And the password resets subscription processes pending events
     Then "sanxei@kos.gg" receives 1 email with the link to reset the password
 
   Scenario: The link of the email changes the password once and closes the open sessions
     Given they login with username "sanxei" and password "test-password1"
     And "service" has a valid token with activities "request password reset, complete password reset"
     When they request a password reset for "sanxei@kos.gg"
-    And the credentials subscription processes pending events
+    And the password resets subscription processes pending events
     Then "sanxei@kos.gg" receives 1 email with the link to reset the password
     When they reset the password to "short"
     Then the response status is 400

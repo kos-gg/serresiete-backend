@@ -1383,7 +1383,7 @@ test('roles and activities', async () => {
 test('subscriptions and static data', async () => {
   const token = await login('weewee');
   const subs = (await call('GET', '/subscriptions', { token })).body;
-  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-classic', 'entities', 'sync-wow-forever', 'registrations', 'credentials']);
+  assert.deepEqual(Object.keys(subs), ['views', 'sync-lol', 'sync-wow', 'sync-wow-classic', 'entities', 'sync-wow-forever', 'registrations', 'password-resets']);
   assert.deepEqual(subs.views, {
     status: 'WAITING', version: 1258, time: subs.views.time, lastError: null, pendingEvents: 0, nextEvent: null,
   });
@@ -1398,7 +1398,7 @@ test('subscriptions show their pending events and, only when FAILED, the last er
     views: 'WAITING', 'sync-lol': 'WAITING', 'sync-wow': 'FAILED', 'sync-wow-classic': 'WAITING', entities: 'WAITING',
     'sync-wow-forever': 'RUNNING',
     registrations: 'WAITING',
-    credentials: 'WAITING',
+    'password-resets': 'WAITING',
   });
   const failed = subs['sync-wow'];
   assert.equal(failed.lastError, 'Read timed out');

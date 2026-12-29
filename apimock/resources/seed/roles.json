@@ -148,6 +148,6 @@
     "entities",
     "sync-wow-forever",
     "registrations",
-    "credentials"
+    "password-resets"
   ]
 }
