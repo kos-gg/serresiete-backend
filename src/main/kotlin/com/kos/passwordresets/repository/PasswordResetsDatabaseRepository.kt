@@ -1,8 +1,8 @@
-package com.kos.credentials.repository
+package com.kos.passwordresets.repository
 
 import com.kos.common.ioTransaction
-import com.kos.credentials.PasswordReset
-import com.kos.credentials.PasswordResetLink
+import com.kos.passwordresets.PasswordReset
+import com.kos.passwordresets.PasswordResetLink
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.and

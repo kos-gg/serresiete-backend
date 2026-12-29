@@ -1,6 +1,6 @@
 package com.kos.eventsourcing.subscriptions.sync
 
-import com.kos.credentials.PasswordResetService
+import com.kos.passwordresets.PasswordResetService
 import com.kos.eventsourcing.events.EventWithVersion
 import com.kos.eventsourcing.events.PasswordResetRequestedEvent
 import com.kos.eventsourcing.subscriptions.EventProcessOutcome

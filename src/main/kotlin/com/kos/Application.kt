@@ -26,9 +26,9 @@ import com.kos.common.JWTConfig
 import com.kos.common.launchSubscription
 import com.kos.credentials.CredentialsController
 import com.kos.credentials.CredentialsService
-import com.kos.credentials.PasswordResetService
+import com.kos.passwordresets.PasswordResetService
 import com.kos.credentials.repository.CredentialsDatabaseRepository
-import com.kos.credentials.repository.PasswordResetsDatabaseRepository
+import com.kos.passwordresets.repository.PasswordResetsDatabaseRepository
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.emails.SmtpEmailSender

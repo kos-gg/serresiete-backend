@@ -20,9 +20,14 @@ import com.kos.credentials.CredentialsTestHelper.password
 import com.kos.credentials.CredentialsTestHelper.user
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
-import com.kos.credentials.repository.PasswordResetsInMemoryRepository
+import com.kos.passwordresets.repository.PasswordResetsInMemoryRepository
 import com.kos.emails.InMemoryEmailSender
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
+import com.kos.passwordresets.PasswordReset
+import com.kos.passwordresets.PasswordResetCompletionRequest
+import com.kos.passwordresets.PasswordResetLink
+import com.kos.passwordresets.PasswordResetRequest
+import com.kos.passwordresets.PasswordResetService
 import com.kos.roles.Role
 import com.kos.roles.RolesService
 import io.ktor.http.*

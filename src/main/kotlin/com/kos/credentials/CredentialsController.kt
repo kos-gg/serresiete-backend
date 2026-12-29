@@ -8,6 +8,9 @@ import com.kos.activities.Activities
 import com.kos.activities.Activity
 import com.kos.auth.AuthService
 import com.kos.common.error.*
+import com.kos.passwordresets.PasswordResetCompletionRequest
+import com.kos.passwordresets.PasswordResetRequest
+import com.kos.passwordresets.PasswordResetService
 import com.kos.roles.Role
 
 class CredentialsController(

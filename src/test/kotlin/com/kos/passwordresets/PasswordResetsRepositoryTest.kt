@@ -1,9 +1,9 @@
-package com.kos.credentials
+package com.kos.passwordresets
 
 import com.kos.credentials.repository.CredentialsDatabaseRepository
-import com.kos.credentials.repository.PasswordResetsDatabaseRepository
-import com.kos.credentials.repository.PasswordResetsInMemoryRepository
-import com.kos.credentials.repository.PasswordResetsRepository
+import com.kos.passwordresets.repository.PasswordResetsDatabaseRepository
+import com.kos.passwordresets.repository.PasswordResetsInMemoryRepository
+import com.kos.passwordresets.repository.PasswordResetsRepository
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import kotlinx.coroutines.runBlocking
 import org.flywaydb.core.Flyway

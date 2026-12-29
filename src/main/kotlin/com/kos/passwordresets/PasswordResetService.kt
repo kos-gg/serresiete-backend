@@ -1,4 +1,4 @@
-package com.kos.credentials
+package com.kos.passwordresets
 
 import arrow.core.Either
 import arrow.core.raise.either
@@ -7,7 +7,9 @@ import com.kos.common.error.ControllerError
 import com.kos.common.error.PasswordResetLinkNotValid
 import com.kos.common.hashSingleUseToken
 import com.kos.common.newSingleUseToken
-import com.kos.credentials.repository.PasswordResetsRepository
+import com.kos.credentials.CredentialsService
+import com.kos.credentials.PatchCredentialRequest
+import com.kos.passwordresets.repository.PasswordResetsRepository
 import com.kos.emails.EmailSender
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.PasswordResetLinkSentEvent
@@ -27,10 +29,10 @@ class PasswordResetService(
 ) {
 
     suspend fun request(request: PasswordResetRequest, requestedBy: String) {
-        val userName = credentialsService.getUserNameWithPassword(request.email)
-        if (userName != null) {
+        val account = credentialsService.getCredentialsByEmail(request.email)
+        if (account?.password != null) {
             val now = OffsetDateTime.now()
-            val reset = PasswordReset(UUID.randomUUID().toString(), userName, now)
+            val reset = PasswordReset(UUID.randomUUID().toString(), account.userName, now)
             if (passwordResetsRepository.insertOrRenew(reset, ifRequestedBefore = now.minus(TIME_BETWEEN_REQUESTS))) {
                 eventStore.save(
                     Event(

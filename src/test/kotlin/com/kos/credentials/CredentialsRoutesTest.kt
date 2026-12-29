@@ -2,6 +2,8 @@ package com.kos.credentials
 
 import arrow.core.Either
 import com.kos.common.error.PasswordResetLinkNotValid
+import com.kos.passwordresets.PasswordResetCompletionRequest
+import com.kos.passwordresets.PasswordResetRequest
 import com.kos.plugins.accessToken
 import com.kos.plugins.routeTest
 import com.kos.roles.Role

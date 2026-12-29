@@ -1,4 +1,4 @@
-package com.kos.credentials
+package com.kos.passwordresets
 
 import arrow.core.Either
 import com.kos.auth.Authorization
@@ -6,10 +6,11 @@ import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.error.InvalidPassword
 import com.kos.common.error.PasswordResetLinkNotValid
 import com.kos.common.hashSingleUseToken
+import com.kos.credentials.Credentials
 import com.kos.credentials.CredentialsTestHelper.createCredentialsService
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
-import com.kos.credentials.repository.PasswordResetsInMemoryRepository
+import com.kos.passwordresets.repository.PasswordResetsInMemoryRepository
 import com.kos.emails.Email
 import com.kos.emails.EmailSender
 import com.kos.emails.InMemoryEmailSender

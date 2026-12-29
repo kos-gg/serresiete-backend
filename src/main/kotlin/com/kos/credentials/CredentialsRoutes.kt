@@ -1,6 +1,8 @@
 package com.kos.credentials
 
 import com.kos.common.error.respondWithHandledError
+import com.kos.passwordresets.PasswordResetRequest
+import com.kos.passwordresets.normalized
 import com.kos.plugins.UserWithActivities
 import com.kos.plugins.passwordResets
 import io.ktor.http.*

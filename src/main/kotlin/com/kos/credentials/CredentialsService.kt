@@ -38,9 +38,6 @@ class CredentialsService(
 
     suspend fun getCredentialsByEmail(email: String): Credentials? = credentialsRepository.getCredentialsByEmail(email)
 
-    suspend fun getUserNameWithPassword(email: String): String? =
-        getCredentialsByEmail(email)?.takeIf { it.password != null }?.userName
-
     suspend fun getEmail(userName: String): String? = credentialsRepository.getCredentials(userName)?.email
 
     suspend fun validateCredentials(credentials: Credentials): Boolean =
