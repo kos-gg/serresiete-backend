@@ -195,6 +195,23 @@ class RateLimitTest {
     }
 
     @Test
+    fun `changing the password shares the limit of the logins`() = withApp {
+        coEvery { credentialsService.validateCredentials(any()) } returns false
+        useUp(loginsPerMinute, listOf(HttpMethod.Post to "/api/credentials/password-change"))
+
+        val login = client.post("/api/auth") {
+            header("Fly-Client-IP", "1.1.1.1")
+            basicAuth("sanxei", "wrong")
+        }
+
+        assertEquals(HttpStatusCode.TooManyRequests, login.status)
+        assertEquals(
+            HttpStatusCode.TooManyRequests,
+            requestWithToken(HttpMethod.Post, "/api/credentials/password-change")
+        )
+    }
+
+    @Test
     fun `operations and tasks can still be polled over the lower limits`() = withApp {
         coEvery { operationsController.getOperationStatus(any(), any(), any()) } returns Either.Left(NotFound("1"))
         coEvery { tasksController.getTask(any(), any(), any()) } returns Either.Left(NotFound("1"))

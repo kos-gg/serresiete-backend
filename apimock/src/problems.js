@@ -48,6 +48,7 @@ const Problems = {
   serviceAccountWithPassword: p(400, 'SERVICE_ACCOUNT_WITH_PASSWORD', "Service accounts can't have a password"),
   passwordRequired: p(400, 'PASSWORD_REQUIRED', 'Password required'),
   invalidUserName: p(400, 'INVALID_USER_NAME', 'User name must have letters, numbers and single hyphens between them, and at most 39 characters'),
+  wrongPassword: p(400, 'WRONG_PASSWORD', 'Wrong password'),
   invalidPassword: p(400, 'INVALID_PASSWORD', 'Password must have 8 characters with a number and a lowercase letter, or 15 of any kind, and at most 72 bytes'),
   userAlreadyExists: p(409, 'USER_ALREADY_EXISTS', 'User already exists'),
   subscriptionNotFailed: p(409, 'SUBSCRIPTION_NOT_FAILED', 'Subscription is not failed'),

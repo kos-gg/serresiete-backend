@@ -1,6 +1,7 @@
 package com.kos.credentials
 
 import arrow.core.Either
+import com.kos.common.error.WrongPassword
 import com.kos.plugins.accessToken
 import com.kos.plugins.routeTest
 import com.kos.roles.Role
@@ -122,6 +123,38 @@ class CredentialsRoutesTest {
 
         assertEquals(HttpStatusCode.NoContent, response.status)
     }
+
+    @Test
+    fun `change password passes the user of the token and the body to the controller`() = withCredentialsRoutes {
+        val request = PasswordChangeRequest("password1", "new-password1")
+        coEvery { credentialsController.changePassword("user", activities, request) } returns Either.Right(Unit)
+
+        val response = client.post("/api/credentials/password-change") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"currentPassword":"password1","newPassword":"new-password1"}""")
+        }
+
+        assertEquals(HttpStatusCode.NoContent, response.status)
+    }
+
+    @Test
+    fun `a wrong current password is a bad request, as the frontend renews the session on a 401`() =
+        withCredentialsRoutes {
+            coEvery { credentialsController.changePassword(any(), any(), any()) } returns Either.Left(WrongPassword)
+
+            val response = client.post("/api/credentials/password-change") {
+                bearerAuth(token)
+                contentType(ContentType.Application.Json)
+                setBody("""{"currentPassword":"wrong","newPassword":"new-password1"}""")
+            }
+
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertEquals(
+                """{"status":400,"code":"WRONG_PASSWORD","title":"Wrong password"}""",
+                response.bodyAsText()
+            )
+        }
 
     @Test
     fun `delete credential passes the user from the path`() = withCredentialsRoutes {

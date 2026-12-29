@@ -56,4 +56,5 @@ module.exports = {
   manageRegistrations: 'manage registrations',
   requestPasswordReset: 'request password reset',
   completePasswordReset: 'complete password reset',
+  changeOwnPassword: 'change own password',
 };

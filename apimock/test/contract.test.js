@@ -1287,6 +1287,21 @@ test('a password is reset once with the link of the email', async () => {
   assert.equal((await call('POST', '/auth', { basic: 'eric:new-password1' })).status, 200);
 });
 
+test('people change their own password with the current one, which closes their sessions', async () => {
+  const { accessToken, refreshToken } = (await call('POST', '/auth', { basic: 'eric:1234' })).body;
+  const change = (currentPassword, newPassword, token = accessToken) =>
+    call('POST', '/credentials/password-change', { token, body: { currentPassword, newPassword } });
+
+  problem(await change('wrong', 'new-password1'), 400, 'WRONG_PASSWORD');
+  problem(await change('1234', 'short'), 400, 'INVALID_PASSWORD');
+  problem(await change('1234', 'new-password1', await login('service')), 403, 'FORBIDDEN');
+  assert.equal((await call('POST', '/auth/refresh', { token: refreshToken })).status, 200);
+  assert.equal((await change('1234', 'new-password1')).status, 204);
+  assert.equal((await call('POST', '/auth/refresh', { token: refreshToken })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'eric:1234' })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'eric:new-password1' })).status, 200);
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } })).status, 201);

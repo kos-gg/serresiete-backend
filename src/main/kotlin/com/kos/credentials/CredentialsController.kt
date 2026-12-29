@@ -43,6 +43,16 @@ class CredentialsController(val credentialsService: CredentialsService, val auth
         credentialsService.patchCredential(username, credentials).bind()
     }
 
+    suspend fun changePassword(
+        client: String?,
+        activities: Set<Activity>,
+        request: PasswordChangeRequest
+    ): Either<ControllerError, Unit> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(Activities.changeOwnPassword in activities) { NotEnoughPermissions(client) }
+        credentialsService.changePassword(client, request).bind()
+    }
+
     suspend fun deleteCredential(
         client: String?,
         activities: Set<Activity>,

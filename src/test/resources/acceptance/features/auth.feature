@@ -48,6 +48,21 @@ Feature: Authentication
     When they login with username "sanxei" and password "new-password1"
     Then the response status is 200
 
+  Scenario: A user changes their own password, which closes their sessions
+    Given "sanxei" is registered with password "test-password" and role "user"
+    And role "user" has activities "change own password"
+    And they login with username "sanxei" and password "test-password"
+    When they change their password from "wrong-password" to "new-password1"
+    Then the response status is 400
+    When they change their password from "test-password" to "new-password1"
+    Then the response status is 204
+    When they refresh their access token
+    Then the response status is 401
+    When they login with username "sanxei" and password "test-password"
+    Then the response status is 401
+    When they login with username "sanxei" and password "new-password1"
+    Then the response status is 200
+
   Scenario: Deleting a user closes their sessions
     Given "sanxei" is registered with password "test-password" and role "user"
     And they login with username "sanxei" and password "test-password"

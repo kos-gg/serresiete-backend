@@ -2,6 +2,7 @@
   "activities": [
     "add activity to role",
     "add role to user",
+    "change own password",
     "check entities exist",
     "complete password reset",
     "complete registration",
@@ -61,6 +62,7 @@
     "ADMIN": [
       "add activity to role",
       "add role to user",
+      "change own password",
       "check entities exist",
       "create a view",
       "create activities",
@@ -112,6 +114,7 @@
       "search entity"
     ],
     "USER": [
+      "change own password",
       "create a view",
       "delete own view",
       "edit own view",

@@ -86,6 +86,12 @@ class CredentialsService(
             if (request.roles != null) rolesService.setUserRoles(userName, request.roles)
         }
 
+    suspend fun changePassword(userName: String, request: PasswordChangeRequest): Either<ControllerError, Unit> =
+        either {
+            ensure(validateCredentials(Credentials(userName, request.currentPassword))) { WrongPassword }
+            patchCredential(userName, PatchCredentialRequest(request.newPassword)).bind()
+        }
+
     private fun Raise<ControllerError>.passwordToStore(roles: Set<Role>, password: String?): String? =
         if (Role.SERVICE in roles) {
             ensure(password == null) { ServiceAccountWithPassword }

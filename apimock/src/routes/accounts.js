@@ -12,6 +12,7 @@ const createCredentialRequest = {
 };
 const editCredentialRequest = { object: { password: optional('string'), roles: required({ array: role }) } };
 const patchCredentialRequest = { object: { password: optional('string'), roles: optional({ array: role }) } };
+const passwordChangeRequest = { object: { currentPassword: required('string'), newPassword: required('string') } };
 const activitiesRequest = { object: { activities: required({ array: 'string' }) } };
 
 // Role path params use Role.fromString ("admin"); anything else throws in the backend (500).
@@ -96,6 +97,16 @@ module.exports = (store) => {
     ensureValidPassword(body.password);
     if (user) Object.assign(user, { password, roles: uniq(roles) });
     if (body.password != null) logout(store, req.params.user);
+    res.status(204).end();
+  });
+  router.post('/credentials/password-change', jwt, (req, res) => {
+    const { currentPassword, newPassword } = receive(req, passwordChangeRequest);
+    ensure(req, A.changeOwnPassword);
+    const user = store.users.get(req.user.name);
+    if (user?.password == null || user.password !== currentPassword) throw Problems.wrongPassword();
+    ensureValidPassword(newPassword);
+    user.password = newPassword;
+    logout(store, user.userName);
     res.status(204).end();
   });
   router.post('/credentials/:user/tokens', jwt, (req, res) => {

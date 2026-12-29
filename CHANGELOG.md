@@ -6,6 +6,11 @@
 
 - **Email of an account**: `GET /api/credentials/{user}` answers its `email` too, `null` if it has none. The list of
   `GET /api/credentials` still leaves it out.
+- **Changing your own password**: `POST /api/credentials/password-change` takes the `currentPassword` and the
+  `newPassword` of whoever is logged in, and closes their sessions: they can't be renewed, but an access token already
+  issued works until it expires, at most 15 minutes. It answers `400` `WRONG_PASSWORD` if the current one isn't right,
+  and shares the limit of `LOGINS_PER_MINUTE` with the logins. It needs the new `change own password` activity, granted
+  to `user` and `admin`.
 
 ## [10.11.0] - 29-12-2026
 
