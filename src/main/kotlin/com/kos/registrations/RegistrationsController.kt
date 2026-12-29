@@ -23,13 +23,13 @@ class RegistrationsController(private val registrationsService: RegistrationsSer
         registrationsService.request(request).bind()
     }
 
-    suspend fun getRegistrations(
+    suspend fun get(
         client: String?,
         activities: Set<Activity>
     ): Either<ControllerError, List<RegistrationResponse>> = either {
         ensureNotNull(client) { NotAuthorized }
         ensure(Activities.getRegistrations in activities) { NotEnoughPermissions(client) }
-        registrationsService.getRegistrations()
+        registrationsService.get()
     }
 
     suspend fun approve(

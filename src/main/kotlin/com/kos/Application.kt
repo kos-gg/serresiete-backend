@@ -130,10 +130,11 @@ fun Application.module() {
     val externalLookupsPerMinute = System.getenv("EXTERNAL_LOOKUPS_PER_MINUTE")?.toInt() ?: 30
     val syncTriggersPerMinute = System.getenv("SYNC_TRIGGERS_PER_MINUTE")?.toInt() ?: 20
     val viewDataPerMinute = System.getenv("VIEW_DATA_PER_MINUTE")?.toInt() ?: 120
-    val gmailUser = System.getenv("GMAIL_USER").orEmpty()
-    val gmailAppPassword = System.getenv("GMAIL_APP_PASSWORD").orEmpty()
     val registrationsPerMinute = System.getenv("REGISTRATIONS_PER_MINUTE")?.toInt() ?: 5
     val passwordResetsPerMinute = System.getenv("PASSWORD_RESETS_PER_MINUTE")?.toInt() ?: 5
+
+    val gmailUser = System.getenv("GMAIL_USER").orEmpty()
+    val gmailAppPassword = System.getenv("GMAIL_APP_PASSWORD").orEmpty()
 
     val jwtConfig = JWTConfig(
         System.getenv("JWT_ISSUER"),

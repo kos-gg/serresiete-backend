@@ -8,7 +8,7 @@ import java.time.OffsetDateTime
 class RegistrationsInMemoryRepository : RegistrationsRepository, InMemoryRepository {
     private val registrations = mutableListOf<Registration>()
 
-    override suspend fun insertIfNew(registration: Registration) {
+    override suspend fun insert(registration: Registration) {
         if (registrations.none { it.email == registration.email }) registrations.add(registration)
     }
 

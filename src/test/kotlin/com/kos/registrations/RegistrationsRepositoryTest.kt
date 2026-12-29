@@ -24,8 +24,8 @@ abstract class RegistrationsRepositoryTest {
     @Test
     fun `registrations are stored and counted`() {
         runBlocking {
-            repository.insertIfNew(registration)
-            repository.insertIfNew(registration.copy(id = "2", email = "eric@kos.gg"))
+            repository.insert(registration)
+            repository.insert(registration.copy(id = "2", email = "eric@kos.gg"))
 
             assertEquals(listOf("sanxei@kos.gg", "eric@kos.gg"), repository.state().map { it.email })
             assertEquals(2, repository.count())
@@ -37,7 +37,7 @@ abstract class RegistrationsRepositoryTest {
         runBlocking {
             val repositoryWithState = repository.withState(listOf(registration))
 
-            repositoryWithState.insertIfNew(registration.copy(id = "2"))
+            repositoryWithState.insert(registration.copy(id = "2"))
 
             assertEquals(listOf("1"), repositoryWithState.state().map { it.id })
         }
