@@ -79,13 +79,13 @@ abstract class PasswordResetsRepositoryTest {
     }
 
     @Test
-    fun `deleting a password reset keeps the others`() {
+    fun `deleting a user's password reset keeps the others`() {
         runBlocking {
             val other = reset.copy(id = "2", userName = "eric")
             val repositoryWithState = repository.withState(listOf(reset, other))
 
-            repositoryWithState.delete("1")
-            repositoryWithState.delete("ghost")
+            repositoryWithState.deleteFromUser("sanxei")
+            repositoryWithState.deleteFromUser("ghost")
 
             assertEquals(listOf(other), repositoryWithState.state())
         }

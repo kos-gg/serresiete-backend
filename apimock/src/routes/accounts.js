@@ -39,6 +39,10 @@ const ensureValidPassword = (password) => {
   if (!strong || Buffer.byteLength(password) > 72) throw Problems.invalidPassword();
   if (COMMON_PASSWORDS.includes(password.toLowerCase())) throw Problems.commonPassword();
 };
+const revokeAccess = (store, userName) => {
+  store.passwordResets.delete(userName);
+  logout(store, userName);
+};
 
 module.exports = (store) => {
   const router = express.Router();
@@ -86,7 +90,7 @@ module.exports = (store) => {
     ensureValidPassword(body.password);
     const user = store.users.get(req.params.user);
     if (user) Object.assign(user, { password: body.password, roles: uniq(body.roles) });
-    if (body.password != null) logout(store, req.params.user);
+    if (body.password != null) revokeAccess(store, req.params.user);
     res.status(204).end();
   });
   router.patch('/credentials/:user', jwt, (req, res) => {
@@ -98,7 +102,7 @@ module.exports = (store) => {
     ensurePasswordMatchesRoles(password, roles);
     ensureValidPassword(body.password);
     if (user) Object.assign(user, { password, roles: uniq(roles) });
-    if (body.password != null) logout(store, req.params.user);
+    if (body.password != null) revokeAccess(store, req.params.user);
     res.status(204).end();
   });
   router.post('/credentials/password-change', jwt, (req, res) => {
@@ -108,7 +112,7 @@ module.exports = (store) => {
     if (user?.password == null || user.password !== currentPassword) throw Problems.wrongPassword();
     ensureValidPassword(newPassword);
     user.password = newPassword;
-    logout(store, user.userName);
+    revokeAccess(store, user.userName);
     res.status(204).end();
   });
   router.post('/credentials/:user/tokens', jwt, (req, res) => {

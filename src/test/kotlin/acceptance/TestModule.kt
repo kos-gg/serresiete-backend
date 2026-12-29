@@ -220,11 +220,13 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
 
     val viewsService = ViewsService(viewsRepository, entitiesService, groupsService, dataCacheService, rolesService, eventStore)
     val viewsController = ViewsController(viewsService, groupsService)
-    val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
+    val passwordResetsRepository = PasswordResetsDatabaseRepository(db)
+    val credentialsService =
+        CredentialsService(credentialsRepository, passwordResetsRepository, rolesService, authService, viewsService)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
     val emailSender = InMemoryEmailSender()
     val passwordResetService = PasswordResetService(
-        PasswordResetsDatabaseRepository(db),
+        passwordResetsRepository,
         credentialsService,
         eventStore,
         emailSender,

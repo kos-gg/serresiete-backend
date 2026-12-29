@@ -67,7 +67,6 @@ class PasswordResetService(
         val reset = passwordResetsRepository.getByLink(hashSingleUseToken(request.token), OffsetDateTime.now())
         ensureNotNull(reset) { PasswordResetLinkNotValid }
         credentialsService.patchCredential(reset.userName, PatchCredentialRequest(request.password)).bind()
-        passwordResetsRepository.delete(reset.id)
     }
 
     private companion object {

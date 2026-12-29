@@ -10,5 +10,5 @@ interface PasswordResetsRepository : WithState<List<PasswordReset>, PasswordRese
     suspend fun get(id: String): PasswordReset?
     suspend fun getByLink(tokenHash: String, now: OffsetDateTime): PasswordReset?
     suspend fun setLink(id: String, link: PasswordResetLink)
-    suspend fun delete(id: String)
+    suspend fun deleteFromUser(userName: String)
 }

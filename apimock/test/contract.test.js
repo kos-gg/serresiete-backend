@@ -1288,6 +1288,22 @@ test('a password is reset once with the link of the email', async () => {
   assert.equal((await call('POST', '/auth', { basic: 'eric:new-password1' })).status, 200);
 });
 
+test('changing a password stops the link of a pending password reset', async () => {
+  const service = await login('service');
+  await call('POST', '/credentials/password-reset', { token: service, body: { email: 'eric@example.com' } });
+  const { passwordResets, sentLinks, operations } = store.app.locals.store;
+  const { id } = passwordResets.get('eric');
+  await settle(service, [...operations.values()].find((o) => o.aggregateRoot === `/password-resets/${id}`).id);
+
+  await call('POST', '/credentials/password-change', {
+    token: await login('eric'), body: { currentPassword: '1234', newPassword: 'new-password1' },
+  });
+
+  problem(await call('POST', '/credentials/password-reset/completion', {
+    token: service, body: { token: sentLinks.get('eric@example.com'), password: 'other-password1' },
+  }), 404, 'PASSWORD_RESET_LINK_NOT_VALID');
+});
+
 test('people change their own password with the current one, which closes their sessions', async () => {
   const { accessToken, refreshToken } = (await call('POST', '/auth', { basic: 'eric:1234' })).body;
   const change = (currentPassword, newPassword, token = accessToken) =>

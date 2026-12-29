@@ -64,8 +64,8 @@ class PasswordResetsDatabaseRepository(private val db: Database) : PasswordReset
         }
     }
 
-    override suspend fun delete(id: String) {
-        ioTransaction(db) { PasswordResets.deleteWhere { PasswordResets.id eq id } }
+    override suspend fun deleteFromUser(userName: String) {
+        ioTransaction(db) { PasswordResets.deleteWhere { PasswordResets.userName eq userName } }
     }
 
     override suspend fun state(): List<PasswordReset> =

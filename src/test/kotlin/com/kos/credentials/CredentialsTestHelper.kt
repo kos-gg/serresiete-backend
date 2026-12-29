@@ -6,6 +6,8 @@ import com.kos.common.JWTConfig
 import com.kos.credentials.repository.CredentialsRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
+import com.kos.passwordresets.repository.PasswordResetsInMemoryRepository
+import com.kos.passwordresets.repository.PasswordResetsRepository
 import com.kos.roles.Role
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
@@ -32,12 +34,14 @@ object CredentialsTestHelper {
         userRolesRepository: UserRolesRepository = UserRolesInMemoryRepository(),
         authRepository: AuthInMemoryRepository = AuthInMemoryRepository(),
         viewsRepository: ViewsInMemoryRepository = ViewsInMemoryRepository(),
-        eventStore: EventStoreInMemory = EventStoreInMemory()
+        eventStore: EventStoreInMemory = EventStoreInMemory(),
+        passwordResetsRepository: PasswordResetsRepository = PasswordResetsInMemoryRepository()
     ): CredentialsService {
         val rolesService =
             RolesService(RolesInMemoryRepository(), RolesActivitiesInMemoryRepository(), userRolesRepository)
         return CredentialsService(
             credentialsRepository,
+            passwordResetsRepository,
             rolesService,
             AuthService(authRepository, rolesService, JWTConfig("issuer", "secret")),
             ViewsService(viewsRepository, mock(), mock(), mock(), rolesService, eventStore)

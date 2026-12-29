@@ -21,7 +21,7 @@ class PasswordResetsControllerTest {
     private val controller = PasswordResetsController(
         PasswordResetService(
             repository,
-            createCredentialsService(credentialsRepository),
+            createCredentialsService(credentialsRepository, passwordResetsRepository = repository),
             EventStoreInMemory(),
             InMemoryEmailSender(),
             "https://alcaland.test/reset"

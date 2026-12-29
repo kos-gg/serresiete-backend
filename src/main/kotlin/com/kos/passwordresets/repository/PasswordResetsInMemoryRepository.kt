@@ -26,8 +26,8 @@ class PasswordResetsInMemoryRepository : PasswordResetsRepository, InMemoryRepos
         resets.replaceAll { if (it.id == id) it.copy(link = link) else it }
     }
 
-    override suspend fun delete(id: String) {
-        resets.removeAll { it.id == id }
+    override suspend fun deleteFromUser(userName: String) {
+        resets.removeAll { it.userName == userName }
     }
 
     override suspend fun state(): List<PasswordReset> = resets.toList()

@@ -10,6 +10,7 @@
 ### Fixed
 
 - **Login times**: a login takes the same whether or not the account exists, so the time doesn't tell which ones do.
+- **Password reset links**: changing the password of an account, by its user or an admin, stops the link it had.
 
 ## [10.12.0] - 29-12-2026
 

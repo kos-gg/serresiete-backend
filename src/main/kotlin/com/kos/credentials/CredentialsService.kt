@@ -7,6 +7,7 @@ import arrow.core.raise.ensure
 import com.kos.auth.AuthService
 import com.kos.common.error.*
 import com.kos.credentials.repository.CredentialsRepository
+import com.kos.passwordresets.repository.PasswordResetsRepository
 import com.kos.roles.Role
 import com.kos.roles.RolesService
 import com.kos.views.ViewsService
@@ -14,6 +15,7 @@ import org.mindrot.jbcrypt.BCrypt
 
 class CredentialsService(
     private val credentialsRepository: CredentialsRepository,
+    private val passwordResetsRepository: PasswordResetsRepository,
     private val rolesService: RolesService,
     private val authService: AuthService,
     private val viewsService: ViewsService
@@ -49,7 +51,7 @@ class CredentialsService(
     suspend fun editCredential(userName: String, request: EditCredentialRequest): Either<ControllerError, Unit> =
         either {
             credentialsRepository.editCredentials(userName, passwordToStore(request.roles, request.password))
-            if (request.password != null) authService.logout(userName)
+            if (request.password != null) revokeAccess(userName)
             rolesService.setUserRoles(userName, request.roles)
         }
 
@@ -82,7 +84,7 @@ class CredentialsService(
                 }
                 if (request.password != null) {
                     credentialsRepository.editCredentials(userName, validHash(request.password))
-                    authService.logout(userName)
+                    revokeAccess(userName)
                 }
             }
             if (request.roles != null) rolesService.setUserRoles(userName, request.roles)
@@ -93,6 +95,11 @@ class CredentialsService(
             ensure(validateCredentials(Credentials(userName, request.currentPassword))) { WrongPassword }
             patchCredential(userName, PatchCredentialRequest(request.newPassword)).bind()
         }
+
+    private suspend fun revokeAccess(userName: String) {
+        passwordResetsRepository.deleteFromUser(userName)
+        authService.logout(userName)
+    }
 
     private fun Raise<ControllerError>.passwordToStore(roles: Set<Role>, password: String?): String? =
         if (Role.SERVICE in roles) {

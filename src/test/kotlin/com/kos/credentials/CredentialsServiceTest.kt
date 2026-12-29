@@ -22,6 +22,8 @@ import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.eventsourcing.events.ViewOwnerToBeLeftEvent
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
+import com.kos.passwordresets.PasswordReset
+import com.kos.passwordresets.repository.PasswordResetsInMemoryRepository
 import com.kos.roles.Role
 import com.kos.roles.repository.UserRolesInMemoryRepository
 import com.kos.roles.repository.UserRolesRepository
@@ -30,6 +32,7 @@ import com.kos.views.repository.ViewsInMemoryRepository
 import com.kos.views.repository.ViewsState
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.assertThrows
+import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -442,6 +445,32 @@ class CredentialsServiceTest {
             authRepository.insertToken(user, "refresh-token", isAccess = false)
             credentialsService.patchCredential(user, PatchCredentialRequest("newer-password1"))
             assertEquals(listOf(), authRepository.state())
+        }
+    }
+
+    @Test
+    fun `only a new password deletes the user's password reset, so its link stops working`() {
+        runBlocking {
+            val passwordResetsRepository = PasswordResetsInMemoryRepository()
+            val reset = PasswordReset("1", user, OffsetDateTime.now())
+            val other = PasswordReset("2", "sanxei", OffsetDateTime.now())
+            val credentialsService = createCredentialsService(
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState),
+                UserRolesInMemoryRepository().withState(basicUserRoles),
+                passwordResetsRepository = passwordResetsRepository
+            )
+            passwordResetsRepository.withState(listOf(other, reset))
+
+            credentialsService.patchCredential(user, PatchCredentialRequest(roles = setOf(Role.USER)))
+            credentialsService.changePassword(user, PasswordChangeRequest("wrong", "new-password1"))
+            assertEquals(listOf(other, reset), passwordResetsRepository.state())
+
+            credentialsService.changePassword(user, PasswordChangeRequest(password, "new-password1"))
+            assertEquals(listOf(other), passwordResetsRepository.state())
+
+            passwordResetsRepository.withState(listOf(reset))
+            credentialsService.editCredential(user, EditCredentialRequest("newer-password1", setOf(Role.USER)))
+            assertEquals(listOf(other), passwordResetsRepository.state())
         }
     }
 
