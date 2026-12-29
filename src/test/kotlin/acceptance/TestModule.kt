@@ -322,6 +322,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     configureAuthentication(credentialsService, rolesService, authService, jwtConfig)
     configureSerialization()
     configureCors()
+    configureBodyLimit()
     configureRateLimit(
         requestsPerMinute = 300,
         loginsPerMinute = 10,

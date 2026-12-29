@@ -6,6 +6,8 @@
 
 - **Common passwords**: a new password can't be one of the 25,000 most used that follow the rules, like `password1`. It
   answers `400` `COMMON_PASSWORD` wherever a password is set. Passwords already in use keep working.
+- **Size of a request**: a body over 1 MB answers `413` `PAYLOAD_TOO_LARGE`, or `400` if the request didn't say its
+  size.
 
 ### Fixed
 

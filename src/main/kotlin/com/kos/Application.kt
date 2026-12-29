@@ -419,6 +419,7 @@ fun Application.module() {
 
     configureAuthentication(credentialsService, rolesService, authService, jwtConfig)
     configureCors()
+    configureBodyLimit()
     configureRateLimit(
         requestsPerMinute,
         loginsPerMinute,
