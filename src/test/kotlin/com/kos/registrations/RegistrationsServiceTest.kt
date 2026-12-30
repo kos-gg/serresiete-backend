@@ -213,13 +213,13 @@ class RegistrationsServiceTest {
     fun `completing a registration creates a user account with its email and uses up the link`() {
         runBlocking {
             val token = approvedRegistrationToken()
-            val request = RegistrationCompletionRequest(token, "sanxei", "password1")
+            val request = RegistrationCompletionRequest(token, "sanxei", "new-password1")
 
             assertEquals(Either.Right(Unit), service.complete(request))
 
             val account = credentialsRepository.state().users.single()
             assertEquals("sanxei" to approvedEmail, account.userName to account.email)
-            assertTrue(BCrypt.checkpw("password1", account.password))
+            assertTrue(BCrypt.checkpw("new-password1", account.password))
             assertEquals(listOf(Role.USER), userRolesRepository.getUserRoles("sanxei"))
             assertEquals(listOf(), repository.state())
             assertEquals(Either.Left(RegistrationLinkNotValid), service.complete(request.copy(userName = "other")))
@@ -235,7 +235,7 @@ class RegistrationsServiceTest {
             listOf("expired", "unknown", "").forEach {
                 assertEquals(
                     Either.Left(RegistrationLinkNotValid),
-                    service.complete(RegistrationCompletionRequest(it, "sanxei", "password1"))
+                    service.complete(RegistrationCompletionRequest(it, "sanxei", "new-password1"))
                 )
             }
             assertEquals(listOf(), credentialsRepository.state().users)
@@ -246,7 +246,7 @@ class RegistrationsServiceTest {
     fun `a link still works after a taken or invalid user name or an invalid password`() {
         runBlocking {
             credentialsRepository.insertCredentials("eric", "hash")
-            val request = RegistrationCompletionRequest(approvedRegistrationToken(), "sanxei", "password1")
+            val request = RegistrationCompletionRequest(approvedRegistrationToken(), "sanxei", "new-password1")
 
             assertEquals(Either.Left(UserAlreadyExists("eric")), service.complete(request.copy(userName = "eric")))
             assertEquals(Either.Left(InvalidUserName), service.complete(request.copy(userName = "san:xei")))
@@ -263,7 +263,7 @@ class RegistrationsServiceTest {
 
             assertEquals(
                 Either.Left(EmailAlreadyRegistered),
-                service.complete(RegistrationCompletionRequest(token, "other", "password1"))
+                service.complete(RegistrationCompletionRequest(token, "other", "new-password1"))
             )
             assertEquals(listOf("sanxei"), credentialsRepository.state().users.map { it.userName })
         }

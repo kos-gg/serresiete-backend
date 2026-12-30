@@ -2,6 +2,7 @@ package com.kos.credentials
 
 import arrow.core.Either
 import com.kos.auth.repository.AuthInMemoryRepository
+import com.kos.common.error.CommonPassword
 import com.kos.common.error.ControllerError
 import com.kos.common.error.InvalidPassword
 import com.kos.common.error.InvalidUserName
@@ -20,6 +21,8 @@ import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.eventsourcing.events.ViewOwnerToBeLeftEvent
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
+import com.kos.passwords.PasswordReset
+import com.kos.passwords.repository.PasswordResetsInMemoryRepository
 import com.kos.roles.Role
 import com.kos.roles.repository.UserRolesInMemoryRepository
 import com.kos.roles.repository.UserRolesRepository
@@ -28,12 +31,15 @@ import com.kos.views.repository.ViewsInMemoryRepository
 import com.kos.views.repository.ViewsState
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.assertThrows
+import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.measureTime
 
 class CredentialsServiceTest {
     @Test
@@ -43,6 +49,22 @@ class CredentialsServiceTest {
             val credentialsService =
                 createCredentialsService(credentialsInMemoryRepository)
             assertTrue(credentialsService.validateCredentials(basicCredentials))
+        }
+    }
+
+    @Test
+    fun `rejecting an account that doesn't exist, or has no password, takes as long as checking one`() {
+        runBlocking {
+            val credentialsService = createCredentialsService(
+                CredentialsInMemoryRepository().withState(CredentialsRepositoryState(listOf(Credentials("bot", null))))
+            )
+
+            listOf("unknown", "bot").forEach {
+                val duration = measureTime {
+                    assertFalse(credentialsService.validateCredentials(Credentials(it, password)))
+                }
+                assertTrue(duration > 50.milliseconds, "$it took $duration")
+            }
         }
     }
 
@@ -385,6 +407,26 @@ class CredentialsServiceTest {
     }
 
     @Test
+    fun `a new password can't be one of the most common`() {
+        runBlocking {
+            val credentialsRepository = CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
+            val credentialsService = createCredentialsService(
+                credentialsRepository,
+                UserRolesInMemoryRepository().withState(basicUserRoles)
+            )
+            val roles = setOf(Role.USER)
+
+            listOf(
+                credentialsService.createCredentials(CreateCredentialRequest("sanxei", "password1", roles)),
+                credentialsService.editCredential(user, EditCredentialRequest("password1", roles)),
+                credentialsService.patchCredential(user, PatchCredentialRequest("password1"))
+            ).forEach { assertEquals(Either.Left(CommonPassword), it) }
+
+            assertEquals(basicCredentialsInitialState, credentialsRepository.state())
+        }
+    }
+
+    @Test
     fun `editing or patching the password closes the user's sessions`() {
         runBlocking {
             val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
@@ -402,6 +444,32 @@ class CredentialsServiceTest {
             authRepository.insertToken(user, "refresh-token", isAccess = false)
             credentialsService.patchCredential(user, PatchCredentialRequest("newer-password1"))
             assertEquals(listOf(), authRepository.state())
+        }
+    }
+
+    @Test
+    fun `only a new password deletes the user's password reset, so its link stops working`() {
+        runBlocking {
+            val passwordResetsRepository = PasswordResetsInMemoryRepository()
+            val reset = PasswordReset("1", user, OffsetDateTime.now())
+            val other = PasswordReset("2", "sanxei", OffsetDateTime.now())
+            val credentialsService = createCredentialsService(
+                CredentialsInMemoryRepository().withState(basicCredentialsInitialState),
+                UserRolesInMemoryRepository().withState(basicUserRoles),
+                passwordResetsRepository = passwordResetsRepository
+            )
+            passwordResetsRepository.withState(listOf(other, reset))
+
+            credentialsService.patchCredential(user, PatchCredentialRequest(roles = setOf(Role.USER)))
+            credentialsService.patchCredential(user, PatchCredentialRequest("short"))
+            assertEquals(listOf(other, reset), passwordResetsRepository.state())
+
+            credentialsService.patchCredential(user, PatchCredentialRequest("new-password1"))
+            assertEquals(listOf(other), passwordResetsRepository.state())
+
+            passwordResetsRepository.withState(listOf(reset))
+            credentialsService.editCredential(user, EditCredentialRequest("newer-password1", setOf(Role.USER)))
+            assertEquals(listOf(other), passwordResetsRepository.state())
         }
     }
 

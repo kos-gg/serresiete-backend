@@ -274,11 +274,13 @@ fun Application.module() {
             eventStore
         )
     val viewsController = ViewsController(viewsService, groupsService)
-    val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
+    val passwordResetsRepository = PasswordResetsDatabaseRepository(db)
+    val credentialsService =
+        CredentialsService(credentialsRepository, passwordResetsRepository, rolesService, authService, viewsService)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
     val emailSender = SmtpEmailSender(gmailSession(gmailUser, gmailAppPassword), gmailUser)
     val passwordsService = PasswordsService(
-        PasswordResetsDatabaseRepository(db),
+        passwordResetsRepository,
         credentialsService,
         eventStore,
         emailSender,
@@ -417,6 +419,7 @@ fun Application.module() {
 
     configureAuthentication(credentialsService, rolesService, authService, jwtConfig)
     configureCors()
+    configureBodyLimit()
     configureRateLimit(
         requestsPerMinute,
         loginsPerMinute,

@@ -52,4 +52,16 @@ class CredentialsRulesTest {
         assertEquals(false, isValidPassword("a".repeat(73)))
         assertEquals(false, isValidPassword("ñ".repeat(37)))
     }
+
+    @Test
+    fun `the passwords most people use are common, however they are capitalized`() {
+        val passwords = mapOf(
+            "password1" to true,
+            "PassWord1" to true,
+            "qwerty123" to true,
+            "sanxei-password1" to false
+        )
+
+        assertEquals(passwords, passwords.mapValues { (password, _) -> isCommonPassword(password) })
+    }
 }

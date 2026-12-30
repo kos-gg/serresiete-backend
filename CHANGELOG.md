@@ -1,5 +1,19 @@
 # Changelog
 
+## [10.13.0] - 29-12-2026
+
+### Added
+
+- **Common passwords**: a new password can't be one of the 25,000 most used that follow the rules, like `password1`. It
+  answers `400` `COMMON_PASSWORD` wherever a password is set. Passwords already in use keep working.
+- **Size of a request**: a body over 1 MB answers `413` `PAYLOAD_TOO_LARGE`, or `400` if the request didn't say its
+  size.
+
+### Fixed
+
+- **Login times**: a login takes the same whether or not the account exists, so the time doesn't tell which ones do.
+- **Password reset links**: changing the password of an account, by its user or an admin, stops the link it had.
+
 ## [10.12.0] - 29-12-2026
 
 ### Added

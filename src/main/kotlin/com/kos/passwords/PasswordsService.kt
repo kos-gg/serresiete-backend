@@ -70,7 +70,6 @@ class PasswordsService(
         val reset = passwordResetsRepository.getByLink(hashSingleUseToken(request.token), OffsetDateTime.now())
         ensureNotNull(reset) { PasswordResetLinkNotValid }
         credentialsService.patchCredential(reset.userName, PatchCredentialRequest(request.password)).bind()
-        passwordResetsRepository.delete(reset.id)
     }
 
     suspend fun changePassword(userName: String, request: PasswordChangeRequest): Either<ControllerError, Unit> =

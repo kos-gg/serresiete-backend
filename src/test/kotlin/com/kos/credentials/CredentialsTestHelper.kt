@@ -6,6 +6,8 @@ import com.kos.common.JWTConfig
 import com.kos.credentials.repository.CredentialsRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
+import com.kos.passwords.repository.PasswordResetsInMemoryRepository
+import com.kos.passwords.repository.PasswordResetsRepository
 import com.kos.roles.Role
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository
@@ -19,7 +21,7 @@ import org.mindrot.jbcrypt.BCrypt
 
 object CredentialsTestHelper {
     val user = "user"
-    val password = "password1"
+    val password = "user-password1"
     val basicCredentials = Credentials(user, password)
     val basicCredentialsWithRoles = CredentialsWithRoles(user, listOf(Role.USER))
     val encryptedCredentials = Credentials(user, BCrypt.hashpw(password, BCrypt.gensalt(12)))
@@ -32,12 +34,14 @@ object CredentialsTestHelper {
         userRolesRepository: UserRolesRepository = UserRolesInMemoryRepository(),
         authRepository: AuthInMemoryRepository = AuthInMemoryRepository(),
         viewsRepository: ViewsInMemoryRepository = ViewsInMemoryRepository(),
-        eventStore: EventStoreInMemory = EventStoreInMemory()
+        eventStore: EventStoreInMemory = EventStoreInMemory(),
+        passwordResetsRepository: PasswordResetsRepository = PasswordResetsInMemoryRepository()
     ): CredentialsService {
         val rolesService =
             RolesService(RolesInMemoryRepository(), RolesActivitiesInMemoryRepository(), userRolesRepository)
         return CredentialsService(
             credentialsRepository,
+            passwordResetsRepository,
             rolesService,
             AuthService(authRepository, rolesService, JWTConfig("issuer", "secret")),
             ViewsService(viewsRepository, mock(), mock(), mock(), rolesService, eventStore)

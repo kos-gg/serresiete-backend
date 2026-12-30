@@ -1159,12 +1159,13 @@ test('new passwords follow the rules of the backend', async () => {
     problem(await call('PUT', '/credentials/eric', { token, body: { password, roles } }), 400, 'INVALID_PASSWORD');
     problem(await call('PATCH', '/credentials/eric', { token, body: { password } }), 400, 'INVALID_PASSWORD');
   }
+  problem(await call('PATCH', '/credentials/eric', { token, body: { password: 'Password1' } }), 400, 'COMMON_PASSWORD');
   assert.equal((await call('PATCH', '/credentials/eric', { token, body: { password: 'ABCDEFGHIJKLMNO' } })).status, 204);
 });
 
 test('user names follow the rules of the backend and ignore their case', async () => {
   const token = await login('weewee');
-  const create = (userName) => call('POST', '/credentials', { token, body: { userName, password: 'password1', roles: ['USER'] } });
+  const create = (userName) => call('POST', '/credentials', { token, body: { userName, password: 'new-password1', roles: ['USER'] } });
   for (const userName of ['', '-new', 'new-', 'ne--w', 'ne_w', 'ne:w', 'a'.repeat(40)]) {
     problem(await create(userName), 400, 'INVALID_USER_NAME');
   }
@@ -1227,7 +1228,7 @@ test('an approved registration is completed once with its link', async () => {
   await settle(token, operation.id);
   const linkToken = store.app.locals.store.sentLinks.get('new@kos.gg');
   const complete = (body = {}, as = service) => call('POST', '/registrations/completion', {
-    token: as, body: { token: linkToken, userName: 'New', password: 'password1', ...body },
+    token: as, body: { token: linkToken, userName: 'New', password: 'new-password1', ...body },
   });
 
   problem(await complete({}, token), 403, 'FORBIDDEN');
@@ -1237,7 +1238,7 @@ test('an approved registration is completed once with its link', async () => {
   problem(await complete({ password: 'short' }), 400, 'INVALID_PASSWORD');
   assert.equal((await complete()).status, 201);
   problem(await complete({ userName: 'other' }), 404, 'REGISTRATION_LINK_NOT_VALID');
-  assert.equal((await call('POST', '/auth', { basic: 'new:password1' })).status, 200);
+  assert.equal((await call('POST', '/auth', { basic: 'new:new-password1' })).status, 200);
   assert.deepEqual((await call('GET', '/credentials/new', { token })).body, { userName: 'new', roles: ['USER'], email: 'new@kos.gg' });
 
   assert.equal((await call('POST', '/registrations', { token: service, body: { email: 'new@kos.gg' } })).status, 202);
@@ -1285,6 +1286,22 @@ test('a password is reset once with the link of the email', async () => {
   assert.equal((await call('POST', '/auth/refresh', { token: refreshToken })).status, 401);
   assert.equal((await call('POST', '/auth', { basic: 'eric:1234' })).status, 401);
   assert.equal((await call('POST', '/auth', { basic: 'eric:new-password1' })).status, 200);
+});
+
+test('changing a password stops the link of a pending password reset', async () => {
+  const service = await login('service');
+  await call('POST', '/credentials/password-reset', { token: service, body: { email: 'eric@example.com' } });
+  const { passwordResets, sentLinks, operations } = store.app.locals.store;
+  const { id } = passwordResets.get('eric');
+  await settle(service, [...operations.values()].find((o) => o.aggregateRoot === `/password-resets/${id}`).id);
+
+  await call('POST', '/credentials/password-change', {
+    token: await login('eric'), body: { currentPassword: '1234', newPassword: 'new-password1' },
+  });
+
+  problem(await call('POST', '/credentials/password-reset/completion', {
+    token: service, body: { token: sentLinks.get('eric@example.com'), password: 'other-password1' },
+  }), 404, 'PASSWORD_RESET_LINK_NOT_VALID');
 });
 
 test('people change their own password with the current one, which closes their sessions', async () => {

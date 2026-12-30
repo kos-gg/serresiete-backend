@@ -96,7 +96,7 @@ class RegistrationsControllerTest {
             val now = OffsetDateTime.now()
             val link = RegistrationLink(hashSingleUseToken("token"), now.plusDays(1))
             repository.withState(listOf(Registration("1", "sanxei@kos.gg", now, link)))
-            val completion = RegistrationCompletionRequest("token", "sanxei", "password1")
+            val completion = RegistrationCompletionRequest("token", "sanxei", "new-password1")
             val complete = setOf(Activities.completeRegistration)
 
             assertEquals(Either.Left(NotAuthorized), controller.complete(null, complete, completion))
