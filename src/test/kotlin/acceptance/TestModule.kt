@@ -24,10 +24,10 @@ import com.kos.clients.wowhead.WowheadHttpClient
 import com.kos.common.JWTConfig
 import com.kos.credentials.CredentialsController
 import com.kos.credentials.CredentialsService
-import com.kos.passwordresets.PasswordResetService
-import com.kos.passwordresets.PasswordResetsController
+import com.kos.passwords.PasswordsService
+import com.kos.passwords.PasswordsController
 import com.kos.credentials.repository.CredentialsDatabaseRepository
-import com.kos.passwordresets.repository.PasswordResetsDatabaseRepository
+import com.kos.passwords.repository.PasswordResetsDatabaseRepository
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.entities.EntitiesController
@@ -223,7 +223,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
     val emailSender = InMemoryEmailSender()
-    val passwordResetService = PasswordResetService(
+    val passwordsService = PasswordsService(
         PasswordResetsDatabaseRepository(db),
         credentialsService,
         eventStore,
@@ -231,7 +231,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         "https://alcaland.test/reset"
     )
     val credentialsController = CredentialsController(credentialsService, authService)
-    val passwordResetsController = PasswordResetsController(passwordResetService)
+    val passwordsController = PasswordsController(passwordsService)
 
     val sourcesService = SourcesService(wowSeasonService)
     val sourcesController = SourcesController(sourcesService)
@@ -343,7 +343,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         sourcesController,
         operationsController,
         registrationsController,
-        passwordResetsController
+        passwordsController
     )
 
     return TestSubscriptions(
@@ -369,7 +369,7 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
             RegistrationsEventProcessor(it, registrationsService).process()
         },
         passwordResets = EventSubscription("password-resets", eventStore, subscriptionsRepository, testLease("password-resets")) {
-            PasswordResetsEventProcessor(it, passwordResetService).process()
+            PasswordResetsEventProcessor(it, passwordsService).process()
         },
         emailSender = emailSender,
     )

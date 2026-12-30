@@ -15,6 +15,7 @@ data class NotAServiceAccount(val user: String) : ControllerError
 data object ServiceAccountWithPassword : ControllerError
 data object PasswordRequired : ControllerError
 data object InvalidPassword : ControllerError
+data object WrongPassword : ControllerError
 data object InvalidUserName : ControllerError
 data object InvalidEmail : ControllerError
 data object TooManyRegistrations : ControllerError
@@ -176,6 +177,7 @@ fun ControllerError.toProblem(): Problem =
                 "Password must have 8 characters with a number and a lowercase letter, or 15 of any kind, and at most 72 bytes"
             )
 
+        is WrongPassword -> Problem(HttpStatusCode.BadRequest, "WRONG_PASSWORD", "Wrong password")
         is InvalidEmail -> Problem(HttpStatusCode.BadRequest, "INVALID_EMAIL", "Invalid email")
         is TooManyRegistrations ->
             Problem(

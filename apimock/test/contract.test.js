@@ -1238,7 +1238,7 @@ test('an approved registration is completed once with its link', async () => {
   assert.equal((await complete()).status, 201);
   problem(await complete({ userName: 'other' }), 404, 'REGISTRATION_LINK_NOT_VALID');
   assert.equal((await call('POST', '/auth', { basic: 'new:password1' })).status, 200);
-  assert.deepEqual((await call('GET', '/credentials/new', { token })).body, { userName: 'new', roles: ['USER'] });
+  assert.deepEqual((await call('GET', '/credentials/new', { token })).body, { userName: 'new', roles: ['USER'], email: 'new@kos.gg' });
 
   assert.equal((await call('POST', '/registrations', { token: service, body: { email: 'new@kos.gg' } })).status, 202);
   assert.deepEqual((await call('GET', '/registrations', { token })).body, []);
@@ -1287,11 +1287,26 @@ test('a password is reset once with the link of the email', async () => {
   assert.equal((await call('POST', '/auth', { basic: 'eric:new-password1' })).status, 200);
 });
 
+test('people change their own password with the current one, which closes their sessions', async () => {
+  const { accessToken, refreshToken } = (await call('POST', '/auth', { basic: 'eric:1234' })).body;
+  const change = (currentPassword, newPassword, token = accessToken) =>
+    call('POST', '/credentials/password-change', { token, body: { currentPassword, newPassword } });
+
+  problem(await change('wrong', 'new-password1'), 400, 'WRONG_PASSWORD');
+  problem(await change('1234', 'short'), 400, 'INVALID_PASSWORD');
+  problem(await change('1234', 'new-password1', await login('service')), 403, 'FORBIDDEN');
+  assert.equal((await call('POST', '/auth/refresh', { token: refreshToken })).status, 200);
+  assert.equal((await change('1234', 'new-password1')).status, 204);
+  assert.equal((await call('POST', '/auth/refresh', { token: refreshToken })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'eric:1234' })).status, 401);
+  assert.equal((await call('POST', '/auth', { basic: 'eric:new-password1' })).status, 200);
+});
+
 test('credentials CRUD', async () => {
   const token = await login('weewee');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } })).status, 201);
   problem(await call('POST', '/credentials', { token, body: { userName: 'new', password: 'pw-password1', roles: ['USER'] } }), 409, 'USER_ALREADY_EXISTS');
-  assert.deepEqual((await call('GET', '/credentials/new', { token })).body, { userName: 'new', roles: ['USER'] });
+  assert.deepEqual((await call('GET', '/credentials/new', { token })).body, { userName: 'new', roles: ['USER'], email: null });
   assert.equal((await call('PATCH', '/credentials/new', { token, body: { roles: ['ADMIN'] } })).status, 204);
   assert.equal((await call('PUT', '/credentials/new', { token, body: { password: 'x-password1', roles: ['USER'] } })).status, 204);
   assert.equal((await call('POST', '/auth', { basic: 'new:x-password1' })).status, 200);
@@ -1300,7 +1315,8 @@ test('credentials CRUD', async () => {
   problem(await call('GET', '/credentials/new', { token }), 404, 'NOT_FOUND');
 
   const eric = await login('eric');
-  assert.deepEqual((await call('GET', '/credentials/eric', { token: eric })).body, { userName: 'eric', roles: ['USER'] });
+  assert.deepEqual((await call('GET', '/credentials/eric', { token: eric })).body, { userName: 'eric', roles: ['USER'], email: 'eric@example.com' });
+  assert.ok((await call('GET', '/credentials', { token })).body.every((c) => !('email' in c)));
   problem(await call('GET', '/credentials/kakoshi', { token: eric }), 403, 'FORBIDDEN');
 });
 
@@ -1340,7 +1356,7 @@ test('service accounts have no password and every other account has one', async 
   problem(await call('POST', '/credentials', { token: await login('eric'), body: { userName: 'bot', password: 'pw-password1', roles: ['SERVICE'] } }), 403, 'FORBIDDEN');
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'bot', roles: ['SERVICE'] } })).status, 201);
   assert.equal((await call('POST', '/credentials', { token, body: { userName: 'human', password: 'pw-password1', roles: ['USER'] } })).status, 201);
-  assert.deepEqual((await call('GET', '/credentials/bot', { token })).body, { userName: 'bot', roles: ['SERVICE'] });
+  assert.deepEqual((await call('GET', '/credentials/bot', { token })).body, { userName: 'bot', roles: ['SERVICE'], email: null });
   assert.equal((await call('POST', '/credentials/bot/tokens', { token })).status, 201);
 
   await expect(await call('PUT', '/credentials/bot', { token, body: { password: 'pw-password1', roles: ['SERVICE'] } }), withPassword);

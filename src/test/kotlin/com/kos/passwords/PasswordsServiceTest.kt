@@ -1,16 +1,17 @@
-package com.kos.passwordresets
+package com.kos.passwords
 
 import arrow.core.Either
 import com.kos.auth.Authorization
 import com.kos.auth.repository.AuthInMemoryRepository
 import com.kos.common.error.InvalidPassword
 import com.kos.common.error.PasswordResetLinkNotValid
+import com.kos.common.error.WrongPassword
 import com.kos.common.hashSingleUseToken
 import com.kos.credentials.Credentials
 import com.kos.credentials.CredentialsTestHelper.createCredentialsService
 import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
-import com.kos.passwordresets.repository.PasswordResetsInMemoryRepository
+import com.kos.passwords.repository.PasswordResetsInMemoryRepository
 import com.kos.emails.Email
 import com.kos.emails.EmailSender
 import com.kos.emails.InMemoryEmailSender
@@ -31,7 +32,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-class PasswordResetServiceTest {
+class PasswordsServiceTest {
     private val repository = PasswordResetsInMemoryRepository()
     private val credentialsRepository = CredentialsInMemoryRepository()
     private val userRolesRepository = UserRolesInMemoryRepository()
@@ -43,7 +44,7 @@ class PasswordResetServiceTest {
     private fun service(
         emailSender: EmailSender,
         passwordResetUrl: String? = "https://alcaland.test/reset"
-    ) = PasswordResetService(
+    ) = PasswordsService(
         repository,
         createCredentialsService(credentialsRepository, userRolesRepository, authRepository),
         eventStore,
@@ -57,7 +58,7 @@ class PasswordResetServiceTest {
         credentialsRepository.withState(CredentialsRepositoryState(users.toList()))
 
     private suspend fun request(email: String = "sanxei@kos.gg") =
-        service.request(PasswordResetRequest(email), "service")
+        service.requestReset(PasswordResetRequest(email), "service")
 
     private suspend fun events() = eventStore.getEvents(null).toList().map { it.event }
 
@@ -129,7 +130,7 @@ class PasswordResetServiceTest {
             withRequest()
             val now = OffsetDateTime.now()
 
-            assertEquals(PasswordResetLinkSentEvent("1"), service.sendLink(requested))
+            assertEquals(PasswordResetLinkSentEvent("1"), service.sendResetLink(requested))
 
             val email = emailSender.sent.single()
             val link = repository.state().single().link!!
@@ -143,7 +144,7 @@ class PasswordResetServiceTest {
     @Test
     fun `a request replaced by a newer one, or whose user was deleted, sends nothing`() {
         runBlocking {
-            assertThrows<ExpectedFailure> { service.sendLink(requested) }
+            assertThrows<ExpectedFailure> { service.sendResetLink(requested) }
             assertEquals(listOf(), emailSender.sent)
         }
     }
@@ -153,8 +154,8 @@ class PasswordResetServiceTest {
         runBlocking {
             val reset = withRequest(OffsetDateTime.now().minusMinutes(61))
 
-            assertThrows<ExpectedFailure> { service.sendLink(requested) }
-            assertThrows<ExpectedFailure> { service(emailSender, passwordResetUrl = null).sendLink(requested) }
+            assertThrows<ExpectedFailure> { service.sendResetLink(requested) }
+            assertThrows<ExpectedFailure> { service(emailSender, passwordResetUrl = null).sendResetLink(requested) }
             assertEquals(listOf(), emailSender.sent)
             assertEquals(listOf(reset), repository.state())
         }
@@ -166,12 +167,12 @@ class PasswordResetServiceTest {
             val reset = withRequest()
 
             assertThrows<ExpectedFailure> {
-                service(InMemoryEmailSender { Either.Left(RecipientRejected) }).sendLink(requested)
+                service(InMemoryEmailSender { Either.Left(RecipientRejected) }).sendResetLink(requested)
             }
             assertThrows<IllegalStateException> {
-                service(InMemoryEmailSender { error("Gmail is down") }).sendLink(requested)
+                service(InMemoryEmailSender { error("Gmail is down") }).sendResetLink(requested)
             }
-            assertThrows<IllegalStateException> { service(emailSender, passwordResetUrl = null).sendLink(requested) }
+            assertThrows<IllegalStateException> { service(emailSender, passwordResetUrl = null).sendResetLink(requested) }
             assertEquals(listOf(), emailSender.sent)
             assertEquals(listOf(reset), repository.state())
         }
@@ -192,14 +193,14 @@ class PasswordResetServiceTest {
             userRolesRepository.withState(mapOf("sanxei" to listOf(Role.ADMIN)))
             authRepository.withState(listOf(Authorization("sanxei", "refresh", OffsetDateTime.now(), null, false)))
 
-            assertEquals(Either.Right(Unit), service.complete(completion))
+            assertEquals(Either.Right(Unit), service.completeReset(completion))
 
             val account = credentialsRepository.state().users.single()
             assertTrue(BCrypt.checkpw("new-password1", account.password))
             assertEquals("sanxei" to "sanxei@kos.gg", account.userName to account.email)
             assertEquals(listOf(Role.ADMIN), userRolesRepository.getUserRoles("sanxei"))
             assertEquals(listOf(), authRepository.state())
-            assertEquals(Either.Left(PasswordResetLinkNotValid), service.complete(completion))
+            assertEquals(Either.Left(PasswordResetLinkNotValid), service.completeReset(completion))
         }
     }
 
@@ -209,7 +210,7 @@ class PasswordResetServiceTest {
             withLink(expiresAt = OffsetDateTime.now().minusSeconds(1))
 
             listOf("token", "unknown", "").forEach {
-                assertEquals(Either.Left(PasswordResetLinkNotValid), service.complete(completion.copy(token = it)))
+                assertEquals(Either.Left(PasswordResetLinkNotValid), service.completeReset(completion.copy(token = it)))
             }
             assertEquals(listOf(sanxei), credentialsRepository.state().users)
         }
@@ -220,8 +221,49 @@ class PasswordResetServiceTest {
         runBlocking {
             withLink()
 
-            assertEquals(Either.Left(InvalidPassword), service.complete(completion.copy(password = "short")))
-            assertEquals(Either.Right(Unit), service.complete(completion))
+            assertEquals(Either.Left(InvalidPassword), service.completeReset(completion.copy(password = "short")))
+            assertEquals(Either.Right(Unit), service.completeReset(completion))
+        }
+    }
+
+    private suspend fun withPassword(password: String): Credentials {
+        val account = sanxei.copy(password = BCrypt.hashpw(password, BCrypt.gensalt(4)))
+        withUsers(account)
+        authRepository.insertToken("sanxei", "refresh-token", isAccess = false)
+        return account
+    }
+
+    @Test
+    fun `whoever knows their password can change it, which closes their sessions`() {
+        runBlocking {
+            withPassword("password1")
+
+            assertEquals(
+                Either.Right(Unit),
+                service.changePassword("sanxei", PasswordChangeRequest("password1", "new-password1"))
+            )
+
+            assertTrue(BCrypt.checkpw("new-password1", credentialsRepository.state().users.single().password))
+            assertEquals(listOf(), authRepository.state())
+        }
+    }
+
+    @Test
+    fun `a password isn't changed with a wrong current one or an invalid new one`() {
+        runBlocking {
+            val account = withPassword("password1")
+
+            assertEquals(
+                Either.Left(WrongPassword),
+                service.changePassword("sanxei", PasswordChangeRequest("wrong", "new-password1"))
+            )
+            assertEquals(
+                Either.Left(InvalidPassword),
+                service.changePassword("sanxei", PasswordChangeRequest("password1", "short"))
+            )
+
+            assertEquals(listOf(account), credentialsRepository.state().users)
+            assertEquals(listOf("refresh-token"), authRepository.state().map { it.token })
         }
     }
 }

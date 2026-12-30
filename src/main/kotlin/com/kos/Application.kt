@@ -26,10 +26,10 @@ import com.kos.common.JWTConfig
 import com.kos.common.launchSubscription
 import com.kos.credentials.CredentialsController
 import com.kos.credentials.CredentialsService
-import com.kos.passwordresets.PasswordResetService
-import com.kos.passwordresets.PasswordResetsController
+import com.kos.passwords.PasswordsService
+import com.kos.passwords.PasswordsController
 import com.kos.credentials.repository.CredentialsDatabaseRepository
-import com.kos.passwordresets.repository.PasswordResetsDatabaseRepository
+import com.kos.passwords.repository.PasswordResetsDatabaseRepository
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.emails.SmtpEmailSender
@@ -277,7 +277,7 @@ fun Application.module() {
     val credentialsService = CredentialsService(credentialsRepository, rolesService, authService, viewsService)
     val viewsEventService = ViewsEventService(viewsRepository, entitiesService, groupsService, credentialsService)
     val emailSender = SmtpEmailSender(gmailSession(gmailUser, gmailAppPassword), gmailUser)
-    val passwordResetService = PasswordResetService(
+    val passwordsService = PasswordsService(
         PasswordResetsDatabaseRepository(db),
         credentialsService,
         eventStore,
@@ -285,7 +285,7 @@ fun Application.module() {
         System.getenv("PASSWORD_RESET_URL")
     )
     val credentialsController = CredentialsController(credentialsService, authService)
-    val passwordResetsController = PasswordResetsController(passwordResetService)
+    val passwordsController = PasswordsController(passwordsService)
 
     val registrationsRepository = RegistrationsDatabaseRepository(db)
     val registrationsService = RegistrationsService(
@@ -345,7 +345,7 @@ fun Application.module() {
         },
         eventSubscription("entities") { EntitiesEventProcessor(it, entitiesService).process() },
         eventSubscription("registrations") { RegistrationsEventProcessor(it, registrationsService).process() },
-        eventSubscription("password-resets") { PasswordResetsEventProcessor(it, passwordResetService).process() }
+        eventSubscription("password-resets") { PasswordResetsEventProcessor(it, passwordsService).process() }
     )
 
     val taskRunnerProvider = TaskRunnerProvider(
@@ -439,7 +439,7 @@ fun Application.module() {
         sourcesController,
         operationsController,
         registrationsController,
-        passwordResetsController
+        passwordsController
     )
     configureSerialization()
     configureLogging()

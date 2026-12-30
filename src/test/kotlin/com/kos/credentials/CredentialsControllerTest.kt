@@ -79,7 +79,7 @@ class CredentialsControllerTest {
         runBlocking {
 
             val controller = createController(basicCredentialsInitialState, basicUserRoles)
-            val expected = CredentialsWithRoles(user, listOf(Role.USER))
+            val expected = CredentialDetails(user, listOf(Role.USER), null)
             controller.getCredential("owner", setOf(Activities.getAnyCredentialsRoles), user)
                 .onLeft { fail(it.toString()) }
                 .onRight { assertEquals(expected, it) }
@@ -186,7 +186,7 @@ class CredentialsControllerTest {
                 listOf(basicCredentials.copy(userName = "owner"), basicCredentials)
             )
 
-            val expected = CredentialsWithRoles("owner", listOf(Role.ADMIN))
+            val expected = CredentialDetails("owner", listOf(Role.ADMIN), null)
 
             val controller = createController(credentialsState, mapOf("owner" to listOf(Role.ADMIN)))
 
@@ -203,7 +203,7 @@ class CredentialsControllerTest {
                 listOf(basicCredentials.copy(userName = "owner"), basicCredentials)
             )
 
-            val expected = CredentialsWithRoles("user", listOf(Role.USER))
+            val expected = CredentialDetails("user", listOf(Role.USER), null)
 
             val controller = createController(credentialsState, mapOf("owner" to listOf(Role.ADMIN), user to listOf(Role.USER)))
 

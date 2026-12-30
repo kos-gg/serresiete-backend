@@ -63,6 +63,10 @@ ago. The link lasts an hour and is written to the console. Of the seed users onl
 `eric@example.com`. The new password is set with `POST /credentials/password-reset/completion`
 (`{ "token", "password" }`), which closes the user's sessions.
 
+Someone logged in changes their own password with `POST /credentials/password-change`
+(`{ "currentPassword", "newPassword" }`), which closes their sessions too. It answers `400 WRONG_PASSWORD` if the
+current one isn't right.
+
 Two fixed tokens skip the login: `mock-access-token` (as `weewee`) and `mock-service-token` (as `service`).
 
 Each role's activities come from the backend's prod migrations (`resources/seed/roles.json`). After adding a
@@ -191,6 +195,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | GET, POST | `/credentials` | `get any credentials`, `create credentials` |
 | GET | `/credentials/{user}` | `get any credentials roles`, or `get own credentials roles` for yourself |
 | PUT, PATCH, DELETE | `/credentials/{user}` | `edit credentials`, `patch credentials`, `delete credentials` |
+| POST | `/credentials/password-change` | `change own password` |
 | POST | `/credentials/{user}/tokens` | `create credential tokens` |
 | GET | `/roles`, `/roles/{role}` | `get any roles` |
 | PUT | `/roles/{role}` | `add activity to role` |

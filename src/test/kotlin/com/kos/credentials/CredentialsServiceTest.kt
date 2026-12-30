@@ -102,11 +102,16 @@ class CredentialsServiceTest {
     @Test
     fun `i can get a credential`() {
         runBlocking {
-            val credentialsInMemoryRepository = CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
-            val credentialsService =
-                createCredentialsService(credentialsInMemoryRepository)
+            val userRolesRepository = UserRolesInMemoryRepository().withState(basicUserRoles)
+            val credentialsRepository = CredentialsInMemoryRepository().withState(
+                CredentialsRepositoryState(listOf(encryptedCredentials.copy(email = "user@kos.gg")))
+            )
+            val credentialsService = createCredentialsService(credentialsRepository, userRolesRepository)
 
-            assertEquals(CredentialsWithRoles(user, listOf()), credentialsService.getCredential(user))
+            assertEquals(
+                CredentialDetails(user, listOf(Role.USER), "user@kos.gg"),
+                credentialsService.getCredential(user)
+            )
         }
     }
 

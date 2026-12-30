@@ -138,6 +138,17 @@ class AuthSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
+    @When("they change their password from {string} to {string}")
+    fun changeOwnPassword(currentPassword: String, newPassword: String) {
+        scenarioVariables.response = runBlocking {
+            client.post("/api/credentials/password-change") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+                contentType(ContentType.Application.Json)
+                setBody("""{"currentPassword": "$currentPassword", "newPassword": "$newPassword"}""")
+            }
+        }
+    }
+
     @When("an admin deletes the user {string}")
     fun adminDeletesUser(username: String) {
         scenarioVariables.response = runBlocking {
