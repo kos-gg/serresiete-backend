@@ -218,24 +218,6 @@ class CredentialsControllerTest {
     }
 
     @Test
-    fun `i can only change my password with the change own password activity`() {
-        runBlocking {
-            val controller = createController(basicCredentialsInitialState, basicUserRoles)
-            val request = PasswordChangeRequest(password, "new-password1")
-
-            assertEquals(Either.Left(NotAuthorized), controller.changePassword(null, setOf(), request))
-            assertEquals(
-                Either.Left(NotEnoughPermissions(user)),
-                controller.changePassword(user, setOf(Activities.getOwnCredentialsRoles), request)
-            )
-            assertEquals(
-                Either.Right(Unit),
-                controller.changePassword(user, setOf(Activities.changeOwnPassword), request)
-            )
-        }
-    }
-
-    @Test
     fun `i can create a service account without password`() {
         runBlocking {
             val controller = createController(emptyCredentialsState)

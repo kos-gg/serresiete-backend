@@ -22,9 +22,6 @@ data class EditCredentialRequest(val password: String? = null, val roles: Set<Ro
 data class PatchCredentialRequest(val password: String? = null, val roles: Set<Role>? = null)
 
 @Serializable
-data class PasswordChangeRequest(val currentPassword: String, val newPassword: String)
-
-@Serializable
 data class CredentialToken(val token: String)
 
 fun CreateCredentialRequest.normalized(): CreateCredentialRequest = copy(userName = userName.lowercase())

@@ -1,15 +1,18 @@
-package com.kos.passwordresets
+package com.kos.passwords
 
 import arrow.core.Either
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
 import com.kos.common.error.ControllerError
 import com.kos.common.error.PasswordResetLinkNotValid
+import com.kos.common.error.WrongPassword
 import com.kos.common.hashSingleUseToken
 import com.kos.common.newSingleUseToken
+import com.kos.credentials.Credentials
 import com.kos.credentials.CredentialsService
 import com.kos.credentials.PatchCredentialRequest
-import com.kos.passwordresets.repository.PasswordResetsRepository
+import com.kos.passwords.repository.PasswordResetsRepository
 import com.kos.emails.EmailSender
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.PasswordResetLinkSentEvent
@@ -20,7 +23,7 @@ import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.UUID
 
-class PasswordResetService(
+class PasswordsService(
     private val passwordResetsRepository: PasswordResetsRepository,
     private val credentialsService: CredentialsService,
     private val eventStore: EventStore,
@@ -28,7 +31,7 @@ class PasswordResetService(
     private val passwordResetUrl: String?
 ) {
 
-    suspend fun request(request: PasswordResetRequest, requestedBy: String) {
+    suspend fun requestReset(request: PasswordResetRequest, requestedBy: String) {
         val account = credentialsService.getCredentialsByEmail(request.email)
         if (account?.password != null) {
             val now = OffsetDateTime.now()
@@ -46,7 +49,7 @@ class PasswordResetService(
         }
     }
 
-    suspend fun sendLink(event: PasswordResetRequestedEvent): PasswordResetLinkSentEvent {
+    suspend fun sendResetLink(event: PasswordResetRequestedEvent): PasswordResetLinkSentEvent {
         val now = OffsetDateTime.now()
         val reset = passwordResetsRepository.get(event.passwordResetId)?.takeIf { it.requestedAt > now.minus(LINK_LIFETIME) }
             ?: throw ExpectedFailure("Password reset ${event.passwordResetId} is too old or no longer exists")
@@ -63,12 +66,18 @@ class PasswordResetService(
         return PasswordResetLinkSentEvent(reset.id)
     }
 
-    suspend fun complete(request: PasswordResetCompletionRequest): Either<ControllerError, Unit> = either {
+    suspend fun completeReset(request: PasswordResetCompletionRequest): Either<ControllerError, Unit> = either {
         val reset = passwordResetsRepository.getByLink(hashSingleUseToken(request.token), OffsetDateTime.now())
         ensureNotNull(reset) { PasswordResetLinkNotValid }
         credentialsService.patchCredential(reset.userName, PatchCredentialRequest(request.password)).bind()
         passwordResetsRepository.delete(reset.id)
     }
+
+    suspend fun changePassword(userName: String, request: PasswordChangeRequest): Either<ControllerError, Unit> =
+        either {
+            ensure(credentialsService.validateCredentials(Credentials(userName, request.currentPassword))) { WrongPassword }
+            credentialsService.patchCredential(userName, PatchCredentialRequest(request.newPassword)).bind()
+        }
 
     private companion object {
         val LINK_LIFETIME: Duration = Duration.ofHours(1)

@@ -1,4 +1,4 @@
-package com.kos.passwordresets
+package com.kos.passwords
 
 import com.kos.emails.Email
 

@@ -1,8 +1,8 @@
-package com.kos.passwordresets.repository
+package com.kos.passwords.repository
 
 import com.kos.common.WithState
-import com.kos.passwordresets.PasswordReset
-import com.kos.passwordresets.PasswordResetLink
+import com.kos.passwords.PasswordReset
+import com.kos.passwords.PasswordResetLink
 import java.time.OffsetDateTime
 
 interface PasswordResetsRepository : WithState<List<PasswordReset>, PasswordResetsRepository> {
