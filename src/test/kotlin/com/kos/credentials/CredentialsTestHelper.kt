@@ -6,8 +6,8 @@ import com.kos.common.JWTConfig
 import com.kos.credentials.repository.CredentialsRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
-import com.kos.passwordresets.repository.PasswordResetsInMemoryRepository
-import com.kos.passwordresets.repository.PasswordResetsRepository
+import com.kos.passwords.repository.PasswordResetsInMemoryRepository
+import com.kos.passwords.repository.PasswordResetsRepository
 import com.kos.roles.Role
 import com.kos.roles.RolesService
 import com.kos.roles.repository.RolesActivitiesInMemoryRepository

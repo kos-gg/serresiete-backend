@@ -7,7 +7,7 @@ import arrow.core.raise.ensure
 import com.kos.auth.AuthService
 import com.kos.common.error.*
 import com.kos.credentials.repository.CredentialsRepository
-import com.kos.passwordresets.repository.PasswordResetsRepository
+import com.kos.passwords.repository.PasswordResetsRepository
 import com.kos.roles.Role
 import com.kos.roles.RolesService
 import com.kos.views.ViewsService
@@ -88,12 +88,6 @@ class CredentialsService(
                 }
             }
             if (request.roles != null) rolesService.setUserRoles(userName, request.roles)
-        }
-
-    suspend fun changePassword(userName: String, request: PasswordChangeRequest): Either<ControllerError, Unit> =
-        either {
-            ensure(validateCredentials(Credentials(userName, request.currentPassword))) { WrongPassword }
-            patchCredential(userName, PatchCredentialRequest(request.newPassword)).bind()
         }
 
     private suspend fun revokeAccess(userName: String) {

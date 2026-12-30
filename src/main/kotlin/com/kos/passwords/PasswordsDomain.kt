@@ -1,4 +1,4 @@
-package com.kos.passwordresets
+package com.kos.passwords
 
 import kotlinx.serialization.Serializable
 import java.time.OffsetDateTime
@@ -19,3 +19,6 @@ fun PasswordResetRequest.normalized(): PasswordResetRequest = copy(email = email
 
 @Serializable
 data class PasswordResetCompletionRequest(val token: String, val password: String)
+
+@Serializable
+data class PasswordChangeRequest(val currentPassword: String, val newPassword: String)

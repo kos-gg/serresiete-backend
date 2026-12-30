@@ -9,7 +9,6 @@ import com.kos.common.error.InvalidUserName
 import com.kos.common.error.PasswordRequired
 import com.kos.common.error.ServiceAccountWithPassword
 import com.kos.common.error.UserAlreadyExists
-import com.kos.common.error.WrongPassword
 import com.kos.credentials.CredentialsTestHelper.basicCredentials
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsInitialState
 import com.kos.credentials.CredentialsTestHelper.basicCredentialsWithRoles
@@ -22,8 +21,8 @@ import com.kos.credentials.repository.CredentialsInMemoryRepository
 import com.kos.credentials.repository.CredentialsRepositoryState
 import com.kos.eventsourcing.events.ViewOwnerToBeLeftEvent
 import com.kos.eventsourcing.events.repository.EventStoreInMemory
-import com.kos.passwordresets.PasswordReset
-import com.kos.passwordresets.repository.PasswordResetsInMemoryRepository
+import com.kos.passwords.PasswordReset
+import com.kos.passwords.repository.PasswordResetsInMemoryRepository
 import com.kos.roles.Role
 import com.kos.roles.repository.UserRolesInMemoryRepository
 import com.kos.roles.repository.UserRolesRepository
@@ -420,7 +419,7 @@ class CredentialsServiceTest {
             listOf(
                 credentialsService.createCredentials(CreateCredentialRequest("sanxei", "password1", roles)),
                 credentialsService.editCredential(user, EditCredentialRequest("password1", roles)),
-                credentialsService.changePassword(user, PasswordChangeRequest(password, "password1"))
+                credentialsService.patchCredential(user, PatchCredentialRequest("password1"))
             ).forEach { assertEquals(Either.Left(CommonPassword), it) }
 
             assertEquals(basicCredentialsInitialState, credentialsRepository.state())
@@ -462,10 +461,10 @@ class CredentialsServiceTest {
             passwordResetsRepository.withState(listOf(other, reset))
 
             credentialsService.patchCredential(user, PatchCredentialRequest(roles = setOf(Role.USER)))
-            credentialsService.changePassword(user, PasswordChangeRequest("wrong", "new-password1"))
+            credentialsService.patchCredential(user, PatchCredentialRequest("short"))
             assertEquals(listOf(other, reset), passwordResetsRepository.state())
 
-            credentialsService.changePassword(user, PasswordChangeRequest(password, "new-password1"))
+            credentialsService.patchCredential(user, PatchCredentialRequest("new-password1"))
             assertEquals(listOf(other), passwordResetsRepository.state())
 
             passwordResetsRepository.withState(listOf(reset))
@@ -493,54 +492,6 @@ class CredentialsServiceTest {
             }
 
             assertEquals(listOf(), authRepository.state())
-        }
-    }
-
-    @Test
-    fun `whoever knows their password can change it, which closes their sessions`() {
-        runBlocking {
-            val authRepository = AuthInMemoryRepository()
-            authRepository.insertToken(user, "refresh-token", isAccess = false)
-            val credentialsService = createCredentialsService(
-                CredentialsInMemoryRepository().withState(basicCredentialsInitialState),
-                UserRolesInMemoryRepository().withState(basicUserRoles),
-                authRepository
-            )
-
-            assertEquals(
-                Either.Right(Unit),
-                credentialsService.changePassword(user, PasswordChangeRequest(password, "new-password1"))
-            )
-
-            assertTrue(credentialsService.validateCredentials(Credentials(user, "new-password1")))
-            assertFalse(credentialsService.validateCredentials(basicCredentials))
-            assertEquals(listOf(), authRepository.state())
-        }
-    }
-
-    @Test
-    fun `a password isn't changed with a wrong current one or an invalid new one`() {
-        runBlocking {
-            val credentialsRepository = CredentialsInMemoryRepository().withState(basicCredentialsInitialState)
-            val authRepository = AuthInMemoryRepository()
-            authRepository.insertToken(user, "refresh-token", isAccess = false)
-            val credentialsService = createCredentialsService(
-                credentialsRepository,
-                UserRolesInMemoryRepository().withState(basicUserRoles),
-                authRepository
-            )
-
-            assertEquals(
-                Either.Left(WrongPassword),
-                credentialsService.changePassword(user, PasswordChangeRequest("wrong", "new-password1"))
-            )
-            assertEquals(
-                Either.Left(InvalidPassword),
-                credentialsService.changePassword(user, PasswordChangeRequest(password, "short"))
-            )
-
-            assertEquals(basicCredentialsInitialState, credentialsRepository.state())
-            assertEquals(listOf("refresh-token"), authRepository.state().map { it.token })
         }
     }
 

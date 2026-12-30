@@ -4,7 +4,7 @@ import acceptance.ScenarioVariables
 import acceptance.SharedInfrastructure
 import com.kos.common.ioTransaction
 import com.kos.credentials.repository.CredentialsDatabaseRepository.Users
-import com.kos.passwordresets.repository.PasswordResetsDatabaseRepository
+import com.kos.passwords.repository.PasswordResetsDatabaseRepository
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When

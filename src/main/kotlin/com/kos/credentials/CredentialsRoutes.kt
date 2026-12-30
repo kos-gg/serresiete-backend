@@ -2,32 +2,14 @@ package com.kos.credentials
 
 import com.kos.common.error.respondWithHandledError
 import com.kos.plugins.UserWithActivities
-import com.kos.plugins.logins
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
-import io.ktor.server.plugins.ratelimit.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 
 fun Route.credentialsRouting(credentialsController: CredentialsController) {
-    rateLimit(logins) {
-        authenticate("auth-jwt") {
-            post("/credentials/password-change") {
-                val userWithActivities = call.principal<UserWithActivities>()
-                credentialsController.changePassword(
-                    userWithActivities?.name,
-                    userWithActivities?.activities.orEmpty(),
-                    call.receive()
-                ).fold({
-                    call.respondWithHandledError(it)
-                }, {
-                    call.respond(HttpStatusCode.NoContent)
-                })
-            }
-        }
-    }
     authenticate("auth-jwt") {
         route("/credentials") {
             post {
