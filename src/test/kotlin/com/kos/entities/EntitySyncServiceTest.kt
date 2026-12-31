@@ -44,6 +44,9 @@ import java.time.OffsetDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import com.kos.common.error.NotFound as EntityNotFound
 
 class EntitySyncServiceTest {
@@ -53,7 +56,11 @@ class EntitySyncServiceTest {
     private val entitiesRepository = EntitiesInMemoryRepository(dataCacheRepository)
     private val eventStore = EventStoreInMemory()
 
-    private fun service(maxSimultaneousSyncs: Int = 5, synchronize: suspend (Entity) -> List<PartialFailure>) =
+    private fun service(
+        maxSimultaneousSyncs: Int = 5,
+        maxWaitForSlot: Duration = 5.seconds,
+        synchronize: suspend (Entity) -> List<PartialFailure>
+    ) =
         EntitySyncService(
             EntitiesService(
                 entitiesRepository,
@@ -70,7 +77,8 @@ class EntitySyncServiceTest {
                 mock(), mock(), mock()
             ),
             LeasesInMemoryRepository(),
-            maxSimultaneousSyncs
+            maxSimultaneousSyncs,
+            maxWaitForSlot
         )
 
     private suspend fun saveData(entity: Entity): List<PartialFailure> {
@@ -200,12 +208,36 @@ class EntitySyncServiceTest {
     }
 
     @Test
-    fun `a sync over the maximum at once is rejected, and fits when another one ends`() {
+    fun `a sync over the maximum at once waits for another one to end`() {
         runBlocking {
             givenSaved(basicWowEntity)
             givenBlizzardKnows(basicWowRequest2, 67890)
             val finish = CompletableDeferred<Unit>()
-            val service = service(maxSimultaneousSyncs = 1) { finish.await(); saveData(it) }
+            val service = service(maxSimultaneousSyncs = 1) {
+                if (it.id == basicWowEntity.id) finish.await()
+                saveData(it)
+            }
+
+            val first = async(start = CoroutineStart.UNDISPATCHED) { service.sync(basicWowRequest, Game.WOW) }
+            val second = async(start = CoroutineStart.UNDISPATCHED) { service.sync(basicWowRequest2, Game.WOW) }
+
+            assertEquals(listOf(basicWowEntity), savedEntities())
+            finish.complete(Unit)
+            assertTrue(first.await().isRight())
+            assertTrue(second.await().isRight())
+        }
+    }
+
+    @Test
+    fun `a sync that waits too long for another one to end is rejected, and fits later`() {
+        runBlocking {
+            givenSaved(basicWowEntity)
+            givenBlizzardKnows(basicWowRequest2, 67890)
+            val finish = CompletableDeferred<Unit>()
+            val service = service(maxSimultaneousSyncs = 1, maxWaitForSlot = 50.milliseconds) {
+                finish.await()
+                saveData(it)
+            }
 
             val first = async(start = CoroutineStart.UNDISPATCHED) { service.sync(basicWowRequest, Game.WOW) }
 

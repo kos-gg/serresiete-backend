@@ -21,16 +21,21 @@ import com.kos.views.Game
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTimedValue
 import com.kos.common.error.NotFound as EntityNotFound
+import kotlin.time.Duration as KotlinDuration
 
 class EntitySyncService(
     private val entitiesService: EntitiesService,
     private val entitySynchronizerProvider: EntitySynchronizerProvider,
     private val leases: LeasesRepository,
-    maxSimultaneousSyncs: Int
+    maxSimultaneousSyncs: Int,
+    private val maxWaitForSlot: KotlinDuration = 5.seconds
 ) : WithLogger("EntitySyncService") {
 
     private val slots = Semaphore(maxSimultaneousSyncs)
@@ -51,13 +56,19 @@ class EntitySyncService(
     }
 
     private suspend fun Raise<ControllerError>.syncInSlot(request: EntityRequest, game: Game): CachedData {
-        ensure(slots.tryAcquire()) { TooManyEntitySyncs }
+        // Set inside the wait, so a slot obtained just as the wait ends is still released.
+        val hasSlot = AtomicBoolean(false)
         try {
+            withTimeoutOrNull(maxWaitForSlot) {
+                slots.acquire()
+                hasSlot.set(true)
+            }
+            ensure(hasSlot.get()) { TooManyEntitySyncs }
             val (synced, duration) = measureTimedValue { either { fetchData(request, game) } }
             logger.info("Synced $request in ${duration.inWholeMilliseconds}ms: ${synced.fold({ it }, { "ok" })}")
             return synced.bind()
         } finally {
-            slots.release()
+            if (hasSlot.get()) slots.release()
         }
     }
 

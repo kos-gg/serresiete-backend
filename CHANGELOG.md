@@ -20,7 +20,7 @@
   | `404` | `NOT_FOUND` | Blizzard doesn't know the character |
   | `404` | `ENTITY_WITHOUT_DATA` | The character exists, but Raider.IO doesn't know it |
   | `409` | `ENTITY_ALREADY_SYNCING` | Someone else is syncing it right now |
-  | `503` | `TOO_MANY_ENTITY_SYNCS` | The machine is already syncing 5 entities (`MAX_SIMULTANEOUS_ENTITY_SYNCS`) |
+  | `503` | `TOO_MANY_ENTITY_SYNCS` | The machine is syncing 5 entities (`MAX_SIMULTANEOUS_ENTITY_SYNCS`) and none ended in 5 seconds |
   | `503` | `THIRD_PARTY_UNAVAILABLE` | Blizzard or Raider.IO failed |
 
   A character that changed its name is renamed instead of being saved twice.
