@@ -96,6 +96,23 @@ fun Route.entitiesRouting(
                 }
             }
 
+            get("/data") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                either {
+                    val (request, game) = parametersToEntityRequest(call.request.queryParameters).bind()
+                    entitiesController.getLatestData(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        request,
+                        game
+                    ).bind()
+                }.fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(HttpStatusCode.OK, it)
+                })
+            }
+
             get("/tracked") {
                 val userWithActivities = call.principal<UserWithActivities>()
                 either {

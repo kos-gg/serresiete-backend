@@ -2,6 +2,12 @@
 
 ## [10.14.0] - 31-12-2026
 
+### Added
+
+- **Data of an entity**: `GET /api/entities/data` takes the same parameters as `GET /api/entities` and answers the saved
+  `data` with its `lastSyncedAt`, or `404` if there is none. It never starts a sync. It needs the `search entity`
+  activity.
+
 ### Fixed
 
 - **Characters without an active spec**: Raider.IO sends no spec for some WoW characters, which failed every sync of

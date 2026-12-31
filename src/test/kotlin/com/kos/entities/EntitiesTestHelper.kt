@@ -1,5 +1,8 @@
 package com.kos.entities
 
+import com.kos.datacache.domain.MythicPlusRank
+import com.kos.datacache.domain.MythicPlusRanksWithSpecs
+import com.kos.datacache.domain.WowData
 import com.kos.entities.domain.*
 import com.kos.entities.repository.EntitiesState
 
@@ -19,6 +22,11 @@ object EntitiesTestHelper {
         basicLolEntity.summonerLevel
     )
     val basicWowEntity = basicWowRequestWithBlizzardId.toEntity(1)
+    val basicWowData = WowData(
+        1, "kakarona", "zuljin", "eu", 0.0, "Mage", "", null,
+        MythicPlusRanksWithSpecs(MythicPlusRank(0, 0, 0), MythicPlusRank(0, 0, 0), listOf()),
+        listOf(), listOf(), "Dwarf", "alliance", 300.0
+    )
     val basicWowClassicRequest = basicWowRequest.copy(mode = WowClassicMode.ERA_HARDCORE)
     val basicWowClassicEntity = basicWowEntity.copy(blizzardId = 12345, mode = WowClassicMode.ERA_HARDCORE)
     val basicWowEntity2 = basicWowRequest2WithBlizzardId.toEntity(2)

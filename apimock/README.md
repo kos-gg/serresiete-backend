@@ -190,6 +190,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | GET | `/operations?owner=&aggregateRoot=&operationId=&page=&limit=&include=metadata` | `get operations` |
 | GET | `/operations/{id}/events` | `get operations` |
 | GET | `/entities?game=&name=&...` | `search entity` |
+| GET | `/entities/data?game=&name=&...` | `search entity` |
 | GET | `/entities/tracked?game=&name=&page=&limit=&include=metadata` | `get any entities` |
 | DELETE | `/entities/{game}/{id}` | `delete any entity` |
 | POST | `/entities/exists`, `/entities/exists/guild`, `/entities/groups/exists` | `check entities exist` |

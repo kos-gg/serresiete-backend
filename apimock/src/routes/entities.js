@@ -80,6 +80,18 @@ module.exports = (store) => {
     res.json({ data: snapshot ? snapshot.data : null, operation });
   });
 
+  const syncedEntity = ({ data, inserted }) => ({ data, lastSyncedAt: inserted.toISOString() });
+
+  // The saved data of an entity and when it was synced. Never starts a sync.
+  router.get('/entities/data', (req, res) => {
+    const { request, game } = entityRequestFromQuery(req.query);
+    ensure(req, A.searchEntity);
+    const entity = store.findEntity(game, request);
+    const snapshot = entity && store.latestData(game, entity.id);
+    if (!snapshot) throw Problems.notFound(request.name);
+    res.json(syncedEntity(snapshot));
+  });
+
   // Every tracked entity of a game with its last cache time and how many views include it.
   // Never cached first, then the oldest cache first, ties by id.
   router.get('/entities/tracked', (req, res) => {

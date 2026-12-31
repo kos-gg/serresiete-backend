@@ -1,5 +1,7 @@
 package com.kos.entities
 
+import com.kos.entities.domain.SyncedEntityResponse
+import com.kos.datacache.CachedData
 import arrow.core.Either
 import com.kos.common.error.BadRequest
 import com.kos.entities.groups.GroupLookup
@@ -20,6 +22,7 @@ import com.kos.datacache.DataCache
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesTestHelper.basicLolEntity2
+import com.kos.entities.EntitiesTestHelper.basicWowData
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
 import com.kos.entities.EntitiesTestHelper.basicWowEntity2
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
@@ -683,6 +686,46 @@ class EntitiesControllerTest {
 
             assertEquals(Either.Left(InvalidRegion), result)
             verifyNoInteractions(groupsService)
+        }
+    }
+
+    @Test
+    fun `the latest data of an entity needs a client that can search entities`() {
+        runBlocking {
+            assertEquals(
+                Either.Left(NotAuthorized),
+                controller.getLatestData(null, setOf(Activities.searchEntity), basicWowRequest, Game.WOW)
+            )
+            assertEquals(
+                Either.Left(NotEnoughPermissions("client")),
+                controller.getLatestData("client", setOf(), basicWowRequest, Game.WOW)
+            )
+            verifyNoInteractions(entitiesService)
+        }
+    }
+
+    @Test
+    fun `the latest data of an entity without any is not found`() {
+        runBlocking {
+            `when`(entitiesService.getLatestData(basicWowRequest, Game.WOW)).thenReturn(null)
+
+            assertEquals(
+                Either.Left(NotFound(basicWowRequest.name)),
+                controller.getLatestData("client", setOf(Activities.searchEntity), basicWowRequest, Game.WOW)
+            )
+        }
+    }
+
+    @Test
+    fun `the latest data of an entity is answered with its date even when it is old`() {
+        runBlocking {
+            val syncedAt = OffsetDateTime.now().minusDays(1)
+            `when`(entitiesService.getLatestData(basicWowRequest, Game.WOW)).thenReturn(CachedData(basicWowData, true, syncedAt))
+
+            assertEquals(
+                Either.Right(SyncedEntityResponse(basicWowData, syncedAt)),
+                controller.getLatestData("client", setOf(Activities.searchEntity), basicWowRequest, Game.WOW)
+            )
         }
     }
 }

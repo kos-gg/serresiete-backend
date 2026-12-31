@@ -580,4 +580,36 @@ class EntitiesServiceTest {
         assertEquals(expected.entities.size, actual.entities.size)
         assertEquals(expected.existing, actual.existing)
     }
+
+    @Test
+    fun `the latest data of an entity comes with the date of its last sync and starts no sync`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory()
+            val entitiesService = createServiceWithCache(
+                EntitiesState(listOf(basicWowEntity), listOf(), listOf()),
+                listOf(outdatedDataCache),
+                eventStore
+            )
+
+            val result = entitiesService.getLatestData(basicWowRequest, Game.WOW)
+
+            assertEquals(basicWowEntity.id, (result?.data as WowData).id)
+            assertEquals(outdatedDataCache.inserted, result.lastSyncedAt)
+            assertEquals(listOf(), eventStore.state())
+        }
+    }
+
+    @Test
+    fun `an entity that is unknown or was never synced has no latest data`() {
+        runBlocking {
+            val entitiesService = createServiceWithCache(
+                EntitiesState(listOf(basicWowEntity), listOf(), listOf()),
+                listOf(),
+                EventStoreInMemory()
+            )
+
+            assertEquals(null, entitiesService.getLatestData(basicWowRequest, Game.WOW))
+            assertEquals(null, entitiesService.getLatestData(basicWowRequest2, Game.WOW))
+        }
+    }
 }

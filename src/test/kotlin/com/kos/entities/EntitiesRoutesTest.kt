@@ -1,7 +1,13 @@
 package com.kos.entities
 
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.Json
+import java.time.OffsetDateTime
+import com.kos.entities.domain.SyncedEntityResponse
 import arrow.core.Either
 import com.kos.common.error.BadRequest
+import com.kos.entities.EntitiesTestHelper.basicWowData
 import com.kos.entities.domain.EntitiesExistResponse
 import com.kos.entities.domain.EntityDataResponse
 import com.kos.entities.domain.GetTrackedEntitiesQuery
@@ -305,5 +311,28 @@ class EntitiesRoutesTest {
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
         coVerify(exactly = 0) { entitiesController.groupExists(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `the data of an entity is answered with its type and the date of its last sync`() = withEntitiesRoutes {
+        coEvery {
+            entitiesController.getLatestData("user", activities, WowEntityRequest("kakarona", "eu", "zuljin"), Game.WOW)
+        } returns Either.Right(SyncedEntityResponse(basicWowData, OffsetDateTime.parse("2026-12-31T10:00:00Z")))
+
+        val response =
+            client.get("/api/entities/data?game=wow&name=Kakarona&region=eu&realm=zuljin") { bearerAuth(token) }
+
+        val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("wow", body.getValue("data").jsonObject.getValue("type").jsonPrimitive.content)
+        assertEquals("2026-12-31T10:00Z", body.getValue("lastSyncedAt").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `the data of an entity with missing params is a bad request`() = withEntitiesRoutes {
+        val response = client.get("/api/entities/data?game=wow&name=kakarona") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        coVerify(exactly = 0) { entitiesController.getLatestData(any(), any(), any(), any()) }
     }
 }

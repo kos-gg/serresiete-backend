@@ -167,6 +167,13 @@ fun GroupLookup.toGroupExistsResponse(): GroupExistsResponse = when (this) {
     GroupLookup.Missing -> GroupExistsResponse(null, null)
 }
 
+@Serializable
+data class SyncedEntityResponse(
+    val data: Data,
+    @Serializable(with = OffsetDateTimeSerializer::class)
+    val lastSyncedAt: OffsetDateTime
+)
+
 data class GetTrackedEntitiesQuery(
     val game: Game,
     val name: String?,

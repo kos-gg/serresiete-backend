@@ -15,12 +15,14 @@ import com.kos.common.error.MissingSurname
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
 import com.kos.common.error.NotFound
+import com.kos.datacache.CachedData
 import com.kos.datacache.DataCacheService
 import com.kos.entities.domain.EntitiesExistResponse
 import com.kos.entities.domain.EntityDataResponse
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.GetTrackedEntitiesQuery
 import com.kos.entities.domain.GetTrackedEntitiesResponse
+import com.kos.entities.domain.SyncedEntityResponse
 import com.kos.entities.domain.belongsTo
 import com.kos.entities.domain.hasValidRegion
 import com.kos.entities.domain.missesMode
@@ -53,6 +55,19 @@ class EntitiesController(
             }
         }
     }
+
+    suspend fun getLatestData(
+        client: String?,
+        activities: Set<Activity>,
+        request: EntityRequest,
+        game: Game
+    ): Either<ControllerError, SyncedEntityResponse> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(activities.contains(Activities.searchEntity)) { NotEnoughPermissions(client) }
+        ensureNotNull(entitiesService.getLatestData(request, game)) { NotFound(request.name) }.toResponse()
+    }
+
+    private fun CachedData.toResponse() = SyncedEntityResponse(data, lastSyncedAt)
 
     suspend fun exists(
         client: String?,

@@ -1,6 +1,7 @@
 package com.kos.entities
 
 import com.kos.common.WithLogger
+import com.kos.datacache.CachedData
 import com.kos.datacache.DataCacheService
 import com.kos.entities.domain.*
 import com.kos.entities.repository.EntitiesRepository
@@ -43,6 +44,9 @@ data class EntitiesService(
             }
         }
     }
+
+    suspend fun getLatestData(request: EntityRequest, game: Game): CachedData? =
+        entitiesRepository.get(request, game)?.let { dataCacheService.getLatest(it.id) }
 
     suspend fun exists(
         requestedEntities: List<EntityRequest>,

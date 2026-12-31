@@ -4,7 +4,7 @@ import com.kos.datacache.domain.Data
 import com.kos.views.Game
 import java.time.OffsetDateTime
 
-data class CachedData(val data: Data, val isTooOld: Boolean)
+data class CachedData(val data: Data, val isTooOld: Boolean, val lastSyncedAt: OffsetDateTime)
 
 data class DataCache(val entityId: Long, val data: String, val inserted: OffsetDateTime, val game: Game) {
 
