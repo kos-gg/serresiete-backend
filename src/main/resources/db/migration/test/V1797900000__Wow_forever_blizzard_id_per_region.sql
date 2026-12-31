@@ -1,0 +1,2 @@
+alter table wow_forever_entities drop constraint wow_forever_entities_blizzard_id_key;
+alter table wow_forever_entities add constraint wow_forever_entities_blizzard_id_region_key unique (blizzard_id, region);

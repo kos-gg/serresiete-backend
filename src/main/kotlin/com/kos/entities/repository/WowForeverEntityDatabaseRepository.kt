@@ -86,7 +86,7 @@ class WowForeverEntityDatabaseRepository(private val db: Database) :
         entity as WowForeverEntityRequest
         WowForeverEntities.selectAll()
             .where {
-                entity.blizzardId?.let { WowForeverEntities.blizzardId.eq(it) }
+                entity.blizzardId?.let { WowForeverEntities.blizzardId.eq(it).and(WowForeverEntities.region.eq(entity.region)) }
                     ?: byNameSurnameAndRegion(entity.name, entity.surname, entity.region)
             }
             .map { resultRowToEntity(it) }

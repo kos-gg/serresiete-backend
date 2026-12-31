@@ -110,6 +110,22 @@ abstract class WowForeverEntityRepositoryTestCommon<T> where T : GameEntityRepos
     }
 
     @Test
+    fun `a wow forever character with the blizzard id of one in another region is a different character`() {
+        runBlocking {
+            repository.withState(listOf(basicWowForeverEntity))
+            val americanRequest = basicWowForeverRequestWithBlizzardId.copy(region = "us")
+            val american = repository.insert(listOf(americanRequest)).first()
+
+            assertEquals("us", (american as WowForeverEntity).region)
+            assertEquals(american, repository.get(americanRequest as InsertEntityRequest))
+            assertEquals(
+                basicWowForeverEntity,
+                repository.get(basicWowForeverRequestWithBlizzardId as InsertEntityRequest)
+            )
+        }
+    }
+
+    @Test
     fun `get characters to sync returns only wow forever characters with stale or missing cache`() {
         runBlocking {
             val fresh = basicWowForeverEntity

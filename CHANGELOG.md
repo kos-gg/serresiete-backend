@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.14.1] - 31-12-2026
+
+### Fixed
+
+- **WoW Forever characters with the same Blizzard id in two regions**: they are now two characters. Before, the second
+  one was taken for the first, or couldn't be saved.
+
 ## [10.14.0] - 31-12-2026
 
 ### Added
