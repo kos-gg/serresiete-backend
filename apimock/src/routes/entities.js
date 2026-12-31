@@ -3,7 +3,7 @@ const express = require('express');
 const config = require('../config');
 const A = require('../activities');
 const { requireAccessToken, ensure } = require('../auth');
-const { Problems } = require('../problems');
+const { Problems, sendProblem } = require('../problems');
 const { receive } = require('../schema');
 const { startOperation, failIfRequested } = require('../operations');
 const { isNotFound } = require('../store');
@@ -78,6 +78,57 @@ module.exports = (store) => {
         })
       : null;
     res.json({ data: snapshot ? snapshot.data : null, operation });
+  });
+
+  const syncedEntity = ({ data, inserted }) => ({ data, lastSyncedAt: inserted.toISOString() });
+
+  // The saved data of an entity and when it was synced. Never starts a sync.
+  router.get('/entities/data', (req, res) => {
+    const { request, game } = entityRequestFromQuery(req.query);
+    ensure(req, A.searchEntity);
+    const entity = store.findEntity(game, request);
+    const snapshot = entity && store.latestData(game, entity.id);
+    if (!snapshot) throw Problems.notFound(request.name);
+    res.json(syncedEntity(snapshot));
+  });
+
+  // Syncs a character before answering, after the delay of an operation. Fails by name, like the rest of the mock.
+  router.post('/entities/sync', (req, res) => {
+    const body = receive(req, schemas.syncEntityRequest);
+    const request = normalize(body.entity);
+    ensure(req, A.searchEntity);
+    if (body.game !== 'WOW') throw Problems.badRequest(`Entities can't be synced on demand for ${GAMES[body.game].param}`);
+    if (!belongsTo(request, body.game)) throw Problems.entitiesDoNotMatchGame();
+    if (!hasValidRegion(request)) throw Problems.invalidRegion();
+    if (request.name.includes('syncing')) throw Problems.entityAlreadySyncing();
+    if (request.name.includes('busy')) throw Problems.tooManyEntitySyncs();
+
+    store.schedule(() => {
+      if (request.name.includes('unavailable')) return sendProblem(res, Problems.thirdPartyUnavailable());
+      const entity = store.resolveEntity(body.game, request);
+      if (!entity) return sendProblem(res, Problems.notFound(request.name));
+      if (request.name.includes('nodata')) return sendProblem(res, Problems.entityWithoutData(request.name));
+      const saved = store.latestData(body.game, entity.id);
+      if (!saved || saved.inserted.getTime() + config.staleDataMinutes * 60000 < Date.now()) store.syncEntity(body.game, entity);
+      return res.json(syncedEntity(store.latestData(body.game, entity.id)));
+    }, config.operationDelayMs);
+  });
+
+  // Up to 10 tracked characters whose name starts with the text, shortest name first.
+  router.get('/entities/search', (req, res) => {
+    const game = gameFromParam(req.query.game);
+    if (!game) throw Problems.invalidQueryParameter('game', str(req.query.game), GAME_NAMES.map((g) => GAMES[g].param));
+    if (req.query.name === undefined) throw Problems.badRequest('Name is required to search entities');
+    const name = String(req.query.name).trim().toLowerCase();
+    ensure(req, A.searchEntity);
+    if (game !== 'WOW') throw Problems.badRequest(`Entities can't be searched by name for ${GAMES[game].param}`);
+    if (name.length < 2) throw Problems.badRequest('Name must have at least 2 letters');
+    const records = [...store.entities[game].values()]
+      .filter((e) => e.name.startsWith(name))
+      .sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name) || a.id - b.id)
+      .slice(0, 10)
+      .map(toEntityResponse);
+    res.json({ records });
   });
 
   // Every tracked entity of a game with its last cache time and how many views include it.

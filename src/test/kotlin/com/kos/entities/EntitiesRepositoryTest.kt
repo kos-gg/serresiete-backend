@@ -276,6 +276,29 @@ abstract class EntitiesRepositoryTestCommon {
             )
         }
     }
+
+    @Test
+    fun `searching wow characters finds the names that start with the text, shortest first`() {
+        runBlocking {
+            val characters = listOf("bolvar", "boa", "bo", "abo", "boz").mapIndexed { index, name ->
+                basicWowEntity.copy(id = index + 1L, name = name, blizzardId = index + 1L)
+            }
+            repository.withState(EntitiesState(characters, listOf(), listOf(basicLolEntity.copy(id = 6, name = "bo"))))
+
+            assertEquals(listOf("bo", "boa", "boz", "bolvar"), repository.searchWow("BO", 10).map { it.name })
+            assertEquals(listOf("bo", "boa"), repository.searchWow("bo", 2).map { it.name })
+        }
+    }
+
+    @Test
+    fun `searching wow characters takes the wildcards literally`() {
+        runBlocking {
+            repository.withState(EntitiesState(listOf(basicWowEntity), listOf(), listOf()))
+
+            assertEquals(listOf(), repository.searchWow("%a", 10))
+            assertEquals(listOf(), repository.searchWow("_a", 10))
+        }
+    }
 }
 
 class EntitiesInMemoryRepositoryTest : EntitiesRepositoryTestCommon() {

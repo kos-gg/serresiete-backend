@@ -1,5 +1,35 @@
 # Changelog
 
+## [10.14.0] - 31-12-2026
+
+### Added
+
+- **Data of an entity**: `GET /api/entities/data` takes the same parameters as `GET /api/entities` and answers the saved
+  `data` with its `lastSyncedAt`, or `404` if there is none. It never starts a sync. It needs the `search entity`
+  activity.
+- **Search by name**: `GET /api/entities/search?game=wow&name=` answers in `records` up to 10 saved characters whose name
+  starts with `name`, shortest first, with their `name`, `region` and `realm`. It takes at least 2 letters, only
+  supports WoW retail for now and needs the `search entity` activity. Each IP can make 120 searches per minute
+  (`ENTITY_SEARCHES_PER_MINUTE`).
+- **Sync of an entity**: `POST /api/entities/sync` takes an `entity` and its `game`, syncs it before answering and
+  returns the same as `GET /api/entities/data`. Data under 15 minutes old is returned as it is. Only supports WoW retail
+  for now, needs the `search entity` activity and shares the limit of `SYNC_TRIGGERS_PER_MINUTE`. It fails with:
+
+  | Status | Code | When |
+  |---|---|---|
+  | `404` | `NOT_FOUND` | Blizzard doesn't know the character |
+  | `404` | `ENTITY_WITHOUT_DATA` | The character exists, but Raider.IO doesn't know it |
+  | `409` | `ENTITY_ALREADY_SYNCING` | Someone else is syncing it right now |
+  | `503` | `TOO_MANY_ENTITY_SYNCS` | The machine is syncing 5 entities (`MAX_SIMULTANEOUS_ENTITY_SYNCS`) and none ended in 5 seconds |
+  | `503` | `THIRD_PARTY_UNAVAILABLE` | Blizzard or Raider.IO failed |
+
+  A character that changed its name is renamed instead of being saved twice.
+
+### Fixed
+
+- **Characters without an active spec**: Raider.IO sends no spec for some WoW characters, which failed every sync of
+  theirs. They are now synced with an empty `spec`.
+
 ## [10.13.0] - 29-12-2026
 
 ### Added

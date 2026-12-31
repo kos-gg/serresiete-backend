@@ -8,6 +8,7 @@ import kotlin.time.Duration.Companion.minutes
 
 val logins = RateLimitName("logins")
 val externalLookups = RateLimitName("external-lookups")
+val entitySearches = RateLimitName("entity-searches")
 val syncTriggers = RateLimitName("sync-triggers")
 val viewData = RateLimitName("view-data")
 val registrations = RateLimitName("registrations")
@@ -20,7 +21,8 @@ fun Application.configureRateLimit(
     syncTriggersPerMinute: Int,
     viewDataPerMinute: Int,
     registrationsPerMinute: Int,
-    passwordResetsPerMinute: Int
+    passwordResetsPerMinute: Int,
+    entitySearchesPerMinute: Int
 ) {
     install(RateLimit) {
         register { perMinuteAndIp(requestsPerMinute) }
@@ -30,6 +32,7 @@ fun Application.configureRateLimit(
         register(viewData) { perMinuteAndIp(viewDataPerMinute) }
         register(registrations) { perMinuteAndIp(registrationsPerMinute) }
         register(passwordResets) { perMinuteAndIp(passwordResetsPerMinute) }
+        register(entitySearches) { perMinuteAndIp(entitySearchesPerMinute) }
     }
 }
 

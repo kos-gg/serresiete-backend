@@ -15,12 +15,16 @@ import com.kos.common.error.MissingSurname
 import com.kos.common.error.NotAuthorized
 import com.kos.common.error.NotEnoughPermissions
 import com.kos.common.error.NotFound
+import com.kos.datacache.CachedData
 import com.kos.datacache.DataCacheService
 import com.kos.entities.domain.EntitiesExistResponse
 import com.kos.entities.domain.EntityDataResponse
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.GetTrackedEntitiesQuery
 import com.kos.entities.domain.GetTrackedEntitiesResponse
+import com.kos.entities.domain.MIN_SEARCH_LENGTH
+import com.kos.entities.domain.SearchEntitiesResponse
+import com.kos.entities.domain.SyncedEntityResponse
 import com.kos.entities.domain.belongsTo
 import com.kos.entities.domain.hasValidRegion
 import com.kos.entities.domain.missesMode
@@ -37,7 +41,8 @@ import com.kos.views.Game
 class EntitiesController(
     private val dataCacheService: DataCacheService,
     private val entitiesService: EntitiesService,
-    private val groupsService: GroupsService
+    private val groupsService: GroupsService,
+    private val entitySyncService: EntitySyncService
 ) {
     suspend fun getEntityData(
         client: String?,
@@ -53,6 +58,46 @@ class EntitiesController(
             }
         }
     }
+
+    suspend fun getLatestData(
+        client: String?,
+        activities: Set<Activity>,
+        request: EntityRequest,
+        game: Game
+    ): Either<ControllerError, SyncedEntityResponse> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(activities.contains(Activities.searchEntity)) { NotEnoughPermissions(client) }
+        ensureNotNull(entitiesService.getLatestData(request, game)) { NotFound(request.name) }.toResponse()
+    }
+
+    suspend fun search(
+        client: String?,
+        activities: Set<Activity>,
+        name: String,
+        game: Game
+    ): Either<ControllerError, SearchEntitiesResponse> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(activities.contains(Activities.searchEntity)) { NotEnoughPermissions(client) }
+        ensure(game == Game.WOW) { BadRequest("Entities can't be searched by name for $game") }
+        ensure(name.length >= MIN_SEARCH_LENGTH) { BadRequest("Name must have at least $MIN_SEARCH_LENGTH letters") }
+        entitiesService.searchWow(name)
+    }
+
+    suspend fun sync(
+        client: String?,
+        activities: Set<Activity>,
+        entity: EntityRequest,
+        game: Game
+    ): Either<ControllerError, SyncedEntityResponse> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(activities.contains(Activities.searchEntity)) { NotEnoughPermissions(client) }
+        ensure(game == Game.WOW) { BadRequest("Entities can't be synced on demand for $game") }
+        ensure(entity.belongsTo(game)) { EntitiesDoNotMatchGame }
+        ensure(entity.hasValidRegion()) { InvalidRegion }
+        entitySyncService.sync(entity, game).bind().toResponse()
+    }
+
+    private fun CachedData.toResponse() = SyncedEntityResponse(data, lastSyncedAt)
 
     suspend fun exists(
         client: String?,

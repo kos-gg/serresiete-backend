@@ -152,6 +152,17 @@ abstract class WowEntityRepositoryTestCommon<T> where T : GameEntityRepository, 
     }
 
     @Test
+    fun `a wow character with the blizzard id of one in another region is a different character`() {
+        runBlocking {
+            val american = basicWowEntity2.copy(region = "us", blizzardId = basicWowEntity.blizzardId)
+            repository.withState(listOf(basicWowEntity, american))
+
+            assertEquals(basicWowEntity, repository.get(basicWowRequestWithBlizzardId as InsertEntityRequest))
+            assertEquals(american, repository.get(basicWowRequestWithBlizzardId.copy(region = "us") as InsertEntityRequest))
+        }
+    }
+
+    @Test
     fun `given a repository of wow characters, i can retrieve all of them`() {
         runBlocking {
             repository.withState(listOf(basicWowEntity, basicWowEntity2))

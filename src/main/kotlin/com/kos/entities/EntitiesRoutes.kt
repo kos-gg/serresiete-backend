@@ -7,7 +7,9 @@ import arrow.core.raise.ensureNotNull
 import com.kos.common.error.*
 import com.kos.entities.domain.*
 import com.kos.plugins.UserWithActivities
+import com.kos.plugins.entitySearches
 import com.kos.plugins.externalLookups
+import com.kos.plugins.syncTriggers
 import com.kos.views.Game
 import com.kos.views.parsePositiveIntQueryParam
 import io.ktor.http.*
@@ -96,6 +98,60 @@ fun Route.entitiesRouting(
                 }
             }
 
+            rateLimit(entitySearches) {
+                get("/search") {
+                    val userWithActivities = call.principal<UserWithActivities>()
+                    either {
+                        val (name, game) = parametersToSearch(call.request.queryParameters).bind()
+                        entitiesController.search(
+                            userWithActivities?.name,
+                            userWithActivities?.activities.orEmpty(),
+                            name,
+                            game
+                        ).bind()
+                    }.fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(HttpStatusCode.OK, it)
+                    })
+                }
+            }
+
+            rateLimit(syncTriggers) {
+                post("/sync") {
+                    val request = call.receive<SyncEntityRequest>().normalized()
+                    val userWithActivities = call.principal<UserWithActivities>()
+
+                    entitiesController.sync(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        request.entity,
+                        request.game
+                    ).fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(HttpStatusCode.OK, it)
+                    })
+                }
+            }
+
+            get("/data") {
+                val userWithActivities = call.principal<UserWithActivities>()
+                either {
+                    val (request, game) = parametersToEntityRequest(call.request.queryParameters).bind()
+                    entitiesController.getLatestData(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        request,
+                        game
+                    ).bind()
+                }.fold({
+                    call.respondWithHandledError(it)
+                }, {
+                    call.respond(HttpStatusCode.OK, it)
+                })
+            }
+
             get("/tracked") {
                 val userWithActivities = call.principal<UserWithActivities>()
                 either {
@@ -131,6 +187,16 @@ fun Route.entitiesRouting(
         }
     }
 }
+
+fun parametersToSearch(parameters: Parameters): Either<ControllerError, Pair<String, Game>> =
+    either {
+        val gameValue = parameters["game"]
+        val game = ensureNotNull(gameValue?.let { Game.fromString(it).getOrNull() }) {
+            InvalidQueryParameter("game", gameValue ?: "null", Game.entries.map { it.toString() })
+        }
+        val name = ensureNotNull(parameters["name"]) { BadRequest("Name is required to search entities") }
+        name.trim() to game
+    }
 
 fun parametersToTrackedEntitiesQuery(parameters: Parameters): Either<InvalidQueryParameter, GetTrackedEntitiesQuery> =
     either {

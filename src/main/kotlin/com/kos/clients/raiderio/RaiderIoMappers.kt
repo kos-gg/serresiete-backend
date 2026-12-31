@@ -13,7 +13,7 @@ fun RaiderIoProfile.toWowCharacterProfile(specRanks: List<MythicPlusRankWithSpec
     race = race,
     faction = faction,
     `class` = `class`,
-    spec = spec,
+    spec = spec.orEmpty(),
     score = seasonScores[0].scores.all,
     overallRank = mythicPlusRanks.overall.toMythicPlusRank(),
     classRank = mythicPlusRanks.`class`.toMythicPlusRank(),

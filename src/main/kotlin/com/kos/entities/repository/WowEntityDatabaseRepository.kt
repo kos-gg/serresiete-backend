@@ -78,7 +78,9 @@ class WowEntityDatabaseRepository(private val db: Database) :
     override suspend fun get(entity: InsertEntityRequest): Entity? = ioTransaction(db) {
         entity as WowEntityRequest
         val query = if (entity.blizzardId != null) {
-            WowEntities.selectAll().where { WowEntities.blizzardId.eq(entity.blizzardId) }
+            WowEntities.selectAll().where {
+                WowEntities.blizzardId.eq(entity.blizzardId).and(WowEntities.region.eq(entity.region))
+            }
         } else {
             WowEntities.selectAll().where {
                 WowEntities.name.eq(entity.name.lowercase())
@@ -102,6 +104,19 @@ class WowEntityDatabaseRepository(private val db: Database) :
         ioTransaction(db) {
             trackedEntitiesQuery(WowEntities.id, WowEntities.name, query, ::resultRowToEntity)
         }
+
+    suspend fun search(namePrefix: String, limit: Int): List<WowEntity> = ioTransaction(db) {
+        val literal = LikePattern.ofLiteral(namePrefix.lowercase())
+        WowEntities.selectAll()
+            .where { WowEntities.name like literal.copy(pattern = "${literal.pattern}%") }
+            .orderBy(
+                WowEntities.name.charLength() to SortOrder.ASC,
+                WowEntities.name to SortOrder.ASC,
+                WowEntities.id to SortOrder.ASC
+            )
+            .limit(limit)
+            .map { resultRowToEntity(it) }
+    }
 
     override suspend fun state(): List<WowEntity> = ioTransaction(db) {
         WowEntities.selectAll().map { resultRowToEntity(it) }

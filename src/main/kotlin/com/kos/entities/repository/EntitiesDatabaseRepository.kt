@@ -78,6 +78,9 @@ class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository 
         Game.WOW_FOREVER -> wowForeverEntityRepository.getTracked(query)
     }
 
+    override suspend fun searchWow(namePrefix: String, limit: Int): List<WowEntity> =
+        wowEntityRepository.search(namePrefix, limit)
+
     override suspend fun delete(id: Long) {
         return ioTransaction(db) {
             Entities.deleteWhere { Entities.id.eq(id) }

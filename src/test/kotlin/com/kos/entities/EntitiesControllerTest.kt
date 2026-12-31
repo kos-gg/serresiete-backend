@@ -1,5 +1,8 @@
 package com.kos.entities
 
+import com.kos.entities.domain.SearchEntitiesResponse
+import com.kos.entities.domain.SyncedEntityResponse
+import com.kos.datacache.CachedData
 import arrow.core.Either
 import com.kos.common.error.BadRequest
 import com.kos.entities.groups.GroupLookup
@@ -20,6 +23,7 @@ import com.kos.datacache.DataCache
 import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheInMemoryRepository
 import com.kos.entities.EntitiesTestHelper.basicLolEntity2
+import com.kos.entities.EntitiesTestHelper.basicWowData
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
 import com.kos.entities.EntitiesTestHelper.basicWowEntity2
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
@@ -48,7 +52,8 @@ class EntitiesControllerTest {
     private val dataCacheService = mock(DataCacheService::class.java)
     private val entitiesService = mock(EntitiesService::class.java)
     private val groupsService = mock(GroupsService::class.java)
-    private val controller = EntitiesController(dataCacheService, entitiesService, groupsService)
+    private val entitySyncService = mock(EntitySyncService::class.java)
+    private val controller = EntitiesController(dataCacheService, entitiesService, groupsService, entitySyncService)
 
     @Test
     fun `exists returns not authorized for an anonymous client`() {
@@ -432,6 +437,7 @@ class EntitiesControllerTest {
             val controller = EntitiesController(
                 DataCacheService(dataCacheRepository),
                 EntitiesService(entitiesRepository, mock(), mock(), mock()),
+                mock(),
                 mock()
             )
 
@@ -683,6 +689,134 @@ class EntitiesControllerTest {
 
             assertEquals(Either.Left(InvalidRegion), result)
             verifyNoInteractions(groupsService)
+        }
+    }
+
+    @Test
+    fun `the latest data of an entity needs a client that can search entities`() {
+        runBlocking {
+            assertEquals(
+                Either.Left(NotAuthorized),
+                controller.getLatestData(null, setOf(Activities.searchEntity), basicWowRequest, Game.WOW)
+            )
+            assertEquals(
+                Either.Left(NotEnoughPermissions("client")),
+                controller.getLatestData("client", setOf(), basicWowRequest, Game.WOW)
+            )
+            verifyNoInteractions(entitiesService)
+        }
+    }
+
+    @Test
+    fun `the latest data of an entity without any is not found`() {
+        runBlocking {
+            `when`(entitiesService.getLatestData(basicWowRequest, Game.WOW)).thenReturn(null)
+
+            assertEquals(
+                Either.Left(NotFound(basicWowRequest.name)),
+                controller.getLatestData("client", setOf(Activities.searchEntity), basicWowRequest, Game.WOW)
+            )
+        }
+    }
+
+    @Test
+    fun `the latest data of an entity is answered with its date even when it is old`() {
+        runBlocking {
+            val syncedAt = OffsetDateTime.now().minusDays(1)
+            `when`(entitiesService.getLatestData(basicWowRequest, Game.WOW)).thenReturn(CachedData(basicWowData, true, syncedAt))
+
+            assertEquals(
+                Either.Right(SyncedEntityResponse(basicWowData, syncedAt)),
+                controller.getLatestData("client", setOf(Activities.searchEntity), basicWowRequest, Game.WOW)
+            )
+        }
+    }
+
+    @Test
+    fun `searching by name needs a client that can search entities`() {
+        runBlocking {
+            assertEquals(
+                Either.Left(NotAuthorized),
+                controller.search(null, setOf(Activities.searchEntity), "ka", Game.WOW)
+            )
+            assertEquals(
+                Either.Left(NotEnoughPermissions("client")),
+                controller.search("client", setOf(), "ka", Game.WOW)
+            )
+            verifyNoInteractions(entitiesService)
+        }
+    }
+
+    @Test
+    fun `searching by name needs two letters and a game that supports it`() {
+        runBlocking {
+            assertTrue(
+                controller.search("client", setOf(Activities.searchEntity), "k", Game.WOW).leftOrNull() is BadRequest
+            )
+            assertTrue(
+                controller.search("client", setOf(Activities.searchEntity), "ka", Game.LOL).leftOrNull() is BadRequest
+            )
+            verifyNoInteractions(entitiesService)
+        }
+    }
+
+    @Test
+    fun `searching by name answers the matches`() {
+        runBlocking {
+            val matches = SearchEntitiesResponse(listOf(basicWowRequest.toResponse()))
+            `when`(entitiesService.searchWow("ka")).thenReturn(matches)
+
+            assertEquals(
+                Either.Right(matches),
+                controller.search("client", setOf(Activities.searchEntity), "ka", Game.WOW)
+            )
+        }
+    }
+
+    @Test
+    fun `syncing an entity needs a client that can search entities`() {
+        runBlocking {
+            assertEquals(
+                Either.Left(NotAuthorized),
+                controller.sync(null, setOf(Activities.searchEntity), basicWowRequest, Game.WOW)
+            )
+            assertEquals(
+                Either.Left(NotEnoughPermissions("client")),
+                controller.sync("client", setOf(), basicWowRequest, Game.WOW)
+            )
+            verifyNoInteractions(entitySyncService)
+        }
+    }
+
+    @Test
+    fun `syncing an entity rejects other games, other types and unknown regions`() {
+        runBlocking {
+            val client = setOf(Activities.searchEntity)
+
+            assertTrue(controller.sync("client", client, basicWowRequest, Game.WOW_CLASSIC).leftOrNull() is BadRequest)
+            assertEquals(
+                Either.Left(EntitiesDoNotMatchGame),
+                controller.sync("client", client, WowForeverEntityRequest("sanxei", "tarde", "eu"), Game.WOW)
+            )
+            assertEquals(
+                Either.Left(InvalidRegion),
+                controller.sync("client", client, basicWowRequest.copy(region = "attacker.com#"), Game.WOW)
+            )
+            verifyNoInteractions(entitySyncService)
+        }
+    }
+
+    @Test
+    fun `syncing an entity answers its data with the date`() {
+        runBlocking {
+            val syncedAt = OffsetDateTime.now()
+            `when`(entitySyncService.sync(basicWowRequest, Game.WOW))
+                .thenReturn(Either.Right(CachedData(basicWowData, false, syncedAt)))
+
+            assertEquals(
+                Either.Right(SyncedEntityResponse(basicWowData, syncedAt)),
+                controller.sync("client", setOf(Activities.searchEntity), basicWowRequest, Game.WOW)
+            )
         }
     }
 }

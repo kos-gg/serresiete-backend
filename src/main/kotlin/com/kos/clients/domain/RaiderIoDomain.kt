@@ -182,7 +182,7 @@ data class RaiderIoProfile(
     val faction: String,
     val `class`: String,
     @SerialName("active_spec_name")
-    val spec: String,
+    val spec: String?,
     @SerialName("mythic_plus_scores_by_season")
     val seasonScores: List<MythicPlusSeasonScore>,
     @SerialName("mythic_plus_ranks")

@@ -1,6 +1,7 @@
 package com.kos.entities
 
 import com.kos.common.WithLogger
+import com.kos.datacache.CachedData
 import com.kos.datacache.DataCacheService
 import com.kos.entities.domain.*
 import com.kos.entities.repository.EntitiesRepository
@@ -43,6 +44,24 @@ data class EntitiesService(
             }
         }
     }
+
+    suspend fun getLatestData(request: EntityRequest, game: Game): CachedData? =
+        entitiesRepository.get(request, game)?.let { dataCacheService.getLatest(it.id) }
+
+    suspend fun searchWow(namePrefix: String): SearchEntitiesResponse =
+        SearchEntitiesResponse(
+            entitiesRepository.searchWow(namePrefix, MAX_SEARCH_RESULTS).map { it.toRequest().toResponse() }
+        )
+
+    // A renamed character keeps its Blizzard id, so its row is renamed instead of saving the character twice.
+    suspend fun insertOrRename(entity: InsertEntityRequest, game: Game): Entity =
+        when (val known = entitiesRepository.get(entity, game)) {
+            null -> entitiesRepository.insert(listOf(entity), game).first()
+            else -> {
+                entitiesRepository.update(known.id, entity, game)
+                checkNotNull(entitiesRepository.get(known.id, game)) { "$known disappeared while renaming it" }
+            }
+        }
 
     suspend fun exists(
         requestedEntities: List<EntityRequest>,

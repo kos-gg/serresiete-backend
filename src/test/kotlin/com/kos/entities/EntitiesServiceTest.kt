@@ -580,4 +580,49 @@ class EntitiesServiceTest {
         assertEquals(expected.entities.size, actual.entities.size)
         assertEquals(expected.existing, actual.existing)
     }
+
+    @Test
+    fun `the latest data of an entity comes with the date of its last sync and starts no sync`() {
+        runBlocking {
+            val eventStore = EventStoreInMemory()
+            val entitiesService = createServiceWithCache(
+                EntitiesState(listOf(basicWowEntity), listOf(), listOf()),
+                listOf(outdatedDataCache),
+                eventStore
+            )
+
+            val result = entitiesService.getLatestData(basicWowRequest, Game.WOW)
+
+            assertEquals(basicWowEntity.id, (result?.data as WowData).id)
+            assertEquals(outdatedDataCache.inserted, result.lastSyncedAt)
+            assertEquals(listOf(), eventStore.state())
+        }
+    }
+
+    @Test
+    fun `an entity that is unknown or was never synced has no latest data`() {
+        runBlocking {
+            val entitiesService = createServiceWithCache(
+                EntitiesState(listOf(basicWowEntity), listOf(), listOf()),
+                listOf(),
+                EventStoreInMemory()
+            )
+
+            assertEquals(null, entitiesService.getLatestData(basicWowRequest, Game.WOW))
+            assertEquals(null, entitiesService.getLatestData(basicWowRequest2, Game.WOW))
+        }
+    }
+
+    @Test
+    fun `searching wow characters answers at most ten`() {
+        runBlocking {
+            val characters = List(12) { basicWowEntity.copy(id = it + 1L, name = "sanxei$it", blizzardId = it + 1L) }
+            val entitiesService = createService(EntitiesState(characters, listOf(), listOf()))
+
+            val result = entitiesService.searchWow("sanxei")
+
+            assertEquals(10, result.records.size)
+            assertEquals(WowEntityResponse("sanxei0", "eu", "zuljin"), result.records.first())
+        }
+    }
 }

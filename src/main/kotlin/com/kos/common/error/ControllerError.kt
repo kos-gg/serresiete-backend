@@ -46,6 +46,11 @@ data class ViewNotFollowed(val viewId: String) : ControllerError
 data object GuildViewNotInvitable : ControllerError
 data object InvitationNotValid : ControllerError
 
+sealed interface SyncEntityError : ControllerError
+data object EntityAlreadySyncing : SyncEntityError
+data object TooManyEntitySyncs : SyncEntityError
+data class EntityWithoutData(val name: String) : SyncEntityError
+
 sealed interface CreateViewError : ControllerError
 sealed interface EditViewError : ControllerError
 sealed interface ViewEntitiesError : CreateViewError, EditViewError
@@ -212,6 +217,19 @@ fun ControllerError.toProblem(): Problem =
                 "Entity is used by views",
                 "used by $views view${if (views == 1) "" else "s"}"
             )
+
+        is EntityAlreadySyncing ->
+            Problem(HttpStatusCode.Conflict, "ENTITY_ALREADY_SYNCING", "The entity is already being synced")
+
+        is TooManyEntitySyncs ->
+            Problem(
+                HttpStatusCode.ServiceUnavailable,
+                "TOO_MANY_ENTITY_SYNCS",
+                "Too many entities are being synced, try again in a moment"
+            )
+
+        is EntityWithoutData ->
+            Problem(HttpStatusCode.NotFound, "ENTITY_WITHOUT_DATA", "The entity exists but has no data", name)
 
         is SubscriptionNotFailed ->
             Problem(HttpStatusCode.Conflict, "SUBSCRIPTION_NOT_FAILED", "Subscription is not failed", name)

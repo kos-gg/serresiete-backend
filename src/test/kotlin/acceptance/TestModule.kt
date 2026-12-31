@@ -32,6 +32,7 @@ import com.kos.datacache.DataCacheService
 import com.kos.datacache.repository.DataCacheDatabaseRepository
 import com.kos.entities.EntitiesController
 import com.kos.entities.EntitiesService
+import com.kos.entities.EntitySyncService
 import com.kos.entities.EntityResolverProvider
 import com.kos.entities.repository.EntitiesDatabaseRepository
 import com.kos.entities.sync.EntitySynchronizerProvider
@@ -216,7 +217,14 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         )
     )
     val entitiesService = EntitiesService(entitiesRepository, entityResolverProvider, dataCacheService, eventStore)
-    val entitiesController = EntitiesController(dataCacheService, entitiesService, groupsService)
+    val leasesRepository = LeasesDatabaseRepository(db)
+    val entitySyncService = EntitySyncService(
+        entitiesService,
+        entitySynchronizerProvider,
+        leasesRepository,
+        5
+    )
+    val entitiesController = EntitiesController(dataCacheService, entitiesService, groupsService, entitySyncService)
 
     val viewsService = ViewsService(viewsRepository, entitiesService, groupsService, dataCacheService, rolesService, eventStore)
     val viewsController = ViewsController(viewsService, groupsService)
@@ -253,7 +261,6 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
     val syncEntitySelector = SyncEntitySelector(stalenessRule)
 
     val tasksRepository = TasksDatabaseRepository(db)
-    val leasesRepository = LeasesDatabaseRepository(db)
     val taskRunnerProvider = TaskRunnerProvider(
         listOf(
             TokenCleanupTaskRunner(authService),
@@ -330,7 +337,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         syncTriggersPerMinute = 20,
         viewDataPerMinute = 120,
         registrationsPerMinute = 5,
-        passwordResetsPerMinute = 5
+        passwordResetsPerMinute = 5,
+        entitySearchesPerMinute = 120
     )
     configureStatusPages()
     configureRouting(

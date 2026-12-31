@@ -55,7 +55,7 @@ data class DataCacheService(
         dataCacheRepository.deleteByEntity(entityId, game)
 
     suspend fun getLatest(entityId: Long): CachedData? =
-        get(entityId).maxByOrNull { it.inserted }?.let { CachedData(parseData(it), it.isTooOld()) }
+        get(entityId).maxByOrNull { it.inserted }?.let { CachedData(parseData(it), it.isTooOld(), it.inserted) }
 
     private fun parseData(dataCache: DataCache): Data = json.decodeFromString<Data>(dataCache.data)
 }

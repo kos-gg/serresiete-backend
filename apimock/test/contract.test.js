@@ -784,6 +784,59 @@ test('entity search returns cached data or a sync operation', async () => {
   problem(await call('GET', '/entities?game=wow&name=a&region=eu&realm=r', { token: await login('eric') }), 403, 'FORBIDDEN');
 });
 
+test('the data of an entity is the saved one and never starts a sync', async () => {
+  const token = await login('service');
+  const [tracked] = (await call('GET', '/entities/tracked?game=wow&name=osbornetank', { token: await login('weewee') })).body.records;
+  const known = await call('GET', `/entities/data?game=wow&name=${tracked.entity.name}&region=${tracked.entity.region}&realm=${tracked.entity.realm}`, { token });
+  assert.equal(known.status, 200);
+  assert.deepEqual(Object.keys(known.body), ['data', 'lastSyncedAt']);
+  assert.equal(known.body.data.type, 'wow');
+  assert.equal(known.body.lastSyncedAt, tracked.lastCachedAt);
+
+  problem(await call('GET', '/entities/data?game=wow&name=neverseen&region=eu&realm=zuljin', { token }), 404, 'NOT_FOUND');
+  problem(await call('GET', '/entities/data?game=wow&name=a&region=eu', { token }), 400, 'BAD_REQUEST');
+  problem(await call('GET', '/entities/data?game=wow&name=a&region=eu&realm=r', { token: await login('eric') }), 403, 'FORBIDDEN');
+});
+
+test('searching by name answers the characters that start with it', async () => {
+  const token = await login('service');
+  const { status, body } = await call('GET', '/entities/search?game=wow&name=OSB', { token });
+  assert.equal(status, 200);
+  assert.ok(body.records.length > 0);
+  assert.ok(body.records.every((r) => r.name.startsWith('osb')));
+  assert.deepEqual(Object.keys(body.records[0]), ['name', 'region', 'realm']);
+  assert.deepEqual((await call('GET', '/entities/search?game=wow&name=zzzz', { token })).body, { records: [] });
+
+  problem(await call('GET', '/entities/search?game=wow&name=o', { token }), 400, 'BAD_REQUEST');
+  problem(await call('GET', '/entities/search?game=wow', { token }), 400, 'BAD_REQUEST');
+  problem(await call('GET', '/entities/search?game=lol&name=osb', { token }), 400, 'BAD_REQUEST');
+  problem(await call('GET', '/entities/search?name=osb', { token }), 400, 'INVALID_QUERY_PARAMETER');
+  problem(await call('GET', '/entities/search?game=wow&name=osb', { token: await login('eric') }), 403, 'FORBIDDEN');
+});
+
+test('syncing a character answers its fresh data, and every failure has its code', async () => {
+  const token = await login('service');
+  const sync = (name, extra = {}, as = token) => call('POST', '/entities/sync', {
+    token: as, body: { game: 'WOW', entity: { type: 'wow', name, region: 'eu', realm: 'zuljin' }, ...extra },
+  });
+  const synced = await sync('Ondemand');
+  assert.equal(synced.status, 200);
+  assert.deepEqual(Object.keys(synced.body), ['data', 'lastSyncedAt']);
+  assert.equal(synced.body.data.type, 'wow');
+  assert.deepEqual((await sync('ondemand')).body, synced.body); // Under 15 minutes old: not synced again
+  assert.deepEqual((await call('GET', '/entities/data?game=wow&name=ondemand&region=eu&realm=zuljin', { token })).body, synced.body);
+
+  problem(await sync('notfound'), 404, 'NOT_FOUND');
+  problem(await sync('nodata'), 404, 'ENTITY_WITHOUT_DATA');
+  problem(await sync('syncing'), 409, 'ENTITY_ALREADY_SYNCING');
+  problem(await sync('busy'), 503, 'TOO_MANY_ENTITY_SYNCS');
+  problem(await sync('unavailable'), 503, 'THIRD_PARTY_UNAVAILABLE');
+  problem(await sync('a', { game: 'WOW_CLASSIC' }), 400, 'BAD_REQUEST');
+  problem(await sync('a', { entity: { type: 'lol', name: 'a', tag: 'b' } }), 400, 'ENTITIES_DO_NOT_MATCH_GAME');
+  problem(await sync('a', { entity: { type: 'wow', name: 'a', region: 'cn', realm: 'r' } }), 400, 'INVALID_REGION');
+  problem(await sync('a', {}, await login('eric')), 403, 'FORBIDDEN');
+});
+
 test('classic entity search needs a mode', async () => {
   const token = await login('service');
   const hardcore = await call('GET', '/entities?game=wow_classic&name=marielle&region=eu&realm=soulseeker&mode=ERA_HARDCORE', { token });

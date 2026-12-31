@@ -23,7 +23,7 @@ data class WowEntityRequest(
     override fun same(other: Entity): Boolean {
         return when (other) {
             is WowEntity -> this.mode == other.mode && if (this.blizzardId != null) {
-                this.blizzardId == other.blizzardId
+                this.blizzardId == other.blizzardId && this.region == other.region
             } else {
                 this.name == other.name && this.region == other.region && this.realm == other.realm
             }

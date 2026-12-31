@@ -1,7 +1,20 @@
 package com.kos.entities
 
+import com.kos.common.error.TooManyEntitySyncs
+import com.kos.common.error.ThirdPartyUnavailable
+import com.kos.common.error.NotFound
+import com.kos.common.error.EntityWithoutData
+import com.kos.common.error.EntityAlreadySyncing
+import com.kos.entities.domain.WowEntityResponse
+import com.kos.entities.domain.SearchEntitiesResponse
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.Json
+import java.time.OffsetDateTime
+import com.kos.entities.domain.SyncedEntityResponse
 import arrow.core.Either
 import com.kos.common.error.BadRequest
+import com.kos.entities.EntitiesTestHelper.basicWowData
 import com.kos.entities.domain.EntitiesExistResponse
 import com.kos.entities.domain.EntityDataResponse
 import com.kos.entities.domain.GetTrackedEntitiesQuery
@@ -306,4 +319,86 @@ class EntitiesRoutesTest {
         assertEquals(HttpStatusCode.BadRequest, response.status)
         coVerify(exactly = 0) { entitiesController.groupExists(any(), any(), any(), any(), any(), any(), any()) }
     }
+
+    @Test
+    fun `the data of an entity is answered with its type and the date of its last sync`() = withEntitiesRoutes {
+        coEvery {
+            entitiesController.getLatestData("user", activities, WowEntityRequest("kakarona", "eu", "zuljin"), Game.WOW)
+        } returns Either.Right(SyncedEntityResponse(basicWowData, OffsetDateTime.parse("2026-12-31T10:00:00Z")))
+
+        val response =
+            client.get("/api/entities/data?game=wow&name=Kakarona&region=eu&realm=zuljin") { bearerAuth(token) }
+
+        val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("wow", body.getValue("data").jsonObject.getValue("type").jsonPrimitive.content)
+        assertEquals("2026-12-31T10:00Z", body.getValue("lastSyncedAt").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `the data of an entity with missing params is a bad request`() = withEntitiesRoutes {
+        val response = client.get("/api/entities/data?game=wow&name=kakarona") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        coVerify(exactly = 0) { entitiesController.getLatestData(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `search passes the trimmed name to the controller and answers the matches`() = withEntitiesRoutes {
+        coEvery { entitiesController.search("user", activities, "Ka", Game.WOW) } returns
+                Either.Right(SearchEntitiesResponse(listOf(WowEntityResponse("kakarona", "eu", "zuljin"))))
+
+        val response = client.get("/api/entities/search?game=wow&name=%20Ka%20") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("""{"records":[{"name":"kakarona","region":"eu","realm":"zuljin"}]}""", response.bodyAsText())
+    }
+
+    @Test
+    fun `search without a name or a known game is a bad request`() = withEntitiesRoutes {
+        listOf("game=wow", "game=tetris&name=ka", "name=ka").forEach { query ->
+            val response = client.get("/api/entities/search?$query") { bearerAuth(token) }
+
+            assertEquals(HttpStatusCode.BadRequest, response.status, query)
+        }
+        coVerify(exactly = 0) { entitiesController.search(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `sync passes the normalized entity to the controller and answers its fresh data`() = withEntitiesRoutes {
+        coEvery {
+            entitiesController.sync("user", activities, WowEntityRequest("kakarona", "eu", "zuljin"), Game.WOW)
+        } returns Either.Right(SyncedEntityResponse(basicWowData, OffsetDateTime.parse("2026-12-31T10:00:00Z")))
+
+        val response = postSync("Kakarona")
+
+        val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(setOf("data", "lastSyncedAt"), body.keys)
+    }
+
+    @Test
+    fun `every way a sync can fail has its own status and code`() = withEntitiesRoutes {
+        listOf(
+            EntityAlreadySyncing to (HttpStatusCode.Conflict to "ENTITY_ALREADY_SYNCING"),
+            TooManyEntitySyncs to (HttpStatusCode.ServiceUnavailable to "TOO_MANY_ENTITY_SYNCS"),
+            ThirdPartyUnavailable to (HttpStatusCode.ServiceUnavailable to "THIRD_PARTY_UNAVAILABLE"),
+            NotFound("kakarona") to (HttpStatusCode.NotFound to "NOT_FOUND"),
+            EntityWithoutData("kakarona") to (HttpStatusCode.NotFound to "ENTITY_WITHOUT_DATA")
+        ).forEach { (error, expected) ->
+            coEvery { entitiesController.sync(any(), any(), any(), any()) } returns Either.Left(error)
+
+            val response = postSync("kakarona")
+
+            val code = Json.parseToJsonElement(response.bodyAsText()).jsonObject.getValue("code").jsonPrimitive.content
+            assertEquals(expected, response.status to code)
+        }
+    }
+
+    private suspend fun ApplicationTestBuilder.postSync(name: String): HttpResponse =
+        client.post("/api/entities/sync") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"game":"WOW","entity":{"type":"wow","name":"$name","region":"eu","realm":"zuljin"}}""")
+        }
 }
