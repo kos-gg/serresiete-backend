@@ -3,6 +3,8 @@ package com.kos.clients.raiderio
 import arrow.core.Either
 import arrow.core.raise.either
 import com.kos.clients.ClientError
+import com.kos.clients.HttpError
+import com.kos.clients.NotFound
 import com.kos.clients.domain.ExpansionSeasons
 import com.kos.clients.domain.RaiderIoProfile
 import com.kos.clients.fetchFromApi
@@ -49,11 +51,15 @@ class RaiderIoHttpClient(
                     "gear,guild,mythic_plus_scores_by_season:current,mythic_plus_best_runs:all,mythic_plus_ranks,mythic_plus_recent_runs"
                 )
             }
-        }.bind()
+        }.mapLeft { if (it.isUnknownCharacter()) NotFound else it }.bind()
         val specsWithName =
             RaiderIoProtocol.getMythicPlusRanks(profile, wowEntity.specsWithName(profile.`class`)).bind()
         profile.toWowCharacterProfile(specsWithName)
     }
+
+    // Raider.IO answers 400, not 404, for a character it doesn't know.
+    private fun ClientError.isUnknownCharacter(): Boolean =
+        this is HttpError && status == 400 && body.orEmpty().contains("Could not find requested character")
 
     override suspend fun cutoff(seasonSlug: String): Either<ClientError, SeasonCutoff> {
         return fetchFromApi(

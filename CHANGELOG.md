@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.14.0] - 31-12-2026
+
+### Fixed
+
+- **Characters without an active spec**: Raider.IO sends no spec for some WoW characters, which failed every sync of
+  theirs. They are now synced with an empty `spec`.
+
 ## [10.13.0] - 29-12-2026
 
 ### Added
