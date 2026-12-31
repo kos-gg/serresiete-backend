@@ -1,7 +1,6 @@
 package com.kos.entities
 
 import arrow.core.Either
-import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import com.kos.clients.NotFound
@@ -49,13 +48,13 @@ class EntitySyncService(
         )
         ensure(lease.acquireOrRenew()) { EntityAlreadySyncing }
         try {
-            entitiesService.getLatestData(request, game)?.takeUnless { it.isTooOld } ?: syncInSlot(request, game)
+            entitiesService.getLatestData(request, game)?.takeUnless { it.isTooOld } ?: syncInSlot(request, game).bind()
         } finally {
             withContext(NonCancellable) { lease.release() }
         }
     }
 
-    private suspend fun Raise<ControllerError>.syncInSlot(request: EntityRequest, game: Game): CachedData {
+    private suspend fun syncInSlot(request: EntityRequest, game: Game): Either<ControllerError, CachedData> = either {
         // Set inside the wait, so a slot obtained just as the wait ends is still released.
         val hasSlot = AtomicBoolean(false)
         try {
@@ -64,29 +63,29 @@ class EntitySyncService(
                 hasSlot.set(true)
             }
             ensure(hasSlot.get()) { TooManyEntitySyncs }
-            val (synced, duration) = measureTimedValue { either { fetchData(request, game) } }
+            val (synced, duration) = measureTimedValue { fetchData(request, game) }
             logger.info("Synced $request in ${duration.inWholeMilliseconds}ms: ${synced.fold({ it }, { "ok" })}")
-            return synced.bind()
+            synced.bind()
         } finally {
             if (hasSlot.get()) slots.release()
         }
     }
 
-    private suspend fun Raise<ControllerError>.fetchData(request: EntityRequest, game: Game): CachedData {
-        val entity = resolve(request, game)
+    private suspend fun fetchData(request: EntityRequest, game: Game): Either<ControllerError, CachedData> = either {
+        val entity = resolve(request, game).bind()
         entitySynchronizerProvider.synchronizerFor(game).synchronize(listOf(entity)).firstOrNull()?.let { failure ->
             raise(
                 if (failure is ThirdPartyCallFailed && failure.cause is NotFound) EntityWithoutData(request.name)
                 else ThirdPartyUnavailable
             )
         }
-        return checkNotNull(entitiesService.getLatestData(entity.toRequest(), game)) { "$entity synced without data" }
+        checkNotNull(entitiesService.getLatestData(entity.toRequest(), game)) { "$entity synced without data" }
     }
 
-    private suspend fun Raise<ControllerError>.resolve(request: EntityRequest, game: Game): Entity {
+    private suspend fun resolve(request: EntityRequest, game: Game): Either<ControllerError, Entity> = either {
         val resolved = entitiesService.resolveEntities(listOf(request), game)
         ensure(resolved.unchecked.isEmpty()) { ThirdPartyUnavailable }
-        return resolved.existing.firstOrNull()?.first
+        resolved.existing.firstOrNull()?.first
             ?: resolved.entities.firstOrNull()?.let { entitiesService.insertOrRename(it.first, game) }
             ?: raise(EntityNotFound(request.name))
     }
