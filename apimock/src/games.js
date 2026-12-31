@@ -172,6 +172,7 @@ module.exports = {
   ROLE_NAMES,
   schemas: {
     entityRequest, viewRequest, viewPatchRequest, acceptInvitationRequest, entitiesExistRequest, guildExistsRequest, groupExistsRequest,
+    syncEntityRequest: { object: { entity: required(entityRequest), game: required(game) } },
   },
   normalize,
   withMode,

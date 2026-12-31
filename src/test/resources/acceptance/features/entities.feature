@@ -140,3 +140,32 @@ Feature: Entities
     When they delete the "WOW" entity "sanxei"
     Then the response status is 403
     And the response error code is "FORBIDDEN"
+
+  Scenario: A character that isn't saved is synced on demand and can then be found
+    When they look up WOW entities starting with "sa"
+    Then the entities found are ""
+    When they sync the WOW entity "Sanxei" on realm "silvermoon" region "eu"
+    Then the response status is 200
+    And the response data is a valid WOW entity
+    When they ask for the saved data of the WOW entity "Sanxei" on realm "silvermoon" region "eu"
+    Then the response status is 200
+    And the response data is a valid WOW entity
+    When they look up WOW entities starting with "sa"
+    Then the entities found are "sanxei"
+
+  Scenario: Syncing a renamed character renames the saved one
+    When they sync the WOW entity "Sanxei" on realm "silvermoon" region "eu"
+    And they sync the WOW entity "Sanxeinew" on realm "silvermoon" region "eu"
+    Then the response status is 200
+    When they look up WOW entities starting with "sa"
+    Then the entities found are "sanxeinew"
+
+  Scenario: Syncing a character that doesn't exist is not found
+    When they sync the WOW entity "NonExistentEntity" on realm "silvermoon" region "eu"
+    Then the response status is 404
+    And the response error code is "NOT_FOUND"
+
+  Scenario: Syncing a character when Blizzard fails is not reported as not found
+    When they sync the WOW entity "UncheckedEntity" on realm "silvermoon" region "eu"
+    Then the response status is 503
+    And the response error code is "THIRD_PARTY_UNAVAILABLE"

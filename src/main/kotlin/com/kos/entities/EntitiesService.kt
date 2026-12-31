@@ -53,6 +53,16 @@ data class EntitiesService(
             entitiesRepository.searchWow(namePrefix, MAX_SEARCH_RESULTS).map { it.toRequest().toResponse() }
         )
 
+    // A renamed character keeps its Blizzard id, so its row is renamed instead of saving the character twice.
+    suspend fun insertOrRename(entity: InsertEntityRequest, game: Game): Entity =
+        when (val known = entitiesRepository.get(entity, game)) {
+            null -> entitiesRepository.insert(listOf(entity), game).first()
+            else -> {
+                entitiesRepository.update(known.id, entity, game)
+                checkNotNull(entitiesRepository.get(known.id, game)) { "$known disappeared while renaming it" }
+            }
+        }
+
     suspend fun exists(
         requestedEntities: List<EntityRequest>,
         game: Game

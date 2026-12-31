@@ -1,5 +1,10 @@
 package com.kos.entities
 
+import com.kos.common.error.TooManyEntitySyncs
+import com.kos.common.error.ThirdPartyUnavailable
+import com.kos.common.error.NotFound
+import com.kos.common.error.EntityWithoutData
+import com.kos.common.error.EntityAlreadySyncing
 import com.kos.entities.domain.WowEntityResponse
 import com.kos.entities.domain.SearchEntitiesResponse
 import kotlinx.serialization.json.jsonPrimitive
@@ -358,4 +363,42 @@ class EntitiesRoutesTest {
         }
         coVerify(exactly = 0) { entitiesController.search(any(), any(), any(), any()) }
     }
+
+    @Test
+    fun `sync passes the normalized entity to the controller and answers its fresh data`() = withEntitiesRoutes {
+        coEvery {
+            entitiesController.sync("user", activities, WowEntityRequest("kakarona", "eu", "zuljin"), Game.WOW)
+        } returns Either.Right(SyncedEntityResponse(basicWowData, OffsetDateTime.parse("2026-12-31T10:00:00Z")))
+
+        val response = postSync("Kakarona")
+
+        val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(setOf("data", "lastSyncedAt"), body.keys)
+    }
+
+    @Test
+    fun `every way a sync can fail has its own status and code`() = withEntitiesRoutes {
+        listOf(
+            EntityAlreadySyncing to (HttpStatusCode.Conflict to "ENTITY_ALREADY_SYNCING"),
+            TooManyEntitySyncs to (HttpStatusCode.ServiceUnavailable to "TOO_MANY_ENTITY_SYNCS"),
+            ThirdPartyUnavailable to (HttpStatusCode.ServiceUnavailable to "THIRD_PARTY_UNAVAILABLE"),
+            NotFound("kakarona") to (HttpStatusCode.NotFound to "NOT_FOUND"),
+            EntityWithoutData("kakarona") to (HttpStatusCode.NotFound to "ENTITY_WITHOUT_DATA")
+        ).forEach { (error, expected) ->
+            coEvery { entitiesController.sync(any(), any(), any(), any()) } returns Either.Left(error)
+
+            val response = postSync("kakarona")
+
+            val code = Json.parseToJsonElement(response.bodyAsText()).jsonObject.getValue("code").jsonPrimitive.content
+            assertEquals(expected, response.status to code)
+        }
+    }
+
+    private suspend fun ApplicationTestBuilder.postSync(name: String): HttpResponse =
+        client.post("/api/entities/sync") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"game":"WOW","entity":{"type":"wow","name":"$name","region":"eu","realm":"zuljin"}}""")
+        }
 }

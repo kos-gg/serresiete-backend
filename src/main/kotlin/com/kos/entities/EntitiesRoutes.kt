@@ -9,6 +9,7 @@ import com.kos.entities.domain.*
 import com.kos.plugins.UserWithActivities
 import com.kos.plugins.entitySearches
 import com.kos.plugins.externalLookups
+import com.kos.plugins.syncTriggers
 import com.kos.views.Game
 import com.kos.views.parsePositiveIntQueryParam
 import io.ktor.http.*
@@ -109,6 +110,24 @@ fun Route.entitiesRouting(
                             game
                         ).bind()
                     }.fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(HttpStatusCode.OK, it)
+                    })
+                }
+            }
+
+            rateLimit(syncTriggers) {
+                post("/sync") {
+                    val request = call.receive<SyncEntityRequest>().normalized()
+                    val userWithActivities = call.principal<UserWithActivities>()
+
+                    entitiesController.sync(
+                        userWithActivities?.name,
+                        userWithActivities?.activities.orEmpty(),
+                        request.entity,
+                        request.game
+                    ).fold({
                         call.respondWithHandledError(it)
                     }, {
                         call.respond(HttpStatusCode.OK, it)

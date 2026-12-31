@@ -165,6 +165,7 @@ Names in requests drive the paths that depend on third parties:
 | `notfound` | The character or guild doesn't exist: it's skipped in views, listed in `nonExisting` by `/entities/exists`, `/entities/exists/guild` returns `{ "guild": null, "viewId": null }` and `/entities/groups/exists` `{ "group": null, "viewId": null }`. |
 | `unchecked` | `/entities/exists` lists it in `unchecked`. A new one in a view is left out of it and listed in the completed operation's `uncheckedEntities`. |
 | `unavailable` | `/entities/exists/guild` and `/entities/groups/exists` answer `503 THIRD_PARTY_UNAVAILABLE`. |
+| `unavailable`, `nodata`, `busy`, `syncing` | `/entities/sync` answers `503 THIRD_PARTY_UNAVAILABLE`, `404 ENTITY_WITHOUT_DATA`, `503 TOO_MANY_ENTITY_SYNCS` and `409 ENTITY_ALREADY_SYNCING`. A `notfound` answers `404 NOT_FOUND`. |
 
 ## Endpoints
 
@@ -192,6 +193,7 @@ All of them are under `/api` and need `Authorization: Bearer <access token>`, ex
 | GET | `/entities?game=&name=&...` | `search entity` |
 | GET | `/entities/data?game=&name=&...` | `search entity` |
 | GET | `/entities/search?game=wow&name=` | `search entity` |
+| POST | `/entities/sync` | `search entity` |
 | GET | `/entities/tracked?game=&name=&page=&limit=&include=metadata` | `get any entities` |
 | DELETE | `/entities/{game}/{id}` | `delete any entity` |
 | POST | `/entities/exists`, `/entities/exists/guild`, `/entities/groups/exists` | `check entities exist` |

@@ -174,6 +174,14 @@ data class SyncedEntityResponse(
     val lastSyncedAt: OffsetDateTime
 )
 
+@Serializable
+data class SyncEntityRequest(
+    val entity: EntityRequest,
+    val game: Game
+)
+
+fun SyncEntityRequest.normalized(): SyncEntityRequest = copy(entity = entity.normalized())
+
 const val MIN_SEARCH_LENGTH = 2
 const val MAX_SEARCH_RESULTS = 10
 

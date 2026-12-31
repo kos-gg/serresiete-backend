@@ -78,7 +78,9 @@ class WowEntityDatabaseRepository(private val db: Database) :
     override suspend fun get(entity: InsertEntityRequest): Entity? = ioTransaction(db) {
         entity as WowEntityRequest
         val query = if (entity.blizzardId != null) {
-            WowEntities.selectAll().where { WowEntities.blizzardId.eq(entity.blizzardId) }
+            WowEntities.selectAll().where {
+                WowEntities.blizzardId.eq(entity.blizzardId).and(WowEntities.region.eq(entity.region))
+            }
         } else {
             WowEntities.selectAll().where {
                 WowEntities.name.eq(entity.name.lowercase())

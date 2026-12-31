@@ -190,6 +190,58 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
+    @When("they sync the WOW entity {string} on realm {string} region {string}")
+    fun syncWowEntity(name: String, realm: String, region: String) {
+        val requestBody = buildJsonObject {
+            put("game", Game.WOW.name)
+            putJsonObject("entity") {
+                put("type", "wow")
+                put("name", name)
+                put("realm", realm)
+                put("region", region)
+            }
+        }
+        scenarioVariables.response = runBlocking {
+            client.post("/api/entities/sync") {
+                contentType(ContentType.Application.Json)
+                scenarioVariables.token?.let { bearerAuth(it) }
+                setBody(requestBody.toString())
+            }
+        }
+    }
+
+    @When("they ask for the saved data of the WOW entity {string} on realm {string} region {string}")
+    fun getSavedData(name: String, realm: String, region: String) {
+        scenarioVariables.response = runBlocking {
+            client.get("/api/entities/data") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+                parameter("game", Game.WOW.toString())
+                parameter("name", name)
+                parameter("realm", realm)
+                parameter("region", region)
+            }
+        }
+    }
+
+    @When("they look up WOW entities starting with {string}")
+    fun lookUpEntities(name: String) {
+        scenarioVariables.response = runBlocking {
+            client.get("/api/entities/search") {
+                scenarioVariables.token?.let { bearerAuth(it) }
+                parameter("game", Game.WOW.toString())
+                parameter("name", name)
+            }
+        }
+    }
+
+    @And("the entities found are {string}")
+    fun entitiesFoundAre(names: String) {
+        assertEquals(
+            names.split(",").map { it.trim() }.filter { it.isNotEmpty() },
+            trackedRecords().map { it.jsonObject["name"]!!.jsonPrimitive.content }
+        )
+    }
+
     @When("they search for a WOW_CLASSIC entity {string} on realm {string} region {string} in mode {string}")
     fun searchWowClassicEntity(name: String, realm: String, region: String, mode: String) {
         scenarioVariables.response = runBlocking {

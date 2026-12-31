@@ -3,7 +3,7 @@ const express = require('express');
 const config = require('../config');
 const A = require('../activities');
 const { requireAccessToken, ensure } = require('../auth');
-const { Problems } = require('../problems');
+const { Problems, sendProblem } = require('../problems');
 const { receive } = require('../schema');
 const { startOperation, failIfRequested } = require('../operations');
 const { isNotFound } = require('../store');
@@ -90,6 +90,28 @@ module.exports = (store) => {
     const snapshot = entity && store.latestData(game, entity.id);
     if (!snapshot) throw Problems.notFound(request.name);
     res.json(syncedEntity(snapshot));
+  });
+
+  // Syncs a character before answering, after the delay of an operation. Fails by name, like the rest of the mock.
+  router.post('/entities/sync', (req, res) => {
+    const body = receive(req, schemas.syncEntityRequest);
+    const request = normalize(body.entity);
+    ensure(req, A.searchEntity);
+    if (body.game !== 'WOW') throw Problems.badRequest(`Entities can't be synced on demand for ${GAMES[body.game].param}`);
+    if (!belongsTo(request, body.game)) throw Problems.entitiesDoNotMatchGame();
+    if (!hasValidRegion(request)) throw Problems.invalidRegion();
+    if (request.name.includes('syncing')) throw Problems.entityAlreadySyncing();
+    if (request.name.includes('busy')) throw Problems.tooManyEntitySyncs();
+
+    store.schedule(() => {
+      if (request.name.includes('unavailable')) return sendProblem(res, Problems.thirdPartyUnavailable());
+      const entity = store.resolveEntity(body.game, request);
+      if (!entity) return sendProblem(res, Problems.notFound(request.name));
+      if (request.name.includes('nodata')) return sendProblem(res, Problems.entityWithoutData(request.name));
+      const saved = store.latestData(body.game, entity.id);
+      if (!saved || saved.inserted.getTime() + config.staleDataMinutes * 60000 < Date.now()) store.syncEntity(body.game, entity);
+      return res.json(syncedEntity(store.latestData(body.game, entity.id)));
+    }, config.operationDelayMs);
   });
 
   // Up to 10 tracked characters whose name starts with the text, shortest name first.

@@ -132,6 +132,7 @@ class RateLimitTest {
     )
     private val syncEndpoints = listOf(
         HttpMethod.Post to "/api/tasks",
+        HttpMethod.Post to "/api/entities/sync",
         HttpMethod.Post to "/api/views",
         HttpMethod.Put to "/api/views/1",
         HttpMethod.Patch to "/api/views/1"

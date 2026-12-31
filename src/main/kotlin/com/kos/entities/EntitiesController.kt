@@ -41,7 +41,8 @@ import com.kos.views.Game
 class EntitiesController(
     private val dataCacheService: DataCacheService,
     private val entitiesService: EntitiesService,
-    private val groupsService: GroupsService
+    private val groupsService: GroupsService,
+    private val entitySyncService: EntitySyncService
 ) {
     suspend fun getEntityData(
         client: String?,
@@ -80,6 +81,20 @@ class EntitiesController(
         ensure(game == Game.WOW) { BadRequest("Entities can't be searched by name for $game") }
         ensure(name.length >= MIN_SEARCH_LENGTH) { BadRequest("Name must have at least $MIN_SEARCH_LENGTH letters") }
         entitiesService.searchWow(name)
+    }
+
+    suspend fun sync(
+        client: String?,
+        activities: Set<Activity>,
+        entity: EntityRequest,
+        game: Game
+    ): Either<ControllerError, SyncedEntityResponse> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(activities.contains(Activities.searchEntity)) { NotEnoughPermissions(client) }
+        ensure(game == Game.WOW) { BadRequest("Entities can't be synced on demand for $game") }
+        ensure(entity.belongsTo(game)) { EntitiesDoNotMatchGame }
+        ensure(entity.hasValidRegion()) { InvalidRegion }
+        entitySyncService.sync(entity, game).bind().toResponse()
     }
 
     private fun CachedData.toResponse() = SyncedEntityResponse(data, lastSyncedAt)

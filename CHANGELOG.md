@@ -11,6 +11,19 @@
   starts with `name`, shortest first, with their `name`, `region` and `realm`. It takes at least 2 letters, only
   supports WoW retail for now and needs the `search entity` activity. Each IP can make 120 searches per minute
   (`ENTITY_SEARCHES_PER_MINUTE`).
+- **Sync of an entity**: `POST /api/entities/sync` takes an `entity` and its `game`, syncs it before answering and
+  returns the same as `GET /api/entities/data`. Data under 15 minutes old is returned as it is. Only supports WoW retail
+  for now, needs the `search entity` activity and shares the limit of `SYNC_TRIGGERS_PER_MINUTE`. It fails with:
+
+  | Status | Code | When |
+  |---|---|---|
+  | `404` | `NOT_FOUND` | Blizzard doesn't know the character |
+  | `404` | `ENTITY_WITHOUT_DATA` | The character exists, but Raider.IO doesn't know it |
+  | `409` | `ENTITY_ALREADY_SYNCING` | Someone else is syncing it right now |
+  | `503` | `TOO_MANY_ENTITY_SYNCS` | The machine is already syncing 5 entities (`MAX_SIMULTANEOUS_ENTITY_SYNCS`) |
+  | `503` | `THIRD_PARTY_UNAVAILABLE` | Blizzard or Raider.IO failed |
+
+  A character that changed its name is renamed instead of being saved twice.
 
 ### Fixed
 

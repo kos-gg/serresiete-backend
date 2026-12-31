@@ -36,6 +36,7 @@ import com.kos.emails.SmtpEmailSender
 import com.kos.emails.gmailSession
 import com.kos.entities.EntitiesController
 import com.kos.entities.EntitiesService
+import com.kos.entities.EntitySyncService
 import com.kos.entities.EntityResolverProvider
 import com.kos.entities.repository.EntitiesDatabaseRepository
 import com.kos.entities.sync.EntitySynchronizerProvider
@@ -263,7 +264,14 @@ fun Application.module() {
     )
 
     val entitiesService = EntitiesService(entitiesRepository, entityResolverProvider, dataCacheService, eventStore)
-    val entitiesController = EntitiesController(dataCacheService, entitiesService, groupsService)
+    val leasesRepository = LeasesDatabaseRepository(db)
+    val entitySyncService = EntitySyncService(
+        entitiesService,
+        entitySynchronizerProvider,
+        leasesRepository,
+        System.getenv("MAX_SIMULTANEOUS_ENTITY_SYNCS")?.toInt() ?: 5
+    )
+    val entitiesController = EntitiesController(dataCacheService, entitiesService, groupsService, entitySyncService)
 
     val viewsService =
         ViewsService(
@@ -323,7 +331,6 @@ fun Application.module() {
     val executorService: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
     val tasksRepository = TasksDatabaseRepository(db)
     val subscriptionsRepository = SubscriptionsDatabaseRepository(db)
-    val leasesRepository = LeasesDatabaseRepository(db)
     // Stable across restarts, so a restarted machine gets its leases back instead of waiting for them to expire.
     val instanceId = System.getenv("FLY_MACHINE_ID") ?: UUID.randomUUID().toString()
 
