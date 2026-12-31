@@ -25,6 +25,7 @@ class RateLimitTest {
     private val viewDataPerMinute = 5
     private val registrationsPerMinute = 6
     private val passwordResetsPerMinute = 7
+    private val entitySearchesPerMinute = 8
     private val credentialsService = mockk<CredentialsService>()
     private val tasksController = mockk<TasksController>()
     private val operationsController = mockk<OperationsController>()
@@ -39,7 +40,8 @@ class RateLimitTest {
                 syncTriggersPerMinute,
                 viewDataPerMinute,
                 registrationsPerMinute,
-                passwordResetsPerMinute
+                passwordResetsPerMinute,
+                entitySearchesPerMinute
             )
             configureStatusPages()
             configureAuthentication(credentialsService, mockk(), mockk(), testJwtConfig)
@@ -167,6 +169,10 @@ class RateLimitTest {
     @Test
     fun `the endpoints that start syncs share a lower limit`() =
         assertShareLimit(syncTriggersPerMinute, syncEndpoints)
+
+    @Test
+    fun `searching entities by name has its own lower limit`() =
+        assertShareLimit(entitySearchesPerMinute, listOf(HttpMethod.Get to "/api/entities/search"))
 
     @Test
     fun `the endpoints of the data of a view share a lower limit`() =

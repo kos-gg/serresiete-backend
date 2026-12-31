@@ -7,6 +7,7 @@ import arrow.core.raise.ensureNotNull
 import com.kos.common.error.*
 import com.kos.entities.domain.*
 import com.kos.plugins.UserWithActivities
+import com.kos.plugins.entitySearches
 import com.kos.plugins.externalLookups
 import com.kos.views.Game
 import com.kos.views.parsePositiveIntQueryParam
@@ -96,6 +97,25 @@ fun Route.entitiesRouting(
                 }
             }
 
+            rateLimit(entitySearches) {
+                get("/search") {
+                    val userWithActivities = call.principal<UserWithActivities>()
+                    either {
+                        val (name, game) = parametersToSearch(call.request.queryParameters).bind()
+                        entitiesController.search(
+                            userWithActivities?.name,
+                            userWithActivities?.activities.orEmpty(),
+                            name,
+                            game
+                        ).bind()
+                    }.fold({
+                        call.respondWithHandledError(it)
+                    }, {
+                        call.respond(HttpStatusCode.OK, it)
+                    })
+                }
+            }
+
             get("/data") {
                 val userWithActivities = call.principal<UserWithActivities>()
                 either {
@@ -148,6 +168,16 @@ fun Route.entitiesRouting(
         }
     }
 }
+
+fun parametersToSearch(parameters: Parameters): Either<ControllerError, Pair<String, Game>> =
+    either {
+        val gameValue = parameters["game"]
+        val game = ensureNotNull(gameValue?.let { Game.fromString(it).getOrNull() }) {
+            InvalidQueryParameter("game", gameValue ?: "null", Game.entries.map { it.toString() })
+        }
+        val name = ensureNotNull(parameters["name"]) { BadRequest("Name is required to search entities") }
+        name.trim() to game
+    }
 
 fun parametersToTrackedEntitiesQuery(parameters: Parameters): Either<InvalidQueryParameter, GetTrackedEntitiesQuery> =
     either {

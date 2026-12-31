@@ -330,7 +330,8 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
         syncTriggersPerMinute = 20,
         viewDataPerMinute = 120,
         registrationsPerMinute = 5,
-        passwordResetsPerMinute = 5
+        passwordResetsPerMinute = 5,
+        entitySearchesPerMinute = 120
     )
     configureStatusPages()
     configureRouting(

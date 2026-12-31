@@ -174,6 +174,12 @@ data class SyncedEntityResponse(
     val lastSyncedAt: OffsetDateTime
 )
 
+const val MIN_SEARCH_LENGTH = 2
+const val MAX_SEARCH_RESULTS = 10
+
+@Serializable
+data class SearchEntitiesResponse(val records: List<EntityResponse>)
+
 data class GetTrackedEntitiesQuery(
     val game: Game,
     val name: String?,

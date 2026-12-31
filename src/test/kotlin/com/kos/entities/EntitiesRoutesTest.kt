@@ -1,5 +1,7 @@
 package com.kos.entities
 
+import com.kos.entities.domain.WowEntityResponse
+import com.kos.entities.domain.SearchEntitiesResponse
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.Json
@@ -334,5 +336,26 @@ class EntitiesRoutesTest {
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
         coVerify(exactly = 0) { entitiesController.getLatestData(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `search passes the trimmed name to the controller and answers the matches`() = withEntitiesRoutes {
+        coEvery { entitiesController.search("user", activities, "Ka", Game.WOW) } returns
+                Either.Right(SearchEntitiesResponse(listOf(WowEntityResponse("kakarona", "eu", "zuljin"))))
+
+        val response = client.get("/api/entities/search?game=wow&name=%20Ka%20") { bearerAuth(token) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("""{"records":[{"name":"kakarona","region":"eu","realm":"zuljin"}]}""", response.bodyAsText())
+    }
+
+    @Test
+    fun `search without a name or a known game is a bad request`() = withEntitiesRoutes {
+        listOf("game=wow", "game=tetris&name=ka", "name=ka").forEach { query ->
+            val response = client.get("/api/entities/search?$query") { bearerAuth(token) }
+
+            assertEquals(HttpStatusCode.BadRequest, response.status, query)
+        }
+        coVerify(exactly = 0) { entitiesController.search(any(), any(), any(), any()) }
     }
 }

@@ -103,6 +103,19 @@ class WowEntityDatabaseRepository(private val db: Database) :
             trackedEntitiesQuery(WowEntities.id, WowEntities.name, query, ::resultRowToEntity)
         }
 
+    suspend fun search(namePrefix: String, limit: Int): List<WowEntity> = ioTransaction(db) {
+        val literal = LikePattern.ofLiteral(namePrefix.lowercase())
+        WowEntities.selectAll()
+            .where { WowEntities.name like literal.copy(pattern = "${literal.pattern}%") }
+            .orderBy(
+                WowEntities.name.charLength() to SortOrder.ASC,
+                WowEntities.name to SortOrder.ASC,
+                WowEntities.id to SortOrder.ASC
+            )
+            .limit(limit)
+            .map { resultRowToEntity(it) }
+    }
+
     override suspend fun state(): List<WowEntity> = ioTransaction(db) {
         WowEntities.selectAll().map { resultRowToEntity(it) }
     }

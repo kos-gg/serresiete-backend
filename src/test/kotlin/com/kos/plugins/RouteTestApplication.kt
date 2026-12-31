@@ -29,7 +29,8 @@ fun routeTest(
             syncTriggersPerMinute = 20,
             viewDataPerMinute = 120,
             registrationsPerMinute = 5,
-            passwordResetsPerMinute = 5
+            passwordResetsPerMinute = 5,
+            entitySearchesPerMinute = 120
         )
         configureStatusPages()
         configureAuthentication(credentialsService, mockk(relaxed = true), authService, testJwtConfig)

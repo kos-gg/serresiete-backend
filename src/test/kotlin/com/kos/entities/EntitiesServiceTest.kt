@@ -612,4 +612,17 @@ class EntitiesServiceTest {
             assertEquals(null, entitiesService.getLatestData(basicWowRequest2, Game.WOW))
         }
     }
+
+    @Test
+    fun `searching wow characters answers at most ten`() {
+        runBlocking {
+            val characters = List(12) { basicWowEntity.copy(id = it + 1L, name = "sanxei$it", blizzardId = it + 1L) }
+            val entitiesService = createService(EntitiesState(characters, listOf(), listOf()))
+
+            val result = entitiesService.searchWow("sanxei")
+
+            assertEquals(10, result.records.size)
+            assertEquals(WowEntityResponse("sanxei0", "eu", "zuljin"), result.records.first())
+        }
+    }
 }

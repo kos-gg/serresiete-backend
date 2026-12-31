@@ -48,6 +48,11 @@ data class EntitiesService(
     suspend fun getLatestData(request: EntityRequest, game: Game): CachedData? =
         entitiesRepository.get(request, game)?.let { dataCacheService.getLatest(it.id) }
 
+    suspend fun searchWow(namePrefix: String): SearchEntitiesResponse =
+        SearchEntitiesResponse(
+            entitiesRepository.searchWow(namePrefix, MAX_SEARCH_RESULTS).map { it.toRequest().toResponse() }
+        )
+
     suspend fun exists(
         requestedEntities: List<EntityRequest>,
         game: Game

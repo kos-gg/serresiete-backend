@@ -92,6 +92,23 @@ module.exports = (store) => {
     res.json(syncedEntity(snapshot));
   });
 
+  // Up to 10 tracked characters whose name starts with the text, shortest name first.
+  router.get('/entities/search', (req, res) => {
+    const game = gameFromParam(req.query.game);
+    if (!game) throw Problems.invalidQueryParameter('game', str(req.query.game), GAME_NAMES.map((g) => GAMES[g].param));
+    if (req.query.name === undefined) throw Problems.badRequest('Name is required to search entities');
+    const name = String(req.query.name).trim().toLowerCase();
+    ensure(req, A.searchEntity);
+    if (game !== 'WOW') throw Problems.badRequest(`Entities can't be searched by name for ${GAMES[game].param}`);
+    if (name.length < 2) throw Problems.badRequest('Name must have at least 2 letters');
+    const records = [...store.entities[game].values()]
+      .filter((e) => e.name.startsWith(name))
+      .sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name) || a.id - b.id)
+      .slice(0, 10)
+      .map(toEntityResponse);
+    res.json({ records });
+  });
+
   // Every tracked entity of a game with its last cache time and how many views include it.
   // Never cached first, then the oldest cache first, ties by id.
   router.get('/entities/tracked', (req, res) => {

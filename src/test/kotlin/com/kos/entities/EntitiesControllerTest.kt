@@ -1,5 +1,6 @@
 package com.kos.entities
 
+import com.kos.entities.domain.SearchEntitiesResponse
 import com.kos.entities.domain.SyncedEntityResponse
 import com.kos.datacache.CachedData
 import arrow.core.Either
@@ -725,6 +726,47 @@ class EntitiesControllerTest {
             assertEquals(
                 Either.Right(SyncedEntityResponse(basicWowData, syncedAt)),
                 controller.getLatestData("client", setOf(Activities.searchEntity), basicWowRequest, Game.WOW)
+            )
+        }
+    }
+
+    @Test
+    fun `searching by name needs a client that can search entities`() {
+        runBlocking {
+            assertEquals(
+                Either.Left(NotAuthorized),
+                controller.search(null, setOf(Activities.searchEntity), "ka", Game.WOW)
+            )
+            assertEquals(
+                Either.Left(NotEnoughPermissions("client")),
+                controller.search("client", setOf(), "ka", Game.WOW)
+            )
+            verifyNoInteractions(entitiesService)
+        }
+    }
+
+    @Test
+    fun `searching by name needs two letters and a game that supports it`() {
+        runBlocking {
+            assertTrue(
+                controller.search("client", setOf(Activities.searchEntity), "k", Game.WOW).leftOrNull() is BadRequest
+            )
+            assertTrue(
+                controller.search("client", setOf(Activities.searchEntity), "ka", Game.LOL).leftOrNull() is BadRequest
+            )
+            verifyNoInteractions(entitiesService)
+        }
+    }
+
+    @Test
+    fun `searching by name answers the matches`() {
+        runBlocking {
+            val matches = SearchEntitiesResponse(listOf(basicWowRequest.toResponse()))
+            `when`(entitiesService.searchWow("ka")).thenReturn(matches)
+
+            assertEquals(
+                Either.Right(matches),
+                controller.search("client", setOf(Activities.searchEntity), "ka", Game.WOW)
             )
         }
     }

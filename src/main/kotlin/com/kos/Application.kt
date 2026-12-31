@@ -133,6 +133,7 @@ fun Application.module() {
     val viewDataPerMinute = System.getenv("VIEW_DATA_PER_MINUTE")?.toInt() ?: 120
     val registrationsPerMinute = System.getenv("REGISTRATIONS_PER_MINUTE")?.toInt() ?: 5
     val passwordResetsPerMinute = System.getenv("PASSWORD_RESETS_PER_MINUTE")?.toInt() ?: 5
+    val entitySearchesPerMinute = System.getenv("ENTITY_SEARCHES_PER_MINUTE")?.toInt() ?: 120
 
     val gmailUser = System.getenv("GMAIL_USER").orEmpty()
     val gmailAppPassword = System.getenv("GMAIL_APP_PASSWORD").orEmpty()
@@ -427,7 +428,8 @@ fun Application.module() {
         syncTriggersPerMinute,
         viewDataPerMinute,
         registrationsPerMinute,
-        passwordResetsPerMinute
+        passwordResetsPerMinute,
+        entitySearchesPerMinute
     )
     configureRouting(
         activitiesController,

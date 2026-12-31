@@ -7,6 +7,10 @@
 - **Data of an entity**: `GET /api/entities/data` takes the same parameters as `GET /api/entities` and answers the saved
   `data` with its `lastSyncedAt`, or `404` if there is none. It never starts a sync. It needs the `search entity`
   activity.
+- **Search by name**: `GET /api/entities/search?game=wow&name=` answers in `records` up to 10 saved characters whose name
+  starts with `name`, shortest first, with their `name`, `region` and `realm`. It takes at least 2 letters, only
+  supports WoW retail for now and needs the `search entity` activity. Each IP can make 120 searches per minute
+  (`ENTITY_SEARCHES_PER_MINUTE`).
 
 ### Fixed
 

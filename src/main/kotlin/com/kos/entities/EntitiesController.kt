@@ -22,6 +22,8 @@ import com.kos.entities.domain.EntityDataResponse
 import com.kos.entities.domain.EntityRequest
 import com.kos.entities.domain.GetTrackedEntitiesQuery
 import com.kos.entities.domain.GetTrackedEntitiesResponse
+import com.kos.entities.domain.MIN_SEARCH_LENGTH
+import com.kos.entities.domain.SearchEntitiesResponse
 import com.kos.entities.domain.SyncedEntityResponse
 import com.kos.entities.domain.belongsTo
 import com.kos.entities.domain.hasValidRegion
@@ -65,6 +67,19 @@ class EntitiesController(
         ensureNotNull(client) { NotAuthorized }
         ensure(activities.contains(Activities.searchEntity)) { NotEnoughPermissions(client) }
         ensureNotNull(entitiesService.getLatestData(request, game)) { NotFound(request.name) }.toResponse()
+    }
+
+    suspend fun search(
+        client: String?,
+        activities: Set<Activity>,
+        name: String,
+        game: Game
+    ): Either<ControllerError, SearchEntitiesResponse> = either {
+        ensureNotNull(client) { NotAuthorized }
+        ensure(activities.contains(Activities.searchEntity)) { NotEnoughPermissions(client) }
+        ensure(game == Game.WOW) { BadRequest("Entities can't be searched by name for $game") }
+        ensure(name.length >= MIN_SEARCH_LENGTH) { BadRequest("Name must have at least $MIN_SEARCH_LENGTH letters") }
+        entitiesService.searchWow(name)
     }
 
     private fun CachedData.toResponse() = SyncedEntityResponse(data, lastSyncedAt)

@@ -798,6 +798,22 @@ test('the data of an entity is the saved one and never starts a sync', async () 
   problem(await call('GET', '/entities/data?game=wow&name=a&region=eu&realm=r', { token: await login('eric') }), 403, 'FORBIDDEN');
 });
 
+test('searching by name answers the characters that start with it', async () => {
+  const token = await login('service');
+  const { status, body } = await call('GET', '/entities/search?game=wow&name=OSB', { token });
+  assert.equal(status, 200);
+  assert.ok(body.records.length > 0);
+  assert.ok(body.records.every((r) => r.name.startsWith('osb')));
+  assert.deepEqual(Object.keys(body.records[0]), ['name', 'region', 'realm']);
+  assert.deepEqual((await call('GET', '/entities/search?game=wow&name=zzzz', { token })).body, { records: [] });
+
+  problem(await call('GET', '/entities/search?game=wow&name=o', { token }), 400, 'BAD_REQUEST');
+  problem(await call('GET', '/entities/search?game=wow', { token }), 400, 'BAD_REQUEST');
+  problem(await call('GET', '/entities/search?game=lol&name=osb', { token }), 400, 'BAD_REQUEST');
+  problem(await call('GET', '/entities/search?name=osb', { token }), 400, 'INVALID_QUERY_PARAMETER');
+  problem(await call('GET', '/entities/search?game=wow&name=osb', { token: await login('eric') }), 403, 'FORBIDDEN');
+});
+
 test('classic entity search needs a mode', async () => {
   const token = await login('service');
   const hardcore = await call('GET', '/entities?game=wow_classic&name=marielle&region=eu&realm=soulseeker&mode=ERA_HARDCORE', { token });
