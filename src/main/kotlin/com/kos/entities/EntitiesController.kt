@@ -93,9 +93,12 @@ class EntitiesController(
     ): Either<ControllerError, SyncedEntityResponse> = either {
         ensureNotNull(client) { NotAuthorized }
         ensure(activities.contains(Activities.searchEntity)) { NotEnoughPermissions(client) }
-        ensure(game == Game.WOW) { BadRequest("Entities can't be synced on demand for $game") }
+        ensure(game == Game.WOW || game == Game.WOW_FOREVER) {
+            BadRequest("Entities can't be synced on demand for $game")
+        }
         ensure(entity.belongsTo(game)) { EntitiesDoNotMatchGame }
         ensure(entity.hasValidRegion()) { InvalidRegion }
+        ensure(!entity.missesSurname()) { MissingSurname }
         entitySyncService.sync(entity, game).bind().toResponse()
     }
 

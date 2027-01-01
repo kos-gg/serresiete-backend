@@ -153,6 +153,20 @@ Feature: Entities
     When they look up WOW entities starting with "sa"
     Then the entities found are "sanxei"
 
+  Scenario: A WOW_FOREVER character that isn't saved is synced on demand and can then be found by its surname
+    When they sync the WOW_FOREVER entity "Sanxei" with surname "Tarde" region "eu"
+    Then the response status is 200
+    And the response data is a valid WOW_FOREVER entity
+    When they look up WOW_FOREVER entities starting with "sanxei ta"
+    Then the entities found are "sanxei"
+    When they look up WOW_FOREVER entities starting with "sanxei pr"
+    Then the entities found are ""
+
+  Scenario: Syncing a WOW_FOREVER character without its surname is a bad request
+    When they sync the WOW_FOREVER entity "Sanxei" with surname "" region "eu"
+    Then the response status is 400
+    And the response error code is "MISSING_SURNAME"
+
   Scenario: Syncing a renamed character renames the saved one
     When they sync the WOW entity "Sanxei" on realm "silvermoon" region "eu"
     And they sync the WOW entity "Sanxeinew" on realm "silvermoon" region "eu"

@@ -7,6 +7,8 @@
 - **Search of WoW Forever characters**: `GET /api/entities/search` also takes `game=wow_forever`, and answers the `name`,
   `surname` and `region` of each character. In `name=sanxei ta`, the first word is the start of the name and the second
   the start of the surname.
+- **Sync of WoW Forever characters**: `POST /api/entities/sync` also takes `WOW_FOREVER`. It answers `400`
+  `MISSING_SURNAME` without a surname, and `404` `ENTITY_WITHOUT_DATA` if a saved character is no longer in Blizzard.
 
 ## [10.14.1] - 31-12-2026
 

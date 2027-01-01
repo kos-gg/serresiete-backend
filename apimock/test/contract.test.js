@@ -847,6 +847,19 @@ test('syncing a character answers its fresh data, and every failure has its code
   problem(await sync('a', {}, await login('eric')), 403, 'FORBIDDEN');
 });
 
+test('syncing a WoW Forever character answers its fresh data and needs its surname', async () => {
+  const token = await login('service');
+  const sync = (entity) => call('POST', '/entities/sync', {
+    token, body: { game: 'WOW_FOREVER', entity: { type: 'wow_forever', region: 'eu', ...entity } },
+  });
+  const synced = await sync({ name: 'Ondemand', surname: 'Tarde' });
+  assert.equal(synced.status, 200);
+  assert.equal(synced.body.data.type, 'wow_forever');
+  const saved = await call('GET', '/entities/data?game=wow_forever&name=ondemand&surname=tarde&region=eu', { token });
+  assert.deepEqual(saved.body, synced.body);
+  problem(await sync({ name: 'Ondemand' }), 400, 'MISSING_SURNAME');
+});
+
 test('classic entity search needs a mode', async () => {
   const token = await login('service');
   const hardcore = await call('GET', '/entities?game=wow_classic&name=marielle&region=eu&realm=soulseeker&mode=ERA_HARDCORE', { token });

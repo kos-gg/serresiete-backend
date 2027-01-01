@@ -12,6 +12,7 @@ import com.kos.entities.groups.WowGuild
 import com.kos.activities.Activities
 import com.kos.common.error.MissingMode
 import com.kos.common.error.EntitiesDoNotMatchGame
+import com.kos.common.error.EntityAlreadySyncing
 import com.kos.common.error.EntityInUse
 import com.kos.common.error.InvalidRegion
 import com.kos.common.error.MissingSurname
@@ -816,7 +817,26 @@ class EntitiesControllerTest {
                 Either.Left(InvalidRegion),
                 controller.sync("client", client, basicWowRequest.copy(region = "attacker.com#"), Game.WOW)
             )
+            assertEquals(
+                Either.Left(MissingSurname),
+                controller.sync("client", client, basicWowForeverRequest.copy(surname = " "), Game.WOW_FOREVER)
+            )
             verifyNoInteractions(entitySyncService)
+        }
+    }
+
+    @Test
+    fun `wow forever characters can be synced too`() {
+        runBlocking {
+            `when`(entitySyncService.sync(basicWowForeverRequest, Game.WOW_FOREVER))
+                .thenReturn(Either.Left(EntityAlreadySyncing))
+
+            assertEquals(
+                Either.Left(EntityAlreadySyncing),
+                controller.sync(
+                    "client", setOf(Activities.searchEntity), basicWowForeverRequest, Game.WOW_FOREVER
+                )
+            )
         }
     }
 

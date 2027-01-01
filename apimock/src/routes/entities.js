@@ -97,9 +97,12 @@ module.exports = (store) => {
     const body = receive(req, schemas.syncEntityRequest);
     const request = normalize(body.entity);
     ensure(req, A.searchEntity);
-    if (body.game !== 'WOW') throw Problems.badRequest(`Entities can't be synced on demand for ${GAMES[body.game].param}`);
+    if (body.game !== 'WOW' && body.game !== 'WOW_FOREVER') {
+      throw Problems.badRequest(`Entities can't be synced on demand for ${GAMES[body.game].param}`);
+    }
     if (!belongsTo(request, body.game)) throw Problems.entitiesDoNotMatchGame();
     if (!hasValidRegion(request)) throw Problems.invalidRegion();
+    if (missesSurname(request)) throw Problems.missingSurname();
     if (request.name.includes('syncing')) throw Problems.entityAlreadySyncing();
     if (request.name.includes('busy')) throw Problems.tooManyEntitySyncs();
 
