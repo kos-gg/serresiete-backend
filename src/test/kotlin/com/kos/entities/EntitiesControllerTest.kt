@@ -26,6 +26,7 @@ import com.kos.entities.EntitiesTestHelper.basicLolEntity2
 import com.kos.entities.EntitiesTestHelper.basicWowData
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
 import com.kos.entities.EntitiesTestHelper.basicWowEntity2
+import com.kos.entities.EntitiesTestHelper.basicWowForeverRequest
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
 import com.kos.entities.domain.EntitiesExistResponse
 import com.kos.entities.domain.GetTrackedEntitiesQuery
@@ -769,6 +770,19 @@ class EntitiesControllerTest {
             assertEquals(
                 Either.Right(matches),
                 controller.search("client", setOf(Activities.searchEntity), "ka", Game.WOW)
+            )
+        }
+    }
+
+    @Test
+    fun `searching wow forever characters by name answers the matches`() {
+        runBlocking {
+            val matches = SearchEntitiesResponse(listOf(basicWowForeverRequest.toResponse()))
+            `when`(entitiesService.searchWowForever("sanxei ta")).thenReturn(matches)
+
+            assertEquals(
+                Either.Right(matches),
+                controller.search("client", setOf(Activities.searchEntity), "sanxei ta", Game.WOW_FOREVER)
             )
         }
     }

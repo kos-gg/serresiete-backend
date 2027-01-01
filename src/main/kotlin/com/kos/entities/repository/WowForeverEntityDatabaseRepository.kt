@@ -111,6 +111,24 @@ class WowForeverEntityDatabaseRepository(private val db: Database) :
             trackedEntitiesQuery(WowForeverEntities.id, WowForeverEntities.name, query, ::resultRowToEntity)
         }
 
+    suspend fun search(namePrefix: String, surnamePrefix: String, limit: Int): List<WowForeverEntity> =
+        ioTransaction(db) {
+            WowForeverEntities.selectAll()
+                .where {
+                    WowForeverEntities.name.startsWith(namePrefix)
+                        .and(WowForeverEntities.surname.startsWith(surnamePrefix))
+                }
+                .orderBy(
+                    WowForeverEntities.name.charLength() to SortOrder.ASC,
+                    WowForeverEntities.name to SortOrder.ASC,
+                    WowForeverEntities.surname.charLength() to SortOrder.ASC,
+                    WowForeverEntities.surname to SortOrder.ASC,
+                    WowForeverEntities.id to SortOrder.ASC
+                )
+                .limit(limit)
+                .map { resultRowToEntity(it) }
+        }
+
     override suspend fun state(): List<WowForeverEntity> = ioTransaction(db) {
         WowForeverEntities.selectAll().map { resultRowToEntity(it) }
     }

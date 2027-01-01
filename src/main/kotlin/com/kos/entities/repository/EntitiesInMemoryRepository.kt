@@ -87,6 +87,12 @@ class EntitiesInMemoryRepository(
     override suspend fun searchWow(namePrefix: String, limit: Int): List<WowEntity> =
         wowRepository.search(namePrefix, limit)
 
+    override suspend fun searchWowForever(
+        namePrefix: String,
+        surnamePrefix: String,
+        limit: Int
+    ): List<WowForeverEntity> = wowForeverRepository.search(namePrefix, surnamePrefix, limit)
+
     override suspend fun delete(id: Long) {
         wowRepository.deleteIfPresent(id)
         lolRepository.deleteIfPresent(id)

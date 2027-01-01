@@ -81,6 +81,12 @@ class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository 
     override suspend fun searchWow(namePrefix: String, limit: Int): List<WowEntity> =
         wowEntityRepository.search(namePrefix, limit)
 
+    override suspend fun searchWowForever(
+        namePrefix: String,
+        surnamePrefix: String,
+        limit: Int
+    ): List<WowForeverEntity> = wowForeverEntityRepository.search(namePrefix, surnamePrefix, limit)
+
     override suspend fun delete(id: Long) {
         return ioTransaction(db) {
             Entities.deleteWhere { Entities.id.eq(id) }
@@ -102,6 +108,11 @@ internal suspend fun selectNextId(db: Database): Long =
             else -1
         }
     } ?: -1
+
+internal fun Column<String>.startsWith(prefix: String): Op<Boolean> {
+    val literal = LikePattern.ofLiteral(prefix.lowercase())
+    return this like literal.copy(pattern = "${literal.pattern}%")
+}
 
 internal fun entitiesOlderThanQuery(
     entityIdColumn: Column<Long>,

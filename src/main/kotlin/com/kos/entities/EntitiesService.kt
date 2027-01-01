@@ -53,6 +53,16 @@ data class EntitiesService(
             entitiesRepository.searchWow(namePrefix, MAX_SEARCH_RESULTS).map { it.toRequest().toResponse() }
         )
 
+    // The first word is the start of the name and the rest, if any, the start of the surname.
+    suspend fun searchWowForever(text: String): SearchEntitiesResponse =
+        SearchEntitiesResponse(
+            entitiesRepository.searchWowForever(
+                text.substringBefore(' '),
+                text.substringAfter(' ', "").trim(),
+                MAX_SEARCH_RESULTS
+            ).map { it.toRequest().toResponse() }
+        )
+
     // A renamed character keeps its Blizzard id, so its row is renamed instead of saving the character twice.
     suspend fun insertOrRename(entity: InsertEntityRequest, game: Game): Entity =
         when (val known = entitiesRepository.get(entity, game)) {

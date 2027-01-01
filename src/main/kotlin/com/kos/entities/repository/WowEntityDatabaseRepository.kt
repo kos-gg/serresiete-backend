@@ -106,9 +106,8 @@ class WowEntityDatabaseRepository(private val db: Database) :
         }
 
     suspend fun search(namePrefix: String, limit: Int): List<WowEntity> = ioTransaction(db) {
-        val literal = LikePattern.ofLiteral(namePrefix.lowercase())
         WowEntities.selectAll()
-            .where { WowEntities.name like literal.copy(pattern = "${literal.pattern}%") }
+            .where { WowEntities.name.startsWith(namePrefix) }
             .orderBy(
                 WowEntities.name.charLength() to SortOrder.ASC,
                 WowEntities.name to SortOrder.ASC,

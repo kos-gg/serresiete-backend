@@ -299,6 +299,26 @@ abstract class EntitiesRepositoryTestCommon {
             assertEquals(listOf(), repository.searchWow("_a", 10))
         }
     }
+
+    @Test
+    fun `searching wow forever characters matches the start of the name and of the surname, shortest first`() {
+        runBlocking {
+            val characters = listOf(
+                "bolvar" to "tarde", "bo" to "tardenoche", "bo" to "tarde", "bo" to "noche", "abo" to "tarde"
+            ).mapIndexed { index, (name, surname) ->
+                WowForeverEntity(index + 1L, name, surname, "eu", index + 1L)
+            }
+            repository.withState(EntitiesState(listOf(), listOf(), listOf(), characters))
+
+            suspend fun search(name: String, surname: String, limit: Int = 10) =
+                repository.searchWowForever(name, surname, limit).map { "${it.name} ${it.surname}" }
+
+            assertEquals(listOf("bo noche", "bo tarde", "bo tardenoche", "bolvar tarde"), search("BO", ""))
+            assertEquals(listOf("bo tarde", "bo tardenoche", "bolvar tarde"), search("bo", "TA"))
+            assertEquals(listOf("bo noche"), search("bo", "", 1))
+            assertEquals(listOf(), search("bo", "%a"))
+        }
+    }
 }
 
 class EntitiesInMemoryRepositoryTest : EntitiesRepositoryTestCommon() {

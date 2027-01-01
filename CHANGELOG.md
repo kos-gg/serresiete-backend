@@ -1,5 +1,13 @@
 # Changelog
 
+## [10.15.0] - 31-12-2026
+
+### Added
+
+- **Search of WoW Forever characters**: `GET /api/entities/search` also takes `game=wow_forever`, and answers the `name`,
+  `surname` and `region` of each character. In `name=sanxei ta`, the first word is the start of the name and the second
+  the start of the surname.
+
 ## [10.14.1] - 31-12-2026
 
 ### Fixed

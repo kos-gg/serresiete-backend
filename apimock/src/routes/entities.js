@@ -114,18 +114,22 @@ module.exports = (store) => {
     }, config.operationDelayMs);
   });
 
-  // Up to 10 tracked characters whose name starts with the text, shortest name first.
+  // Up to 10 tracked characters whose name starts with the text, shortest name first. For WoW Forever, the first word is
+  // the start of the name and the rest the start of the surname.
   router.get('/entities/search', (req, res) => {
     const game = gameFromParam(req.query.game);
     if (!game) throw Problems.invalidQueryParameter('game', str(req.query.game), GAME_NAMES.map((g) => GAMES[g].param));
     if (req.query.name === undefined) throw Problems.badRequest('Name is required to search entities');
     const name = String(req.query.name).trim().toLowerCase();
     ensure(req, A.searchEntity);
-    if (game !== 'WOW') throw Problems.badRequest(`Entities can't be searched by name for ${GAMES[game].param}`);
+    if (game !== 'WOW' && game !== 'WOW_FOREVER') throw Problems.badRequest(`Entities can't be searched by name for ${GAMES[game].param}`);
     if (name.length < 2) throw Problems.badRequest('Name must have at least 2 letters');
+    const [first, ...rest] = game === 'WOW_FOREVER' ? name.split(' ') : [name];
+    const surname = rest.join(' ').trim();
+    const shortest = (a = '', b = '') => a.length - b.length || a.localeCompare(b);
     const records = [...store.entities[game].values()]
-      .filter((e) => e.name.startsWith(name))
-      .sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name) || a.id - b.id)
+      .filter((e) => e.name.startsWith(first) && (e.surname ?? '').startsWith(surname))
+      .sort((a, b) => shortest(a.name, b.name) || shortest(a.surname, b.surname) || a.id - b.id)
       .slice(0, 10)
       .map(toEntityResponse);
     res.json({ records });

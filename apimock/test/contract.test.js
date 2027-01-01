@@ -814,6 +814,16 @@ test('searching by name answers the characters that start with it', async () => 
   problem(await call('GET', '/entities/search?game=wow&name=osb', { token: await login('eric') }), 403, 'FORBIDDEN');
 });
 
+test('searching WoW Forever characters also takes the start of the surname', async () => {
+  const token = await login('service');
+  const search = async (text) =>
+    (await call('GET', `/entities/search?game=wow_forever&name=${encodeURIComponent(text)}`, { token })).body.records;
+  const [found] = await search('sanxei');
+  assert.deepEqual(Object.keys(found), ['name', 'surname', 'region']);
+  assert.deepEqual(await search(`Sanxei ${found.surname.slice(0, 2)}`), [found]);
+  assert.deepEqual(await search('sanxei zzz'), []);
+});
+
 test('syncing a character answers its fresh data, and every failure has its code', async () => {
   const token = await login('service');
   const sync = (name, extra = {}, as = token) => call('POST', '/entities/sync', {

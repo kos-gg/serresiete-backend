@@ -625,4 +625,20 @@ class EntitiesServiceTest {
             assertEquals(WowEntityResponse("sanxei0", "eu", "zuljin"), result.records.first())
         }
     }
+
+    @Test
+    fun `searching wow forever characters takes the first word as the name and the rest as the surname`() {
+        runBlocking {
+            val tarde = WowForeverEntity(1, "sanxei", "tarde", "eu", 1)
+            val pronto = WowForeverEntity(2, "sanxei", "pronto", "eu", 2)
+            val entitiesService =
+                createService(EntitiesState(listOf(), listOf(), listOf(), listOf(tarde, pronto)))
+
+            suspend fun search(text: String) = entitiesService.searchWowForever(text).records
+
+            assertEquals(listOf(tarde, pronto).map { it.toRequest().toResponse() }, search("san"))
+            assertEquals(listOf(pronto.toRequest().toResponse()), search("sanxei  pr"))
+            assertEquals(listOf(), search("tarde"))
+        }
+    }
 }
