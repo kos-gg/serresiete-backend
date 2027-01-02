@@ -61,6 +61,21 @@ abstract class DataCacheRepositoryTestCommon {
     }
 
     @Test
+    open fun `given a repository with several cached data i can retrieve the latest one of each entity for a game`() {
+        runBlocking {
+            val latest = wowDataCache.copy(inserted = wowDataCache.inserted.plusMinutes(30))
+            val otherGame = wowDataCache.copy(inserted = wowDataCache.inserted.plusHours(1), game = Game.WOW_CLASSIC)
+            val second = wowDataCache.copy(entityId = 2)
+            val notAsked = wowDataCache.copy(entityId = 3)
+            val repositoryWithState =
+                repository.withState(listOf(wowDataCache, latest, otherGame, second, notAsked))
+
+            assertEquals(listOf(latest, second), repositoryWithState.getLatest(listOf(1, 2, 4), Game.WOW))
+            assertEquals(listOf(), repositoryWithState.getLatest(listOf(), Game.WOW))
+        }
+    }
+
+    @Test
     open fun `giver a repository with an expired record i can clear it`() {
         runBlocking {
             val repositoryWithState = repository.withState(listOf(wowDataCache, outdatedDataCache))

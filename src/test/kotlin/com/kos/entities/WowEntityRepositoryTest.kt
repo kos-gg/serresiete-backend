@@ -187,6 +187,29 @@ abstract class WowEntityRepositoryTestCommon<T> where T : GameEntityRepository, 
             assertEquals(setOf<Long>(2, 3), res.map { it.id }.toSet())
         }
     }
+
+    @Test
+    fun `searching wow characters finds the names that start with the text, shortest first`() {
+        runBlocking {
+            val characters = listOf("bolvar", "boa", "bo", "abo", "boz").mapIndexed { index, name ->
+                basicWowEntity.copy(id = index + 1L, name = name, blizzardId = index + 1L)
+            }
+            repository.withState(characters)
+
+            assertEquals(listOf("bo", "boa", "boz", "bolvar"), repository.search("BO", 10).map { it.name })
+            assertEquals(listOf("bo", "boa"), repository.search("bo", 2).map { it.name })
+        }
+    }
+
+    @Test
+    fun `searching wow characters takes the wildcards literally`() {
+        runBlocking {
+            repository.withState(listOf(basicWowEntity))
+
+            assertEquals(listOf(), repository.search("%a", 10))
+            assertEquals(listOf(), repository.search("_a", 10))
+        }
+    }
 }
 
 class WowEntityInMemoryRepositoryTest : WowEntityRepositoryTestCommon<WowEntityInMemoryRepository>() {

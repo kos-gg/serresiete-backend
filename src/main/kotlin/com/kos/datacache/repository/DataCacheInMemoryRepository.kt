@@ -15,6 +15,9 @@ class DataCacheInMemoryRepository : DataCacheRepository, InMemoryRepository {
     override suspend fun getLatest(entityId: Long, game: Game): DataCache? =
         cachedData.filter { it.entityId == entityId && it.game == game }.maxByOrNull { it.inserted }
 
+    override suspend fun getLatest(entityIds: List<Long>, game: Game): List<DataCache> =
+        entityIds.mapNotNull { getLatest(it, game) }
+
     override suspend fun deleteExpiredRecord(ttl: Long, game: Game?, keepLastRecord: Boolean): Int {
         fun Game?.matches(other: Game): Boolean = this == null || this == other
 

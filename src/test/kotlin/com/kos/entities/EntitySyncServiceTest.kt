@@ -65,6 +65,7 @@ class EntitySyncServiceTest {
             EntitiesService(
                 entitiesRepository,
                 EntityResolverProvider(WowEntityResolver(entitiesRepository, blizzardClient), mock(), mock(), mock()),
+                mock(),
                 DataCacheService(dataCacheRepository),
                 eventStore
             ),

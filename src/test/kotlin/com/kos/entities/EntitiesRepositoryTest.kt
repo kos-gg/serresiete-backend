@@ -278,25 +278,18 @@ abstract class EntitiesRepositoryTestCommon {
     }
 
     @Test
-    fun `searching wow characters finds the names that start with the text, shortest first`() {
+    fun `searching finds only the entities of the game`() {
         runBlocking {
-            val characters = listOf("bolvar", "boa", "bo", "abo", "boz").mapIndexed { index, name ->
-                basicWowEntity.copy(id = index + 1L, name = name, blizzardId = index + 1L)
-            }
-            repository.withState(EntitiesState(characters, listOf(), listOf(basicLolEntity.copy(id = 6, name = "bo"))))
+            val wow = basicWowEntity.copy(name = "bo")
+            val classic = basicWowClassicEntity.copy(id = 2, name = "bo")
+            val lol = basicLolEntity.copy(id = 3, name = "bo")
+            val wowForever = WowForeverEntity(4, "bo", "tarde", "eu", 4)
+            repository.withState(EntitiesState(listOf(wow), listOf(classic), listOf(lol), listOf(wowForever)))
 
-            assertEquals(listOf("bo", "boa", "boz", "bolvar"), repository.searchWow("BO", 10).map { it.name })
-            assertEquals(listOf("bo", "boa"), repository.searchWow("bo", 2).map { it.name })
-        }
-    }
-
-    @Test
-    fun `searching wow characters takes the wildcards literally`() {
-        runBlocking {
-            repository.withState(EntitiesState(listOf(basicWowEntity), listOf(), listOf()))
-
-            assertEquals(listOf(), repository.searchWow("%a", 10))
-            assertEquals(listOf(), repository.searchWow("_a", 10))
+            assertEquals(listOf<Entity>(wow), repository.search("bo", Game.WOW, 10))
+            assertEquals(listOf<Entity>(classic), repository.search("bo", Game.WOW_CLASSIC, 10))
+            assertEquals(listOf<Entity>(lol), repository.search("bo", Game.LOL, 10))
+            assertEquals(listOf<Entity>(wowForever), repository.search("bo", Game.WOW_FOREVER, 10))
         }
     }
 }

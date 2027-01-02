@@ -75,6 +75,15 @@ class LolEntityInMemoryRepository(
         return entitiesOlderThan(entities, dataCacheRepository, threshold, maxEntities)
     }
 
+    override suspend fun search(text: String, limit: Int): List<Entity> {
+        val name = text.substringBefore('#').trim()
+        val tag = text.substringAfter('#', "").trim()
+        return entities
+            .filter { it.name.startsWith(name, ignoreCase = true) && it.tag.startsWith(tag, ignoreCase = true) }
+            .sortedWith(compareBy({ it.name.length }, { it.name }, { it.tag.length }, { it.tag }, { it.id }))
+            .take(limit)
+    }
+
     fun deleteIfPresent(id: Long): Boolean {
         val index = entities.indexOfFirst { it.id == id }
         if (index == -1) return false

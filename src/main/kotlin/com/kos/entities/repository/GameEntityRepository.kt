@@ -12,4 +12,5 @@ interface GameEntityRepository {
     suspend fun get(entity: InsertEntityRequest): Entity?
     suspend fun getAll(): List<Entity>
     suspend fun getOlderThan(olderThanMinutes: Long, maxEntities: Int): List<Entity>
+    suspend fun search(text: String, limit: Int): List<Entity>
 }

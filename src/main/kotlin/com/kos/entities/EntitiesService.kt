@@ -15,6 +15,7 @@ import java.util.*
 data class EntitiesService(
     private val entitiesRepository: EntitiesRepository,
     private val entitiesResolverProvider: EntityResolverProvider,
+    private val entitySearcherProvider: EntitySearcherProvider,
     private val dataCacheService: DataCacheService,
     private val eventStore: EventStore,
 ) : WithLogger("EntitiesService") {
@@ -48,10 +49,8 @@ data class EntitiesService(
     suspend fun getLatestData(request: EntityRequest, game: Game): CachedData? =
         entitiesRepository.get(request, game)?.let { dataCacheService.getLatest(it.id) }
 
-    suspend fun searchWow(namePrefix: String): SearchEntitiesResponse =
-        SearchEntitiesResponse(
-            entitiesRepository.searchWow(namePrefix, MAX_SEARCH_RESULTS).map { it.toRequest().toResponse() }
-        )
+    suspend fun search(text: String, game: Game): SearchEntitiesResponse? =
+        entitySearcherProvider.searcherFor(game)?.let { SearchEntitiesResponse(it.search(text)) }
 
     // A renamed character keeps its Blizzard id, so its row is renamed instead of saving the character twice.
     suspend fun insertOrRename(entity: InsertEntityRequest, game: Game): Entity =

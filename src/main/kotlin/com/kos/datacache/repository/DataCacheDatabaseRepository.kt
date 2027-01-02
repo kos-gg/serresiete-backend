@@ -68,6 +68,15 @@ class DataCacheDatabaseRepository(private val db: Database) : DataCacheRepositor
                 ?.let { resultRowToDataCache(it) }
         }
 
+    override suspend fun getLatest(entityIds: List<Long>, game: Game): List<DataCache> =
+        ioTransaction(db) {
+            DataCaches.selectAll()
+                .where { DataCaches.game.eq(game.toString()) and DataCaches.entityId.inList(entityIds) }
+                .withDistinctOn(DataCaches.entityId)
+                .orderBy(DataCaches.entityId to SortOrder.ASC, DataCaches.inserted to SortOrder.DESC)
+                .map { resultRowToDataCache(it) }
+        }
+
     override suspend fun deleteExpiredRecord(ttl: Long, game: Game?, keepLastRecord: Boolean): Int {
         val gameCondition = game?.let { DataCaches.game eq it.toString() }
         val expiredCondition = DataCaches.inserted.less(OffsetDateTime.now().minusHours(ttl).toString())

@@ -2046,7 +2046,7 @@ class ViewsServiceTest {
             wowForeverResolver = mock()
         )
 
-        val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
+        val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock(), mock())
 
         val dataCacheService =
             DataCacheService(dataCacheRepository)

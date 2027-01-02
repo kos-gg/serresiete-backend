@@ -78,8 +78,8 @@ class EntitiesDatabaseRepository(private val db: Database) : EntitiesRepository 
         Game.WOW_FOREVER -> wowForeverEntityRepository.getTracked(query)
     }
 
-    override suspend fun searchWow(namePrefix: String, limit: Int): List<WowEntity> =
-        wowEntityRepository.search(namePrefix, limit)
+    override suspend fun search(text: String, game: Game, limit: Int): List<Entity> =
+        repositoryFor(game).search(text, limit)
 
     override suspend fun delete(id: Long) {
         return ioTransaction(db) {
@@ -102,6 +102,29 @@ internal suspend fun selectNextId(db: Database): Long =
             else -1
         }
     } ?: -1
+
+internal fun Expression<String>.startsWith(prefix: String): Op<Boolean> {
+    val literal = LikePattern.ofLiteral(prefix.lowercase())
+    return this like literal.copy(pattern = "${literal.pattern}%")
+}
+
+// Sorts by each text column in order, shortest first.
+internal fun searchQuery(
+    entityIdColumn: Column<Long>,
+    textColumns: List<Column<String>>,
+    condition: Op<Boolean>,
+    limit: Int,
+    mapper: (ResultRow) -> Entity
+): List<Entity> =
+    entityIdColumn.table
+        .selectAll()
+        .where { condition }
+        .orderBy(
+            *textColumns.flatMap { listOf(it.charLength() to SortOrder.ASC, it to SortOrder.ASC) }.toTypedArray(),
+            entityIdColumn to SortOrder.ASC
+        )
+        .limit(limit)
+        .map(mapper)
 
 internal fun entitiesOlderThanQuery(
     entityIdColumn: Column<Long>,

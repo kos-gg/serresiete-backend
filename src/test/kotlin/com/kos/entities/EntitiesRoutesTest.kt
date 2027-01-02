@@ -5,8 +5,11 @@ import com.kos.common.error.ThirdPartyUnavailable
 import com.kos.common.error.NotFound
 import com.kos.common.error.EntityWithoutData
 import com.kos.common.error.EntityAlreadySyncing
-import com.kos.entities.domain.WowEntityResponse
 import com.kos.entities.domain.SearchEntitiesResponse
+import com.kos.entities.domain.SearchedWowEntity
+import com.kos.entities.domain.SearchedWowForeverEntity
+import com.kos.entities.domain.WowForeverSummary
+import com.kos.entities.domain.WowSummary
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.Json
@@ -346,12 +349,28 @@ class EntitiesRoutesTest {
     @Test
     fun `search passes the trimmed name to the controller and answers the matches`() = withEntitiesRoutes {
         coEvery { entitiesController.search("user", activities, "Ka", Game.WOW) } returns
-                Either.Right(SearchEntitiesResponse(listOf(WowEntityResponse("kakarona", "eu", "zuljin"))))
+                Either.Right(
+                    SearchEntitiesResponse(
+                        listOf(
+                            SearchedWowEntity("kakarona", "eu", "zuljin", WowSummary("Shaman", 3000.0)),
+                            SearchedWowForeverEntity("sanxei", "tarde", "eu", WowForeverSummary("Mage", 59, "PvP")),
+                            SearchedWowEntity("kakaron", "eu", "zuljin", null)
+                        )
+                    )
+                )
 
         val response = client.get("/api/entities/search?game=wow&name=%20Ka%20") { bearerAuth(token) }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertEquals("""{"records":[{"name":"kakarona","region":"eu","realm":"zuljin"}]}""", response.bodyAsText())
+        assertEquals(
+            """{"records":[""" +
+                    """{"type":"wow","name":"kakarona","region":"eu","realm":"zuljin",""" +
+                    """"summary":{"class":"Shaman","score":3000.0}},""" +
+                    """{"type":"wow_forever","name":"sanxei","surname":"tarde","region":"eu",""" +
+                    """"summary":{"characterClass":"Mage","level":59,"ruleset":"PvP"}},""" +
+                    """{"type":"wow","name":"kakaron","region":"eu","realm":"zuljin","summary":null}]}""",
+            response.bodyAsText()
+        )
     }
 
     @Test

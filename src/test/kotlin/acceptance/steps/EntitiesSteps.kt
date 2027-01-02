@@ -190,6 +190,26 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
+    @When("they sync the WOW_FOREVER entity {string} with surname {string} region {string}")
+    fun syncWowForeverEntity(name: String, surname: String, region: String) {
+        val requestBody = buildJsonObject {
+            put("game", Game.WOW_FOREVER.name)
+            putJsonObject("entity") {
+                put("type", "wow_forever")
+                put("name", name)
+                put("surname", surname)
+                put("region", region)
+            }
+        }
+        scenarioVariables.response = runBlocking {
+            client.post("/api/entities/sync") {
+                contentType(ContentType.Application.Json)
+                scenarioVariables.token?.let { bearerAuth(it) }
+                setBody(requestBody.toString())
+            }
+        }
+    }
+
     @When("they sync the WOW entity {string} on realm {string} region {string}")
     fun syncWowEntity(name: String, realm: String, region: String) {
         val requestBody = buildJsonObject {
@@ -223,12 +243,12 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
         }
     }
 
-    @When("they look up WOW entities starting with {string}")
-    fun lookUpEntities(name: String) {
+    @When("they look up {word} entities starting with {string}")
+    fun lookUpEntities(game: String, name: String) {
         scenarioVariables.response = runBlocking {
             client.get("/api/entities/search") {
                 scenarioVariables.token?.let { bearerAuth(it) }
-                parameter("game", Game.WOW.toString())
+                parameter("game", Game.valueOf(game).toString())
                 parameter("name", name)
             }
         }
@@ -240,6 +260,13 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
             names.split(",").map { it.trim() }.filter { it.isNotEmpty() },
             trackedRecords().map { it.jsonObject["name"]!!.jsonPrimitive.content }
         )
+    }
+
+    @And("every entity found has a summary with {string}")
+    fun entitiesFoundHaveSummary(fields: String) {
+        trackedRecords().forEach {
+            assertEquals(fields.split(",").map { field -> field.trim() }.toSet(), it.jsonObject["summary"]!!.jsonObject.keys)
+        }
     }
 
     @When("they search for a WOW_CLASSIC entity {string} on realm {string} region {string} in mode {string}")

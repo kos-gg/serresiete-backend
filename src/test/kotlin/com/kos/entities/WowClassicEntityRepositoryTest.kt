@@ -193,6 +193,19 @@ abstract class WowClassicEntityRepositoryTestCommon<T> where T : GameEntityRepos
             assertEquals(setOf<Long>(2, 3), res.map { it.id }.toSet())
         }
     }
+
+    @Test
+    fun `searching wow classic characters finds the names that start with the text, shortest first`() {
+        runBlocking {
+            val characters = listOf("bolvar", "boa", "bo", "abo", "boz").mapIndexed { index, name ->
+                basicWowClassicEntity.copy(id = index + 1L, name = name, blizzardId = index + 1L)
+            }
+            repository.withState(characters)
+
+            assertEquals(listOf("bo", "boa", "boz", "bolvar"), repository.search("BO", 10).map { it.name })
+            assertEquals(listOf("bo", "boa"), repository.search("bo", 2).map { it.name })
+        }
+    }
 }
 
 class WowClassicEntityInMemoryRepositoryTest : WowClassicEntityRepositoryTestCommon<WowClassicEntityInMemoryRepository>() {

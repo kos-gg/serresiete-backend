@@ -78,9 +78,10 @@ class EntitiesController(
     ): Either<ControllerError, SearchEntitiesResponse> = either {
         ensureNotNull(client) { NotAuthorized }
         ensure(activities.contains(Activities.searchEntity)) { NotEnoughPermissions(client) }
-        ensure(game == Game.WOW) { BadRequest("Entities can't be searched by name for $game") }
         ensure(name.length >= MIN_SEARCH_LENGTH) { BadRequest("Name must have at least $MIN_SEARCH_LENGTH letters") }
-        entitiesService.searchWow(name)
+        ensureNotNull(entitiesService.search(name, game)) {
+            BadRequest("Entities can't be searched by name for $game")
+        }
     }
 
     suspend fun sync(
@@ -91,9 +92,12 @@ class EntitiesController(
     ): Either<ControllerError, SyncedEntityResponse> = either {
         ensureNotNull(client) { NotAuthorized }
         ensure(activities.contains(Activities.searchEntity)) { NotEnoughPermissions(client) }
-        ensure(game == Game.WOW) { BadRequest("Entities can't be synced on demand for $game") }
+        ensure(game == Game.WOW || game == Game.WOW_FOREVER) {
+            BadRequest("Entities can't be synced on demand for $game")
+        }
         ensure(entity.belongsTo(game)) { EntitiesDoNotMatchGame }
         ensure(entity.hasValidRegion()) { InvalidRegion }
+        ensure(!entity.missesSurname()) { MissingSurname }
         entitySyncService.sync(entity, game).bind().toResponse()
     }
 

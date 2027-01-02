@@ -97,9 +97,12 @@ module.exports = (store) => {
     const body = receive(req, schemas.syncEntityRequest);
     const request = normalize(body.entity);
     ensure(req, A.searchEntity);
-    if (body.game !== 'WOW') throw Problems.badRequest(`Entities can't be synced on demand for ${GAMES[body.game].param}`);
+    if (body.game !== 'WOW' && body.game !== 'WOW_FOREVER') {
+      throw Problems.badRequest(`Entities can't be synced on demand for ${GAMES[body.game].param}`);
+    }
     if (!belongsTo(request, body.game)) throw Problems.entitiesDoNotMatchGame();
     if (!hasValidRegion(request)) throw Problems.invalidRegion();
+    if (missesSurname(request)) throw Problems.missingSurname();
     if (request.name.includes('syncing')) throw Problems.entityAlreadySyncing();
     if (request.name.includes('busy')) throw Problems.tooManyEntitySyncs();
 
@@ -114,20 +117,33 @@ module.exports = (store) => {
     }, config.operationDelayMs);
   });
 
-  // Up to 10 tracked characters whose name starts with the text, shortest name first.
+  const SUMMARY_FIELDS = { WOW: ['class', 'score'], WOW_FOREVER: ['characterClass', 'level', 'ruleset'] };
+
+  // What a search answers of a character: its identity and a summary of its latest data, null if it has none.
+  const searchedEntity = (game) => (entity) => {
+    const data = store.latestData(game, entity.id)?.data;
+    const summary = data ? Object.fromEntries(SUMMARY_FIELDS[game].map((field) => [field, data[field]])) : null;
+    return { type: entity.type, ...toEntityResponse(entity), summary };
+  };
+
+  // Up to 10 tracked characters whose name starts with the text, shortest name first. For WoW Forever, the first word is
+  // the start of the name and the rest the start of the surname.
   router.get('/entities/search', (req, res) => {
     const game = gameFromParam(req.query.game);
     if (!game) throw Problems.invalidQueryParameter('game', str(req.query.game), GAME_NAMES.map((g) => GAMES[g].param));
     if (req.query.name === undefined) throw Problems.badRequest('Name is required to search entities');
     const name = String(req.query.name).trim().toLowerCase();
     ensure(req, A.searchEntity);
-    if (game !== 'WOW') throw Problems.badRequest(`Entities can't be searched by name for ${GAMES[game].param}`);
     if (name.length < 2) throw Problems.badRequest('Name must have at least 2 letters');
+    if (game !== 'WOW' && game !== 'WOW_FOREVER') throw Problems.badRequest(`Entities can't be searched by name for ${GAMES[game].param}`);
+    const [first, ...rest] = game === 'WOW_FOREVER' ? name.split(' ') : [name];
+    const surname = rest.join(' ').trim();
+    const shortest = (a = '', b = '') => a.length - b.length || a.localeCompare(b);
     const records = [...store.entities[game].values()]
-      .filter((e) => e.name.startsWith(name))
-      .sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name) || a.id - b.id)
+      .filter((e) => e.name.startsWith(first) && (e.surname ?? '').startsWith(surname))
+      .sort((a, b) => shortest(a.name, b.name) || shortest(a.surname, b.surname) || a.id - b.id)
       .slice(0, 10)
-      .map(toEntityResponse);
+      .map(searchedEntity(game));
     res.json({ records });
   });
 

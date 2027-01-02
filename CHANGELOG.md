@@ -1,5 +1,25 @@
 # Changelog
 
+## [10.15.0] - 31-12-2026
+
+### Added
+
+- **Search of WoW Forever characters**: `GET /api/entities/search` also takes `game=wow_forever`, and answers the `name`,
+  `surname` and `region` of each character. In `name=sanxei ta`, the first word is the start of the name and the second
+  the start of the surname.
+- **Summary of each character found**: `GET /api/entities/search` also answers the `type` of each character and a
+  `summary` of its latest saved data, or `null` if it has none or it can't be read: `class` and `score` for WoW, and
+  `characterClass`, `level` and `ruleset` for WoW Forever.
+- **Sync of WoW Forever characters**: `POST /api/entities/sync` also takes `WOW_FOREVER`. It answers `400`
+  `MISSING_SURNAME` without a surname, and `404` `ENTITY_WITHOUT_DATA` if a saved character is no longer in Blizzard.
+
+## [10.14.1] - 31-12-2026
+
+### Fixed
+
+- **WoW Forever characters with the same Blizzard id in two regions**: they are now two characters. Before, the second
+  one was taken for the first, or couldn't be saved.
+
 ## [10.14.0] - 31-12-2026
 
 ### Added

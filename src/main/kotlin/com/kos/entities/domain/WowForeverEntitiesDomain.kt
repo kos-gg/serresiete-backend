@@ -17,7 +17,7 @@ data class WowForeverEntityRequest(
         WowForeverEntity(id, name, surname, region, requireNotNull(blizzardId) { "$name was inserted before Blizzard resolved it" })
     override fun same(other: Entity): Boolean = when (other) {
         is WowForeverEntity ->
-            if (this.blizzardId != null) this.blizzardId == other.blizzardId
+            if (this.blizzardId != null) this.blizzardId == other.blizzardId && this.region == other.region
             else this.name == other.name && this.surname == other.surname && this.region == other.region
 
         else -> false

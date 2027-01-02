@@ -560,7 +560,7 @@ class EntitiesServiceTest {
     ): EntitiesService {
         val dataCacheRepository = DataCacheInMemoryRepository().withState(dataCaches)
         val entitiesRepository = EntitiesInMemoryRepository(dataCacheRepository).withState(entitiesState)
-        return EntitiesService(entitiesRepository, mock(), DataCacheService(dataCacheRepository), eventStore)
+        return EntitiesService(entitiesRepository, mock(), mock(), DataCacheService(dataCacheRepository), eventStore)
     }
 
     private suspend fun createService(entitiesState: EntitiesState): EntitiesService {
@@ -573,7 +573,7 @@ class EntitiesServiceTest {
             wowForeverResolver = mock()
         )
 
-        return EntitiesService(entitiesRepository, entitiesResolverProvider, DataCacheService(DataCacheInMemoryRepository()), EventStoreInMemory())
+        return EntitiesService(entitiesRepository, entitiesResolverProvider, mock(), DataCacheService(DataCacheInMemoryRepository()), EventStoreInMemory())
     }
 
     private fun assertResolvedEntities(expected: ResolvedEntities, actual: ResolvedEntities) {
@@ -610,19 +610,6 @@ class EntitiesServiceTest {
 
             assertEquals(null, entitiesService.getLatestData(basicWowRequest, Game.WOW))
             assertEquals(null, entitiesService.getLatestData(basicWowRequest2, Game.WOW))
-        }
-    }
-
-    @Test
-    fun `searching wow characters answers at most ten`() {
-        runBlocking {
-            val characters = List(12) { basicWowEntity.copy(id = it + 1L, name = "sanxei$it", blizzardId = it + 1L) }
-            val entitiesService = createService(EntitiesState(characters, listOf(), listOf()))
-
-            val result = entitiesService.searchWow("sanxei")
-
-            assertEquals(10, result.records.size)
-            assertEquals(WowEntityResponse("sanxei0", "eu", "zuljin"), result.records.first())
         }
     }
 }

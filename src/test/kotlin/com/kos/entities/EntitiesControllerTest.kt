@@ -1,6 +1,9 @@
 package com.kos.entities
 
 import com.kos.entities.domain.SearchEntitiesResponse
+import com.kos.entities.domain.SearchedWowEntity
+import com.kos.entities.domain.SearchedWowForeverEntity
+import com.kos.entities.domain.WowSummary
 import com.kos.entities.domain.SyncedEntityResponse
 import com.kos.datacache.CachedData
 import arrow.core.Either
@@ -12,6 +15,7 @@ import com.kos.entities.groups.WowGuild
 import com.kos.activities.Activities
 import com.kos.common.error.MissingMode
 import com.kos.common.error.EntitiesDoNotMatchGame
+import com.kos.common.error.EntityAlreadySyncing
 import com.kos.common.error.EntityInUse
 import com.kos.common.error.InvalidRegion
 import com.kos.common.error.MissingSurname
@@ -26,6 +30,7 @@ import com.kos.entities.EntitiesTestHelper.basicLolEntity2
 import com.kos.entities.EntitiesTestHelper.basicWowData
 import com.kos.entities.EntitiesTestHelper.basicWowEntity
 import com.kos.entities.EntitiesTestHelper.basicWowEntity2
+import com.kos.entities.EntitiesTestHelper.basicWowForeverRequest
 import com.kos.entities.EntitiesTestHelper.basicWowRequest
 import com.kos.entities.domain.EntitiesExistResponse
 import com.kos.entities.domain.GetTrackedEntitiesQuery
@@ -436,7 +441,7 @@ class EntitiesControllerTest {
             dataCacheRepository.withState(listOf(entityCache, otherGameCache, otherEntityCache))
             val controller = EntitiesController(
                 DataCacheService(dataCacheRepository),
-                EntitiesService(entitiesRepository, mock(), mock(), mock()),
+                EntitiesService(entitiesRepository, mock(), mock(), mock(), mock()),
                 mock(),
                 mock()
             )
@@ -753,22 +758,39 @@ class EntitiesControllerTest {
             assertTrue(
                 controller.search("client", setOf(Activities.searchEntity), "k", Game.WOW).leftOrNull() is BadRequest
             )
+            verifyNoInteractions(entitiesService)
+
+            `when`(entitiesService.search("ka", Game.LOL)).thenReturn(null)
             assertTrue(
                 controller.search("client", setOf(Activities.searchEntity), "ka", Game.LOL).leftOrNull() is BadRequest
             )
-            verifyNoInteractions(entitiesService)
         }
     }
 
     @Test
     fun `searching by name answers the matches`() {
         runBlocking {
-            val matches = SearchEntitiesResponse(listOf(basicWowRequest.toResponse()))
-            `when`(entitiesService.searchWow("ka")).thenReturn(matches)
+            val matches = SearchEntitiesResponse(
+                listOf(SearchedWowEntity("kakarona", "eu", "zuljin", WowSummary("Shaman", 3000.0)))
+            )
+            `when`(entitiesService.search("ka", Game.WOW)).thenReturn(matches)
 
             assertEquals(
                 Either.Right(matches),
                 controller.search("client", setOf(Activities.searchEntity), "ka", Game.WOW)
+            )
+        }
+    }
+
+    @Test
+    fun `searching wow forever characters by name answers the matches`() {
+        runBlocking {
+            val matches = SearchEntitiesResponse(listOf(SearchedWowForeverEntity("sanxei", "tarde", "eu", null)))
+            `when`(entitiesService.search("sanxei ta", Game.WOW_FOREVER)).thenReturn(matches)
+
+            assertEquals(
+                Either.Right(matches),
+                controller.search("client", setOf(Activities.searchEntity), "sanxei ta", Game.WOW_FOREVER)
             )
         }
     }
@@ -802,7 +824,26 @@ class EntitiesControllerTest {
                 Either.Left(InvalidRegion),
                 controller.sync("client", client, basicWowRequest.copy(region = "attacker.com#"), Game.WOW)
             )
+            assertEquals(
+                Either.Left(MissingSurname),
+                controller.sync("client", client, basicWowForeverRequest.copy(surname = " "), Game.WOW_FOREVER)
+            )
             verifyNoInteractions(entitySyncService)
+        }
+    }
+
+    @Test
+    fun `wow forever characters can be synced too`() {
+        runBlocking {
+            `when`(entitySyncService.sync(basicWowForeverRequest, Game.WOW_FOREVER))
+                .thenReturn(Either.Left(EntityAlreadySyncing))
+
+            assertEquals(
+                Either.Left(EntityAlreadySyncing),
+                controller.sync(
+                    "client", setOf(Activities.searchEntity), basicWowForeverRequest, Game.WOW_FOREVER
+                )
+            )
         }
     }
 

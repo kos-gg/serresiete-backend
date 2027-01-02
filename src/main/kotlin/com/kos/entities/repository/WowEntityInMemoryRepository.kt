@@ -93,9 +93,9 @@ class WowEntityInMemoryRepository(
         return entitiesOlderThan(entities, dataCacheRepository, threshold, maxEntities)
     }
 
-    fun search(namePrefix: String, limit: Int): List<WowEntity> =
+    override suspend fun search(text: String, limit: Int): List<Entity> =
         entities
-            .filter { it.name.startsWith(namePrefix.lowercase()) }
+            .filter { it.name.startsWith(text.lowercase()) }
             .sortedWith(compareBy({ it.name.length }, { it.name }, { it.id }))
             .take(limit)
 

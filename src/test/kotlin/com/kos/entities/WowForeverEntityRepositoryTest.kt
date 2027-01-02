@@ -110,6 +110,22 @@ abstract class WowForeverEntityRepositoryTestCommon<T> where T : GameEntityRepos
     }
 
     @Test
+    fun `a wow forever character with the blizzard id of one in another region is a different character`() {
+        runBlocking {
+            repository.withState(listOf(basicWowForeverEntity))
+            val americanRequest = basicWowForeverRequestWithBlizzardId.copy(region = "us")
+            val american = repository.insert(listOf(americanRequest)).first()
+
+            assertEquals("us", (american as WowForeverEntity).region)
+            assertEquals(american, repository.get(americanRequest as InsertEntityRequest))
+            assertEquals(
+                basicWowForeverEntity,
+                repository.get(basicWowForeverRequestWithBlizzardId as InsertEntityRequest)
+            )
+        }
+    }
+
+    @Test
     fun `get characters to sync returns only wow forever characters with stale or missing cache`() {
         runBlocking {
             val fresh = basicWowForeverEntity
@@ -124,6 +140,27 @@ abstract class WowForeverEntityRepositoryTestCommon<T> where T : GameEntityRepos
             )
 
             assertEquals(listOf(neverCached, stale), repository.getOlderThan(30, 10))
+        }
+    }
+
+    @Test
+    fun `searching wow forever characters matches the start of the name and of the surname, shortest first`() {
+        runBlocking {
+            val characters = listOf(
+                "bolvar" to "tarde", "bo" to "tardenoche", "bo" to "tarde", "bo" to "noche", "abo" to "tarde"
+            ).mapIndexed { index, (name, surname) ->
+                WowForeverEntity(index + 1L, name, surname, "eu", index + 1L)
+            }
+            repository.withState(characters)
+
+            suspend fun search(text: String, limit: Int = 10) =
+                repository.search(text, limit).map { it as WowForeverEntity }.map { "${it.name} ${it.surname}" }
+
+            assertEquals(listOf("bo noche", "bo tarde", "bo tardenoche", "bolvar tarde"), search("BO"))
+            assertEquals(listOf("bo tarde", "bo tardenoche", "bolvar tarde"), search("bo  TA"))
+            assertEquals(listOf("bo noche"), search("bo", 1))
+            assertEquals(listOf(), search("bo %a"))
+            assertEquals(listOf(), search("tarde"))
         }
     }
 }
