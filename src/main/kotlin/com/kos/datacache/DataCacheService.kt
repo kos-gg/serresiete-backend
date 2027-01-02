@@ -10,6 +10,8 @@ import com.kos.datacache.repository.DataCacheRepository
 import com.kos.entities.domain.WithAlias
 import com.kos.entities.domain.withAlias
 import com.kos.views.Game
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -56,6 +58,22 @@ data class DataCacheService(
 
     suspend fun getLatest(entityId: Long): CachedData? =
         get(entityId).maxByOrNull { it.inserted }?.let { CachedData(parseData(it), it.isTooOld(), it.inserted) }
+
+    // Reads only the fields of T from the latest data of each entity. Entities without data, or with data that can't be
+    // read, are left out.
+    suspend fun <T : Any> getLatestAs(
+        entityIds: List<Long>,
+        game: Game,
+        deserializer: DeserializationStrategy<T>
+    ): Map<Long, T> =
+        dataCacheRepository.getLatest(entityIds, game).mapNotNull { dataCache ->
+            try {
+                dataCache.entityId to json.decodeFromString(deserializer, dataCache.data)
+            } catch (e: SerializationException) {
+                logger.warn("Couldn't read the saved data of entity ${dataCache.entityId}: ${e.message}")
+                null
+            }
+        }.toMap()
 
     private fun parseData(dataCache: DataCache): Data = json.decodeFromString<Data>(dataCache.data)
 }

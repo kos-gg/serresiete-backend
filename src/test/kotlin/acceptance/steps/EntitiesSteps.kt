@@ -262,6 +262,13 @@ class EntitiesSteps(private val scenarioVariables: ScenarioVariables) {
         )
     }
 
+    @And("every entity found has a summary with {string}")
+    fun entitiesFoundHaveSummary(fields: String) {
+        trackedRecords().forEach {
+            assertEquals(fields.split(",").map { field -> field.trim() }.toSet(), it.jsonObject["summary"]!!.jsonObject.keys)
+        }
+    }
+
     @When("they search for a WOW_CLASSIC entity {string} on realm {string} region {string} in mode {string}")
     fun searchWowClassicEntity(name: String, realm: String, region: String, mode: String) {
         scenarioVariables.response = runBlocking {

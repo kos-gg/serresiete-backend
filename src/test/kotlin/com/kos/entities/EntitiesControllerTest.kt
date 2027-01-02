@@ -1,6 +1,9 @@
 package com.kos.entities
 
 import com.kos.entities.domain.SearchEntitiesResponse
+import com.kos.entities.domain.SearchedWowEntity
+import com.kos.entities.domain.SearchedWowForeverEntity
+import com.kos.entities.domain.WowSummary
 import com.kos.entities.domain.SyncedEntityResponse
 import com.kos.datacache.CachedData
 import arrow.core.Either
@@ -765,7 +768,9 @@ class EntitiesControllerTest {
     @Test
     fun `searching by name answers the matches`() {
         runBlocking {
-            val matches = SearchEntitiesResponse(listOf(basicWowRequest.toResponse()))
+            val matches = SearchEntitiesResponse(
+                listOf(SearchedWowEntity("kakarona", "eu", "zuljin", WowSummary("Shaman", 3000.0)))
+            )
             `when`(entitiesService.searchWow("ka")).thenReturn(matches)
 
             assertEquals(
@@ -778,7 +783,7 @@ class EntitiesControllerTest {
     @Test
     fun `searching wow forever characters by name answers the matches`() {
         runBlocking {
-            val matches = SearchEntitiesResponse(listOf(basicWowForeverRequest.toResponse()))
+            val matches = SearchEntitiesResponse(listOf(SearchedWowForeverEntity("sanxei", "tarde", "eu", null)))
             `when`(entitiesService.searchWowForever("sanxei ta")).thenReturn(matches)
 
             assertEquals(

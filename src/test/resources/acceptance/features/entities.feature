@@ -152,6 +152,7 @@ Feature: Entities
     And the response data is a valid WOW entity
     When they look up WOW entities starting with "sa"
     Then the entities found are "sanxei"
+    And every entity found has a summary with "class, score"
 
   Scenario: A WOW_FOREVER character that isn't saved is synced on demand and can then be found by its surname
     When they sync the WOW_FOREVER entity "Sanxei" with surname "Tarde" region "eu"
@@ -159,6 +160,7 @@ Feature: Entities
     And the response data is a valid WOW_FOREVER entity
     When they look up WOW_FOREVER entities starting with "sanxei ta"
     Then the entities found are "sanxei"
+    And every entity found has a summary with "characterClass, level, ruleset"
     When they look up WOW_FOREVER entities starting with "sanxei pr"
     Then the entities found are ""
 

@@ -186,7 +186,36 @@ const val MIN_SEARCH_LENGTH = 2
 const val MAX_SEARCH_RESULTS = 10
 
 @Serializable
-data class SearchEntitiesResponse(val records: List<EntityResponse>)
+data class SearchEntitiesResponse(val records: List<SearchedEntity>)
+
+@Serializable
+sealed interface SearchedEntity
+
+@Serializable
+@SerialName("wow")
+data class SearchedWowEntity(
+    val name: String,
+    val region: String,
+    val realm: String,
+    val summary: WowSummary?
+) : SearchedEntity
+
+@Serializable
+@SerialName("wow_forever")
+data class SearchedWowForeverEntity(
+    val name: String,
+    val surname: String,
+    val region: String,
+    val summary: WowForeverSummary?
+) : SearchedEntity
+
+// Read from the saved WowData, so the names of the fields must match.
+@Serializable
+data class WowSummary(val `class`: String, val score: Double)
+
+// Read from the saved WowForeverData, so the names of the fields must match.
+@Serializable
+data class WowForeverSummary(val characterClass: String, val level: Int, val ruleset: String)
 
 data class GetTrackedEntitiesQuery(
     val game: Game,

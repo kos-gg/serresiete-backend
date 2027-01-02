@@ -117,6 +117,15 @@ module.exports = (store) => {
     }, config.operationDelayMs);
   });
 
+  const SUMMARY_FIELDS = { WOW: ['class', 'score'], WOW_FOREVER: ['characterClass', 'level', 'ruleset'] };
+
+  // What a search answers of a character: its identity and a summary of its latest data, null if it has none.
+  const searchedEntity = (game) => (entity) => {
+    const data = store.latestData(game, entity.id)?.data;
+    const summary = data ? Object.fromEntries(SUMMARY_FIELDS[game].map((field) => [field, data[field]])) : null;
+    return { type: entity.type, ...toEntityResponse(entity), summary };
+  };
+
   // Up to 10 tracked characters whose name starts with the text, shortest name first. For WoW Forever, the first word is
   // the start of the name and the rest the start of the surname.
   router.get('/entities/search', (req, res) => {
@@ -134,7 +143,7 @@ module.exports = (store) => {
       .filter((e) => e.name.startsWith(first) && (e.surname ?? '').startsWith(surname))
       .sort((a, b) => shortest(a.name, b.name) || shortest(a.surname, b.surname) || a.id - b.id)
       .slice(0, 10)
-      .map(toEntityResponse);
+      .map(searchedEntity(game));
     res.json({ records });
   });
 

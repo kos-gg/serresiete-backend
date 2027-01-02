@@ -804,7 +804,13 @@ test('searching by name answers the characters that start with it', async () => 
   assert.equal(status, 200);
   assert.ok(body.records.length > 0);
   assert.ok(body.records.every((r) => r.name.startsWith('osb')));
-  assert.deepEqual(Object.keys(body.records[0]), ['name', 'region', 'realm']);
+  assert.deepEqual(Object.keys(body.records[0]), ['type', 'name', 'region', 'realm', 'summary']);
+  assert.equal(body.records[0].type, 'wow');
+  const { name, region, realm, summary } = body.records[0];
+  const { data } = (await call('GET', `/entities/data?game=wow&name=${name}&region=${region}&realm=${realm}`, { token })).body;
+  assert.deepEqual(summary, { class: data.class, score: data.score });
+  const [neverSynced] = (await call('GET', '/entities/search?game=wow&name=tarjador', { token })).body.records;
+  assert.equal(neverSynced.summary, null);
   assert.deepEqual((await call('GET', '/entities/search?game=wow&name=zzzz', { token })).body, { records: [] });
 
   problem(await call('GET', '/entities/search?game=wow&name=o', { token }), 400, 'BAD_REQUEST');
@@ -819,7 +825,9 @@ test('searching WoW Forever characters also takes the start of the surname', asy
   const search = async (text) =>
     (await call('GET', `/entities/search?game=wow_forever&name=${encodeURIComponent(text)}`, { token })).body.records;
   const [found] = await search('sanxei');
-  assert.deepEqual(Object.keys(found), ['name', 'surname', 'region']);
+  assert.deepEqual(Object.keys(found), ['type', 'name', 'surname', 'region', 'summary']);
+  assert.equal(found.type, 'wow_forever');
+  assert.deepEqual(Object.keys(found.summary), ['characterClass', 'level', 'ruleset']);
   assert.deepEqual(await search(`Sanxei ${found.surname.slice(0, 2)}`), [found]);
   assert.deepEqual(await search('sanxei zzz'), []);
 });
