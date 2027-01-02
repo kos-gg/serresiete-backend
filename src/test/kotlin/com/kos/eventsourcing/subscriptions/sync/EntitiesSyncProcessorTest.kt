@@ -80,7 +80,7 @@ class EntitiesSyncProcessorTest {
                 wowForeverResolver = mock()
             )
 
-            val service = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
+            val service = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock(), mock())
 
             val eventData =
                 ViewDeletedEvent(

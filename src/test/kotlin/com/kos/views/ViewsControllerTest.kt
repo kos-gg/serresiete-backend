@@ -102,7 +102,7 @@ class ViewsControllerTest {
             wowForeverResolver = mock()
         )
 
-        val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
+        val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock(), mock())
 
         val groupsService = GroupsService(groupsRepository.withState(groupsState), mapOf())
         val viewsService = ViewsService(

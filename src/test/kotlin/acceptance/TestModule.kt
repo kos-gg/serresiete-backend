@@ -34,6 +34,7 @@ import com.kos.entities.EntitiesController
 import com.kos.entities.EntitiesService
 import com.kos.entities.EntitySyncService
 import com.kos.entities.EntityResolverProvider
+import com.kos.entities.EntitySearcherProvider
 import com.kos.entities.repository.EntitiesDatabaseRepository
 import com.kos.entities.sync.EntitySynchronizerProvider
 import com.kos.entities.sync.SyncBudget
@@ -70,6 +71,7 @@ import com.kos.sources.lol.LolEntityResolver
 import com.kos.sources.lol.LolEntitySynchronizer
 import com.kos.sources.lol.LolEntityUpdater
 import com.kos.sources.wow.WowEntityResolver
+import com.kos.sources.wow.WowEntitySearcher
 import com.kos.sources.wow.WowEntitySynchronizer
 import com.kos.sources.wow.WowGuildResolver
 import com.kos.sources.wow.staticdata.wowexpansion.repository.WowExpansionDatabaseRepository
@@ -77,6 +79,7 @@ import com.kos.sources.wow.staticdata.wowseason.WowSeasonService
 import com.kos.sources.wow.staticdata.wowseason.repository.WowSeasonDatabaseRepository
 import com.kos.sources.wowclassic.WowClassicEntityResolver
 import com.kos.sources.wowforever.WowForeverEntityResolver
+import com.kos.sources.wowforever.WowForeverEntitySearcher
 import com.kos.sources.wowforever.WowForeverEntitySynchronizer
 import com.kos.sources.wowforever.WowForeverGuildResolver
 import com.kos.sources.wowforever.itemlevels.WowForeverItemLevelDatabaseRepository
@@ -216,7 +219,17 @@ fun Application.testModule(db: Database, jwtConfig: JWTConfig): TestSubscription
             )
         )
     )
-    val entitiesService = EntitiesService(entitiesRepository, entityResolverProvider, dataCacheService, eventStore)
+    val entitySearcherProvider = EntitySearcherProvider(
+        wowSearcher = WowEntitySearcher(entitiesRepository, dataCacheService),
+        wowForeverSearcher = WowForeverEntitySearcher(entitiesRepository, dataCacheService)
+    )
+    val entitiesService = EntitiesService(
+        entitiesRepository,
+        entityResolverProvider,
+        entitySearcherProvider,
+        dataCacheService,
+        eventStore
+    )
     val leasesRepository = LeasesDatabaseRepository(db)
     val entitySyncService = EntitySyncService(
         entitiesService,

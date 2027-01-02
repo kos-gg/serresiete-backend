@@ -59,6 +59,7 @@ class CacheGameViewDataTaskRunnerTest {
             wowForeverResolver = mock()
         ),
         mock(),
+        mock(),
         mock()
     )
     private val entitySynchronizerProvider = EntitySynchronizerProvider(

@@ -78,11 +78,10 @@ class EntitiesController(
     ): Either<ControllerError, SearchEntitiesResponse> = either {
         ensureNotNull(client) { NotAuthorized }
         ensure(activities.contains(Activities.searchEntity)) { NotEnoughPermissions(client) }
-        ensure(game == Game.WOW || game == Game.WOW_FOREVER) {
+        ensure(name.length >= MIN_SEARCH_LENGTH) { BadRequest("Name must have at least $MIN_SEARCH_LENGTH letters") }
+        ensureNotNull(entitiesService.search(name, game)) {
             BadRequest("Entities can't be searched by name for $game")
         }
-        ensure(name.length >= MIN_SEARCH_LENGTH) { BadRequest("Name must have at least $MIN_SEARCH_LENGTH letters") }
-        if (game == Game.WOW_FOREVER) entitiesService.searchWowForever(name) else entitiesService.searchWow(name)
     }
 
     suspend fun sync(

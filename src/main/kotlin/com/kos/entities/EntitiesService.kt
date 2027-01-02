@@ -15,6 +15,7 @@ import java.util.*
 data class EntitiesService(
     private val entitiesRepository: EntitiesRepository,
     private val entitiesResolverProvider: EntityResolverProvider,
+    private val entitySearcherProvider: EntitySearcherProvider,
     private val dataCacheService: DataCacheService,
     private val eventStore: EventStore,
 ) : WithLogger("EntitiesService") {
@@ -48,27 +49,8 @@ data class EntitiesService(
     suspend fun getLatestData(request: EntityRequest, game: Game): CachedData? =
         entitiesRepository.get(request, game)?.let { dataCacheService.getLatest(it.id) }
 
-    suspend fun searchWow(namePrefix: String): SearchEntitiesResponse {
-        val characters = entitiesRepository.searchWow(namePrefix, MAX_SEARCH_RESULTS)
-        val summaries = dataCacheService.getLatestAs(characters.map { it.id }, Game.WOW, WowSummary.serializer())
-        return SearchEntitiesResponse(
-            characters.map { SearchedWowEntity(it.name, it.region, it.realm, summaries[it.id]) }
-        )
-    }
-
-    // The first word is the start of the name and the rest, if any, the start of the surname.
-    suspend fun searchWowForever(text: String): SearchEntitiesResponse {
-        val characters = entitiesRepository.searchWowForever(
-            text.substringBefore(' '),
-            text.substringAfter(' ', "").trim(),
-            MAX_SEARCH_RESULTS
-        )
-        val summaries =
-            dataCacheService.getLatestAs(characters.map { it.id }, Game.WOW_FOREVER, WowForeverSummary.serializer())
-        return SearchEntitiesResponse(
-            characters.map { SearchedWowForeverEntity(it.name, it.surname, it.region, summaries[it.id]) }
-        )
-    }
+    suspend fun search(text: String, game: Game): SearchEntitiesResponse? =
+        entitySearcherProvider.searcherFor(game)?.let { SearchEntitiesResponse(it.search(text)) }
 
     // A renamed character keeps its Blizzard id, so its row is renamed instead of saving the character twice.
     suspend fun insertOrRename(entity: InsertEntityRequest, game: Game): Entity =

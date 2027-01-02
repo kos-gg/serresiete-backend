@@ -441,7 +441,7 @@ class EntitiesControllerTest {
             dataCacheRepository.withState(listOf(entityCache, otherGameCache, otherEntityCache))
             val controller = EntitiesController(
                 DataCacheService(dataCacheRepository),
-                EntitiesService(entitiesRepository, mock(), mock(), mock()),
+                EntitiesService(entitiesRepository, mock(), mock(), mock(), mock()),
                 mock(),
                 mock()
             )
@@ -758,10 +758,12 @@ class EntitiesControllerTest {
             assertTrue(
                 controller.search("client", setOf(Activities.searchEntity), "k", Game.WOW).leftOrNull() is BadRequest
             )
+            verifyNoInteractions(entitiesService)
+
+            `when`(entitiesService.search("ka", Game.LOL)).thenReturn(null)
             assertTrue(
                 controller.search("client", setOf(Activities.searchEntity), "ka", Game.LOL).leftOrNull() is BadRequest
             )
-            verifyNoInteractions(entitiesService)
         }
     }
 
@@ -771,7 +773,7 @@ class EntitiesControllerTest {
             val matches = SearchEntitiesResponse(
                 listOf(SearchedWowEntity("kakarona", "eu", "zuljin", WowSummary("Shaman", 3000.0)))
             )
-            `when`(entitiesService.searchWow("ka")).thenReturn(matches)
+            `when`(entitiesService.search("ka", Game.WOW)).thenReturn(matches)
 
             assertEquals(
                 Either.Right(matches),
@@ -784,7 +786,7 @@ class EntitiesControllerTest {
     fun `searching wow forever characters by name answers the matches`() {
         runBlocking {
             val matches = SearchEntitiesResponse(listOf(SearchedWowForeverEntity("sanxei", "tarde", "eu", null)))
-            `when`(entitiesService.searchWowForever("sanxei ta")).thenReturn(matches)
+            `when`(entitiesService.search("sanxei ta", Game.WOW_FOREVER)).thenReturn(matches)
 
             assertEquals(
                 Either.Right(matches),

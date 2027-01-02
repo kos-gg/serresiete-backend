@@ -21,7 +21,7 @@ class UpdateLolEntitiesTaskRunnerTest {
 
     private val riotClient = mock(RiotClient::class.java)
     private val entitiesRepository = EntitiesInMemoryRepository()
-    private val entitiesService = EntitiesService(entitiesRepository, mock(), mock(), mock())
+    private val entitiesService = EntitiesService(entitiesRepository, mock(), mock(), mock(), mock())
     private val runner = UpdateLolEntitiesTaskRunner(entitiesService, LolEntityUpdater(riotClient, entitiesRepository))
 
     @Test

@@ -58,7 +58,7 @@ abstract class SyncGameCharactersTestCommon {
 
         val dataCacheRepository = DataCacheInMemoryRepository()
         val entitiesService =
-            EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
+            EntitiesService(entitiesRepository, entitiesResolver, mock(), mock(), mock())
 
         return Pair(entitiesService, dataCacheRepository)
     }

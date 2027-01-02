@@ -801,7 +801,7 @@ class ViewsEventServiceTest {
             )
         )
 
-        val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
+        val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock(), mock())
 
         val credentialsService = createCredentialsService(
             CredentialsInMemoryRepository().withState(CredentialsRepositoryState(users.map { Credentials(it, "hash") }))

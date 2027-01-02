@@ -225,7 +225,7 @@ class ViewsSyncProcessorTest {
             wowForeverResolver = mock()
         )
 
-        val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock())
+        val entitiesService = EntitiesService(entitiesRepository, entitiesResolver, mock(), mock(), mock())
         val credentialsService = createCredentialsService(
             CredentialsInMemoryRepository().withState(
                 CredentialsRepositoryState(

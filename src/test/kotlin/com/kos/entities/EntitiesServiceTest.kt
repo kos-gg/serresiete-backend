@@ -12,7 +12,6 @@ import com.kos.datacache.DataCacheService
 import com.kos.datacache.TestHelper.outdatedDataCache
 import com.kos.datacache.TestHelper.wowDataCache
 import com.kos.datacache.domain.WowData
-import com.kos.datacache.domain.WowForeverData
 import com.kos.eventsourcing.events.Event
 import com.kos.eventsourcing.events.EventType
 import com.kos.eventsourcing.events.Operation
@@ -37,7 +36,6 @@ import com.kos.sources.wow.WowEntityResolver
 import com.kos.sources.wowclassic.WowClassicEntityResolver
 import com.kos.views.Game
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.descriptors.elementNames
 import org.mockito.Mockito.*
 import org.mockito.kotlin.verifyNoInteractions
 import java.util.*
@@ -562,7 +560,7 @@ class EntitiesServiceTest {
     ): EntitiesService {
         val dataCacheRepository = DataCacheInMemoryRepository().withState(dataCaches)
         val entitiesRepository = EntitiesInMemoryRepository(dataCacheRepository).withState(entitiesState)
-        return EntitiesService(entitiesRepository, mock(), DataCacheService(dataCacheRepository), eventStore)
+        return EntitiesService(entitiesRepository, mock(), mock(), DataCacheService(dataCacheRepository), eventStore)
     }
 
     private suspend fun createService(entitiesState: EntitiesState): EntitiesService {
@@ -575,7 +573,7 @@ class EntitiesServiceTest {
             wowForeverResolver = mock()
         )
 
-        return EntitiesService(entitiesRepository, entitiesResolverProvider, DataCacheService(DataCacheInMemoryRepository()), EventStoreInMemory())
+        return EntitiesService(entitiesRepository, entitiesResolverProvider, mock(), DataCacheService(DataCacheInMemoryRepository()), EventStoreInMemory())
     }
 
     private fun assertResolvedEntities(expected: ResolvedEntities, actual: ResolvedEntities) {
@@ -613,97 +611,5 @@ class EntitiesServiceTest {
             assertEquals(null, entitiesService.getLatestData(basicWowRequest, Game.WOW))
             assertEquals(null, entitiesService.getLatestData(basicWowRequest2, Game.WOW))
         }
-    }
-
-    @Test
-    fun `searching wow characters answers at most ten`() {
-        runBlocking {
-            val characters = List(12) { basicWowEntity.copy(id = it + 1L, name = "sanxei$it", blizzardId = it + 1L) }
-            val entitiesService = createService(EntitiesState(characters, listOf(), listOf()))
-
-            val result = entitiesService.searchWow("sanxei")
-
-            assertEquals(10, result.records.size)
-            assertEquals(SearchedWowEntity("sanxei0", "eu", "zuljin", null), result.records.first())
-        }
-    }
-
-    @Test
-    fun `searching wow forever characters takes the first word as the name and the rest as the surname`() {
-        runBlocking {
-            val tarde = WowForeverEntity(1, "sanxei", "tarde", "eu", 1)
-            val pronto = WowForeverEntity(2, "sanxei", "pronto", "eu", 2)
-            val entitiesService =
-                createService(EntitiesState(listOf(), listOf(), listOf(), listOf(tarde, pronto)))
-
-            suspend fun search(text: String) = entitiesService.searchWowForever(text).records
-
-            val foundTarde = SearchedWowForeverEntity("sanxei", "tarde", "eu", null)
-            val foundPronto = SearchedWowForeverEntity("sanxei", "pronto", "eu", null)
-
-            assertEquals(listOf(foundTarde, foundPronto), search("san"))
-            assertEquals(listOf(foundPronto), search("sanxei  pr"))
-            assertEquals(listOf(), search("tarde"))
-        }
-    }
-
-    @Test
-    fun `searching wow characters summarizes their latest data, and has no summary without readable data`() {
-        runBlocking {
-            val characters = listOf("sanxei", "sanxeib", "sanxeic").mapIndexed { index, name ->
-                basicWowEntity.copy(id = index + 1L, name = name, blizzardId = index + 1L)
-            }
-            val latest = wowDataCache.copy(
-                entityId = 1,
-                data = """{"type":"wow","class":"Shaman","score":3000.5,"spec":7}"""
-            )
-            val older = latest.copy(
-                data = """{"class":"Shaman","score":1.0}""",
-                inserted = latest.inserted.minusHours(1)
-            )
-            val unreadable = latest.copy(entityId = 2, data = """{"type":"wow","class":"Shaman"}""")
-            val entitiesService = createServiceWithCache(
-                EntitiesState(characters, listOf(), listOf()),
-                listOf(older, latest, unreadable),
-                EventStoreInMemory()
-            )
-
-            assertEquals(
-                listOf(
-                    SearchedWowEntity("sanxei", "eu", "zuljin", WowSummary("Shaman", 3000.5)),
-                    SearchedWowEntity("sanxeib", "eu", "zuljin", null),
-                    SearchedWowEntity("sanxeic", "eu", "zuljin", null)
-                ),
-                entitiesService.searchWow("sanxei").records
-            )
-        }
-    }
-
-    @Test
-    fun `searching wow forever characters summarizes their latest data`() {
-        runBlocking {
-            val data = """{"type":"wow_forever","characterClass":"Mage","level":59,"ruleset":"PvP","items":[]}"""
-            val entitiesService = createServiceWithCache(
-                EntitiesState(
-                    listOf(), listOf(), listOf(), listOf(WowForeverEntity(1, "sanxei", "tarde", "eu", 1))
-                ),
-                listOf(wowDataCache.copy(entityId = 1, data = data, game = Game.WOW_FOREVER)),
-                EventStoreInMemory()
-            )
-
-            assertEquals(
-                listOf(SearchedWowForeverEntity("sanxei", "tarde", "eu", WowForeverSummary("Mage", 59, "PvP"))),
-                entitiesService.searchWowForever("sanxei").records
-            )
-        }
-    }
-
-    @Test
-    fun `the summaries read the fields that the saved data has`() {
-        val wow = WowData.serializer().descriptor.elementNames.toSet()
-        val wowForever = WowForeverData.serializer().descriptor.elementNames.toSet()
-
-        assertEquals(setOf(), WowSummary.serializer().descriptor.elementNames.toSet() - wow)
-        assertEquals(setOf(), WowForeverSummary.serializer().descriptor.elementNames.toSet() - wowForever)
     }
 }

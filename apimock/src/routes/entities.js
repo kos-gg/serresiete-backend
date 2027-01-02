@@ -134,8 +134,8 @@ module.exports = (store) => {
     if (req.query.name === undefined) throw Problems.badRequest('Name is required to search entities');
     const name = String(req.query.name).trim().toLowerCase();
     ensure(req, A.searchEntity);
-    if (game !== 'WOW' && game !== 'WOW_FOREVER') throw Problems.badRequest(`Entities can't be searched by name for ${GAMES[game].param}`);
     if (name.length < 2) throw Problems.badRequest('Name must have at least 2 letters');
+    if (game !== 'WOW' && game !== 'WOW_FOREVER') throw Problems.badRequest(`Entities can't be searched by name for ${GAMES[game].param}`);
     const [first, ...rest] = game === 'WOW_FOREVER' ? name.split(' ') : [name];
     const surname = rest.join(' ').trim();
     const shortest = (a = '', b = '') => a.length - b.length || a.localeCompare(b);
