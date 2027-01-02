@@ -92,6 +92,12 @@ class WowClassicEntityInMemoryRepository(
         return entitiesOlderThan(entities, dataCacheRepository, threshold, maxEntities)
     }
 
+    override suspend fun search(text: String, limit: Int): List<Entity> =
+        entities
+            .filter { it.name.startsWith(text.lowercase()) }
+            .sortedWith(compareBy({ it.name.length }, { it.name }, { it.id }))
+            .take(limit)
+
     fun deleteIfPresent(id: Long): Boolean {
         val index = entities.indexOfFirst { it.id == id }
         if (index == -1) return false

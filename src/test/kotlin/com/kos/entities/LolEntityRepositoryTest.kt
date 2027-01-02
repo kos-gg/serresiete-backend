@@ -262,6 +262,27 @@ abstract class LolEntityRepositoryTestCommon<T> where T : GameEntityRepository, 
             assertEquals(3L, res.map { it.id }[2])
         }
     }
+
+    @Test
+    fun `searching lol characters matches the start of the name and of the tag in any case, shortest first`() {
+        runBlocking {
+            val characters = listOf(
+                "Bo Jack" to "EUW", "Bo" to "EUW1", "Bo" to "EUW", "bo" to "NA1", "Abo" to "EUW"
+            ).mapIndexed { index, (name, tag) ->
+                basicLolEntity.copy(id = index + 1L, name = name, tag = tag, puuid = "puuid-$index")
+            }
+            repository.withState(characters)
+
+            suspend fun search(text: String, limit: Int = 10) =
+                repository.search(text, limit).map { it as LolEntity }.map { "${it.name}#${it.tag}" }
+
+            assertEquals(setOf("Bo#EUW", "Bo#EUW1", "bo#NA1", "Bo Jack#EUW"), search("bO").toSet())
+            assertEquals(listOf("Bo#EUW", "Bo#EUW1", "Bo Jack#EUW"), search("bo#eu"))
+            assertEquals(listOf("Bo Jack#EUW"), search("bo j"))
+            assertEquals(1, search("bo", 1).size)
+            assertEquals(listOf(), search("bo#%"))
+        }
+    }
 }
 
 class LolEntityInMemoryRepositoryTest : LolEntityRepositoryTestCommon<LolEntityInMemoryRepository>() {

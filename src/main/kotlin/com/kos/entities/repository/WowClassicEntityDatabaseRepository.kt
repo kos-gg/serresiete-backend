@@ -119,6 +119,16 @@ class WowClassicEntityDatabaseRepository(private val db: Database) :
             trackedEntitiesQuery(WowClassicEntities.id, WowClassicEntities.name, query, ::resultRowToEntity)
         }
 
+    override suspend fun search(text: String, limit: Int): List<Entity> = ioTransaction(db) {
+        searchQuery(
+            WowClassicEntities.id,
+            listOf(WowClassicEntities.name),
+            WowClassicEntities.name.startsWith(text),
+            limit,
+            ::resultRowToEntity
+        )
+    }
+
     override suspend fun state(): List<WowEntity> = ioTransaction(db) {
         WowClassicEntities.selectAll().map { resultRowToEntity(it) }
     }

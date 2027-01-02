@@ -111,23 +111,17 @@ class WowForeverEntityDatabaseRepository(private val db: Database) :
             trackedEntitiesQuery(WowForeverEntities.id, WowForeverEntities.name, query, ::resultRowToEntity)
         }
 
-    suspend fun search(namePrefix: String, surnamePrefix: String, limit: Int): List<WowForeverEntity> =
-        ioTransaction(db) {
-            WowForeverEntities.selectAll()
-                .where {
-                    WowForeverEntities.name.startsWith(namePrefix)
-                        .and(WowForeverEntities.surname.startsWith(surnamePrefix))
-                }
-                .orderBy(
-                    WowForeverEntities.name.charLength() to SortOrder.ASC,
-                    WowForeverEntities.name to SortOrder.ASC,
-                    WowForeverEntities.surname.charLength() to SortOrder.ASC,
-                    WowForeverEntities.surname to SortOrder.ASC,
-                    WowForeverEntities.id to SortOrder.ASC
-                )
-                .limit(limit)
-                .map { resultRowToEntity(it) }
-        }
+    // The first word is the start of the name and the rest, if any, the start of the surname.
+    override suspend fun search(text: String, limit: Int): List<Entity> = ioTransaction(db) {
+        searchQuery(
+            WowForeverEntities.id,
+            listOf(WowForeverEntities.name, WowForeverEntities.surname),
+            WowForeverEntities.name.startsWith(text.substringBefore(' '))
+                .and(WowForeverEntities.surname.startsWith(text.substringAfter(' ', "").trim())),
+            limit,
+            ::resultRowToEntity
+        )
+    }
 
     override suspend fun state(): List<WowForeverEntity> = ioTransaction(db) {
         WowForeverEntities.selectAll().map { resultRowToEntity(it) }

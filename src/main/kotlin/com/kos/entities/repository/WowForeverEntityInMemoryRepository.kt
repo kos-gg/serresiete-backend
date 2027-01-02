@@ -69,13 +69,14 @@ class WowForeverEntityInMemoryRepository(
         return entitiesOlderThan(entities, dataCacheRepository, threshold, maxEntities)
     }
 
-    fun search(namePrefix: String, surnamePrefix: String, limit: Int): List<WowForeverEntity> =
-        entities
-            .filter {
-                it.name.startsWith(namePrefix.lowercase()) && it.surname.startsWith(surnamePrefix.lowercase())
-            }
+    override suspend fun search(text: String, limit: Int): List<Entity> {
+        val name = text.substringBefore(' ').lowercase()
+        val surname = text.substringAfter(' ', "").trim().lowercase()
+        return entities
+            .filter { it.name.startsWith(name) && it.surname.startsWith(surname) }
             .sortedWith(compareBy({ it.name.length }, { it.name }, { it.surname.length }, { it.surname }, { it.id }))
             .take(limit)
+    }
 
     fun deleteIfPresent(id: Long): Boolean = entities.removeIf { it.id == id }
 

@@ -106,6 +106,18 @@ class LolEntityDatabaseRepository(private val db: Database) :
             trackedEntitiesQuery(LolEntities.id, LolEntities.name, query, ::resultRowToEntity)
         }
 
+    // In name#tag, the text before # is the start of the name and the rest, if any, the start of the tag.
+    override suspend fun search(text: String, limit: Int): List<Entity> = ioTransaction(db) {
+        searchQuery(
+            LolEntities.id,
+            listOf(LolEntities.name, LolEntities.tag),
+            LolEntities.name.lowerCase().startsWith(text.substringBefore('#').trim())
+                .and(LolEntities.tag.lowerCase().startsWith(text.substringAfter('#', "").trim())),
+            limit,
+            ::resultRowToEntity
+        )
+    }
+
     override suspend fun state(): List<LolEntity> = ioTransaction(db) {
         LolEntities.selectAll().map { resultRowToEntity(it) }
     }

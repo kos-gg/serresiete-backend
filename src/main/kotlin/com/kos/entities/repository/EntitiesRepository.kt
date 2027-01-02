@@ -23,7 +23,6 @@ interface EntitiesRepository : WithState<EntitiesState, EntitiesRepository> {
     suspend fun get(entity: InsertEntityRequest, game: Game): Entity?
     suspend fun getViewsFromEntity(id: Long, game: Game?): List<String>
     suspend fun getTracked(query: GetTrackedEntitiesQuery): GetTrackedEntitiesResponse
-    suspend fun searchWow(namePrefix: String, limit: Int): List<WowEntity>
-    suspend fun searchWowForever(namePrefix: String, surnamePrefix: String, limit: Int): List<WowForeverEntity>
+    suspend fun search(text: String, game: Game, limit: Int): List<Entity>
     suspend fun delete(id: Long): Unit
 }
